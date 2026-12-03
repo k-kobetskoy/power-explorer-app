@@ -3,9 +3,10 @@ import { autoUpdater, AppUpdater } from 'electron-updater';
 import * as path from 'path';
 import * as url from 'url';
 import * as fs from 'fs';
+import { APP_ENTRY_URL, registerAppScheme, serveAppScheme } from './app-protocol';
 import AuthHandler from './auth-handler';
 import { openExternalLink } from './external-links';
-import { handleTrusted, onTrusted, trustAppPage } from './trusted-ipc';
+import { handleTrusted, isAppPage, onTrusted, trustAppPage } from './trusted-ipc';
 
 
 // Get application info from package.json
@@ -25,7 +26,8 @@ let mainWindow: BrowserWindow | null = null;
 let authHandler: AuthHandler | null = null;
 let updateDownloaded = false;
 
-trustAppPage(path.resolve(__dirname, '..'), devServerUrl);
+trustAppPage(devServerUrl);
+registerAppScheme();
 
 // Request single instance lock for Windows/Linux
 const gotTheLock = app.requestSingleInstanceLock();
@@ -75,7 +77,7 @@ if (!gotTheLock) {
     const appPath = path.resolve(__dirname, '..');
 
     // In development, use the dev server URL
-    // In production, use an absolute file:// URL
+    // In production, load the build through the app scheme
     let indexPath;
     if (devServerUrl) {
       mainWindow.loadURL(devServerUrl);
@@ -133,12 +135,9 @@ if (!gotTheLock) {
         }
       }
 
-      // Format the file URL correctly
-      const fileUrl = 'file:///' + indexPath.replace(/\\/g, '/');
-      console.log('[MAIN] Loading application from:', fileUrl);
+      console.log('[MAIN] Loading application from:', APP_ENTRY_URL);
 
-      // Load the index.html file directly
-      mainWindow.loadURL(fileUrl).catch(err => {
+      mainWindow.loadURL(APP_ENTRY_URL).catch(err => {
         console.error('[MAIN] Error loading file:', err);
         
         // Try loading with a different approach as fallback
@@ -331,7 +330,7 @@ if (!gotTheLock) {
       const appPath = path.resolve(__dirname, '..');
       const distPath = path.join(appPath, 'dist', 'power-explorer');
       
-      // Register protocol handler for serving local files - skip as this is now in createWindow
+      serveAppScheme(distPath);
       
       // Intercept file:// protocol to fix path resolution
       protocol.interceptFileProtocol('file', (request, callback) => {
@@ -634,9 +633,8 @@ if (!gotTheLock) {
   // Prevent default browser behavior
   app.on('web-contents-created', (event, contents) => {
     contents.on('will-navigate', (event, navigationUrl) => {
-      // Prevent navigation from within the app to external sites
-      const parsedUrl = new URL(navigationUrl);
-      if (!parsedUrl.protocol.includes('file:')) {
+      // The window stays on the app's own pages; anything else goes to the browser
+      if (!isAppPage(navigationUrl)) {
         event.preventDefault();
         openExternalLink(navigationUrl);
       }
