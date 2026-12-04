@@ -3,23 +3,27 @@
  */
 
 import { ipcMain, IpcMainEvent, IpcMainInvokeEvent } from 'electron';
-import * as path from 'path';
-import { fileURLToPath } from 'url';
+import { APP_HOST, APP_SCHEME } from './app-protocol';
 
-// Mirrors what main.ts loads: the dev server, or index.html from the application folder.
-// The router changes the path afterwards, so the exact file is not compared
-let isAppUrl: (url: URL) => boolean = () => false;
+// Mirrors what main.ts loads: the dev server, or the build served by the app scheme.
+// The router changes the path afterwards, so only the origin is compared
+let isTrustedUrl: (url: URL) => boolean = () => false;
 
-export function trustAppPage(appRoot: string, devServerUrl: string | undefined): void {
+export function trustAppPage(devServerUrl: string | undefined): void {
     if (devServerUrl) {
         const devOrigin = new URL(devServerUrl).origin;
-        isAppUrl = url => url.origin === devOrigin;
+        isTrustedUrl = url => url.origin === devOrigin;
     } else {
-        isAppUrl = url => {
-            if (url.protocol !== 'file:') return false;
-            const relative = path.relative(appRoot, fileURLToPath(url));
-            return !relative.startsWith('..') && !path.isAbsolute(relative);
-        };
+        // URL.origin is "null" for a custom scheme, so scheme and host are compared
+        isTrustedUrl = url => url.protocol === `${APP_SCHEME}:` && url.host === APP_HOST;
+    }
+}
+
+export function isAppPage(address: string): boolean {
+    try {
+        return isTrustedUrl(new URL(address));
+    } catch {
+        return false;
     }
 }
 
@@ -27,7 +31,7 @@ function isTrustedSender(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
     const frame = event.senderFrame;
     try {
         // Top frame only: an embedded frame is not the app, whatever it shows
-        return !!frame && !frame.parent && isAppUrl(new URL(frame.url));
+        return !!frame && !frame.parent && isAppPage(frame.url);
     } catch {
         return false;
     }

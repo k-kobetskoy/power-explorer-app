@@ -5,6 +5,7 @@ import { BehaviorSubject } from 'rxjs';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { EntityEntityService } from './entity-entity.service';
+import { ErrorDialogService } from 'src/app/services/error-dialog.service';
 
 describe('EntityEntityService', () => {
   const envUrl = 'https://test.example.invalid';
@@ -74,5 +75,62 @@ describe('EntityEntityService', () => {
     expect(retry.length).toBe(1);
     retry[0].flush(response);
     expect(entities.length).toBe(2);
+  });
+
+  it('shows one dialog when the shared request gets no response', () => {
+    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    service.getEntities().subscribe({ error: () => undefined });
+    service.getEntities().subscribe({ error: () => undefined });
+
+    http.expectOne(request => isEntitiesRequest(request.url)).error(new ProgressEvent('error'));
+
+    expect(showError).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the dialog once while retries keep getting no response', () => {
+    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    for (let i = 0; i < 3; i++) {
+      service.getEntities().subscribe({ error: () => undefined });
+      http.expectOne(request => isEntitiesRequest(request.url)).error(new ProgressEvent('error'));
+    }
+
+    expect(showError).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the dialog again only after the environment changes', () => {
+    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    const environment$ = TestBed.inject(ACTIVE_ENVIRONMENT_MODEL);
+    const first = environment$.value;
+    const other = { ...first, url: 'https://other.example.invalid' };
+    const failRequest = () => {
+      service.getEntities().subscribe({ error: () => undefined });
+      http.expectOne(request => request.url.startsWith(environment$.value.url)).error(new ProgressEvent('error'));
+    };
+
+    failRequest();
+    environment$.next({ ...first }); // published again, for example after a sign-in
+    failRequest();
+    expect(showError).toHaveBeenCalledTimes(1);
+
+    environment$.next(other);
+    failRequest();
+    expect(showError).toHaveBeenCalledTimes(2);
+
+    // Back to the first one, and the same environment again after a logout
+    environment$.next(first);
+    failRequest();
+    environment$.next(null);
+    environment$.next(first);
+    failRequest();
+    expect(showError).toHaveBeenCalledTimes(4);
+  });
+
+  it('shows no dialog when the environment answers with an error', () => {
+    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    service.getEntities().subscribe({ error: () => undefined });
+
+    http.expectOne(request => isEntitiesRequest(request.url)).flush('boom', { status: 500, statusText: 'Server Error' });
+
+    expect(showError).not.toHaveBeenCalled();
   });
 });
