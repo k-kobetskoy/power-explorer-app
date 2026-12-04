@@ -13,6 +13,10 @@ export class EntityEntityService extends BaseRequestService {
 
   constructor() { 
     super(); 
+    this.activeEnvironmentUrlSubject$.pipe(
+      map(environment => environment?.url),
+      distinctUntilChanged()
+    ).subscribe(() => this.reportedEnvUrl = null);
   }
 
   getEntitiesIsLoading$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
@@ -21,6 +25,9 @@ export class EntityEntityService extends BaseRequestService {
   private inFlightRequests: { [key: string]: Observable<EntityModel[]> } = {};
 
   private errorDialogService = inject(ErrorDialogService);
+
+  // The environment whose silence the user already knows about
+  private reportedEnvUrl: string | null = null;
 
   getEntities(isLoading: boolean = false): Observable<EntityModel[]> {
     if (isLoading) {
@@ -68,7 +75,7 @@ export class EntityEntityService extends BaseRequestService {
         }))),
         tap({
           next: data => this.cacheService.setItem(data, key),
-          error: error => this.reportNoResponse(error)
+          error: error => this.reportNoResponse(error, envUrl)
         }),
         // Success is cached above; on error nothing is kept, so the next call sends a new request
         finalize(() => delete this.inFlightRequests[key]),
@@ -80,9 +87,12 @@ export class EntityEntityService extends BaseRequestService {
   }
 
   // Nothing works without the entity list, and the forms only show it empty. Status 0 means the page
-  // got no response it may read: no connection, or the server refused the request under CORS
-  private reportNoResponse(error: unknown): void {
-    if (error instanceof HttpErrorResponse && error.status === 0) {
+  // got no response it may read: no connection, or the server refused the request under CORS.
+  // Every change of an entity name retries, so one dialog until the environment changes; once the
+  // list loads it is cached and no request is left to fail
+  private reportNoResponse(error: unknown, envUrl: string): void {
+    if (error instanceof HttpErrorResponse && error.status === 0 && this.reportedEnvUrl !== envUrl) {
+      this.reportedEnvUrl = envUrl;
       this.errorDialogService.showError({
         title: 'Could Not Load Entities',
         message: 'No response from the environment',

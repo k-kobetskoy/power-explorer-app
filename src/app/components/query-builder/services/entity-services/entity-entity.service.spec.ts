@@ -87,6 +87,44 @@ describe('EntityEntityService', () => {
     expect(showError).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the dialog once while retries keep getting no response', () => {
+    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    for (let i = 0; i < 3; i++) {
+      service.getEntities().subscribe({ error: () => undefined });
+      http.expectOne(request => isEntitiesRequest(request.url)).error(new ProgressEvent('error'));
+    }
+
+    expect(showError).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the dialog again only after the environment changes', () => {
+    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    const environment$ = TestBed.inject(ACTIVE_ENVIRONMENT_MODEL);
+    const first = environment$.value;
+    const other = { ...first, url: 'https://other.example.invalid' };
+    const failRequest = () => {
+      service.getEntities().subscribe({ error: () => undefined });
+      http.expectOne(request => request.url.startsWith(environment$.value.url)).error(new ProgressEvent('error'));
+    };
+
+    failRequest();
+    environment$.next({ ...first }); // published again, for example after a sign-in
+    failRequest();
+    expect(showError).toHaveBeenCalledTimes(1);
+
+    environment$.next(other);
+    failRequest();
+    expect(showError).toHaveBeenCalledTimes(2);
+
+    // Back to the first one, and the same environment again after a logout
+    environment$.next(first);
+    failRequest();
+    environment$.next(null);
+    environment$.next(first);
+    failRequest();
+    expect(showError).toHaveBeenCalledTimes(4);
+  });
+
   it('shows no dialog when the environment answers with an error', () => {
     const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
     service.getEntities().subscribe({ error: () => undefined });
