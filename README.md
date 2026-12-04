@@ -25,8 +25,8 @@ The Electron parts of the application have been migrated to TypeScript for bette
    ```
 
    This will:
+   - Compile the TypeScript files in the electron directory
    - Start the Angular development server
-   - Watch and compile TypeScript files in the electron directory
    - Launch Electron pointing to the Angular development server
 
 3. Build for production:
@@ -41,7 +41,7 @@ The Electron parts of the application have been migrated to TypeScript for bette
 
 ### Working with TypeScript in Electron
 
-The TypeScript configuration for Electron is in `tsconfig.electron.json`. The main files include:
+The TypeScript configuration for Electron is in `electron/tsconfig.electron.json`. The main files include:
 
 - `electron/main.ts` - The main Electron process
 - `electron/preload.ts` - The preload script for the renderer process
@@ -51,8 +51,7 @@ The TypeScript configuration for Electron is in `tsconfig.electron.json`. The ma
 
 When making changes to the Electron code:
 1. Edit the TypeScript files in the `/electron/` directory
-2. The TypeScript compiler will automatically watch for changes and recompile when in development mode
-3. Electron will reload with the new changes
+2. Restart `npm run electron-dev` (or run `npm run build:electron` and restart Electron): the main process is not watched
 
 ### Adding New TypeScript Files
 

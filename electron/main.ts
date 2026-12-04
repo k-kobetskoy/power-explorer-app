@@ -26,6 +26,14 @@ let mainWindow: BrowserWindow | null = null;
 let authHandler: AuthHandler | null = null;
 let updateDownloaded = false;
 
+// With autoDownload the check starts a download that can fail on its own, for example when the
+// network drops. The 'error' listener reports it to the renderer; the promise still needs a handler
+async function checkForUpdates(): Promise<{ version: string } | null> {
+  const result = await autoUpdater.checkForUpdates();
+  result?.downloadPromise?.catch(err => console.error('Error downloading update:', err));
+  return result?.isUpdateAvailable ? { version: result.updateInfo.version } : null;
+}
+
 trustAppPage(devServerUrl);
 registerAppScheme();
 
@@ -203,10 +211,7 @@ if (!gotTheLock) {
       }
     }
     
-    // Check for updates
-    autoUpdater.checkForUpdates();
-
-    // Setup auto-update event listeners
+    // Setup auto-update event listeners. The renderer starts the first check once it listens
     autoUpdater.on('update-available', (info) => {
       if (mainWindow) {
         mainWindow.webContents.send('update-available', info);
@@ -276,7 +281,7 @@ if (!gotTheLock) {
   // Add IPC handlers for autoupdater
   handleTrusted('check-for-updates', async () => {
     try {
-      return await autoUpdater.checkForUpdates();
+      return await checkForUpdates();
     } catch (error) {
       console.error('Error checking for updates:', error);
       return { error: error.message };
@@ -303,7 +308,7 @@ if (!gotTheLock) {
   // Setup periodic update checks (every 6 hours)
   const SIX_HOURS = 6 * 60 * 60 * 1000;
   setInterval(() => {
-    autoUpdater.checkForUpdates().catch(err => {
+    checkForUpdates().catch(err => {
       console.error('Error during scheduled update check:', err);
     });
   }, SIX_HOURS);
