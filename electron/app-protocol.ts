@@ -17,9 +17,10 @@ export const APP_ENTRY_URL = `${APP_SCHEME}://${APP_HOST}/`;
 const CONTENT_SECURITY_POLICY = [
     `default-src 'self'`,
     `script-src 'self'`,
-    // Angular adds component styles as <style> elements. The other hosts serve the web fonts
-    `style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com`,
-    `font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com`,
+    // Angular adds component styles as <style> elements
+    `style-src 'self' 'unsafe-inline'`,
+    // The web fonts ship with the build
+    `font-src 'self'`,
     // The editor and the theme draw some marks as data: images
     `img-src 'self' data:`,
     // Discovery and the environments

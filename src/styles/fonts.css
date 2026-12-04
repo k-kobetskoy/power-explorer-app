@@ -1,0 +1,19 @@
+/*
+ * Fonts and icons ship with the build, so the app looks the same without a network.
+ * Add a weight here before using a new one: the browser only imitates the missing ones.
+ */
+@import 'material-icons/iconfont/filled.css';
+
+@import 'hack-font/build/web/hack.css';
+
+@import '@fontsource/inter/300.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+
+@import '@fontsource/work-sans/400.css';
+@import '@fontsource/work-sans/500.css';
+
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/700.css';
