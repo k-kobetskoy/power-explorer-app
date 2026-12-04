@@ -38,7 +38,7 @@
                   <!-- Special rendering for entity URL links -->
                   <ng-container *ngIf="column === '__entity_url'; else normalCell">
                     <a *ngIf="element[column]?.url" href="javascript:void(0)"
-                      (click)="openExternalLink(element[column].url)" class="dynamics-link"
+                      (click)="$event.preventDefault(); openExternalLink(element[column].url)" class="dynamics-link"
                       title="Open record in Dynamics">
                       🔗
                     </a>
@@ -51,7 +51,7 @@
                     <ng-container *ngIf="column === 'No.'; else attributeCell">
                       <span>
                           <a *ngIf="element['__rowData']?.dataverseRowLink; else rowNumber" href="javascript:void(0)"
-                            (click)="openExternalLink(element['__rowData'].dataverseRowLink)"
+                            (click)="$event.preventDefault(); openExternalLink(element['__rowData'].dataverseRowLink)"
                             class="row-number-link">{{element[column]}}</a>
                           <ng-template #rowNumber>{{element[column]}}</ng-template>
                         </span>
@@ -62,7 +62,7 @@
                       <ng-container *ngIf="element[column]; else emptyCellTpl">
                         <!-- Handle lookup fields with links -->
                         <ng-container *ngIf="element[column].link; else regularValueTpl">
-                          <a href="javascript:void(0)" (click)="openExternalLink(element[column].link)"
+                          <a href="javascript:void(0)" (click)="$event.preventDefault(); openExternalLink(element[column].link)"
                             class="dynamics-link">
                             {{showFormattedValues && element[column].attributeFormattedValue ?
                             element[column].attributeFormattedValue : element[column].attributeRawValue}}
