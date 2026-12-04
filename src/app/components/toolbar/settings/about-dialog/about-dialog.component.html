@@ -11,10 +11,10 @@
         
         <div class="social-links">
           <div class="social-icon square-icon">
-            <a href="javascript:void(0)" (click)="openExternalLink('https://t.me/Artstar99')"><img src="assets/images/telegramicon.svg" alt="Telegram"></a>
+            <a href="javascript:void(0)" (click)="$event.preventDefault(); openExternalLink('https://t.me/Artstar99')"><img src="assets/images/telegramicon.svg" alt="Telegram"></a>
           </div>
           <div class="social-icon square-icon">
-            <a href="javascript:void(0)" (click)="openExternalLink('https://www.linkedin.com/in/kostiantyn-kobetskyi-11596b251/')"><img src="assets/images/linkedinicon.svg" alt="LinkedIn"></a>
+            <a href="javascript:void(0)" (click)="$event.preventDefault(); openExternalLink('https://www.linkedin.com/in/kostiantyn-kobetskyi-11596b251/')"><img src="assets/images/linkedinicon.svg" alt="LinkedIn"></a>
           </div>
           <div class="social-icon square-icon">
             <a href="mailto:k.kobetskoy@outlook.com"><img src="assets/images/mailicon.svg" alt="Mail"></a>

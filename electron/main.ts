@@ -78,7 +78,13 @@ if (!gotTheLock) {
     if (devServerUrl) {
       mainWindow.loadURL(devServerUrl);
     } else {
+      // The failed load of a closing window is reported before the window counts as destroyed
+      let isClosing = false;
+      mainWindow.once('close', () => isClosing = true);
+
       mainWindow.loadURL(APP_ENTRY_URL).catch(err => {
+        // A reload during the first load, or closing the window, is not a failure
+        if (err.code === 'ERR_ABORTED' || isClosing) return;
         console.error('[MAIN] Error loading the application:', err);
         dialog.showErrorBox(
           'Error Loading App',
