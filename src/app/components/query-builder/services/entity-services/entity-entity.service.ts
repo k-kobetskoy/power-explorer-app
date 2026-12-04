@@ -1,10 +1,12 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, map, tap, switchMap, of, shareReplay, distinctUntilChanged, BehaviorSubject, filter, finalize } from 'rxjs';
 import { EntityDefinitionsResponseModel } from 'src/app/models/incoming/environment/entity-definitions-response-model';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { CacheKeys } from 'src/app/config/cache-keys';
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { BaseRequestService } from 'src/app/components/query-builder/services/entity-services/abstract/base-request.service'
+import { ErrorDialogService } from 'src/app/services/error-dialog.service';
 
 @Injectable({ providedIn: 'root' })
 export class EntityEntityService extends BaseRequestService {
@@ -17,6 +19,8 @@ export class EntityEntityService extends BaseRequestService {
 
   // Requests in flight per cache key, shared by concurrent subscribers on a cold cache
   private inFlightRequests: { [key: string]: Observable<EntityModel[]> } = {};
+
+  private errorDialogService = inject(ErrorDialogService);
 
   getEntities(isLoading: boolean = false): Observable<EntityModel[]> {
     if (isLoading) {
@@ -62,7 +66,10 @@ export class EntityEntityService extends BaseRequestService {
           displayName: UserLocalizedLabel ? UserLocalizedLabel.Label : '',
           entitySetName
         }))),
-        tap(data => this.cacheService.setItem(data, key)),
+        tap({
+          next: data => this.cacheService.setItem(data, key),
+          error: error => this.reportNoResponse(error)
+        }),
         // Success is cached above; on error nothing is kept, so the next call sends a new request
         finalize(() => delete this.inFlightRequests[key]),
         shareReplay({ bufferSize: 1, refCount: false })
@@ -70,6 +77,18 @@ export class EntityEntityService extends BaseRequestService {
     }
 
     return this.inFlightRequests[key];
+  }
+
+  // Nothing works without the entity list, and the forms only show it empty. Status 0 means the page
+  // got no response it may read: no connection, or the server refused the request under CORS
+  private reportNoResponse(error: unknown): void {
+    if (error instanceof HttpErrorResponse && error.status === 0) {
+      this.errorDialogService.showError({
+        title: 'Could Not Load Entities',
+        message: 'No response from the environment',
+        details: 'Check the network connection. If it works, the environment may be refusing requests from this app (CORS): see the developer console.'
+      });
+    }
   }
 
   getEntityByLogicalName(logicalName: string): Observable<EntityModel | null> {

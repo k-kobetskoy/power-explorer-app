@@ -5,6 +5,7 @@ import { BehaviorSubject } from 'rxjs';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { EntityEntityService } from './entity-entity.service';
+import { ErrorDialogService } from 'src/app/services/error-dialog.service';
 
 describe('EntityEntityService', () => {
   const envUrl = 'https://test.example.invalid';
@@ -74,5 +75,24 @@ describe('EntityEntityService', () => {
     expect(retry.length).toBe(1);
     retry[0].flush(response);
     expect(entities.length).toBe(2);
+  });
+
+  it('shows one dialog when the shared request gets no response', () => {
+    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    service.getEntities().subscribe({ error: () => undefined });
+    service.getEntities().subscribe({ error: () => undefined });
+
+    http.expectOne(request => isEntitiesRequest(request.url)).error(new ProgressEvent('error'));
+
+    expect(showError).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no dialog when the environment answers with an error', () => {
+    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    service.getEntities().subscribe({ error: () => undefined });
+
+    http.expectOne(request => isEntitiesRequest(request.url)).flush('boom', { status: 500, statusText: 'Server Error' });
+
+    expect(showError).not.toHaveBeenCalled();
   });
 });
