@@ -20,6 +20,8 @@
   }
 </div>
 
+<hlm-toaster position="bottom-center" [theme]="(themeService.resolvedTheme$ | async) ?? 'light'" />
+
 <!-- Add styles for the update notification -->
 <style>
   .update-notification {

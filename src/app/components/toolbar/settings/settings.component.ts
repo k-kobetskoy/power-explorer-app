@@ -1,6 +1,6 @@
 import { Component, Inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { MatMenuModule } from '@angular/material/menu';
-import { MatDialog, MatDialogModule, MatDialogConfig } from '@angular/material/dialog';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { AboutDialogComponent } from './about-dialog/about-dialog.component';
 import { DesktopAuthService } from '../../../services/desktop-auth.service';
 import { take, takeUntil } from 'rxjs/operators';
@@ -11,7 +11,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { ThemePreference, ThemeService } from 'src/app/services/theme.service';
 
 @Component({
-    imports: [MatMenuModule, MatDialogModule, CommonModule],
+    imports: [HlmDropdownMenuImports, CommonModule],
     selector: 'app-settings',
     templateUrl: './settings.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -23,16 +23,16 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   constructor(
     @Inject(ACTIVE_ACCOUNT_MODEL) public activeAccount: BehaviorSubject<AccountInfo>,
-    private dialog: MatDialog,
+    private dialog: HlmDialogService,
     private electronAuthService: DesktopAuthService,
     private themeService: ThemeService
   ) { }
 
   themePreference$ = this.themeService.preference$;
   themeOptions: { value: ThemePreference, label: string }[] = [
-    { value: 'system', label: 'Theme: Same as system' },
-    { value: 'light', label: 'Theme: Light' },
-    { value: 'dark', label: 'Theme: Dark' }
+    { value: 'system', label: 'Same as system' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' }
   ];
 
   onThemeSelect(preference: ThemePreference) {
@@ -67,12 +67,10 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
 
   onAboutClick() {
-    const dialogConfig = new MatDialogConfig();
-    dialogConfig.width = '980px';
-    dialogConfig.height = '610px';
-    dialogConfig.disableClose = false;
-
-    this.dialog.open(AboutDialogComponent, dialogConfig);
+    this.dialog.open(AboutDialogComponent, {
+      contentClass: 'h-[610px] max-h-[calc(100vh-2rem)] overflow-y-auto p-0 sm:max-w-[980px]',
+      showCloseButton: false
+    });
   }
 
   onLogoutClick() {

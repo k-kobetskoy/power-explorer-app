@@ -1,5 +1,5 @@
 import { Component, EventEmitter, OnInit, Output, Inject, ChangeDetectionStrategy } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { Observable } from 'rxjs';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { MatRippleModule } from '@angular/material/core';
@@ -24,7 +24,7 @@ export class ConnectionsComponent implements OnInit {
   @Output() onEnvironmentConnection = new EventEmitter<EnvironmentModel>()
   activeEnvironment$: Observable<EnvironmentModel>
 
-  constructor(private dialog: MatDialog, @Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironment: BehaviorSubject<EnvironmentModel>) { }
+  constructor(private dialog: HlmDialogService, @Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironment: BehaviorSubject<EnvironmentModel>) { }
 
   ngOnInit() {   
     this.activeEnvironment$ = this.activeEnvironment.asObservable();
@@ -33,8 +33,8 @@ export class ConnectionsComponent implements OnInit {
 
   openDesktopEnvironmentDialog(){
     this.dialog.open(ConnectionsDesktopComponent, {
-      height: '800px',
-      width: '400px',
+      contentClass: 'h-[800px] max-h-[calc(100vh-2rem)] overflow-y-auto p-0 sm:max-w-[400px]',
+      showCloseButton: false
     })
   }  
 }

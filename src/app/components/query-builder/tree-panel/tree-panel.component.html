@@ -15,10 +15,9 @@
                 <!-- Node content including selection area -->
                 <div class="node-element-select-area" (click)="selectNode(node)"
                   [ngClass]="{active: (this.selectedNode$ | async) ===node, inactive: (this.selectedNode$ | async)!==node}"
-                  [matTooltip]="(node.validationResult$|async)?.isValid === false ? ((node.validationResult$|async)?.errors || []).join('\n') : ''"
-                  [matTooltipDisabled]="(node.validationResult$|async)?.isValid !== false"
-                  [matTooltipPosition]="'below'"
-                  matTooltipClass="validation-error-tooltip">
+                  [hlmTooltip]="(node.validationResult$|async)?.isValid === false ? ((node.validationResult$|async)?.errors || []).join('\n') : ''"
+                  [tooltipDisabled]="(node.validationResult$|async)?.isValid !== false"
+                  position="bottom">
                   <!-- Node icon -->
                   @if (getNodeIcon(node)) {
                     @switch(node.tagName) {
@@ -72,10 +71,9 @@
                 </div>
                 <div class="node-element-select-area" (click)="selectNode(node)"
                   [ngClass]="{active: (this.selectedNode$ | async)===node, inactive: (this.selectedNode$ | async)!==node}"
-                  [matTooltip]="(node.validationResult$|async)?.isValid === false ? ((node.validationResult$|async)?.errors || []).join('\n') : ''"
-                  [matTooltipDisabled]="(node.validationResult$|async)?.isValid !== false"
-                  [matTooltipPosition]="'below'"
-                  matTooltipClass="validation-error-tooltip">
+                  [hlmTooltip]="(node.validationResult$|async)?.isValid === false ? ((node.validationResult$|async)?.errors || []).join('\n') : ''"
+                  [tooltipDisabled]="(node.validationResult$|async)?.isValid !== false"
+                  position="bottom">
                   @if (getNodeIcon(node)) {
                     @switch(node.tagName) {
                       @case('entity') {

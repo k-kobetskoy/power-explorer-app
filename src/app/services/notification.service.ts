@@ -1,34 +1,18 @@
 import { Injectable } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { toast } from 'ngx-sonner';
 
 @Injectable({ providedIn: 'root' })
 
 export class NotificationService {
-    constructor(private snackBar: MatSnackBar) { }
-
     showSuccess(message: string, action: string = 'Close', duration: number = 5000): void {
-        this.snackBar.open(message, action, {
-            duration: duration,
-            horizontalPosition: 'center',
-            verticalPosition: 'bottom',
-            panelClass: ['success-snackbar']
-        });
+        toast.success(message, { duration, action: { label: action, onClick: () => { } } });
     }
 
     showError(message: string, action: string = 'Close', duration: number = 5000): void {
-        this.snackBar.open(message, action, {
-            duration: duration,
-            horizontalPosition: 'center',
-            verticalPosition: 'bottom',
-            panelClass: ['error-snackbar']
-        });
+        toast.error(message, { duration, action: { label: action, onClick: () => { } } });
     }
 
     showInfo(message: string, action: string = 'Close', duration: number = 5000): void {
-        this.snackBar.open(message, action, {
-            duration: duration,
-            horizontalPosition: 'center',
-            verticalPosition: 'bottom'
-        });
+        toast.info(message, { duration, action: { label: action, onClick: () => { } } });
     }
-} 
+}

@@ -244,11 +244,9 @@ app-button, app-custom-button {
   display: flex;
 }
 
-/* Validation styles */
-.validation-error-tooltip {
-  color: white !important;
-  font-weight: 400 !important;
-  white-space: pre-line !important; /* Respect new lines in error messages */
+/* Tooltips respect new lines: the tree shows the validation errors of a node one per line */
+[role='tooltip'] {
+  white-space: pre-line;
 }
 
 /* Media queries */

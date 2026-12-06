@@ -4,11 +4,10 @@ import { NgModule } from '@angular/core';
 import { provideHttpClient, withInterceptorsFromDi, HTTP_INTERCEPTORS, withXhr } from '@angular/common/http';
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { HlmToasterImports } from '@spartan-ng/helm/sonner';
+import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 import { ValidationService } from './components/query-builder/services/validation.service';
-import { ErrorDialogComponent } from './components/error-dialog/error-dialog.component';
 import { AuthCallbackComponent } from './components/auth-callback/auth-callback.component';
-import { MatDialogModule } from '@angular/material/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeftRight, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCopy, lucideFolderOpen, lucidePlay, lucidePlus, lucideSave, lucideShare2, lucideTrash2, lucideX } from '@ng-icons/lucide';
@@ -41,7 +40,6 @@ const isElectron = window && window['electron'] !== undefined;
 @NgModule({
   declarations: [
     AppComponent,
-    ErrorDialogComponent,
     AuthCallbackComponent,
   ],
   imports: [
@@ -49,7 +47,6 @@ const isElectron = window && window['electron'] !== undefined;
     BrowserAnimationsModule,
     AppRoutingModule,
     RouterModule,
-    MatDialogModule,
     ...HlmButtonImports,
     NgIcon,
     MatListModule,
@@ -59,7 +56,7 @@ const isElectron = window && window['electron'] !== undefined;
     MatTooltipModule,
     FormsModule,
     CdkTreeModule,
-    MatProgressSpinnerModule,
+    ...HlmToasterImports,
     MatAutocompleteModule,
     MatFormFieldModule,
     MatInputModule,
@@ -70,6 +67,7 @@ const isElectron = window && window['electron'] !== undefined;
     MatTableModule
   ],
   providers: [
+    provideSpartanHlm(),
     provideIcons({
       lucideArrowLeftRight, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCopy,
       lucideFolderOpen, lucidePlay, lucidePlus, lucideSave, lucideShare2, lucideTrash2, lucideX

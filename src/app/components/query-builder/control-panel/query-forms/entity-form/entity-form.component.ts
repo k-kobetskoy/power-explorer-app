@@ -11,7 +11,6 @@ import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { FormsModule } from '@angular/forms';
 import { NodeTreeService } from '../../../services/node-tree.service';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { suggestions$ } from '../helpers/suggestions';
 import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';

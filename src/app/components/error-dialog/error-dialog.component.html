@@ -1,13 +1,13 @@
-<h1 mat-dialog-title>{{data.title}}</h1>
-<div mat-dialog-content>
-  <p>{{data.message}}</p>
-  @if (data.details) {
-    <p class="error-details">{{data.details}}</p>
-  }
+<div hlmDialogHeader>
+  <h2 hlmDialogTitle>{{data.title}}</h2>
+  <p hlmDialogDescription>{{data.message}}</p>
 </div>
-<div mat-dialog-actions align="end">
+@if (data.details) {
+  <p class="error-details">{{data.details}}</p>
+}
+<div hlmDialogFooter>
   <button hlmBtn variant="ghost" type="button" (click)="close()">Close</button>
   @if (data.actionLabel) {
-    <button hlmBtn type="button" [mat-dialog-close]="true">{{data.actionLabel}}</button>
+    <button hlmBtn type="button" (click)="confirm()">{{data.actionLabel}}</button>
   }
 </div>

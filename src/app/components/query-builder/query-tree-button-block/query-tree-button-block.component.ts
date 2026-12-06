@@ -9,9 +9,9 @@ import { ValidationResult } from '../services/validation.service';
 import { XmlExecutorService } from '../services/xml-executor.service';
 import { QueryRenderService } from '../services/query-render.service';
 import { QueryNode } from '../models/query-node';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
+import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 // Define a safer event type
 export interface XmlRequestEvent {
   xml: string;
@@ -24,11 +24,11 @@ export interface XmlRequestEvent {
     styleUrls: ['./query-tree-button-block.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+    HlmTooltip,
         NgIcon,
         HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatTooltipModule
     ]
 })
 export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {

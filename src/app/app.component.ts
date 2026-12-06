@@ -26,7 +26,7 @@ export class AppComponent implements OnInit, OnDestroy {
     private electronAuthService: DesktopAuthService,
     private electronService: ElectronService,    
     // Injected so the saved or system theme is applied as soon as the app starts
-    private themeService: ThemeService,
+    public readonly themeService: ThemeService,
   ) {
     // Check if we're running in an iframe
     this.isIframe = window !== window.parent && !window.opener;

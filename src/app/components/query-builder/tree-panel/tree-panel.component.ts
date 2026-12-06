@@ -6,8 +6,8 @@ import { QueryNodeTree } from 'src/app/components/query-builder/models/query-nod
 import { NodeTreeService } from '../services/node-tree.service';
 import { QueryNode } from '../models/query-node';
 import { CommonModule } from '@angular/common';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { NgIcon } from '@ng-icons/core';
+import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 @Component({
     selector: 'app-tree-panel',
     templateUrl: './tree-panel.component.html',
@@ -15,9 +15,9 @@ import { NgIcon } from '@ng-icons/core';
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+    HlmTooltip,
         NgIcon,
         CommonModule,
-        MatTooltipModule
     ]
 })
 export class TreePanelComponent implements OnInit {

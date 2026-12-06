@@ -15,7 +15,6 @@ import { LinkEntityService } from '../../../services/entity-services/link-entity
 import { LinkEntityResponseModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
@@ -29,11 +28,13 @@ import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 // Interface for relation object to improve type safety
 interface RelationObject extends RelationshipModel { }
 
 @Component({
     imports: [
+    HlmTooltip,
         HlmLabel,
         HlmCheckbox,
         NgIcon,
@@ -44,7 +45,6 @@ interface RelationObject extends RelationshipModel { }
         HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatTooltipModule,
         QuickActionsComponent,
         FormsModule,
         NodeActionsComponent
