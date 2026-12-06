@@ -23,6 +23,7 @@ describe('ResultTableComponent', () => {
   let state$: Subject<ExecutionState>;
   let externalLink: jasmine.SpyObj<ExternalLinkService>;
   let fixture: ComponentFixture<ResultTableComponent>;
+  let warn: jasmine.Spy;
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent;
   const emit = (state: ExecutionState) => {
@@ -32,6 +33,8 @@ describe('ResultTableComponent', () => {
   };
 
   beforeEach(() => {
+    // installed before the first render: angular-split checks its areas as soon as they are created
+    warn = spyOn(console, 'warn');
     state$ = new BehaviorSubject<ExecutionState>({ status: 'idle' });
     externalLink = jasmine.createSpyObj<ExternalLinkService>('ExternalLinkService', ['openExternalLink']);
     TestBed.configureTestingModule({
@@ -49,6 +52,20 @@ describe('ResultTableComponent', () => {
     fixture = TestBed.createComponent(ResultTableComponent);
     fixture.detectChanges();
   });
+
+  it('gives angular-split a layout it accepts, with the raw panel closed and open', fakeAsync(() => {
+    emit({ status: 'rows', result });
+
+    fixture.componentInstance.togglePanel();
+    fixture.detectChanges();
+    flush();
+    fixture.componentInstance.togglePanel();
+    fixture.detectChanges();
+    flush();
+
+    const splitWarnings = warn.calls.allArgs().filter(args => String(args[0]).startsWith('as-split:'));
+    expect(splitWarnings).toEqual([]);
+  }));
 
   it('opens the record from the row number', fakeAsync(() => {
     emit({ status: 'rows', result });
