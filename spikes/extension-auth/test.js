@@ -28,6 +28,8 @@ function mask(text) {
   return String(text == null ? '' : text)
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<guid>')
     .replace(/[^\s@'"<>]+@[^\s@'"<>]+\.[^\s@'"<>]+/g, '<email>')
+    .replace(/'[^']*'/g, "'<x>'") // quoted tenant / organization names in Entra errors
+    .replace(/[a-z0-9-]+\.onmicrosoft\.com/gi, '<tenant>.onmicrosoft.com')
     .replace(/https:\/\/(?!globaldisco\.)[a-z0-9-]+\.crm\d*\.dynamics\.com/gi, 'https://<org>.crm.dynamics.com')
     .replace(/(Trace ID|Correlation ID|Timestamp):.*$/gim, '$1: <omitted>');
 }
@@ -112,9 +114,9 @@ async function removeOriginRule() {
 }
 
 // POST to the token endpoint; the Origin rule is active only around this call.
-async function tokenRequest(params) {
-  const strip = stripOrigin();
-  const url = `https://login.microsoftonline.com/${authority()}/oauth2/v2.0/token`;
+async function tokenRequest(params, opts = { strip: stripOrigin(), authority: authority() }) {
+  const strip = opts.strip;
+  const url = `https://login.microsoftonline.com/${opts.authority}/oauth2/v2.0/token`;
   if (strip) await addOriginRule();
   try {
     const res = await fetch(url, {
@@ -149,8 +151,8 @@ function tokenLines(r) {
   return lines;
 }
 
-function commonLines() {
-  return [`authority: ${authority()}`, `origin_header_removed: ${stripOrigin()}`];
+function commonLines(opts = { strip: stripOrigin(), authority: authority() }) {
+  return [`authority: ${opts.authority}`, `origin_header_removed: ${opts.strip}`];
 }
 
 // ---------- step 1: sign in ----------
@@ -200,13 +202,15 @@ function waitForRedirect(tabId, windowId) {
 
 async function signIn() {
   const title = '1. Sign in (auth code + PKCE, desktop client ID)';
-  const base = commonLines();
+  // Read the inputs once so the report matches the requests actually sent.
+  const opts = { strip: stripOrigin(), authority: authority() };
+  const base = commonLines(opts);
   discoRefreshToken = discoAccessToken = envRefreshToken = envAccessToken = null;
 
   const verifier = randomString(48);
   const state = randomString(16);
   const scope = `${DISCO_ORIGIN}/user_impersonation offline_access`;
-  const authUrl = `https://login.microsoftonline.com/${authority()}/oauth2/v2.0/authorize?` + new URLSearchParams({
+  const authUrl = `https://login.microsoftonline.com/${opts.authority}/oauth2/v2.0/authorize?` + new URLSearchParams({
     client_id: CLIENT_ID,
     response_type: 'code',
     redirect_uri: REDIRECT_URI,
@@ -255,7 +259,7 @@ async function signIn() {
       redirect_uri: REDIRECT_URI,
       code_verifier: verifier,
       scope
-    });
+    }, opts);
   } catch (e) {
     record(1, title, [...lines, `fetch_error: ${e.message}`]);
     return;
@@ -289,10 +293,23 @@ async function discovery() {
 
 // ---------- step 3: WhoAmI with a token ----------
 
+// Only a JSON body with UserId counts as success: without a session Dataverse
+// redirects to the Microsoft sign-in page and fetch ends with 200 + HTML.
 function whoAmILines(res, body) {
-  const lines = [`http: ${res.status}`];
-  if (res.ok) lines.push('whoami: ok (identifiers not shown)');
-  else if (body && body.error) lines.push(`error_code: ${body.error.code || 'none'}`);
+  const lines = [`http: ${res.status}`, `redirected: ${res.redirected}`];
+  let host = '<unparsable>';
+  try {
+    const h = new URL(res.url).hostname;
+    host = h === 'login.microsoftonline.com' ? h
+      : /\.dynamics\.com$/i.test(h) ? mask(`https://${h}`).slice(8)
+      : '<other>';
+  } catch { /* keep placeholder */ }
+  lines.push(`final_host: ${host}`);
+  if (res.ok && body && typeof body.UserId === 'string') lines.push('whoami: ok (identifiers not shown)');
+  else {
+    lines.push('whoami: not ok (body is not WhoAmI JSON)');
+    if (body && body.error) lines.push(`error_code: ${body.error.code || 'none'}`);
+  }
   return lines;
 }
 
