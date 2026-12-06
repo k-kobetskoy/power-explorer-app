@@ -100,7 +100,7 @@
 
 /* CDK Dialog Styles */
 .cdk-dialog-container {
-    background-color: white;
+    background-color: var(--popover);
     border-radius: 8px;
     box-shadow: 0 3px 14px var(--accent);
     overflow: hidden;
@@ -200,7 +200,7 @@
 
 .dialog-btn-primary {
     background-color: var(--primary);
-    color: white;
+    color: var(--primary-foreground);
 }
 
 .dialog-btn-primary:disabled {

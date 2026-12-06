@@ -10,7 +10,6 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { parentEntityMetadata$ } from '../../helpers/entity-metadata';
-import { MatAutocompleteModule } from '@angular/material/autocomplete'; 
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
@@ -26,7 +25,6 @@ import { HlmSpinner } from '@spartan-ng/helm/spinner';
         CommonModule,
         ReactiveFormsModule,
         MultiValueFormComponent,
-        MatAutocompleteModule,
         FormsModule
     ],
     selector: 'app-boolean-form',

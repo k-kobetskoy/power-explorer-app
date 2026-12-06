@@ -11,23 +11,11 @@ import { AuthCallbackComponent } from './components/auth-callback/auth-callback.
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeftRight, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCopy, lucideFolderOpen, lucidePanelRight, lucidePlay, lucidePlus, lucideSave, lucideShare2, lucideTrash2, lucideX } from '@ng-icons/lucide';
-import { MatListModule } from '@angular/material/list';
-import { MatTableModule } from '@angular/material/table';
-import { MatRippleModule } from '@angular/material/core';
 import { AngularSplitModule } from 'angular-split';
-import { MatTabsModule } from '@angular/material/tabs';
-import { CdkTreeModule } from '@angular/cdk/tree';
 import { FormsModule } from '@angular/forms';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { BehaviorSubject } from 'rxjs';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from './models/tokens';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { ElectronHttpInterceptor } from './services/electron-http-interceptor.service';
 import { RouterModule } from '@angular/router';
 import { QueryBuilder } from './components/query-builder/query-builder.component';
@@ -49,22 +37,10 @@ const isElectron = window && window['electron'] !== undefined;
     RouterModule,
     ...HlmButtonImports,
     NgIcon,
-    MatListModule,
-    MatRippleModule,
     AngularSplitModule,
-    MatTabsModule,
-    MatTooltipModule,
     FormsModule,
-    CdkTreeModule,
     ...HlmToasterImports,
-    MatAutocompleteModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatCheckboxModule,
-    MatSelectModule,
-    MatSlideToggleModule,
     ReactiveFormsModule,
-    MatTableModule
   ],
   providers: [
     provideSpartanHlm(),
@@ -72,7 +48,6 @@ const isElectron = window && window['electron'] !== undefined;
       lucideArrowLeftRight, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCopy,
       lucideFolderOpen, lucidePanelRight, lucidePlay, lucidePlus, lucideSave, lucideShare2, lucideTrash2, lucideX
     }),
-    { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
     { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject<EnvironmentModel>(null) },
     { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject<AccountInfo>(null) },
     // Add Electron HTTP interceptor for Electron environment

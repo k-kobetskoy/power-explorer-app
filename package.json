@@ -29,7 +29,6 @@
     "@angular/compiler": "^22.3.2",
     "@angular/core": "^22.3.2",
     "@angular/forms": "^22.3.2",
-    "@angular/material": "^22.3.2",
     "@angular/platform-browser": "^22.3.2",
     "@angular/platform-browser-dynamic": "^22.3.2",
     "@angular/router": "^22.3.2",
@@ -78,7 +77,6 @@
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.3.0",
-    "material-icons": "^1.13.14",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "wait-on": "^7.2.0"

@@ -112,41 +112,6 @@ form.form-active {
   margin-bottom: 20px;
 } */
 
-/* Dialog styles */
-.connections-desktop-container .mat-dialog-content {
-  display: flex;
-  flex: 1;
-  overflow: hidden;
-}
-
-.dialog-button-block {
-  padding: 10px 20px 10px 20px;
-}
-
-.connections-desktop-container .mat-mdc-dialog-actions {
-  justify-content: space-between;
-}
-
-/* Ensure dialog fits content but respects max height */
-:host ::ng-deep .mat-mdc-dialog-container {
-  display: flex;
-  flex-direction: column;
-  max-height: 800px !important;
-}
-
-:host ::ng-deep .mat-mdc-dialog-container .mdc-dialog__surface {
-  display: flex;
-  flex-direction: column;
-  max-height: 800px !important;
-  overflow: hidden;
-}
-
-:host ::ng-deep .mat-mdc-dialog-content {
-  max-height: unset !important;
-  flex: 1;
-  overflow: auto;
-}
-
 /* Specific rule for the form-active class */
 .form-active {
   background-color: var(--accent) !important;

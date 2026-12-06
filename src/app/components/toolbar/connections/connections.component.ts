@@ -2,7 +2,6 @@ import { Component, EventEmitter, OnInit, Output, Inject, ChangeDetectionStrateg
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { Observable } from 'rxjs';
 import { EnvironmentModel } from 'src/app/models/environment-model';
-import { MatRippleModule } from '@angular/material/core';
 import { CommonModule } from '@angular/common';
 import { ConnectionsDesktopComponent } from './connections-desktop/connections-desktop.component';
 import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
@@ -11,8 +10,7 @@ import { NgIcon } from '@ng-icons/core';
 @Component({
     imports: [
         NgIcon,
-        CommonModule,
-        MatRippleModule
+        CommonModule
     ],
     selector: 'app-connections',
     templateUrl: './connections.component.html',
