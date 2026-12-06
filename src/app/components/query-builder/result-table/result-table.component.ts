@@ -2,30 +2,42 @@ import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectionStrateg
 import {  Subscription, takeUntil, tap, Subject, BehaviorSubject } from 'rxjs';
 import { ExecutionState, MatTableRawData, QueryContinuation, XmlExecutorService } from '../services/xml-executor.service';
 import { DEFAULT_PAGE_SIZE_OPTIONS, FALLBACK_PAGE_SIZE, PageSizePreference, fitPageSize } from './page-size';
-import { MatButtonModule } from '@angular/material/button';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSwitch } from '@spartan-ng/helm/switch';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
+import { HlmNumberedPagination } from '@spartan-ng/helm/pagination';
+import { NgIcon } from '@ng-icons/core';
 import { QueryNode } from '../models/query-node';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatTableModule } from '@angular/material/table';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { ExternalLinkService } from '../../../services/external-link.service';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { RawResultPanelComponent } from '../../raw-result-panel/raw-result-panel.component';
 import { AngularSplitModule } from 'angular-split';
 
+/** A move to another page or page size; the page index counts from 0. */
+export interface PageChange {
+  pageIndex: number;
+  pageSize: number;
+  length: number;
+}
+
 @Component({
     selector: 'app-result-table',
     imports: [
         CommonModule,
         FormsModule,
-        MatSlideToggleModule,
-        MatTableModule,
-        MatProgressBarModule,
-        MatPaginatorModule,
-        MatButtonModule,
+        HlmButtonImports,
+        HlmLabel,
+        HlmSwitch,
+        HlmTableImports,
+        HlmProgress,
+        HlmProgressIndicator,
+        HlmNumberedPagination,
+        NgIcon,
         RawResultPanelComponent,
         AngularSplitModule,
     ],
@@ -230,13 +242,13 @@ export class ResultTableComponent implements OnInit, OnDestroy {
 
   private fitPageSizeToTable() {
     const container = this.tableScroll?.nativeElement;
-    const row = container?.querySelector('tr.mat-mdc-row');
+    const row = container?.querySelector('tr.result-row');
 
     if (!row || this.pageSizePreference.userPageSize) {
       return;
     }
 
-    const headerHeight = container.querySelector('tr.mat-mdc-header-row')?.getBoundingClientRect().height ?? 0;
+    const headerHeight = container.querySelector('tr.result-header-row')?.getBoundingClientRect().height ?? 0;
     // clientHeight leaves out a horizontal scrollbar; 0 means the panel is not shown
     const rowsAreaHeight = container.clientHeight ? Math.max(1, container.clientHeight - headerHeight) : 0;
 
@@ -247,7 +259,7 @@ export class ResultTableComponent implements OnInit, OnDestroy {
 
   private setPageSize(pageSize: number) {
     this.pageSize = pageSize;
-    // mat-paginator shows an empty selection for a size that is not among the options
+    // the page size select shows an empty selection for a size that is not among the options
     this.pageSizeOptions = [...new Set([...DEFAULT_PAGE_SIZE_OPTIONS, pageSize])].sort((a, b) => a - b);
   }
 
@@ -523,8 +535,17 @@ export class ResultTableComponent implements OnInit, OnDestroy {
     }
   }
 
-  // Handle page events from the paginator
-  onPageChange(event: PageEvent) {
+  // A new page size keeps the first row of the page on screen
+  onPageSizeChange(pageSize: number) {
+    this.onPageChange({
+      pageIndex: Math.floor(this.pageIndex * this.pageSize / pageSize),
+      pageSize,
+      length: this.totalRows
+    });
+  }
+
+  // Handle page events from the pagination
+  onPageChange(event: PageChange) {
     // a size picked by the user wins over the fitted one
     if (event.pageSize !== this.pageSize) {
       this.pageSizePreference.userPageSize = event.pageSize;
