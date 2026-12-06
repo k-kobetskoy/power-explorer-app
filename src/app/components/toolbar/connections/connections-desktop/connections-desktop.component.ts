@@ -1,4 +1,4 @@
-import { Component, OnInit, Inject } from '@angular/core';
+import { Component, OnInit, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatFormField, MatError, MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatButton } from '@angular/material/button';
@@ -28,6 +28,7 @@ function environmentUrlValidator(control: AbstractControl<string>): ValidationEr
     selector: 'app-connections-desktop',
     templateUrl: './connections-desktop.component.html',
     styleUrls: ['./connections-desktop.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
     MatFormField,
     MatInput,

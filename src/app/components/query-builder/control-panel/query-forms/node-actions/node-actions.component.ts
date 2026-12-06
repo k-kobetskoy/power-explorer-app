@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 import { MatIconModule } from '@angular/material/icon';
 import { NodeTreeService } from '../../../services/node-tree.service';
@@ -11,6 +11,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
     MatTooltipModule
 ],
     templateUrl: './node-actions.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./node-actions.component.css']
 })
 export class NodeActionsComponent {

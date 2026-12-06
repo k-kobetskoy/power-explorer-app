@@ -1,4 +1,4 @@
-import { Component, EventEmitter, OnInit, Output, Inject } from '@angular/core';
+import { Component, EventEmitter, OnInit, Output, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
 import { EnvironmentModel } from 'src/app/models/environment-model';
@@ -16,6 +16,7 @@ import { BehaviorSubject } from 'rxjs';
     ],
     selector: 'app-connections',
     templateUrl: './connections.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./connections.component.css']
 })
 export class ConnectionsComponent implements OnInit {

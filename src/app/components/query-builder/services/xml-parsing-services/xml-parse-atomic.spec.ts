@@ -14,7 +14,7 @@ import { XmlExecutorService } from '../xml-executor.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { QueryTreeButtonBlockComponent } from '../../query-tree-button-block/query-tree-button-block.component';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
@@ -292,7 +292,7 @@ describe('Execute availability after Parse', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         // An environment is needed: the entity name is validated against the entity list of the environment
         { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject({ url: envUrl, apiUrl: envUrl, friendlyName: 'Test', urlName: 'test' }) },

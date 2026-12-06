@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DesktopAuthService } from 'src/app/services/desktop-auth.service';
 import { NotificationService } from 'src/app/services/notification.service';
@@ -36,6 +36,7 @@ import { NotificationService } from 'src/app/services/notification.service';
       100% { transform: rotate(360deg); }
     }
   `],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class AuthCallbackComponent implements OnInit {

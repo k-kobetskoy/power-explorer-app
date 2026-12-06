@@ -1,5 +1,5 @@
 import { EnvironmentProviders, Provider } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
@@ -10,7 +10,7 @@ import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/t
  */
 export function provideQueryBuilderTesting(): (Provider | EnvironmentProviders)[] {
   return [
-    provideHttpClient(),
+    provideHttpClient(withXhr()),
     provideHttpClientTesting(),
     { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(null) },
     { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },

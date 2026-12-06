@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Subject } from 'rxjs';
 import { distinctUntilChanged, takeUntil } from 'rxjs/operators';
@@ -19,6 +19,7 @@ import { NodeActionsComponent } from '../node-actions/node-actions.component';
 ],
     selector: 'app-value-form',
     templateUrl: './value-form.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styles: []
 })
 export class ValueFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
