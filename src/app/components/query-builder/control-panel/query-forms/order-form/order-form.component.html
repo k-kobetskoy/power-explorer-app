@@ -45,9 +45,10 @@
             </hlm-autocomplete-search>
           </div>
 
-          <mat-checkbox [formControl]="descendingFormControl">
-            Descending Order
-          </mat-checkbox>
+          <div class="flex items-center gap-2">
+            <hlm-checkbox inputId="descending-checkbox" [formControl]="descendingFormControl" />
+            <label hlmLabel for="descending-checkbox">Descending Order</label>
+          </div>
         </div>
       </div>
     </div>

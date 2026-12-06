@@ -17,9 +17,10 @@
         <!-- Fetch All Entities checkbox at the top -->
         <div class="form-flex">
           <div class="input-full-width">
-            <mat-checkbox [formControl]="fetchAllEntitiesFormControl" matTooltip="When disabled, only shows entities with existing relationships." matTooltipPosition="right">
-              Get All Entities
-            </mat-checkbox>
+            <div class="flex items-center gap-2" matTooltip="When disabled, only shows entities with existing relationships." matTooltipPosition="right">
+              <hlm-checkbox inputId="fetch-all-entities-checkbox" [formControl]="fetchAllEntitiesFormControl" />
+              <label hlmLabel for="fetch-all-entities-checkbox">Get All Entities</label>
+            </div>
           </div>
         </div>
 
@@ -195,15 +196,17 @@
                   </div>
 
                   <div>
-                    <mat-checkbox [formControl]="intersectFormControl">
-                      Intersect
-                    </mat-checkbox>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="intersect-checkbox" [formControl]="intersectFormControl" />
+                      <label hlmLabel for="intersect-checkbox">Intersect</label>
+                    </div>
                   </div>
 
                   <div>
-                    <mat-checkbox [formControl]="visibleFormControl">
-                      Visible
-                    </mat-checkbox>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="visible-checkbox" [formControl]="visibleFormControl" />
+                      <label hlmLabel for="visible-checkbox">Visible</label>
+                    </div>
                   </div>
                 </div>
               </div>

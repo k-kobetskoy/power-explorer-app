@@ -15,7 +15,6 @@ import { LinkEntityService } from '../../../services/entity-services/link-entity
 import { LinkEntityResponseModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
@@ -29,21 +28,22 @@ import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 // Interface for relation object to improve type safety
 interface RelationObject extends RelationshipModel { }
 
 @Component({
     imports: [
+        HlmLabel,
+        HlmCheckbox,
         NgIcon,
         HlmSpinner,
-        HlmLabel,
         HlmInputGroupImports,
         HlmSelectImports,
         HlmAutocompleteImports,
         HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatCheckboxModule,
         MatTooltipModule,
         QuickActionsComponent,
         FormsModule,

@@ -11,8 +11,8 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 /** Input for the values of In, Between and the like; each value becomes a value node of the condition. */
 @Component({
     imports: [
-        NgIcon,
         HlmLabel,
+        NgIcon,
         HlmInputGroupImports,
         HlmButtonImports,
         ReactiveFormsModule

@@ -14,8 +14,8 @@ import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 @Component({
     imports: [
-        NgIcon,
         HlmLabel,
+        NgIcon,
         HlmInputGroupImports,
         HlmSelectImports,
         HlmButtonImports,

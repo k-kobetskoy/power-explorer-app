@@ -9,7 +9,6 @@ import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
@@ -21,18 +20,19 @@ import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 
 @Component({
     imports: [
+        HlmLabel,
+        HlmCheckbox,
         NgIcon,
         HlmSpinner,
-        HlmLabel,
         HlmInputGroupImports,
         HlmAutocompleteImports,
         HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatCheckboxModule,
         QuickActionsComponent,
         FormsModule,
         NodeActionsComponent

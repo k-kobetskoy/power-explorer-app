@@ -23,9 +23,9 @@ import { HlmSpinner } from '@spartan-ng/helm/spinner';
 
 @Component({
     imports: [
+        HlmLabel,
         NgIcon,
         HlmSpinner,
-        HlmLabel,
         HlmInputGroupImports,
         HlmAutocompleteImports,
         HlmButtonImports,

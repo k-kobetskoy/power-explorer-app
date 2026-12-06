@@ -32,17 +32,20 @@
             </div>
           </div>
 
-          <mat-checkbox [formControl]="isQuickFindFieldsFormControl">
-            Is quick find
-          </mat-checkbox>
+          <div class="flex items-center gap-2">
+            <hlm-checkbox inputId="is-quick-find-fields-checkbox" [formControl]="isQuickFindFieldsFormControl" />
+            <label hlmLabel for="is-quick-find-fields-checkbox">Is quick find</label>
+          </div>
 
-          <mat-checkbox [formControl]="overrideQuickFindRecordLimitEnabledFormControl">
-            Apply quick find record limit
-          </mat-checkbox>
+          <div class="flex items-center gap-2">
+            <hlm-checkbox inputId="override-quick-find-record-limit-enabled-checkbox" [formControl]="overrideQuickFindRecordLimitEnabledFormControl" />
+            <label hlmLabel for="override-quick-find-record-limit-enabled-checkbox">Apply quick find record limit</label>
+          </div>
 
-          <mat-checkbox [formControl]="overrideQuickFindRecordLimitDisabledFormControl">
-            Bypass quick find record limit
-          </mat-checkbox>
+          <div class="flex items-center gap-2">
+            <hlm-checkbox inputId="override-quick-find-record-limit-disabled-checkbox" [formControl]="overrideQuickFindRecordLimitDisabledFormControl" />
+            <label hlmLabel for="override-quick-find-record-limit-disabled-checkbox">Bypass quick find record limit</label>
+          </div>
         </div>
       </div>
     </div>

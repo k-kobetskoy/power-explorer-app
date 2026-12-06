@@ -34,29 +34,31 @@
                       </hlm-input-group>
                     </div>
 
-                    <mat-checkbox [formControl]="distinctFormControl">
-                        Distinct
-                    </mat-checkbox>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="distinct-checkbox" [formControl]="distinctFormControl" />
+                      <label hlmLabel for="distinct-checkbox">Distinct</label>
+                    </div>
 
-                    <mat-checkbox [formControl]="aggregateFormControl">
-                        Aggregate
-                    </mat-checkbox>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="aggregate-checkbox" [formControl]="aggregateFormControl" />
+                      <label hlmLabel for="aggregate-checkbox">Aggregate</label>
+                    </div>
 
-                    <mat-checkbox [formControl]="totalRecordsCountFormControl">
-                        Total record count
-                    </mat-checkbox>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="total-records-count-checkbox" [formControl]="totalRecordsCountFormControl" />
+                      <label hlmLabel for="total-records-count-checkbox">Total record count</label>
+                    </div>
 
-                    <mat-checkbox [formControl]="lateMaterializeFormControl">
-                        Late materialize
-                    </mat-checkbox>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="late-materialize-checkbox" [formControl]="lateMaterializeFormControl" />
+                      <label hlmLabel for="late-materialize-checkbox">Late materialize</label>
+                    </div>
 
                     <!-- Advanced options in expansion panel -->
-                    <mat-expansion-panel class="input-full-width">
-                        <mat-expansion-panel-header>
-                            <mat-panel-title>
-                                Advanced Options
-                            </mat-panel-title>
-                        </mat-expansion-panel-header>
+                    <hlm-accordion class="input-full-width">
+<hlm-accordion-item>
+                        <hlm-accordion-trigger>Advanced Options</hlm-accordion-trigger>
+<hlm-accordion-content>
 
                         <div class="form-flex">
                             <div class="flex flex-col gap-1.5 ">
@@ -82,7 +84,9 @@
                               </div>
                             </div>
                         </div>
-                    </mat-expansion-panel>
+                    </hlm-accordion-content>
+</hlm-accordion-item>
+</hlm-accordion>
                 </div>
             </div>
         </div>

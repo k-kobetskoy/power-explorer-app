@@ -6,22 +6,22 @@ import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatExpansionModule } from '@angular/material/expansion';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
 
 @Component({
     imports: [
-    HlmLabel,
-    HlmInputGroupImports,
-    HlmSelectImports,
-    ReactiveFormsModule,
-    MatCheckboxModule,
-    QuickActionsComponent,
-    MatExpansionModule
-],
+        HlmLabel,
+        HlmAccordionImports,
+        HlmCheckbox,
+        HlmInputGroupImports,
+        HlmSelectImports,
+        ReactiveFormsModule,
+        QuickActionsComponent
+    ],
     selector: 'app-root-form',
     templateUrl: './root-form.component.html',
     styleUrls: ['./root-form.component.css'],

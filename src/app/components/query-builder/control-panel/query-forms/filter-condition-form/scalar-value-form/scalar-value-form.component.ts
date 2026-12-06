@@ -29,8 +29,8 @@ const SCALAR_FILTERS = {
 /** Operator and a value typed into one input: number, id and date-time attributes. */
 @Component({
     imports: [
-        NgIcon,
         HlmLabel,
+        NgIcon,
         HlmInputGroupImports,
         HlmSelectImports,
         HlmButtonImports,

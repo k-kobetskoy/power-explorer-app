@@ -103,35 +103,3 @@
     color: var(--muted-foreground);
 }
 
-/* Expansion Panel Styles */
-.mat-expansion-panel {
-    margin: 8px 0 !important;
-    box-shadow: none !important;
-}
-
-.mat-expansion-panel:not(.mat-expanded) {
-    box-shadow: none !important;
-}
-
-.mat-expansion-panel.mat-expanded {
-    box-shadow: none !important;
-}
-
-.mat-expansion-panel-header {
-    padding: 0 16px !important;
-}
-
-.mat-expansion-panel-header-title {
-    color: var(--foreground);
-    font-size: 0.9rem;
-    font-weight: 500;
-}
-
-.mat-expansion-panel-body {
-    padding: 0 16px 16px !important;
-}
-
-/* Nested form-flex inside expansion panel */
-.mat-expansion-panel .form-flex {
-    margin-top: 8px;
-}

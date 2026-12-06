@@ -17,9 +17,9 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 
 @Component({
     imports: [
+        HlmLabel,
         NgIcon,
         HlmButtonImports,
-        HlmLabel,
         HlmSelectImports,
         CommonModule,
         ReactiveFormsModule,

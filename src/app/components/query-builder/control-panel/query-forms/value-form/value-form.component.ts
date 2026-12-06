@@ -12,11 +12,11 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 
 @Component({
     imports: [
-    HlmLabel,
-    HlmInputGroupImports,
-    ReactiveFormsModule,
-    NodeActionsComponent
-],
+        HlmLabel,
+        HlmInputGroupImports,
+        ReactiveFormsModule,
+        NodeActionsComponent
+    ],
     selector: 'app-value-form',
     templateUrl: './value-form.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

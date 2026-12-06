@@ -20,10 +20,10 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 @Component({
     imports: [
+        HlmLabel,
         NgIcon,
         HlmButtonImports,
         HlmSpinner,
-        HlmLabel,
         HlmSelectImports,
         CommonModule,
         ReactiveFormsModule,
