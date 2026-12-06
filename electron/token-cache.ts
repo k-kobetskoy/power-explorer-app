@@ -28,7 +28,7 @@ export class EncryptedCachePlugin implements ICachePlugin {
                     'Nothing is saved to disk: you will have to sign in again after restarting the app.');
             }
             return available;
-        });
+        }).catch(() => false);
 
         // Do not leave the old file around until the first token request
         this.migrate();
