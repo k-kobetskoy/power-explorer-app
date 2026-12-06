@@ -12,9 +12,9 @@ import { BehaviorSubject } from 'rxjs';
 const DATAVERSE_API_PATH = /\/api\/(data|crm)\//;
 
 @Injectable()
-export class ElectronHttpInterceptor implements HttpInterceptor {
+export class AuthHttpInterceptor implements HttpInterceptor {
 
-  constructor(@Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironmentModel: BehaviorSubject<EnvironmentModel>, private electronAuthService: DesktopAuthService) {}
+  constructor(@Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironmentModel: BehaviorSubject<EnvironmentModel>, private authService: DesktopAuthService) {}
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
     const url = this.parseUrl(req.url);
@@ -30,11 +30,11 @@ export class ElectronHttpInterceptor implements HttpInterceptor {
       return throwError(() => new RequestNotSentError('The request does not target the active environment'));
     }
 
-    // Get token from Electron auth service
-    return this.electronAuthService.getToken(environment).pipe(
+    // Get the token from the platform auth provider
+    return this.authService.getToken(environment).pipe(
       switchMap(response => {
         if (response.loginRequired) {
-          this.electronAuthService.offerSignIn(environment);
+          this.authService.offerSignIn(environment);
           return throwError(() => new RequestNotSentError('Sign in is required to access this environment', true));
         }
 

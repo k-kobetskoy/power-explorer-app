@@ -28,14 +28,12 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { BehaviorSubject } from 'rxjs';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from './models/tokens';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ElectronHttpInterceptor } from './services/electron-http-interceptor.service';
+import { AuthHttpInterceptor } from './services/auth-http-interceptor.service';
+import { PLATFORM_PROVIDERS } from './platform/platform.providers';
 import { RouterModule } from '@angular/router';
 import { QueryBuilder } from './components/query-builder/query-builder.component';
 import { EnvironmentModel } from './models/environment-model';
 import { AccountInfo } from './models/account-info';
-
-// Determine if running in Electron
-const isElectron = window && window['electron'] !== undefined;
 
 @NgModule({
   declarations: [
@@ -72,10 +70,8 @@ const isElectron = window && window['electron'] !== undefined;
     { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
     { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject<EnvironmentModel>(null) },
     { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject<AccountInfo>(null) },
-    // Add Electron HTTP interceptor for Electron environment
-    ...(isElectron ? [
-      { provide: HTTP_INTERCEPTORS, useClass: ElectronHttpInterceptor, multi: true }
-    ] : []),
+    ...PLATFORM_PROVIDERS,
+    { provide: HTTP_INTERCEPTORS, useClass: AuthHttpInterceptor, multi: true },
     provideHttpClient(withXhr(), withInterceptorsFromDi()),    
     ValidationService
   ],
