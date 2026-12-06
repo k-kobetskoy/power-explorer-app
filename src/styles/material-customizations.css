@@ -5,10 +5,10 @@
 .mat-mdc-raised-button.mat-primary,
 .mat-mdc-unelevated-button.mat-primary,
 .mat-mdc-outlined-button.mat-primary {
-  --mdc-filled-button-container-color: #5091F4;
-  --mdc-filled-button-label-text-color: white;
-  --mdc-outlined-button-label-text-color: #5091F4;
-  --mdc-outlined-button-outline-color: #5091F4;
+  --mat-button-filled-container-color: #5091F4;
+  --mat-button-filled-label-text-color: white;
+  --mat-button-outlined-label-text-color: #5091F4;
+  --mat-button-outlined-outline-color: #5091F4;
 }
 
 /* Primary color ripple effect */
@@ -47,8 +47,8 @@ input, textarea, [contenteditable="true"] {
 }
 
 .mat-mdc-form-field.mat-focused .mat-mdc-text-field-wrapper {
-  --mdc-outlined-text-field-focus-outline-color: #5091F4;
-  --mdc-outlined-text-field-focus-label-text-color: #5091F4;
+  --mat-form-field-outlined-focus-outline-color: #5091F4;
+  --mat-form-field-outlined-focus-label-text-color: #5091F4;
 }
 
 /* Checkbox and radio buttons */
@@ -65,23 +65,23 @@ input, textarea, [contenteditable="true"] {
 
 /* Progress bar */
 .mat-mdc-progress-bar {
-  --mdc-linear-progress-active-indicator-color: #5091F4;
-  --mdc-linear-progress-track-color: rgba(80, 145, 244, 0.3);
+  --mat-progress-bar-active-indicator-color: #5091F4;
+  --mat-progress-bar-track-color: rgba(80, 145, 244, 0.3);
 }
 
 /* Slide toggle */
 .mat-mdc-slide-toggle.mat-accent {
-  --mdc-switch-selected-focus-state-layer-color: #5091F4 !important;
-  --mdc-switch-selected-handle-color: #5091F4 !important;
-  --mdc-switch-selected-hover-state-layer-color: #5091F4 !important;
-  --mdc-switch-selected-pressed-state-layer-color: #5091F4 !important;
-  --mdc-switch-selected-focus-handle-color: #5091F4 !important;
-  --mdc-switch-selected-hover-handle-color: #5091F4 !important;
-  --mdc-switch-selected-pressed-handle-color: #5091F4 !important;
-  --mdc-switch-selected-focus-track-color: rgba(80, 145, 244, 0.5) !important;
-  --mdc-switch-selected-hover-track-color: rgba(80, 145, 244, 0.5) !important;
-  --mdc-switch-selected-pressed-track-color: rgba(80, 145, 244, 0.5) !important;
-  --mdc-switch-selected-track-color: rgba(80, 145, 244, 0.5) !important;
+  --mat-slide-toggle-selected-focus-state-layer-color: #5091F4 !important;
+  --mat-slide-toggle-selected-handle-color: #5091F4 !important;
+  --mat-slide-toggle-selected-hover-state-layer-color: #5091F4 !important;
+  --mat-slide-toggle-selected-pressed-state-layer-color: #5091F4 !important;
+  --mat-slide-toggle-selected-focus-handle-color: #5091F4 !important;
+  --mat-slide-toggle-selected-hover-handle-color: #5091F4 !important;
+  --mat-slide-toggle-selected-pressed-handle-color: #5091F4 !important;
+  --mat-slide-toggle-selected-focus-track-color: rgba(80, 145, 244, 0.5) !important;
+  --mat-slide-toggle-selected-hover-track-color: rgba(80, 145, 244, 0.5) !important;
+  --mat-slide-toggle-selected-pressed-track-color: rgba(80, 145, 244, 0.5) !important;
+  --mat-slide-toggle-selected-track-color: rgba(80, 145, 244, 0.5) !important;
 }
 
 .mat-mdc-form-field.mat-focused .mat-mdc-select-arrow {
@@ -89,7 +89,7 @@ input, textarea, [contenteditable="true"] {
 }
 
 .mat-mdc-option .mat-pseudo-checkbox {
-  --mat-minimal-pseudo-checkbox-selected-checkmark-color: #ffffff !important;
+  --mat-pseudo-checkbox-minimal-selected-checkmark-color: #ffffff !important;
 }
 
 .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled) .mdc-list-item__primary-text {
@@ -102,17 +102,17 @@ input, textarea, [contenteditable="true"] {
 
 /* Additional slide toggle properties to ensure blue color */
 .mat-mdc-slide-toggle .mat-primary {
-  --mdc-switch-selected-focus-state-layer-color: #5091F4;
-  --mdc-switch-selected-handle-color: #5091F4;
-  --mdc-switch-selected-hover-state-layer-color: #5091F4;
-  --mdc-switch-selected-pressed-state-layer-color: #5091F4;
-  --mdc-switch-selected-focus-handle-color: #5091F4;
-  --mdc-switch-selected-hover-handle-color: #5091F4;
-  --mdc-switch-selected-pressed-handle-color: #5091F4;
-  --mdc-switch-selected-focus-track-color: rgba(80, 145, 244, 0.5);
-  --mdc-switch-selected-hover-track-color: rgba(80, 145, 244, 0.5);
-  --mdc-switch-selected-pressed-track-color: rgba(80, 145, 244, 0.5);
-  --mdc-switch-selected-track-color: rgba(80, 145, 244, 0.5);
+  --mat-slide-toggle-selected-focus-state-layer-color: #5091F4;
+  --mat-slide-toggle-selected-handle-color: #5091F4;
+  --mat-slide-toggle-selected-hover-state-layer-color: #5091F4;
+  --mat-slide-toggle-selected-pressed-state-layer-color: #5091F4;
+  --mat-slide-toggle-selected-focus-handle-color: #5091F4;
+  --mat-slide-toggle-selected-hover-handle-color: #5091F4;
+  --mat-slide-toggle-selected-pressed-handle-color: #5091F4;
+  --mat-slide-toggle-selected-focus-track-color: rgba(80, 145, 244, 0.5);
+  --mat-slide-toggle-selected-hover-track-color: rgba(80, 145, 244, 0.5);
+  --mat-slide-toggle-selected-pressed-track-color: rgba(80, 145, 244, 0.5);
+  --mat-slide-toggle-selected-track-color: rgba(80, 145, 244, 0.5);
 }
 
 /* Progress spinner (circular) */
@@ -123,16 +123,16 @@ input, textarea, [contenteditable="true"] {
 
 html {
   --mat-radio-label-text-font: Inter, sans-serif;
-  --mdc-dialog-subhead-font: Inter, sans-serif;
-  --mdc-dialog-supporting-text-font: Inter, sans-serif;
-  --mdc-dialog-title-text-font: Inter, sans-serif;
+  --mat-dialog-subhead-font: Inter, sans-serif;
+  --mat-dialog-supporting-text-font: Inter, sans-serif;
+  --mat-dialog-title-text-font: Inter, sans-serif;
   --mat-select-trigger-text-font: Inter, sans-serif;
   --mat-select-value-text-font: Inter, sans-serif;
   --mat-select-option-text-font: Inter, sans-serif;
   --mat-select-option-selected-text-font: Inter, sans-serif;
   --mat-select-option-disabled-text-font: Inter, sans-serif;
-  --mdc-filled-text-field-label-text-font: Inter, sans-serif;
-  --mdc-outlined-text-field-label-text-font: Inter, sans-serif;
+  --mat-form-field-filled-label-text-font: Inter, sans-serif;
+  --mat-form-field-outlined-label-text-font: Inter, sans-serif;
   --mat-form-field-container-text-font: Inter, sans-serif;
   --mat-form-field-label-text-font: Inter, sans-serif;
   --mat-form-field-hint-text-font: Inter, sans-serif;
@@ -141,55 +141,55 @@ html {
   --mat-form-field-label-text-font: Inter, sans-serif;
   --mat-form-field-hint-text-font: Inter, sans-serif;
   --mat-form-field-subscript-text-font: Inter, sans-serif;
-  --mdc-plain-tooltip-supporting-text-font: Inter, sans-serif;
+  --mat-tooltip-supporting-text-font: Inter, sans-serif;
   --mat-card-title-text-font: Inter, sans-serif;
   --mat-card-subtitle-text-font: Inter, sans-serif;
   --mat-optgroup-label-text-font: Inter, sans-serif;
   --mat-option-label-text-font: Inter, sans-serif;
   --mat-toolbar-title-text-font: Inter, sans-serif;
   --mat-datepicker-calendar-text-font: Inter, sans-serif;
-  --mat-standard-button-toggle-label-text-font: Inter, sans-serif;
+  --mat-button-toggle-label-text-font: Inter, sans-serif;
   --mat-bottom-sheet-container-text-font: Inter, sans-serif;
   --mat-badge-text-font: Inter, sans-serif;
   --mat-table-header-headline-font: Inter, sans-serif;
   --mat-table-row-item-label-text-font: Inter, sans-serif;
   --mat-table-footer-supporting-text-font: Inter, sans-serif;
-  --mdc-snackbar-supporting-text-font: Inter, sans-serif;
-  --mdc-extended-fab-label-text-font: Inter, sans-serif;
-  --mdc-text-button-label-text-font: Inter, sans-serif;
-  --mdc-text-button-label-text-font: Inter, sans-serif;
-  --mdc-filled-button-label-text-font: Inter, sans-serif;
-  --mdc-outlined-button-label-text-font: Inter, sans-serif;
-  --mdc-protected-button-label-text-font: Inter, sans-serif;
+  --mat-snackbar-supporting-text-font: Inter, sans-serif;
+  --mat-fab-extended-label-text-font: Inter, sans-serif;
+  --mat-button-text-label-text-font: Inter, sans-serif;
+  --mat-button-text-label-text-font: Inter, sans-serif;
+  --mat-button-filled-label-text-font: Inter, sans-serif;
+  --mat-button-outlined-label-text-font: Inter, sans-serif;
+  --mat-button-protected-label-text-font: Inter, sans-serif;
 
   /* Dark theme specific color customizations */
   --mat-card-background-color: #424242;
   --mat-dialog-container-background-color: #424242;
   
   /* Form field colors for dark theme */
-  --mdc-filled-text-field-container-color: #424242;
-  --mdc-outlined-text-field-outline-color: #5f5f5f;
-  --mdc-outlined-text-field-focus-outline-color: #5091F4;
+  --mat-form-field-filled-container-color: #424242;
+  --mat-form-field-outlined-outline-color: #5f5f5f;
+  --mat-form-field-outlined-focus-outline-color: #5091F4;
 
-  --mdc-text-button-label-text-size: 14px;
-  --mdc-text-button-label-text-tracking: 0.03em;
-  --mdc-text-button-label-text-weight: 500;
-  --mdc-text-button-label-text-transform: none;
+  --mat-button-text-label-text-size: 14px;
+  --mat-button-text-label-text-tracking: 0.03em;
+  --mat-button-text-label-text-weight: 500;
+  --mat-button-text-label-text-transform: none;
 
-  --mdc-filled-button-label-text-size: 13px;
-  --mdc-filled-button-label-text-tracking: 0.03em;
-  --mdc-filled-button-label-text-weight: 500;
-  --mdc-filled-button-label-text-transform: none;
+  --mat-button-filled-label-text-size: 13px;
+  --mat-button-filled-label-text-tracking: 0.03em;
+  --mat-button-filled-label-text-weight: 500;
+  --mat-button-filled-label-text-transform: none;
 
-  --mdc-outlined-button-label-text-size: 13px;
-  --mdc-outlined-button-label-text-tracking: 0.03em;
-  --mdc-outlined-button-label-text-weight: 500;
-  --mdc-outlined-button-label-text-transform: none;
+  --mat-button-outlined-label-text-size: 13px;
+  --mat-button-outlined-label-text-tracking: 0.03em;
+  --mat-button-outlined-label-text-weight: 500;
+  --mat-button-outlined-label-text-transform: none;
 
-  --mdc-protected-button-label-text-size: 13px;
-  --mdc-protected-button-label-text-tracking: 0.03em;
-  --mdc-protected-button-label-text-weight: 500;
-  --mdc-protected-button-label-text-transform: none;
+  --mat-button-protected-label-text-size: 13px;
+  --mat-button-protected-label-text-tracking: 0.03em;
+  --mat-button-protected-label-text-weight: 500;
+  --mat-button-protected-label-text-transform: none;
 
   .mat-expansion-panel-header {
     font-family: Inter, sans-serif;
@@ -214,10 +214,10 @@ html {
   }
   
   .mat-mdc-progress-bar {
-    --mdc-linear-progress-active-indicator-color: #5091F4;
-    --mdc-linear-progress-track-color: rgba(80, 145, 244, 0.3);
-    --mdc-linear-progress-track-height: 3px;
-    --mdc-linear-progress-active-indicator-height: 3px;
+    --mat-progress-bar-active-indicator-color: #5091F4;
+    --mat-progress-bar-track-color: rgba(80, 145, 244, 0.3);
+    --mat-progress-bar-track-height: 3px;
+    --mat-progress-bar-active-indicator-height: 3px;
   }
 
   .mat-mdc-row, .mdc-data-table__content {
