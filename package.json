@@ -57,7 +57,7 @@
     "@types/node": "^24.19.4",
     "angular-eslint": "^22.8.0",
     "concurrently": "^8.2.2",
-    "electron": "^30.0.5",
+    "electron": "^45.6.1",
     "electron-builder": "^24.13.3",
     "eslint": "^9.15.0",
     "hack-font": "^3.3.0",
@@ -102,8 +102,5 @@
       ],
       "icon": "src/assets/icons/icon.ico"
     }
-  },
-  "allowScripts": {
-    "electron@30.5.1": true
   }
 }
