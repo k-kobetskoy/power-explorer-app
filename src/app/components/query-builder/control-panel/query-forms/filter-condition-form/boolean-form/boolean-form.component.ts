@@ -14,12 +14,14 @@ import { MatOptionModule } from '@angular/material/core';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { parentEntityMetadata$ } from '../../helpers/entity-metadata';
 import { MatSelectModule } from '@angular/material/select';
-import { MatIconModule } from '@angular/material/icon';
 import { MatAutocompleteModule } from '@angular/material/autocomplete'; 
-import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
 @Component({
     imports: [
+    NgIcon,
+    HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
         MatFormFieldModule,
@@ -28,9 +30,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
         MultiValueFormComponent,
         MatSelectModule,
         MatAutocompleteModule,
-        MatButtonModule,
         FormsModule,
-        MatIconModule,
         MatProgressSpinnerModule
     ],
     selector: 'app-boolean-form',

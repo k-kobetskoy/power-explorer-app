@@ -14,17 +14,19 @@ import { MatOptionModule } from '@angular/material/core';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$ } from '../helpers/suggestions';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
 
 @Component({
     imports: [
+    NgIcon,
+    HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
         MatFormFieldModule,
@@ -33,8 +35,6 @@ import { suggestions$ } from '../helpers/suggestions';
         MatAutocompleteModule,
         MatOptionModule,
         QuickActionsComponent,
-        MatIconModule,
-        MatButtonModule,
         FormsModule,
         MatProgressSpinnerModule,
         NodeActionsComponent

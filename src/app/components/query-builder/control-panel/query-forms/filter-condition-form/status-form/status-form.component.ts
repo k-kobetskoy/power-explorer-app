@@ -14,13 +14,15 @@ import { MatOptionModule } from '@angular/material/core';
 import { QuickActionsComponent } from '../../quick-actions/quick-actions.component';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { parentEntityMetadata$ } from '../../helpers/entity-metadata';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
 
 @Component({
     imports: [
+    NgIcon,
+    HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
         MatFormFieldModule,
@@ -28,9 +30,7 @@ import { MatSelectModule } from '@angular/material/select';
         MatAutocompleteModule,
         MatOptionModule,
         MultiValueFormComponent,
-        MatButtonModule,
         FormsModule,
-        MatIconModule,
         MatProgressSpinnerModule,
         MatSelectModule
     ],

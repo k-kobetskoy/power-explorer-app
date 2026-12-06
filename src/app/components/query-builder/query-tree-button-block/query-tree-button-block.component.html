@@ -1,36 +1,23 @@
 <div class="button-container">
-
-    
-
-    <button mat-flat-button color="primary" type="button" class="custom-execute-button"       [disabled]="!(buttonDisabled$ | async)?.isValid"       (click)="execute()">
-      <div class="button-content">
-        <img class="tree-element-icon prevent-select" src="assets/icons/execute.svg" alt="entity-icon">
-        <span class="custom-button-text">Execute</span>
-      </div>
+    <button hlmBtn type="button" class="execute-button" [disabled]="!(buttonDisabled$ | async)?.isValid" (click)="execute()">
+      <ng-icon name="lucidePlay" />
+      Execute
     </button>
 
-    <button mat-button class="parse-button" (click)="parseRequest()">
-      <div class="button-content">
-        <img class="tree-element-icon prevent-select" src="assets/icons/parse.svg" alt="entity-icon">
-        <span class="custom-button-text">Parse</span>
-      </div>
+    <button hlmBtn variant="secondary" type="button" class="parse-button" (click)="parseRequest()">
+      <ng-icon name="lucideArrowLeftRight" />
+      Parse
     </button>
 
-    <button mat-button class="save-button button-icon-only" matTooltip="Coming soon">
-      <div class="button-content">
-        <img class="tree-element-icon prevent-select" src="assets/icons/save.svg" alt="entity-icon">      
-      </div>
+    <button hlmBtn variant="outline" size="icon" type="button" class="save-button" aria-label="Save" matTooltip="Coming soon">
+      <ng-icon name="lucideSave" />
     </button>
 
-    <button mat-button class="share-button button-icon-only"  matTooltip="Coming soon">
-      <div class="button-content">
-        <img class="tree-element-icon prevent-select" src="assets/icons/share.svg" alt="entity-icon">      
-      </div>
+    <button hlmBtn variant="outline" size="icon" type="button" class="share-button" aria-label="Share" matTooltip="Coming soon">
+      <ng-icon name="lucideShare2" />
     </button>
 
-    <button mat-button class="open-button button-icon-only" matTooltip="Coming soon">
-      <div class="button-content">
-        <img class="tree-element-icon prevent-select" src="assets/icons/open.svg" alt="entity-icon">      
-      </div>
+    <button hlmBtn variant="outline" size="icon" type="button" class="open-button" aria-label="Open" matTooltip="Coming soon">
+      <ng-icon name="lucideFolderOpen" />
     </button>
 </div>

@@ -7,7 +7,6 @@ import { QueryNode } from '../models/query-node';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
@@ -25,7 +24,6 @@ import { AngularSplitModule } from 'angular-split';
         MatSlideToggleModule,
         MatTableModule,
         MatProgressBarModule,
-        MatIconModule,
         MatPaginatorModule,
         MatButtonModule,
         RawResultPanelComponent,

@@ -36,9 +36,9 @@
               }
               @if (entityForm.value.name) {
                 @if (!(isLoading$ | async)) {
-                  <button matSuffix mat-icon-button aria-label="Clear" (click)="entityForm.patchValue({name: ''})">
-                    <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                  </button>
+                  <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="entityForm.patchValue({name: ''})">
+<ng-icon name="lucideX" />
+</button>
                 }
               }
             </mat-form-field>

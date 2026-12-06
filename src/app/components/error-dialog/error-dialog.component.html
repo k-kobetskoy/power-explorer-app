@@ -6,8 +6,8 @@
   }
 </div>
 <div mat-dialog-actions align="end">
-  <button mat-button (click)="close()">Close</button>
+  <button hlmBtn variant="ghost" type="button" (click)="close()">Close</button>
   @if (data.actionLabel) {
-    <button mat-flat-button color="primary" [mat-dialog-close]="true">{{data.actionLabel}}</button>
+    <button hlmBtn type="button" [mat-dialog-close]="true">{{data.actionLabel}}</button>
   }
 </div>

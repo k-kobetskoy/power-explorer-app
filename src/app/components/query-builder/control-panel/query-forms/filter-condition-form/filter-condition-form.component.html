@@ -38,10 +38,10 @@
               </mat-autocomplete>
               @if (attributeFormControl.value) {
                 @if (!(isLoadingAttributes$ | async)) {
-                  <button matSuffix mat-icon-button aria-label="Clear"
+                  <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear"
                     (click)="attributeFormControl.patchValue('')">
-                    <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                  </button>
+<ng-icon name="lucideX" />
+</button>
                 }
               }
             </mat-form-field>

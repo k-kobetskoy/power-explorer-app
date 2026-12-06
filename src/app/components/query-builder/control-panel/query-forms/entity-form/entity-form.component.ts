@@ -13,8 +13,6 @@ import { CommonModule } from '@angular/common';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatOptionModule } from '@angular/material/core';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
 import { FormsModule } from '@angular/forms';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -24,8 +22,12 @@ import { suggestions$ } from '../helpers/suggestions';
 import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { AccountInfo } from 'src/app/models/account-info';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
 @Component({
     imports: [
+    NgIcon,
+    HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
         MatFormFieldModule,
@@ -33,8 +35,6 @@ import { AccountInfo } from 'src/app/models/account-info';
         MatAutocompleteModule,
         MatOptionModule,
         QuickActionsComponent,
-        MatIconModule,
-        MatButtonModule,
         FormsModule,
         MatProgressSpinnerModule,
         NodeActionsComponent

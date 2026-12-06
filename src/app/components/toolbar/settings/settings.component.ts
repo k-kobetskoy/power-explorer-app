@@ -1,5 +1,4 @@
 import { Component, Inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog, MatDialogModule, MatDialogConfig } from '@angular/material/dialog';
 import { AboutDialogComponent } from './about-dialog/about-dialog.component';
@@ -12,7 +11,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { ThemePreference, ThemeService } from 'src/app/services/theme.service';
 
 @Component({
-    imports: [MatIconModule, MatMenuModule, MatDialogModule, CommonModule],
+    imports: [MatMenuModule, MatDialogModule, CommonModule],
     selector: 'app-settings',
     templateUrl: './settings.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

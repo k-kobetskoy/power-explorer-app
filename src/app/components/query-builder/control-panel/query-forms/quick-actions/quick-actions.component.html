@@ -2,11 +2,11 @@
   <div class="node-editor-container">
     <div class="quick-actions">
       @for (nodeName of getNodeActions(); track nodeName) {
-        <button mat-button (click)="addNode(nodeName)">
+        <button hlmBtn variant="outline" size="sm" type="button" (click)="addNode(nodeName)">
           @if (nodeName!='Value') {
-            <img class="add-button-icon" src="assets/icons/plus-button-alt.svg" alt="entity-icon">
+            <ng-icon name="lucidePlus" />
           }
-          <span class="add-button-text">{{nodeName}}</span>
+          {{nodeName}}
         </button>
       }
     </div>

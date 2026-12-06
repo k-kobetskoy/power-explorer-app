@@ -10,7 +10,7 @@
               <div class="tree-node parent-node-element">
                 <!-- Separate the expand icon -->
                 <div class="expand-icon-container">
-                  <mat-icon class="expand-icon" [class.collapsed]="!node.isExpanded" (click)="toggleNode(node)">expand_more</mat-icon>
+                  <ng-icon name="lucideChevronDown" size="18" class="expand-icon" [class.collapsed]="!node.isExpanded" (click)="toggleNode(node)" />
                 </div>
                 <!-- Node content including selection area -->
                 <div class="node-element-select-area" (click)="selectNode(node)"
@@ -68,7 +68,7 @@
               <div class="tree-node">
                 <!-- Keep consistent spacing with fixed width container -->
                 <div class="expand-icon-container">
-                  <mat-icon class="expand-icon-disabled" [style.font-size.rem]="1">chevron_right</mat-icon>
+                  <ng-icon name="lucideChevronRight" size="18" class="expand-icon-disabled" />
                 </div>
                 <div class="node-element-select-area" (click)="selectNode(node)"
                   [ngClass]="{active: (this.selectedNode$ | async)===node, inactive: (this.selectedNode$ | async)!==node}"

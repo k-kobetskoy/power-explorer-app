@@ -4,15 +4,15 @@ import { Observable } from 'rxjs';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { MatRippleModule } from '@angular/material/core';
 import { CommonModule } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
 import { ConnectionsDesktopComponent } from './connections-desktop/connections-desktop.component';
 import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { BehaviorSubject } from 'rxjs';
+import { NgIcon } from '@ng-icons/core';
 @Component({
     imports: [
+    NgIcon,
         CommonModule,
         MatRippleModule,
-        MatIconModule
     ],
     selector: 'app-connections',
     templateUrl: './connections.component.html',

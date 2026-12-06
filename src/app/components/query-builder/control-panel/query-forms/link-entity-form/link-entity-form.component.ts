@@ -20,20 +20,22 @@ import { MatOptionModule } from '@angular/material/core';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSelectModule } from '@angular/material/select';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatButtonModule } from '@angular/material/button';
 import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { MetadataSource, entityMetadata$, parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { SUGGESTION_LIMIT, suggestions$ } from '../helpers/suggestions';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
 // Interface for relation object to improve type safety
 interface RelationObject extends RelationshipModel { }
 
 @Component({
     imports: [
+    NgIcon,
+    HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
         MatFormFieldModule,
@@ -42,10 +44,8 @@ interface RelationObject extends RelationshipModel { }
         MatAutocompleteModule,
         MatSelectModule,
         MatOptionModule,
-        MatIconModule,
         MatTooltipModule,
         QuickActionsComponent,
-        MatButtonModule,
         FormsModule,
         MatProgressSpinnerModule,
         NodeActionsComponent

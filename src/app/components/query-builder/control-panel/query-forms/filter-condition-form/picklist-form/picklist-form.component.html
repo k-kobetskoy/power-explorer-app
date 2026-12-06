@@ -32,9 +32,9 @@
           <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
         }
         @if (valueFormControl.value) {
-          <button matSuffix mat-icon-button aria-label="Clear" (click)="valueFormControl.patchValue('')">
-            <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-          </button>
+          <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="valueFormControl.patchValue('')">
+<ng-icon name="lucideX" />
+</button>
         }
       </mat-form-field>
     }

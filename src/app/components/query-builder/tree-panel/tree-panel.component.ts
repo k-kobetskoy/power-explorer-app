@@ -6,8 +6,8 @@ import { QueryNodeTree } from 'src/app/components/query-builder/models/query-nod
 import { NodeTreeService } from '../services/node-tree.service';
 import { QueryNode } from '../models/query-node';
 import { CommonModule } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NgIcon } from '@ng-icons/core';
 @Component({
     selector: 'app-tree-panel',
     templateUrl: './tree-panel.component.html',
@@ -15,8 +15,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+    NgIcon,
         CommonModule,
-        MatIconModule,
         MatTooltipModule
     ]
 })

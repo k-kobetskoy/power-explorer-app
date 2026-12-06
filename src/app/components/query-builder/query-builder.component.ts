@@ -7,8 +7,6 @@ import { QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-but
 import { TreePanelComponent } from './tree-panel/tree-panel.component';
 import { ControlPanelComponent } from './control-panel/control-panel.component';
 import { ResultTableComponent } from './result-table/result-table.component';
-import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
 import { ConnectionsComponent } from '../toolbar/connections/connections.component';
 import { SettingsComponent } from '../toolbar/settings/settings.component';
 import { ToggleButtonComponent } from '../toggle-button/toggle-button.component';
@@ -29,9 +27,7 @@ export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
     QueryTreeButtonBlockComponent,
     TreePanelComponent,
     ControlPanelComponent,
-    MatIconModule,
     CodeEditorComponent,
-    MatButtonModule,
     ConnectionsComponent,
     SettingsComponent,
     ToggleButtonComponent

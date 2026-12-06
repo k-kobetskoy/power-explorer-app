@@ -37,9 +37,9 @@
 
                 @if (attributeForm.value.name) {
                   @if (!(isLoadingAttributes$ | async)) {
-                    <button matSuffix mat-icon-button aria-label="Clear" (click)="attributeForm.patchValue({name: ''})">
-                      <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                    </button>
+                    <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="attributeForm.patchValue({name: ''})">
+<ng-icon name="lucideX" />
+</button>
                   }
                 }
               </mat-form-field>
@@ -49,9 +49,9 @@
                 <input type="text" matInput formControlName="alias" placeholder="Enter an alias">
 
                 @if (attributeForm.value.alias) {
-                  <button matSuffix mat-icon-button aria-label="Clear" (click)="attributeForm.patchValue({alias: ''})">
-                    <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                  </button>
+                  <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="attributeForm.patchValue({alias: ''})">
+<ng-icon name="lucideX" />
+</button>
                 }
               </mat-form-field>
             </div>

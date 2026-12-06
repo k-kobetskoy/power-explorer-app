@@ -45,9 +45,9 @@
                 }
                 @if (entityNameFormControl.value) {
                   @if (!(isLoadingEntities$ | async)) {
-                    <button matSuffix mat-icon-button aria-label="Clear" (click)="entityNameFormControl.patchValue('')">
-                      <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                    </button>
+                    <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="entityNameFormControl.patchValue('')">
+<ng-icon name="lucideX" />
+</button>
                   }
                 }
               </mat-form-field>
@@ -93,9 +93,9 @@
                   }
                   @if (linkEntityFormControl.value) {
                     @if (!(isLoadingLinkEntities$ | async)) {
-                      <button matSuffix mat-icon-button aria-label="Clear" (click)="linkEntityFormControl.patchValue('')">
-                        <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                      </button>
+                      <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="linkEntityFormControl.patchValue('')">
+<ng-icon name="lucideX" />
+</button>
                     }
                   }
                 </mat-form-field>
@@ -120,9 +120,9 @@
                   }
                   @if (fromAttributeFormControl.value) {
                     @if (!(isLoadingFromAttributes$ | async)) {
-                      <button matSuffix mat-icon-button aria-label="Clear" (click)="fromAttributeFormControl.patchValue('')">
-                        <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                      </button>
+                      <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="fromAttributeFormControl.patchValue('')">
+<ng-icon name="lucideX" />
+</button>
                     }
                   }
                 </mat-form-field>
@@ -146,9 +146,9 @@
                     }
                     @if (toAttributeFormControl.value) {
                       @if (!(isLoadingToAttributes$ | async)) {
-                        <button matSuffix mat-icon-button aria-label="Clear" (click)="toAttributeFormControl.patchValue('')">
-                          <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                        </button>
+                        <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="toAttributeFormControl.patchValue('')">
+<ng-icon name="lucideX" />
+</button>
                       }
                     }
                   </mat-form-field>
@@ -169,9 +169,9 @@
                     <mat-label>Alias</mat-label>
                     <input type="text" matInput [formControl]="aliasFormControl" placeholder="Enter an alias">
                     @if (aliasFormControl.value) {
-                      <button matSuffix mat-icon-button aria-label="Clear" (click)="aliasFormControl.patchValue('')">
-                        <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                      </button>
+                      <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="aliasFormControl.patchValue('')">
+<ng-icon name="lucideX" />
+</button>
                     }
                   </mat-form-field>
 

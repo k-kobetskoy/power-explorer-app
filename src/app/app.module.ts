@@ -9,13 +9,14 @@ import { ValidationService } from './components/query-builder/services/validatio
 import { ErrorDialogComponent } from './components/error-dialog/error-dialog.component';
 import { AuthCallbackComponent } from './components/auth-callback/auth-callback.component';
 import { MatDialogModule } from '@angular/material/dialog';
-import { MatButtonModule } from '@angular/material/button';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowLeftRight, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCopy, lucideFolderOpen, lucidePlay, lucidePlus, lucideSave, lucideShare2, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { MatListModule } from '@angular/material/list';
 import { MatTableModule } from '@angular/material/table';
 import { MatRippleModule } from '@angular/material/core';
 import { AngularSplitModule } from 'angular-split';
 import { MatTabsModule } from '@angular/material/tabs';
-import { MatIconModule } from '@angular/material/icon';
 import { CdkTreeModule } from '@angular/cdk/tree';
 import { FormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -49,10 +50,10 @@ const isElectron = window && window['electron'] !== undefined;
     AppRoutingModule,
     RouterModule,
     MatDialogModule,
-    MatButtonModule,
+    ...HlmButtonImports,
+    NgIcon,
     MatListModule,
     MatRippleModule,
-    MatIconModule,
     AngularSplitModule,
     MatTabsModule,
     MatTooltipModule,
@@ -69,6 +70,10 @@ const isElectron = window && window['electron'] !== undefined;
     MatTableModule
   ],
   providers: [
+    provideIcons({
+      lucideArrowLeftRight, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCopy,
+      lucideFolderOpen, lucidePlay, lucidePlus, lucideSave, lucideShare2, lucideTrash2, lucideX
+    }),
     { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
     { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject<EnvironmentModel>(null) },
     { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject<AccountInfo>(null) },

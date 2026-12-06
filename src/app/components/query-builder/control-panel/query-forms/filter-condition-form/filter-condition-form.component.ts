@@ -19,8 +19,6 @@ import { BooleanFormComponent } from './boolean-form/boolean-form.component';
 import { PicklistFormComponent } from './picklist-form/picklist-form.component';
 import { StatusFormComponent } from './status-form/status-form.component';
 import { StringFormComponent } from './string-form/string-form.component';
-import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
 import { FormsModule } from '@angular/forms';
 import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -30,9 +28,13 @@ import { FilterStaticData } from '../../../models/constants/ui/filter-static-dat
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$ } from '../helpers/suggestions';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
 
 @Component({
     imports: [
+    NgIcon,
+    HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
         MatFormFieldModule,
@@ -45,8 +47,6 @@ import { suggestions$ } from '../helpers/suggestions';
         PicklistFormComponent,
         StatusFormComponent,
         StringFormComponent,
-        MatIconModule,
-        MatButtonModule,
         FormsModule,
         MatProgressSpinnerModule,
         NodeActionsComponent

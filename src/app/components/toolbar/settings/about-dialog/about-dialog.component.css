@@ -91,14 +91,6 @@ p {
   position: absolute;
   top: 15px;
   right: 15px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-  border-radius: 50%;
 }
 
 .close-button:hover {
