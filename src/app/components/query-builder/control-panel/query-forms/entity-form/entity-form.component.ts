@@ -23,7 +23,7 @@ import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { suggestions$ } from '../helpers/suggestions';
 import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
-import { AccountInfo } from '@azure/msal-browser';
+import { AccountInfo } from 'src/app/models/account-info';
 @Component({
     standalone: true,
     imports: [

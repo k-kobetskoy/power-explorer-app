@@ -1,4 +1,4 @@
-import { AccountInfo } from "@azure/msal-browser";
+import { AccountInfo } from "../models/account-info";
 import { EnvironmentModel } from "../models/environment-model";
 import { AuthResponse, EnvironmentResponse, EnvironmentsResponse, GenericResponse, TokenResponse } from "electron/types";
 export interface ElectronAuthAPI {

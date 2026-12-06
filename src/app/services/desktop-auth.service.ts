@@ -4,7 +4,7 @@ import { BehaviorSubject, Observable, from, of } from 'rxjs';
 import { map, catchError, tap, finalize, switchMap } from 'rxjs/operators';
 import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from '../models/tokens';
 import { EnvironmentModel } from '../models/environment-model';
-import { AccountInfo } from '@azure/msal-browser';
+import { AccountInfo } from '../models/account-info';
 import { NotificationService } from './notification.service';
 import { ActivatedRoute } from '@angular/router';
 import { ElectronService, TokenResponse } from './electron.service';

@@ -11,20 +11,16 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "electron": "node electron-launcher.js",
-    "electron-dev": "concurrently \"npm run start\" \"wait-on http://localhost:4200 && set ELECTRON_START_URL=http://localhost:4200 && electron .\"",
-    "electron-build": "ng build --configuration production && electron .",
+    "electron-dev": "npm run build:electron && concurrently \"npm run start\" \"wait-on http://localhost:4200 && set ELECTRON_START_URL=http://localhost:4200 && electron .\"",
+    "electron-build": "ng build --configuration production && npm run build:electron && electron .",
     "build:electron": "npx tsc -p electron/tsconfig.electron.json && node scripts/copy-electron-files.js",
-    "package": "electron-builder build --win --publish never",
-    "package-mac": "electron-builder build --mac --publish never",
-    "package-linux": "electron-builder build --linux --publish never",
+    "package": "npm run build:prod && npm run build:electron && electron-builder build --win --publish never",
+    "package-mac": "npm run build:prod && npm run build:electron && electron-builder build --mac --publish never",
+    "package-linux": "npm run build:prod && npm run build:electron && electron-builder build --linux --publish never",
     "lint": "ng lint",
     "test:ci": "ng test --watch=false --browsers=ChromeHeadless"
   },
   "repository": "https://github.com/k-kobetskoy/power-explorer-releases",
-  "publish": {
-    "provider": "github",
-    "releaseType": "release"
-  },
   "author": "Kobetskyi Kostiantyn",
   "dependencies": {
     "@angular/animations": "^18.2.13",
@@ -37,7 +33,6 @@
     "@angular/platform-browser": "^18.2.13",
     "@angular/platform-browser-dynamic": "^18.2.13",
     "@angular/router": "^18.2.13",
-    "@azure/msal-browser": "^4.11.0",
     "@azure/msal-node": "^3.5.1",
     "@codemirror/lang-json": "^6.0.1",
     "@codemirror/lang-xml": "^6.1.0",
@@ -55,7 +50,9 @@
     "@angular-devkit/build-angular": "^18.2.16",
     "@angular/cli": "^18.2.16",
     "@angular/compiler-cli": "^18.2.13",
-    "@types/electron": "^1.6.10",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/work-sans": "^5.3.0",
     "@types/jasmine": "~4.3.0",
     "@types/node": "^20.11.28",
     "angular-eslint": "18.4.3",
@@ -63,12 +60,14 @@
     "electron": "^30.0.5",
     "electron-builder": "^24.13.3",
     "eslint": "^9.15.0",
+    "hack-font": "^3.3.0",
     "jasmine-core": "~4.6.0",
     "karma": "~6.4.0",
     "karma-chrome-launcher": "~3.2.0",
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
+    "material-icons": "^1.13.14",
     "typescript": "~5.4.5",
     "typescript-eslint": "8.16.0",
     "wait-on": "^7.2.0"
@@ -84,15 +83,12 @@
       "dist-electron/**/*",
       "package.json"
     ],
-    "extraResources": [
-      {
-        "from": "dist",
-        "to": "dist",
-        "filter": [
-          "**/*"
-        ]
-      }
-    ],
+    "publish": {
+      "provider": "github",
+      "owner": "k-kobetskoy",
+      "repo": "power-explorer-releases",
+      "releaseType": "release"
+    },
     "protocols": {
       "name": "Power Explorer URL",
       "schemes": [

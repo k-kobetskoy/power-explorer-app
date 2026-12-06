@@ -1,6 +1,5 @@
 import { NgModule } from '@angular/core';
 import { Routes, RouterModule } from '@angular/router';
-import { BrowserUtils } from '@azure/msal-browser';
 import { QueryBuilder } from './components/query-builder/query-builder.component';
 import { AuthCallbackComponent } from './components/auth-callback/auth-callback.component';
 
@@ -12,8 +11,7 @@ const routes: Routes = [
 ];
 @NgModule({
   imports: [RouterModule.forRoot(routes, {
-    // Don't perform initial navigation in iframes or popups
-     initialNavigation: !BrowserUtils.isInIframe() && !BrowserUtils.isInPopup() ? 'enabledNonBlocking' : 'disabled' // Set to enabledBlocking to use Angular Universal
+    initialNavigation: 'enabledNonBlocking'
   })],
   exports: [RouterModule]
 })

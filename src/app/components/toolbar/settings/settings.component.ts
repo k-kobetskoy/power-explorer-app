@@ -7,7 +7,7 @@ import { DesktopAuthService } from '../../../services/desktop-auth.service';
 import { take, takeUntil } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
 import { ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
-import { AccountInfo } from '@azure/msal-browser';
+import { AccountInfo } from 'src/app/models/account-info';
 import { BehaviorSubject, Subject } from 'rxjs';
 
 @Component({

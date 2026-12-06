@@ -32,7 +32,7 @@ import { ElectronHttpInterceptor } from './services/electron-http-interceptor.se
 import { RouterModule } from '@angular/router';
 import { QueryBuilder } from './components/query-builder/query-builder.component';
 import { EnvironmentModel } from './models/environment-model';
-import { AccountInfo } from '@azure/msal-browser';
+import { AccountInfo } from './models/account-info';
 
 // Determine if running in Electron
 const isElectron = window && window['electron'] !== undefined;
