@@ -17,7 +17,7 @@
           <div class="form-flex">
             <div class="flex flex-col gap-1.5 input-full-width">
               <label hlmLabel for="attribute-name">Attribute</label>
-              <hlm-autocomplete-search formControlName="name" >
+              <hlm-autocomplete-search appOpenOnFocus formControlName="name" >
                 <hlm-autocomplete-input inputId="attribute-name" placeholder="Select an attribute" [showSearch]="false" >
                   @if ((isLoadingAttributes$ | async)) {
                     <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>

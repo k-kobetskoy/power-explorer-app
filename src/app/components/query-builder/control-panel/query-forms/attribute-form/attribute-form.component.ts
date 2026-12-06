@@ -1,6 +1,6 @@
 import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ChangeDetectorRef } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Observable, Subject, debounceTime, takeUntil, BehaviorSubject } from 'rxjs';
+import { Observable, Subject, debounceTime, BehaviorSubject } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { BaseFormComponent } from '../base-form.component';
@@ -13,16 +13,18 @@ import { NodeTreeService } from '../../../services/node-tree.service';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
-import { suggestions$ } from '../helpers/suggestions';
+import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { OpenOnFocusDirective } from '../helpers/open-on-focus.directive';
 
 @Component({
     imports: [
+        OpenOnFocusDirective,
         HlmLabel,
         NgIcon,
         HlmSpinner,
@@ -100,9 +102,9 @@ export class AttributeFormComponent extends BaseFormComponent implements OnDestr
       loading$: this.isLoadingAttributes$
     });
 
-    this.filteredAttributes$ = suggestions$(this.attributeForm.get(this.nameInputName), attributes$).pipe(
-      debounceTime(50),
-      takeUntil(this.destroy$)
+    this.filteredAttributes$ = warm$(
+      suggestions$(this.attributeForm.get(this.nameInputName), attributes$).pipe(debounceTime(50)),
+      this.destroy$
     );
   }
 

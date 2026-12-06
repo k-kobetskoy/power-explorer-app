@@ -12,7 +12,7 @@ import { QuickActionsComponent } from '../quick-actions/quick-actions.component'
 import { FormsModule } from '@angular/forms';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
-import { suggestions$ } from '../helpers/suggestions';
+import { suggestions$, warm$ } from '../helpers/suggestions';
 import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { AccountInfo } from 'src/app/models/account-info';
@@ -22,8 +22,10 @@ import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { OpenOnFocusDirective } from '../helpers/open-on-focus.directive';
 @Component({
     imports: [
+        OpenOnFocusDirective,
         HlmLabel,
         NgIcon,
         HlmSpinner,
@@ -147,9 +149,9 @@ export class EntityFormComponent extends BaseFormComponent implements OnDestroy,
     private setupEntityAutocomplete() {
         const control = this.entityForm.get(this.nameInputName);
 
-        this.filteredEntities$ = suggestions$(control, this.entityService.getEntities(true)).pipe(
-            debounceTime(50),
-            takeUntil(this.destroy$)
+        this.filteredEntities$ = warm$(
+            suggestions$(control, this.entityService.getEntities(true)).pipe(debounceTime(50)),
+            this.destroy$
         );
     }
 

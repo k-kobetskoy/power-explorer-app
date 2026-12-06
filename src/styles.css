@@ -183,8 +183,8 @@
   margin: 1rem 0;
 }
 
-/* Layout components */
-.container {
+/* Layout components. Not named "container": Tailwind has a utility of that name that caps the width per breakpoint */
+.app-container {
   min-width: var(--min-width);
   width: var(--width);
   min-height: var(--min-height);
