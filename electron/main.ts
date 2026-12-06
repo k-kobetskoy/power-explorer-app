@@ -269,7 +269,8 @@ if (!gotTheLock) {
 
   // Prevent default browser behavior
   app.on('web-contents-created', (event, contents) => {
-    contents.on('will-navigate', (event, navigationUrl) => {
+    contents.on('will-navigate', (event) => {
+      const navigationUrl = event.url;
       // The window stays on the app's own pages; anything else goes to the browser
       if (!isAppPage(navigationUrl)) {
         event.preventDefault();
