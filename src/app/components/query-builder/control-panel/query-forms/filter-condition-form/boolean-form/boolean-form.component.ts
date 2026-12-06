@@ -6,32 +6,26 @@ import { BooleanEntityService } from '../../../../services/entity-services/boole
 import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { MultiValueNodesService } from 'src/app/components/query-builder/services/multi-value-nodes.service';
-import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { MatOptionModule } from '@angular/material/core';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { parentEntityMetadata$ } from '../../helpers/entity-metadata';
-import { MatSelectModule } from '@angular/material/select';
-import { MatIconModule } from '@angular/material/icon';
-import { MatAutocompleteModule } from '@angular/material/autocomplete'; 
-import { MatButtonModule } from '@angular/material/button';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
 @Component({
     imports: [
+        HlmLabel,
+        NgIcon,
+        HlmButtonImports,
+        HlmSpinner,
+        HlmSelectImports,
         CommonModule,
         ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
-        MatOptionModule,
         MultiValueFormComponent,
-        MatSelectModule,
-        MatAutocompleteModule,
-        MatButtonModule,
-        FormsModule,
-        MatIconModule,
-        MatProgressSpinnerModule
+        FormsModule
     ],
     selector: 'app-boolean-form',
     templateUrl: './boolean-form.component.html',

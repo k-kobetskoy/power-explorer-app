@@ -5,18 +5,18 @@ import { distinctUntilChanged, takeUntil } from 'rxjs/operators';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
 import { BaseFormComponent } from '../base-form.component';
-import { MatFormFieldModule } from '@angular/material/form-field';
 
-import { MatInputModule } from '@angular/material/input';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { HlmLabel } from '@spartan-ng/helm/label';
 
 @Component({
     imports: [
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    NodeActionsComponent
-],
+        HlmLabel,
+        HlmInputGroupImports,
+        ReactiveFormsModule,
+        NodeActionsComponent
+    ],
     selector: 'app-value-form',
     templateUrl: './value-form.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/
 import { DesktopAuthService } from './services/desktop-auth.service';
 import { PlatformInfo } from './platform/platform-info';
 import { Updater } from './platform/updater';
+import { ThemeService } from './services/theme.service';
 
 @Component({
     selector: 'app-root',
@@ -26,6 +27,8 @@ export class AppComponent implements OnInit, OnDestroy {
     private electronAuthService: DesktopAuthService,
     private platformInfo: PlatformInfo,
     private updater: Updater,
+    // Injected so the saved or system theme is applied as soon as the app starts
+    public readonly themeService: ThemeService,
   ) {
     // Check if we're running in an iframe
     this.isIframe = window !== window.parent && !window.opener;

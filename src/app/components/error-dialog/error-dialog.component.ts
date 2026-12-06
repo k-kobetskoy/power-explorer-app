@@ -1,5 +1,7 @@
-import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { ErrorDialogData } from 'src/app/services/error-dialog.service';
 
 @Component({
@@ -7,15 +9,19 @@ import { ErrorDialogData } from 'src/app/services/error-dialog.service';
     templateUrl: './error-dialog.component.html',
     styleUrls: ['./error-dialog.component.css'],
     changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+    imports: [HlmButtonImports, HlmDialogImports]
 })
 export class ErrorDialogComponent {
-  constructor(
-    public dialogRef: MatDialogRef<ErrorDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: ErrorDialogData
-  ) {}
+  readonly data = injectBrnDialogContext<ErrorDialogData>();
+
+  constructor(private dialogRef: BrnDialogRef<boolean>) {}
 
   close(): void {
     this.dialogRef.close();
   }
-} 
+
+  /** The dialog closes with true when the action button is pressed. */
+  confirm(): void {
+    this.dialogRef.close(true);
+  }
+}

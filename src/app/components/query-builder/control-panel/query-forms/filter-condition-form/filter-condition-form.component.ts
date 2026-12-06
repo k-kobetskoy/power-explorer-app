@@ -1,4 +1,5 @@
-import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, ViewChild } from '@angular/core';
+import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, Subject, takeUntil, BehaviorSubject, debounceTime } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
@@ -8,47 +9,45 @@ import { FilterOperatorTypes } from '../../../models/constants/ui/option-set-typ
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { BaseFormComponent } from '../base-form.component';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { CommonModule } from '@angular/common';
-import { MatInputModule } from '@angular/material/input';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { MatOptionModule } from '@angular/material/core';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { ScalarValueFormComponent } from './scalar-value-form/scalar-value-form.component';
 import { BooleanFormComponent } from './boolean-form/boolean-form.component';
 import { PicklistFormComponent } from './picklist-form/picklist-form.component';
 import { StatusFormComponent } from './status-form/status-form.component';
 import { StringFormComponent } from './string-form/string-form.component';
-import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
 import { FormsModule } from '@angular/forms';
 import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { MultiValueNodesService } from '../../../services/multi-value-nodes.service';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$ } from '../helpers/suggestions';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
+import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
 
 @Component({
     imports: [
+        HlmLabel,
+        NgIcon,
+        HlmSpinner,
+        HlmInputGroupImports,
+        HlmAutocompleteImports,
+        HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
         QuickActionsComponent,
-        MatOptionModule,
-        MatAutocompleteModule,
         ScalarValueFormComponent,
         BooleanFormComponent,
         PicklistFormComponent,
         StatusFormComponent,
         StringFormComponent,
-        MatIconModule,
-        MatButtonModule,
         FormsModule,
-        MatProgressSpinnerModule,
         NodeActionsComponent
     ],
     selector: 'app-filter-condition-form',
@@ -57,6 +56,8 @@ import { suggestions$ } from '../helpers/suggestions';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FilterConditionFormComponent extends BaseFormComponent implements OnChanges, OnDestroy {
+  @ViewChild('attributeAutocomplete', { read: BrnAutocompleteSearch }) attributeAutocomplete?: BrnAutocompleteSearch<string>;
+
   private _destroy$ = new Subject<void>();
 
   private readonly conditionAttribute = AttributeData.Condition.Attribute;
@@ -136,6 +137,14 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
         this.selectedAttribute$.next(attribute);
       }
     });
+  }
+
+  // The autocomplete reports every change of its text; only a value taken from the list is committed here,
+  // a typed name is committed by the change event of the input
+  onAttributeValueChange(value: string) {
+    if (value && this.attributeAutocomplete?.keyManager.activeItem?.value() === value) {
+      this.commitAttribute(value);
+    }
   }
 
   // The user has chosen an attribute: an option of the list, or a typed name confirmed by Enter or by leaving the input

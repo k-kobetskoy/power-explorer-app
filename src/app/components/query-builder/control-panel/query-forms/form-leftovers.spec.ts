@@ -84,10 +84,10 @@ describe('Query forms: condition attribute, join columns and valueless operators
   }
 
   function confirmAttribute(text: string): void {
-    const input: HTMLInputElement = fixture.nativeElement.querySelector('app-filter-condition-form .form-flex > mat-form-field input');
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('app-filter-condition-form hlm-autocomplete-input input');
     input.value = text;
     input.dispatchEvent(new Event('input'));
-    input.dispatchEvent(new Event('change'));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
     settle();
   }
 

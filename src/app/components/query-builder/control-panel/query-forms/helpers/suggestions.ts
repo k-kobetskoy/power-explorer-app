@@ -1,5 +1,5 @@
 import { AbstractControl } from '@angular/forms';
-import { Observable, combineLatest } from 'rxjs';
+import { Observable, combineLatest, defer } from 'rxjs';
 import { map, startWith } from 'rxjs/operators';
 
 /** The most options an autocomplete list shows. */
@@ -21,10 +21,13 @@ export function filterByName<T extends NamedModel>(items: T[], search: string): 
     .slice(0, SUGGESTION_LIMIT);
 }
 
-/** Suggestions for an autocomplete input: follows both the typed text and the list. */
+/**
+ * Suggestions for an autocomplete input: follows both the typed text and the list.
+ * The list opens lazily, so every subscriber starts from the text the control holds at that moment.
+ */
 export function suggestions$<T extends NamedModel>(control: AbstractControl, items$: Observable<T[]>): Observable<T[]> {
   return combineLatest([
-    control.valueChanges.pipe(startWith(control.value)),
+    defer(() => control.valueChanges.pipe(startWith(control.value))),
     items$
   ]).pipe(
     map(([search, items]) => filterByName(items, search))
