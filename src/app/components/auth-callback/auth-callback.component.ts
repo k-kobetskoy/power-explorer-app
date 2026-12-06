@@ -1,18 +1,18 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DesktopAuthService } from 'src/app/services/desktop-auth.service';
 import { NotificationService } from 'src/app/services/notification.service';
 
 @Component({
-  selector: 'app-auth-callback',
-  template: `
+    selector: 'app-auth-callback',
+    template: `
     <div class="auth-callback-container">
       <div class="spinner"></div>
       <h2>Completing authentication...</h2>
       <p>Please wait while we complete the authentication process.</p>
     </div>
   `,
-  styles: [`
+    styles: [`
     .auth-callback-container {
       display: flex;
       flex-direction: column;
@@ -35,7 +35,9 @@ import { NotificationService } from 'src/app/services/notification.service';
       0% { transform: rotate(0deg); }
       100% { transform: rotate(360deg); }
     }
-  `]
+  `],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class AuthCallbackComponent implements OnInit {
   constructor(

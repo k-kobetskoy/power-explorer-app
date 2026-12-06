@@ -15,24 +15,23 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { FormsModule } from '@angular/forms';
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatAutocompleteModule,
-    MatOptionModule,
-    MatIconModule,
-    MultiValueFormComponent,
-    MatSelectModule,    
-    MatButtonModule,
-    FormsModule
-  ],  
-  selector: 'app-string-form',
-  templateUrl: './string-form.component.html',
-  styleUrls: ['./string-form.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatInputModule,
+        MatAutocompleteModule,
+        MatOptionModule,
+        MatIconModule,
+        MultiValueFormComponent,
+        MatSelectModule,
+        MatButtonModule,
+        FormsModule
+    ],
+    selector: 'app-string-form',
+    templateUrl: './string-form.component.html',
+    styleUrls: ['./string-form.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StringFormComponent extends OperatorValueBaseFormComponent {
   showWildcardInfo$ = new BehaviorSubject<boolean>(false);

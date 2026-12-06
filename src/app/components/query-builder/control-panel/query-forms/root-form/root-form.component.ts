@@ -6,26 +6,24 @@ import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { CommonModule } from '@angular/common';
+
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { MatOptionModule } from '@angular/material/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSelectModule } from '@angular/material/select';
 import { MatExpansionModule } from '@angular/material/expansion';
 
-@Component({    
-    standalone: true,
+@Component({
     imports: [
-        CommonModule,
-        ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
-        MatCheckboxModule,
-        MatSelectModule,
-        QuickActionsComponent,
-        MatOptionModule,
-        MatExpansionModule
-    ],
+    ReactiveFormsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatCheckboxModule,
+    MatSelectModule,
+    QuickActionsComponent,
+    MatOptionModule,
+    MatExpansionModule
+],
     selector: 'app-root-form',
     templateUrl: './root-form.component.html',
     styleUrls: ['./root-form.component.css'],

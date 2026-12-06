@@ -1,4 +1,4 @@
-import { Component, Inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, Inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog, MatDialogModule, MatDialogConfig } from '@angular/material/dialog';
@@ -11,11 +11,11 @@ import { AccountInfo } from 'src/app/models/account-info';
 import { BehaviorSubject, Subject } from 'rxjs';
 
 @Component({
-  standalone: true,
-  imports: [MatIconModule, MatMenuModule, MatDialogModule, CommonModule],
-  selector: 'app-settings',
-  templateUrl: './settings.component.html',
-  styleUrls: ['./settings.component.css'],
+    imports: [MatIconModule, MatMenuModule, MatDialogModule, CommonModule],
+    selector: 'app-settings',
+    templateUrl: './settings.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrls: ['./settings.component.css']
 })
 export class SettingsComponent implements OnInit, OnDestroy {
   initials: string = '';

@@ -1,11 +1,11 @@
 // CodeEditorComponent - Fixing component declaration issue
 import { NodeTreeService } from '../services/node-tree.service';
 import { LinterProviderService } from '../services/xml-parsing-services/linter-provider.service';
-import { ChangeDetectionStrategy, Component, ElementRef, Inject, OnInit, ViewChild, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Inject, OnInit, ViewChild, ViewEncapsulation, DOCUMENT } from '@angular/core';
 import { Observable } from 'rxjs';
 import { QueryRenderService } from '../services/query-render.service';
 import { basicSetup, minimalSetup } from 'codemirror';
-import { DOCUMENT } from '@angular/common';
+
 import { xml, xmlLanguage } from "@codemirror/lang-xml";
 import { EditorState, Extension } from '@codemirror/state';
 import { keymap, EditorView, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine, keymap as viewKeymap } from '@codemirror/view';
@@ -19,22 +19,20 @@ import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
 
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
-import { CommonModule } from '@angular/common';
+
 
 // Import theme configuration from dedicated file
 import { powerExplorerTheme, foldGutterStyle, customFoldGutter } from './code-editor.theme';
 
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
+    imports: [
     ReactiveFormsModule
-  ],
-  selector: 'app-code-editor',
-  templateUrl: './code-editor.component.html',
-  styleUrls: ['./code-editor.component.css'],
-  encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush
+],
+    selector: 'app-code-editor',
+    templateUrl: './code-editor.component.html',
+    styleUrls: ['./code-editor.component.css'],
+    encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CodeEditorComponent implements OnInit {
   @ViewChild('myeditor') myEditor: ElementRef;

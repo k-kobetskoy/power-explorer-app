@@ -25,7 +25,6 @@ import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from 'src/app/models/t
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { AccountInfo } from 'src/app/models/account-info';
 @Component({
-    standalone: true,
     imports: [
         CommonModule,
         ReactiveFormsModule,

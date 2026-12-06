@@ -49,6 +49,11 @@ module.exports = tseslint.config(
       "@angular-eslint/no-output-on-prefix": "warn",
       "@angular-eslint/component-class-suffix": "warn",
       "@angular-eslint/no-input-rename": "warn",
+      // New in angular-eslint 22; the code base uses constructor injection, NgModule components and
+      // explicit Eager change detection (added by the v22 migration). Each is its own migration task.
+      "@angular-eslint/prefer-inject": "warn",
+      "@angular-eslint/prefer-standalone": "warn",
+      "@angular-eslint/prefer-on-push-component-change-detection": "warn",
       "no-empty": "warn",
       "no-case-declarations": "warn",
       "no-duplicate-case": "warn",

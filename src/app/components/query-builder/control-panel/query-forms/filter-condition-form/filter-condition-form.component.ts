@@ -32,30 +32,29 @@ import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$ } from '../helpers/suggestions';
 
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    QuickActionsComponent,
-    MatOptionModule,
-    MatAutocompleteModule,
-    ScalarValueFormComponent,
-    BooleanFormComponent,
-    PicklistFormComponent,
-    StatusFormComponent,
-    StringFormComponent,
-    MatIconModule,
-    MatButtonModule,
-    FormsModule,
-    MatProgressSpinnerModule,
-    NodeActionsComponent
-  ],
-  selector: 'app-filter-condition-form',
-  templateUrl: './filter-condition-form.component.html',
-  styleUrls: ['./filter-condition-form.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatInputModule,
+        QuickActionsComponent,
+        MatOptionModule,
+        MatAutocompleteModule,
+        ScalarValueFormComponent,
+        BooleanFormComponent,
+        PicklistFormComponent,
+        StatusFormComponent,
+        StringFormComponent,
+        MatIconModule,
+        MatButtonModule,
+        FormsModule,
+        MatProgressSpinnerModule,
+        NodeActionsComponent
+    ],
+    selector: 'app-filter-condition-form',
+    templateUrl: './filter-condition-form.component.html',
+    styleUrls: ['./filter-condition-form.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FilterConditionFormComponent extends BaseFormComponent implements OnChanges, OnDestroy {
   private _destroy$ = new Subject<void>();

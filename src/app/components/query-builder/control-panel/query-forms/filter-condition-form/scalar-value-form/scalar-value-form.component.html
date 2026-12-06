@@ -2,15 +2,17 @@
   <mat-form-field class="form-field">
     <mat-label>Operator</mat-label>
     <mat-select [formControl]="operatorFormControl">
-      <mat-option *ngFor="let option of settings.operators" [value]="option.value">
-        <div class="option-content">
-          <span>{{option.name}}</span>
-        </div>
-      </mat-option>
+      @for (option of settings.operators; track option) {
+        <mat-option [value]="option.value">
+          <div class="option-content">
+            <span>{{option.name}}</span>
+          </div>
+        </mat-option>
+      }
     </mat-select>
   </mat-form-field>
 
-  <ng-container *ngIf="!(showMultiValueInput$ | async)">
+  @if (!(showMultiValueInput$ | async)) {
     <mat-form-field class="form-field">
       <mat-label>Value</mat-label>
       <input matInput [type]="settings.inputType" [formControl]="valueFormControl" [placeholder]="settings.placeholder">
@@ -20,7 +22,9 @@
         </button>
       }
     </mat-form-field>
-  </ng-container>
+  }
 
-  <app-multi-value-form *ngIf="showMultiValueInput$ | async" [selectedNode]="selectedNode"></app-multi-value-form>
+  @if (showMultiValueInput$ | async) {
+    <app-multi-value-form [selectedNode]="selectedNode"></app-multi-value-form>
+  }
 </div>

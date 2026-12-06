@@ -1,5 +1,5 @@
-import { Component, Input, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectionStrategy, ViewEncapsulation } from '@angular/core';
-import { CommonModule, DOCUMENT } from '@angular/common';
+import { Component, Input, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectionStrategy, ViewEncapsulation, DOCUMENT } from '@angular/core';
+
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine } from '@codemirror/view';
 import { EditorState, Extension } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -14,13 +14,12 @@ import { syntaxHighlighting, defaultHighlightStyle, indentOnInput, bracketMatchi
 import { powerExplorerTheme } from '../query-builder/code-editor/code-editor.theme';
 
 @Component({
-  selector: 'app-raw-result-panel',
-  templateUrl: './raw-result-panel.component.html',
-  styleUrls: ['./raw-result-panel.component.css'],
-  standalone: true,
-  imports: [CommonModule],
-  encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush
+    selector: 'app-raw-result-panel',
+    templateUrl: './raw-result-panel.component.html',
+    styleUrls: ['./raw-result-panel.component.css'],
+    imports: [],
+    encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class RawResultPanelComponent implements OnInit, OnDestroy {
   @ViewChild('myeditor') myEditor: ElementRef;

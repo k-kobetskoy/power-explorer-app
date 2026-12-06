@@ -1,4 +1,4 @@
-import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -53,7 +53,7 @@ describe('recovery after a required sign-in', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: HTTP_INTERCEPTORS, useClass: ElectronHttpInterceptor, multi: true },
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(environment) },
         { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },

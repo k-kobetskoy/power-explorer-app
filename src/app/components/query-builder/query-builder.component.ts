@@ -1,5 +1,5 @@
 import { Component, OnInit, ViewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { AngularSplitModule } from 'angular-split';
 import { FormsModule } from '@angular/forms';
 import { CodeEditorComponent } from './code-editor/code-editor.component';
@@ -16,14 +16,12 @@ import { ToggleButtonComponent } from '../toggle-button/toggle-button.component'
 export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
 
 @Component({
-  selector: 'app-query-builder',
-  templateUrl: './query-builder.component.html',
-  styleUrls: ['./query-builder.component.css'],
-  encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: true,
-  imports: [
-    CommonModule,
+    selector: 'app-query-builder',
+    templateUrl: './query-builder.component.html',
+    styleUrls: ['./query-builder.component.css'],
+    encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
     AngularSplitModule,
     FormsModule,
     ResultTableComponent,
@@ -37,7 +35,7 @@ export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
     ConnectionsComponent,
     SettingsComponent,
     ToggleButtonComponent
-  ],
+]
 })
 export class QueryBuilder implements OnInit {
   selectedTabIndex = 0;

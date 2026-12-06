@@ -19,25 +19,24 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatOptionModule,
-    MultiValueFormComponent,
-    MatSelectModule,    
-    MatAutocompleteModule,
-    MatButtonModule,
-    FormsModule,
-    MatIconModule,
-    MatProgressSpinnerModule
-  ],  
-  selector: 'app-boolean-form',
-  templateUrl: './boolean-form.component.html',
-  styleUrls: ['./boolean-form.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatInputModule,
+        MatOptionModule,
+        MultiValueFormComponent,
+        MatSelectModule,
+        MatAutocompleteModule,
+        MatButtonModule,
+        FormsModule,
+        MatIconModule,
+        MatProgressSpinnerModule
+    ],
+    selector: 'app-boolean-form',
+    templateUrl: './boolean-form.component.html',
+    styleUrls: ['./boolean-form.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class BooleanFormComponent extends OperatorValueBaseFormComponent {
   booleanOptions$: Observable<BooleanModel>;

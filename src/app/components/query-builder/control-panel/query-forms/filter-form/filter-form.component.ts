@@ -7,7 +7,7 @@ import { FilterStaticData } from '../../../models/constants/ui/filter-static-dat
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { MatInputModule } from '@angular/material/input';
-import { CommonModule } from '@angular/common';
+
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { MatOptionModule } from '@angular/material/core';
@@ -18,9 +18,7 @@ import { NodeTreeService } from 'src/app/components/query-builder/services/node-
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
+    imports: [
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
@@ -30,11 +28,11 @@ import { NodeActionsComponent } from '../node-actions/node-actions.component';
     MatCheckboxModule,
     FormsModule,
     NodeActionsComponent
-  ],
-  selector: 'app-filter-form',
-  templateUrl: './filter-form.component.html',
-  styleUrls: ['./filter-form.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+],
+    selector: 'app-filter-form',
+    templateUrl: './filter-form.component.html',
+    styleUrls: ['./filter-form.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FilterFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
   private destroy$ = new Subject<void>();

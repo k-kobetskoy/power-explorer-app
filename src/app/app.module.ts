@@ -1,7 +1,7 @@
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { NgModule } from '@angular/core';
-import { provideHttpClient, withInterceptorsFromDi, HTTP_INTERCEPTORS } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, HTTP_INTERCEPTORS, withXhr } from '@angular/common/http';
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -76,7 +76,7 @@ const isElectron = window && window['electron'] !== undefined;
     ...(isElectron ? [
       { provide: HTTP_INTERCEPTORS, useClass: ElectronHttpInterceptor, multi: true }
     ] : []),
-    provideHttpClient(withInterceptorsFromDi()),    
+    provideHttpClient(withXhr(), withInterceptorsFromDi()),    
     ValidationService
   ],
   bootstrap: [AppComponent]

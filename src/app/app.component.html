@@ -1,64 +1,67 @@
 <div class="container">
   <main class="view-container">
     <!--This is to avoid reload during acquireTokenSilent() because of hidden iframe -->
-    <router-outlet *ngIf="!isIframe"></router-outlet>
+    @if (!isIframe) {
+      <router-outlet></router-outlet>
+    }
   </main>
-  
+
   <!-- Update notification -->
-  <div
-   *ngIf="showUpdateNotification" 
-    class="update-notification">
-    <div class="update-content">
-      <span class="update-message">
-        <strong>Update Available:</strong> Version {{ updateInfo?.version }} will be installed when you close the app.
-      </span>
-      <button class="dismiss-btn" (click)="dismissUpdateNotification()">✕</button>
+  @if (showUpdateNotification) {
+    <div
+      class="update-notification">
+      <div class="update-content">
+        <span class="update-message">
+          <strong>Update Available:</strong> Version {{ updateInfo?.version }} will be installed when you close the app.
+        </span>
+        <button class="dismiss-btn" (click)="dismissUpdateNotification()">✕</button>
+      </div>
     </div>
-  </div>
+  }
 </div>
 
 <!-- Add styles for the update notification -->
 <style>
   .update-notification {
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    background-color: #0078d4;
-    color: white;
-    padding: 0;
-    border-radius: 4px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-    z-index: 1000;
-    max-width: 350px;
-  }
-  
-  .update-content {
-    display: flex;
-    align-items: center;
-    padding: 12px 16px;
-  }
-  
-  .update-message {
-    flex: 1;
-    font-size: 0.85rem;
-  }
-  
-  .dismiss-btn {
-    background: none;
-    border: none;
-    color: white;
-    cursor: pointer;
-    font-size: 16px;
-    padding: 0;
-    height: 24px;
-    width: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-  }
-  
-  .dismiss-btn:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-  }
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background-color: #0078d4;
+  color: white;
+  padding: 0;
+  border-radius: 4px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  z-index: 1000;
+  max-width: 350px;
+}
+
+.update-content {
+display: flex;
+align-items: center;
+padding: 12px 16px;
+}
+
+.update-message {
+flex: 1;
+font-size: 0.85rem;
+}
+
+.dismiss-btn {
+background: none;
+border: none;
+color: white;
+cursor: pointer;
+font-size: 16px;
+padding: 0;
+height: 24px;
+width: 24px;
+display: flex;
+align-items: center;
+justify-content: center;
+border-radius: 50%;
+}
+
+.dismiss-btn:hover {
+background-color: rgba(255, 255, 255, 0.1);
+}
 </style>

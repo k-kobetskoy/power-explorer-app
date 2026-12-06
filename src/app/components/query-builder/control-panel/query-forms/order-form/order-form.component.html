@@ -9,11 +9,11 @@
     <div class="form-container">
       <div class="form-header">
         <span class="form-header-text">Node Properties</span>
-        <div class="form-header-actions">                                                
-          <app-node-actions [selectedNode]="selectedNode"></app-node-actions>       
-      </div>
+        <div class="form-header-actions">
+          <app-node-actions [selectedNode]="selectedNode"></app-node-actions>
+        </div>
 
-    </div>
+      </div>
       <div class="form-body">
         <div class="form-flex">
           <mat-form-field  class="input-full-width">
@@ -21,14 +21,18 @@
             <input type="text" matInput [formControl]="attributeFormControl" [matAutocomplete]="attributeAutoComplete">
 
             <mat-autocomplete #attributeAutoComplete="matAutocomplete">
-              <mat-option *ngFor="let option of filteredAttributes$ | async" [value]="option.logicalName">
-                <div class="option-content">
-                  <span class="logical-name">{{option.logicalName}}</span>
-                  <span class="display-name">{{option.displayName}}</span>
-                </div>
-              </mat-option>
+              @for (option of filteredAttributes$ | async; track option) {
+                <mat-option [value]="option.logicalName">
+                  <div class="option-content">
+                    <span class="logical-name">{{option.logicalName}}</span>
+                    <span class="display-name">{{option.displayName}}</span>
+                  </div>
+                </mat-option>
+              }
             </mat-autocomplete>
-            <mat-spinner *ngIf="(isLoadingAttributes$ | async)" class="loading-spinner" diameter="20" matSuffix></mat-spinner>
+            @if ((isLoadingAttributes$ | async)) {
+              <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
+            }
             @if (attributeFormControl.value) {
               <button matSuffix mat-icon-button aria-label="Clear" (click)="attributeFormControl.patchValue('')">
                 <span class="form-clear-icon"><mat-icon>close</mat-icon></span>

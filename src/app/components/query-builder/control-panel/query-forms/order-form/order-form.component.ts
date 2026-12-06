@@ -24,26 +24,25 @@ import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$ } from '../helpers/suggestions';
 
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatCheckboxModule,
-    MatInputModule,
-    MatAutocompleteModule,
-    MatOptionModule,
-    QuickActionsComponent,
-    MatIconModule,
-    MatButtonModule,
-    FormsModule,
-    MatProgressSpinnerModule,
-    NodeActionsComponent
-  ],
-  selector: 'app-order-form',
-  templateUrl: './order-form.component.html',
-  styleUrls: ['./order-form.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatCheckboxModule,
+        MatInputModule,
+        MatAutocompleteModule,
+        MatOptionModule,
+        QuickActionsComponent,
+        MatIconModule,
+        MatButtonModule,
+        FormsModule,
+        MatProgressSpinnerModule,
+        NodeActionsComponent
+    ],
+    selector: 'app-order-form',
+    templateUrl: './order-form.component.html',
+    styleUrls: ['./order-form.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OrderFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
   private destroy$ = new Subject<void>();

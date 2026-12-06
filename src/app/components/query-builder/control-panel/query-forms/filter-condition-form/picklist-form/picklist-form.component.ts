@@ -22,25 +22,24 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatAutocompleteModule,
-    MatOptionModule,
-    MultiValueFormComponent,
-    MatButtonModule,
-    FormsModule,
-    MatIconModule,
-    MatProgressSpinnerModule,
-    MatSelectModule,
-    MatInputModule
-  ],  
-  selector: 'app-picklist-form',
-  templateUrl: './picklist-form.component.html',
-  styles: [`
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatInputModule,
+        MatAutocompleteModule,
+        MatOptionModule,
+        MultiValueFormComponent,
+        MatButtonModule,
+        FormsModule,
+        MatIconModule,
+        MatProgressSpinnerModule,
+        MatSelectModule,
+        MatInputModule
+    ],
+    selector: 'app-picklist-form',
+    templateUrl: './picklist-form.component.html',
+    styles: [`
     .form-container {
       display: flex;
       flex-direction: column;
@@ -72,7 +71,7 @@ import { MatSelectModule } from '@angular/material/select';
       margin-top: 4px;
     }
   `],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PicklistFormComponent extends OperatorValueBaseFormComponent {
   readonly filterOperators = FilterStaticData.FilterPickListOperators;

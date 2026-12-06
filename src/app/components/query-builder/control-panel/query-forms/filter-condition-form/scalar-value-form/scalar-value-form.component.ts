@@ -29,21 +29,20 @@ const SCALAR_FILTERS = {
 
 /** Operator and a value typed into one input: number, id and date-time attributes. */
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatOptionModule,
-    MatSelectModule,
-    MatIconModule,
-    MatButtonModule,
-    MultiValueFormComponent
-  ],
-  selector: 'app-scalar-value-form',
-  templateUrl: './scalar-value-form.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatInputModule,
+        MatOptionModule,
+        MatSelectModule,
+        MatIconModule,
+        MatButtonModule,
+        MultiValueFormComponent
+    ],
+    selector: 'app-scalar-value-form',
+    templateUrl: './scalar-value-form.component.html',
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ScalarValueFormComponent extends OperatorValueBaseFormComponent {
   @Input() filterType: ScalarFilterType;

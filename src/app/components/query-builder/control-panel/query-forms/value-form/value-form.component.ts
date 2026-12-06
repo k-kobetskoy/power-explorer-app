@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Subject } from 'rxjs';
 import { distinctUntilChanged, takeUntil } from 'rxjs/operators';
@@ -6,22 +6,21 @@ import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
 import { BaseFormComponent } from '../base-form.component';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { CommonModule } from '@angular/common';
+
 import { MatInputModule } from '@angular/material/input';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
+    imports: [
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
     NodeActionsComponent
-  ],
-  selector: 'app-value-form',
-  templateUrl: './value-form.component.html',
-  styles: []
+],
+    selector: 'app-value-form',
+    templateUrl: './value-form.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: []
 })
 export class ValueFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
   protected destroy$ = new Subject<void>();

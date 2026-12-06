@@ -19,7 +19,6 @@ import { AngularSplitModule } from 'angular-split';
 
 @Component({
     selector: 'app-result-table',
-    standalone: true,
     imports: [
         CommonModule,
         FormsModule,
