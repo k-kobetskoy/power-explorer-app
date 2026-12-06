@@ -7,36 +7,34 @@ import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-mode
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { CommonModule } from '@angular/common';
-import { MatInputModule } from '@angular/material/input';
-import { MatOptionModule } from '@angular/material/core';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$ } from '../helpers/suggestions';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
+import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 
 @Component({
     imports: [
+        HlmLabel,
+        HlmCheckbox,
+        NgIcon,
+        HlmSpinner,
+        HlmInputGroupImports,
+        HlmAutocompleteImports,
+        HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatFormFieldModule,
-        MatCheckboxModule,
-        MatInputModule,
-        MatAutocompleteModule,
-        MatOptionModule,
         QuickActionsComponent,
-        MatIconModule,
-        MatButtonModule,
         FormsModule,
-        MatProgressSpinnerModule,
         NodeActionsComponent
     ],
     selector: 'app-order-form',

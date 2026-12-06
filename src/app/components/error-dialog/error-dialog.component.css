@@ -1,11 +1,5 @@
 .error-details {
-  margin-top: 10px;
-  color: #666;
+  margin-top: -0.5rem;
+  color: var(--muted-foreground);
   font-size: 0.9em;
 }
-
-p {
-  margin: 0;
-  padding: 0;
-  line-height: 1.5;
-} 

@@ -1,7 +1,7 @@
 import { Component, EventEmitter, OnInit, Output, ViewEncapsulation, NgModule } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
 import { CommonModule } from '@angular/common';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
 
 @Component({
   selector: 'app-code-editor-footer',
@@ -10,10 +10,10 @@ import { CommonModule } from '@angular/common';
   encapsulation: ViewEncapsulation.None,
   standalone: true,
   imports: [
-    CommonModule,
-    MatIconModule,
-    MatButtonModule
-  ]
+        NgIcon,
+        HlmButtonImports,
+        CommonModule
+    ]
 })
 export class CodeEditorFooterComponent implements OnInit {
 

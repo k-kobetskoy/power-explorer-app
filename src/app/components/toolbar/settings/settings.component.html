@@ -1,26 +1,26 @@
-<!-- <div class="settings-container">
-<a class="settings-button" [matMenuTriggerFor]="settingsMenu">
-  <mat-icon class="settings-icon">more_vert</mat-icon>
-</a>
-</div> -->
-
 @if (this.activeAccount | async) {
-  <div class="avatar" [matMenuTriggerFor]="settingsMenu" [ngStyle]="{'background-color': backgroundColor}">
+  <button type="button" class="avatar" aria-label="Account menu" [hlmDropdownMenuTrigger]="settingsMenu" [ngStyle]="{'background-color': backgroundColor}">
     {{ initials }}
-  </div>
+  </button>
 }
 
-<mat-menu #settingsMenu="matMenu">
-  @if (this.activeAccount | async; as account) {
-    <button mat-menu-item>
-      <span class="settings-menu-item-text">{{ account.name  }}</span>
-    </button>
-  }
+<ng-template #settingsMenu>
+  <div hlmDropdownMenu class="w-56">
+    @if (this.activeAccount | async; as account) {
+      <div hlmDropdownMenuLabel>{{ account.name }}</div>
+      <div hlmDropdownMenuSeparator></div>
+    }
 
-  <button mat-menu-item (click)="onAboutClick()">
-    <span class="settings-menu-item-text">About</span>
-  </button>
-  <button mat-menu-item (click)="onLogoutClick()">
-    <span class="settings-menu-item-text">Logout</span>
-  </button>
-</mat-menu>
+    <div hlmDropdownMenuLabel>Theme</div>
+    @for (option of themeOptions; track option.value) {
+      <button hlmDropdownMenuRadio [checked]="(themePreference$ | async) === option.value" (triggered)="onThemeSelect(option.value)">
+        <hlm-dropdown-menu-radio-indicator />
+        {{ option.label }}
+      </button>
+    }
+
+    <div hlmDropdownMenuSeparator></div>
+    <button hlmDropdownMenuItem (triggered)="onAboutClick()">About</button>
+    <button hlmDropdownMenuItem (triggered)="onLogoutClick()">Logout</button>
+  </div>
+</ng-template>

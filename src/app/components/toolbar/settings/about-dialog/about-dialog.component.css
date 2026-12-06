@@ -61,28 +61,28 @@ p {
 .social-icon {
   width: 29px;
   height: 29px;
-  background-color: #ffffff;
+  background-color: var(--background);
   border-radius: 8px;
   cursor: pointer;
 }
 
 .square-icon:nth-child(1) {
-  background-color: #4ccefd;
+  background-color: var(--chart-2);
 }
 
 .square-icon:nth-child(2) {
-  background-color: #0077b5;
+  background-color: var(--chart-1);
 }
 
 .square-icon:nth-child(3) {
-  background-color: #ea4335;
+  background-color: var(--destructive);
 }
 
 .dialog-footer {
   display: flex;
   justify-content: space-between;
   font-size: 14px;
-  color: #666;
+  color: var(--muted-foreground);
   margin-top: 30px;
   padding-top: 20px;
 }
@@ -91,16 +91,8 @@ p {
   position: absolute;
   top: 15px;
   right: 15px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-  border-radius: 50%;
 }
 
 .close-button:hover {
-  background-color: rgba(0, 0, 0, 0.04);
+  background-color: var(--accent);
 } 

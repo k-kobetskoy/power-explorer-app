@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
-import { MatDialog } from '@angular/material/dialog';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { BehaviorSubject } from 'rxjs';
 import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
@@ -20,7 +20,7 @@ describe('XmlExecutorService execution pipeline', () => {
   let service: XmlExecutorService;
   let http: HttpTestingController;
   let environment$: BehaviorSubject<EnvironmentModel>;
-  let dialog: jasmine.SpyObj<MatDialog>;
+  let dialog: jasmine.SpyObj<HlmDialogService>;
   let columnPlan: jasmine.Spy<() => ColumnPlan>;
   let states: ExecutionState[];
 
@@ -40,9 +40,9 @@ describe('XmlExecutorService execution pipeline', () => {
   const lastState = () => states[states.length - 1];
 
   beforeEach(() => {
-    dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+    dialog = jasmine.createSpyObj<HlmDialogService>('HlmDialogService', ['open']);
     TestBed.configureTestingModule({
-      providers: [...provideQueryBuilderTesting(), { provide: MatDialog, useValue: dialog }]
+      providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
 
     const nodeTree = TestBed.inject(NodeTreeService);
@@ -111,7 +111,7 @@ describe('XmlExecutorService execution pipeline', () => {
       code: '0x80041103'
     });
     expect(dialog.open).toHaveBeenCalledTimes(1);
-    expect(dialog.open.calls.mostRecent().args[1].data).toEqual(jasmine.objectContaining({
+    expect(dialog.open.calls.mostRecent().args[1].context).toEqual(jasmine.objectContaining({
       message: "'account' entity doesn't contain attribute with Name = 'nmae'.",
       details: 'Error code: 0x80041103'
     }));

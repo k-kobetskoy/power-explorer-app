@@ -20,17 +20,19 @@
   }
 </div>
 
+<hlm-toaster position="bottom-center" [theme]="(themeService.resolvedTheme$ | async) ?? 'light'" />
+
 <!-- Add styles for the update notification -->
 <style>
   .update-notification {
   position: fixed;
   bottom: 20px;
   right: 20px;
-  background-color: #0078d4;
-  color: white;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
   padding: 0;
   border-radius: 4px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 10px color-mix(in oklab, var(--foreground) 20%, transparent);
   z-index: 1000;
   max-width: 350px;
 }
@@ -49,7 +51,7 @@ font-size: 0.85rem;
 .dismiss-btn {
 background: none;
 border: none;
-color: white;
+color: inherit;
 cursor: pointer;
 font-size: 16px;
 padding: 0;
@@ -62,6 +64,6 @@ border-radius: 50%;
 }
 
 .dismiss-btn:hover {
-background-color: rgba(255, 255, 255, 0.1);
+background-color: color-mix(in oklab, var(--primary-foreground) 15%, transparent);
 }
 </style>

@@ -1,19 +1,17 @@
 import { Component, EventEmitter, OnInit, Output, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Observable, Subject, map, takeUntil, BehaviorSubject, shareReplay, distinctUntilChanged, tap, take } from 'rxjs';
 import { NodeTreeService } from '../services/node-tree.service';
-import { MatButtonModule } from '@angular/material/button';
 import { CommonModule } from '@angular/common';
 import { FormControl } from '@angular/forms';
 import { FormGroup } from '@angular/forms';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatIconModule } from '@angular/material/icon';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { ValidationResult } from '../services/validation.service';
 import { XmlExecutorService } from '../services/xml-executor.service';
 import { QueryRenderService } from '../services/query-render.service';
 import { QueryNode } from '../models/query-node';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
+import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 // Define a safer event type
 export interface XmlRequestEvent {
   xml: string;
@@ -26,13 +24,11 @@ export interface XmlRequestEvent {
     styleUrls: ['./query-tree-button-block.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+    HlmTooltip,
+        NgIcon,
+        HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatButtonModule,
-        MatIconModule,
-        MatFormFieldModule,
-        MatInputModule,
-        MatTooltipModule
     ]
 })
 export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {

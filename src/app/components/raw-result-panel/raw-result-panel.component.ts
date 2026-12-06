@@ -1,7 +1,7 @@
 import { Component, Input, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectionStrategy, ViewEncapsulation, DOCUMENT } from '@angular/core';
 
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine } from '@codemirror/view';
-import { EditorState, Extension } from '@codemirror/state';
+import { Compartment, EditorState, Extension } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { basicSetup, minimalSetup } from 'codemirror';
 import { lintGutter } from '@codemirror/lint';
@@ -11,7 +11,8 @@ import { BehaviorSubject, Subscription } from 'rxjs';
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { autocompletion, completionKeymap, closeBrackets } from "@codemirror/autocomplete";
 import { syntaxHighlighting, defaultHighlightStyle, indentOnInput, bracketMatching, foldGutter } from "@codemirror/language";
-import { powerExplorerTheme } from '../query-builder/code-editor/code-editor.theme';
+import { powerExplorerThemeFor } from '../query-builder/code-editor/code-editor.theme';
+import { ThemeService } from 'src/app/services/theme.service';
 
 @Component({
     selector: 'app-raw-result-panel',
@@ -28,8 +29,11 @@ export class RawResultPanelComponent implements OnInit, OnDestroy {
   // Use a standard input property with BehaviorSubject
   @Input() dataSource: BehaviorSubject<any>;
   private subscription: Subscription;
+  // Holds the light or dark theme so it can be swapped without recreating the editor
+  private themeCompartment = new Compartment();
+  private themeSubscription: Subscription;
   
-  constructor() {}
+  constructor(private themeService: ThemeService) {}
 
   ngOnInit() {}
 
@@ -51,6 +55,7 @@ export class RawResultPanelComponent implements OnInit, OnDestroy {
     if (this.subscription) {
       this.subscription.unsubscribe();
     }
+    this.themeSubscription?.unsubscribe();
   }
 
   initializeCodeMirror() {
@@ -85,7 +90,7 @@ export class RawResultPanelComponent implements OnInit, OnDestroy {
     let editorExtensions: Extension = [
       customSetup,
       json(),
-      powerExplorerTheme,  // Use oneDark theme for JSON (or import powerExplorerTheme)
+      this.themeCompartment.of(powerExplorerThemeFor('dark')),
       lintGutter({ hoverTime: 100 })
     ];
 
@@ -100,6 +105,12 @@ export class RawResultPanelComponent implements OnInit, OnDestroy {
     this.editorView = new EditorView({
       state: initialState,
       parent: this.myEditor.nativeElement
+    });
+
+    this.themeSubscription = this.themeService.resolvedTheme$.subscribe(theme => {
+      this.editorView.dispatch({
+        effects: this.themeCompartment.reconfigure(powerExplorerThemeFor(theme))
+      });
     });
   }
 

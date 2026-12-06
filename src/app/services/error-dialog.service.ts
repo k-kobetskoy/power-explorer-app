@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { MatDialog, MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { Observable, take } from 'rxjs';
 import { ErrorDialogComponent } from '../components/error-dialog/error-dialog.component';
 
 export interface ErrorDialogData {
@@ -10,25 +11,32 @@ export interface ErrorDialogData {
   actionLabel?: string;
 }
 
+/** What the caller of showError can wait for: true when the action button was pressed. */
+export interface ErrorDialogRef {
+  afterClosed(): Observable<boolean | undefined>;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class ErrorDialogService {
-  constructor(private dialog: MatDialog) {}
+  constructor(private dialog: HlmDialogService) {}
 
-  showError(data: ErrorDialogData): MatDialogRef<ErrorDialogComponent, boolean> {
-    const dialogConfig = new MatDialogConfig();
-    
-    dialogConfig.width = '400px';
-    dialogConfig.disableClose = false;
-    dialogConfig.data = {
+  showError(data: ErrorDialogData): ErrorDialogRef {
+    const context: ErrorDialogData = {
       title: data.title || 'Error',
       message: data.message || 'An error occurred',
       details: data.details || '',
       actionLabel: data.actionLabel
     };
 
-    return this.dialog.open(ErrorDialogComponent, dialogConfig);
+    const dialogRef = this.dialog.open<boolean, ErrorDialogData>(ErrorDialogComponent, {
+      context,
+      contentClass: 'sm:max-w-[400px]',
+      showCloseButton: false
+    });
+
+    return { afterClosed: () => dialogRef.closed$.pipe(take(1)) };
   }
 
   showHttpError(error: any): void {

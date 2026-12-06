@@ -1,22 +1,22 @@
 
 import { ChangeDetectionStrategy, Component, Input, OnChanges } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { QueryNode } from '../../../../models/query-node';
 import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { HlmLabel } from '@spartan-ng/helm/label';
 
 /** Input for the values of In, Between and the like; each value becomes a value node of the condition. */
 @Component({
     imports: [
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatIconModule,
-    MatButtonModule
-],
+        HlmLabel,
+        NgIcon,
+        HlmInputGroupImports,
+        HlmButtonImports,
+        ReactiveFormsModule
+    ],
     selector: 'app-multi-value-form',
     templateUrl: './multi-value-form.component.html',
     styleUrls: ['./multi-value-form.component.css'],

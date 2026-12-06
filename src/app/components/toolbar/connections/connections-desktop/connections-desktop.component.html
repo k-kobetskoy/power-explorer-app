@@ -25,51 +25,51 @@
         (mousedown)="setFormActive(true)"
         (click)="setFormActive(true)"
         (focusout)="checkFormFocus($event)">
-        <div class="form-desktop-input-container">
-          <mat-form-field class="input-full-width">
-            <mat-label>Environment URL</mat-label>
-            <input type="text" matInput formControlName="environmentUrl"
+                <div class="form-desktop-input-container">
+          <div class="flex flex-col gap-1.5 input-full-width">
+            <label hlmLabel for="environment-url">Environment URL</label>
+            <input hlmInput id="environment-url" type="text" formControlName="environmentUrl"
               placeholder="orgXXXXXXXX.crmX.dynamics.com"
-              (focus)="setFormActive(true)">
-              @if (environmentForm.get('environmentUrl').hasError('required')) {
-                <mat-error>URL is required</mat-error>
-              }
-              @if (environmentForm.get('environmentUrl').hasError('pattern')) {
-                <mat-error>Enter a valid environment URL</mat-error>
-              }
-              @if (environmentForm.get('environmentUrl').hasError('urlFormat')) {
-                <mat-error>{{environmentForm.get('environmentUrl').getError('urlFormat')}}</mat-error>
-              }
-              @if (environmentForm.get('environmentUrl').hasError('urlName')) {
-                <mat-error>{{environmentForm.get('environmentUrl').getError('urlName')}}</mat-error>
-              }
-            </mat-form-field>
+              (focus)="setFormActive(true)" />
+      @if (environmentForm.get('environmentUrl').touched && environmentForm.get('environmentUrl').hasError('required')) {
+        <p class="text-destructive text-xs">URL is required</p>
+      }
+      @if (environmentForm.get('environmentUrl').touched && environmentForm.get('environmentUrl').hasError('pattern')) {
+        <p class="text-destructive text-xs">Enter a valid environment URL</p>
+      }
+      @if (environmentForm.get('environmentUrl').touched && environmentForm.get('environmentUrl').hasError('urlFormat')) {
+        <p class="text-destructive text-xs">{{environmentForm.get('environmentUrl').getError('urlFormat')}}</p>
+      }
+      @if (environmentForm.get('environmentUrl').touched && environmentForm.get('environmentUrl').hasError('urlName')) {
+        <p class="text-destructive text-xs">{{environmentForm.get('environmentUrl').getError('urlName')}}</p>
+      }
           </div>
+        </div>
 
-          <div class="form-desktop-input-container">
-            <mat-form-field class="input-full-width">
-              <mat-label>Environment Friendly Name</mat-label>
-              <input type="text" matInput formControlName="friendlyName"
-                placeholder="My Environment"
-                (focus)="setFormActive(true)">
-                @if (environmentForm.get('friendlyName').hasError('required')) {
-                  <mat-error>Friendly name is required</mat-error>
-                }
-                @if (environmentForm.get('friendlyName').hasError('minlength')) {
-                  <mat-error>Name must be at least 3 characters</mat-error>
-                }
-                @if (environmentForm.get('friendlyName').hasError('maxlength')) {
-                  <mat-error>Name cannot exceed 50 characters</mat-error>
-                }
-                @if (environmentForm.get('friendlyName').hasError('friendlyName')) {
-                  <mat-error>{{environmentForm.get('friendlyName').getError('friendlyName')}}</mat-error>
-                }
-              </mat-form-field>
-            </div>
-          </form>
+        <div class="form-desktop-input-container">
+          <div class="flex flex-col gap-1.5 input-full-width">
+            <label hlmLabel for="environment-friendly-name">Environment Friendly Name</label>
+            <input hlmInput id="environment-friendly-name" type="text" formControlName="friendlyName"
+              placeholder="My Environment"
+              (focus)="setFormActive(true)" />
+      @if (environmentForm.get('friendlyName').touched && environmentForm.get('friendlyName').hasError('required')) {
+        <p class="text-destructive text-xs">Friendly name is required</p>
+      }
+      @if (environmentForm.get('friendlyName').touched && environmentForm.get('friendlyName').hasError('minlength')) {
+        <p class="text-destructive text-xs">Name must be at least 3 characters</p>
+      }
+      @if (environmentForm.get('friendlyName').touched && environmentForm.get('friendlyName').hasError('maxlength')) {
+        <p class="text-destructive text-xs">Name cannot exceed 50 characters</p>
+      }
+      @if (environmentForm.get('friendlyName').touched && environmentForm.get('friendlyName').hasError('friendlyName')) {
+        <p class="text-destructive text-xs">{{environmentForm.get('friendlyName').getError('friendlyName')}}</p>
+      }
+          </div>
+        </div>
+        </form>
 
         </div>
       </div>
-      <button mat-flat-button color="primary" (click)="connectToEnvironment()" [disabled]="!selectedEnvironment && environmentForm.invalid">Connect</button>
+      <button hlmBtn type="button" (click)="connectToEnvironment()" [disabled]="!selectedEnvironment && environmentForm.invalid">Connect</button>
 
     </div>

@@ -11,10 +11,13 @@
 
 
         <div class="form-flex">
-          <mat-form-field class="input-full-width">
-            <mat-label>Value</mat-label>
-            <input matInput type="text" [formControl]="valueFormControl" placeholder="Enter value">
-          </mat-form-field>
+          <div class="flex flex-col gap-1.5 input-full-width">
+            <label hlmLabel for="value-text">Value</label>
+            <hlm-input-group>
+              <input hlmInputGroupInput id="value-text" type="text" [formControl]="valueFormControl" placeholder="Enter value"  />
+              
+            </hlm-input-group>
+          </div>
         </div>
       </div>
     </div>

@@ -27,7 +27,7 @@
 }
 
 .right-panel {
-  background-color: #1D1F21;
+  background-color: var(--background);
   flex: 1 1 auto !important;
   display: flex;
   flex-direction: column;
@@ -38,76 +38,48 @@
 
 .left-panel-split {
   height: 100% !important;
-  min-height: 817px !important; /* 400px + 417px + 10px gutter */
+  min-height: 817px !important;
 }
 
 as-split-area {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
   min-height: 0;
   height: 100%;
   overflow: hidden;
 }
 
-[_nghost-ng-c3013344202] > .as-split-gutter[_ngcontent-ng-c3013344202],
-[_nghost] > .as-split-gutter,
-:host ::ng-deep .as-split-gutter {
-  background-color: transparent !important;
-  border: none !important;
+/*
+ * angular-split 20 lays areas out with CSS grid; the gutter is a grid track whose size is the gutterSize input.
+ * Only the look is set here: no background, a thin line on the border token, the ring token on hover.
+ */
+as-split {
+  --as-gutter-background-color: transparent;
+  /* The default grip image is replaced by an empty one (the variables are typed as <url>, so "none" is not allowed) */
+  --as-gutter-icon-horizontal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E");
+  --as-gutter-icon-vertical: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E");
 }
 
 .as-split-gutter {
-  background-color: transparent !important;
-  flex-basis: 0px !important;
   z-index: 49;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none !important;
 }
 
-as-split[direction="vertical"] > .as-split-gutter {
-  flex-basis: 10px !important;
-  transition: all 0.2s ease;
-  cursor: row-resize;
+.as-split-gutter > .as-split-gutter-icon {
+  background-color: var(--border);
+  transition: background-color 0.2s ease;
 }
 
-as-split[direction="vertical"] > .as-split-gutter .as-split-gutter-icon {
-  background-image: none !important;
-  background-color: #3A3D44;
-  z-index: 50;
-  width: 100% !important;
-  height: 2px !important;
-  transition: all 0.2s ease;
+as-split[direction="vertical"] > .as-split-gutter > .as-split-gutter-icon {
+  height: 2px;
 }
 
-as-split[direction="vertical"] > .as-split-gutter:hover .as-split-gutter-icon {
-  background-color: #5091F4;
-  opacity: 1;
-  transform: scaleY(2);
+as-split[direction="horizontal"] > .as-split-gutter > .as-split-gutter-icon {
+  width: 2px;
 }
 
-/* Vertical gutter (appears between left/right areas) */
-as-split[direction="horizontal"] > .as-split-gutter {
-  flex-basis: 0px !important;
-  transition: all 0.2s ease;
-  cursor: col-resize;
-}
-
-as-split[direction="horizontal"] > .as-split-gutter .as-split-gutter-icon {
-  background-image: none !important;
-  background-color: #3A3D44;
-  z-index: 50;
-  width: 2px !important;
-  height: 100% !important;
-  transition: all 0.2s ease;
-}
-
-as-split[direction="horizontal"] > .as-split-gutter:hover .as-split-gutter-icon {
-  background-color: #5091F4;
-  opacity: 1;
-  transform: scaleX(2);
+.as-split-gutter:hover > .as-split-gutter-icon,
+.as-split-gutter.as-dragged > .as-split-gutter-icon {
+  background-color: var(--ring);
 }
 
 /* Component styles */
@@ -156,7 +128,7 @@ app-tree-panel, app-control-panel {
 .switch-label {
   font-size: 12px;
   font-weight: 500;
-  color: #555969;
+  color: var(--muted-foreground);
 }
 
 .tab-content {
@@ -235,8 +207,8 @@ as-split[direction="vertical"] > as-split-area {
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  border-top: 2px solid #3A3D44;
-  border-bottom: 2px solid #3A3D44;
+  border-top: 2px solid var(--border);
+  border-bottom: 2px solid var(--border);
 
 }
 
@@ -249,7 +221,7 @@ as-split[direction="vertical"] > as-split-area {
 .switch-label {
   font-size: 12px;
   font-weight: 500;
-  color: #555969;
+  color: var(--muted-foreground);
 }
 
 .query-builder-container {

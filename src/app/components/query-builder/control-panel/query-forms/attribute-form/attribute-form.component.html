@@ -15,45 +15,48 @@
       <div class="form-body">
         <form [formGroup]="attributeForm">
           <div class="form-flex">
-            <mat-form-field class="input-full-width">
-              <mat-label>Attribute</mat-label>
-              <input type="text" matInput formControlName="name" [matAutocomplete]="auto"
-                placeholder="Select an attribute">
-                <mat-autocomplete #auto="matAutocomplete">
-                  @for (attr of filteredAttributes$ | async; track attr) {
-                    <mat-option [value]="attr.logicalName">
-                      <div class="option-content">
-                        <span class="logical-name">{{attr.logicalName}}</span>
-                        <span class="display-name">{{attr.displayName}}</span>
-                      </div>
-                    </mat-option>
-                  }
-                </mat-autocomplete>
-
-                <!-- Use async pipe with the loading state observable -->
-                @if ((isLoadingAttributes$ | async)) {
-                  <mat-spinner class="loading-spinner" matSuffix [diameter]="20"></mat-spinner>
-                }
-
-                @if (attributeForm.value.name) {
-                  @if (!(isLoadingAttributes$ | async)) {
-                    <button matSuffix mat-icon-button aria-label="Clear" (click)="attributeForm.patchValue({name: ''})">
-                      <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
+            <div class="flex flex-col gap-1.5 input-full-width">
+              <label hlmLabel for="attribute-name">Attribute</label>
+              <hlm-autocomplete-search formControlName="name" >
+                <hlm-autocomplete-input inputId="attribute-name" placeholder="Select an attribute" [showSearch]="false" >
+                  @if ((isLoadingAttributes$ | async)) {
+                    <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                  } @else if (attributeForm.value.name) {
+                    <hlm-input-group-addon align="inline-end">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeForm.patchValue({name: ''})">
+                      <ng-icon name="lucideX" />
                     </button>
+                    </hlm-input-group-addon>
                   }
-                }
-              </mat-form-field>
+                </hlm-autocomplete-input>
+                <hlm-autocomplete-content *hlmAutocompletePortal>
+                  <div hlmAutocompleteList>
+                    @for (attr of filteredAttributes$ | async; track attr) {
+                      <hlm-autocomplete-item [value]="attr.logicalName">
+                        <div class="option-content">
+                          <span class="logical-name">{{attr.logicalName}}</span>
+                          <span class="display-name">{{attr.displayName}}</span>
+                        </div>
+                      </hlm-autocomplete-item>
+                    }
+                  </div>
+                </hlm-autocomplete-content>
+              </hlm-autocomplete-search>
+            </div>
 
-              <mat-form-field class="input-full-width">
-                <mat-label>Alias</mat-label>
-                <input type="text" matInput formControlName="alias" placeholder="Enter an alias">
-
-                @if (attributeForm.value.alias) {
-                  <button matSuffix mat-icon-button aria-label="Clear" (click)="attributeForm.patchValue({alias: ''})">
-                    <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                  </button>
-                }
-              </mat-form-field>
+              <div class="flex flex-col gap-1.5 input-full-width">
+                <label hlmLabel for="attribute-alias">Alias</label>
+                <hlm-input-group>
+                  <input hlmInputGroupInput id="attribute-alias" type="text" formControlName="alias" placeholder="Enter an alias"  />
+                  @if (attributeForm.value.alias) {
+                      <hlm-input-group-addon align="inline-end">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeForm.patchValue({alias: ''})">
+                        <ng-icon name="lucideX" />
+                      </button>
+                      </hlm-input-group-addon>
+                    }
+                </hlm-input-group>
+              </div>
             </div>
           </form>
         </div>

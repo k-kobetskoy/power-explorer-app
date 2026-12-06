@@ -17,174 +17,196 @@
         <!-- Fetch All Entities checkbox at the top -->
         <div class="form-flex">
           <div class="input-full-width">
-            <mat-checkbox [formControl]="fetchAllEntitiesFormControl" matTooltip="When disabled, only shows entities with existing relationships." matTooltipPosition="right">
-              Get All Entities
-            </mat-checkbox>
+            <div class="flex items-center gap-2" hlmTooltip="When disabled, only shows entities with existing relationships." position="right">
+              <hlm-checkbox inputId="fetch-all-entities-checkbox" [formControl]="fetchAllEntitiesFormControl" />
+              <label hlmLabel for="fetch-all-entities-checkbox">Get All Entities</label>
+            </div>
           </div>
         </div>
 
         <div class="form-flex">
           <!-- Show entity picker when fetchAllEntitiesFormControl is true -->
           @if (fetchAllEntities$ | async) {
-            <mat-form-field class="input-full-width">
-              <mat-label>Entity</mat-label>
-              <input type="text" matInput [formControl]="entityNameFormControl" [matAutocomplete]="entityAuto"
-                placeholder="Select an entity">
-                <mat-autocomplete #entityAuto="matAutocomplete">
-                  @for (entity of filteredEntities$ | async; track entity) {
-                    <mat-option [value]="entity.logicalName">
-                      <div class="option-content">
-                        <div class="logical-name">{{entity.logicalName}}</div>
-                        <div class="display-name">{{entity.displayName}}</div>
-                      </div>
-                    </mat-option>
-                  }
-                </mat-autocomplete>
-                @if (isLoadingEntities$ | async) {
-                  <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-                }
-                @if (entityNameFormControl.value) {
-                  @if (!(isLoadingEntities$ | async)) {
-                    <button matSuffix mat-icon-button aria-label="Clear" (click)="entityNameFormControl.patchValue('')">
-                      <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
+            <div class="flex flex-col gap-1.5 input-full-width">
+              <label hlmLabel for="link-entity-name">Entity</label>
+              <hlm-autocomplete-search [formControl]="entityNameFormControl" >
+                <hlm-autocomplete-input inputId="link-entity-name" placeholder="Select an entity" [showSearch]="false" >
+                  @if ((isLoadingEntities$ | async)) {
+                    <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                  } @else if (entityNameFormControl.value) {
+                    <hlm-input-group-addon align="inline-end">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="entityNameFormControl.patchValue('')">
+                      <ng-icon name="lucideX" />
                     </button>
+                    </hlm-input-group-addon>
                   }
-                }
-              </mat-form-field>
+                </hlm-autocomplete-input>
+                <hlm-autocomplete-content *hlmAutocompletePortal>
+                  <div hlmAutocompleteList>
+                    @for (entity of filteredEntities$ | async; track entity) {
+                      <hlm-autocomplete-item [value]="entity.logicalName">
+                        <div class="option-content">
+                          <span class="logical-name">{{entity.logicalName}}</span>
+                          <span class="display-name">{{entity.displayName}}</span>
+                        </div>
+                      </hlm-autocomplete-item>
+                    }
+                  </div>
+                </hlm-autocomplete-content>
+              </hlm-autocomplete-search>
+            </div>
             }
 
             @if (!(fetchAllEntities$ | async)) {
-              <mat-form-field  class="input-full-width">
-                <mat-label>Link Entity</mat-label>
-                <input type="text" matInput [formControl]="linkEntityFormControl"
-                  [matAutocomplete]="linkEntityAuto" placeholder="Select a link entity">
-                  <mat-autocomplete #linkEntityAuto="matAutocomplete" [displayWith]="displayEntityName">
-                    @if ((filteredLinkEntities$ | async)?.OneToManyRelationships?.length) {
-                      <mat-optgroup
-                        label="One To Many Relationships">
-                        @for (relation of (filteredLinkEntities$ | async)?.OneToManyRelationships; track relation) {
-                          <mat-option
-                            [value]="relation">
-                            <div class="option-content">
-                              <div class="logical-name">{{relation.ReferencingEntityName}}</div>
-                              <div class="display-name">{{relation.SchemaName}}</div>
-                            </div>
-                          </mat-option>
-                        }
-                      </mat-optgroup>
-                    }
-                    @if ((filteredLinkEntities$ | async)?.ManyToOneRelationships?.length) {
-                      <mat-optgroup
-                        label="Many To One Relationships">
-                        @for (relation of (filteredLinkEntities$ | async)?.ManyToOneRelationships; track relation) {
-                          <mat-option
-                            [value]="relation">
-                            <div class="option-content">
-                              <div class="logical-name">{{relation.ReferencedEntityName}}</div>
-                              <div class="display-name">{{relation.SchemaName}}</div>
-                            </div>
-                          </mat-option>
-                        }
-                      </mat-optgroup>
-                    }
-                  </mat-autocomplete>
-                  @if (isLoadingLinkEntities$ | async) {
-                    <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-                  }
-                  @if (linkEntityFormControl.value) {
-                    @if (!(isLoadingLinkEntities$ | async)) {
-                      <button matSuffix mat-icon-button aria-label="Clear" (click)="linkEntityFormControl.patchValue('')">
-                        <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
+              <div class="flex flex-col gap-1.5 input-full-width">
+                <label hlmLabel for="link-entity-relation">Link Entity</label>
+                <hlm-autocomplete-search #linkEntityAutocomplete [formControl]="linkEntityFormControl" [itemToString]="displayEntityName" (valueChange)="onLinkEntityValueChange($event)">
+                  <hlm-autocomplete-input inputId="link-entity-relation" placeholder="Select a link entity" [showSearch]="false" >
+                    @if ((isLoadingLinkEntities$ | async)) {
+                      <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                    } @else if (linkEntityFormControl.value) {
+                      <hlm-input-group-addon align="inline-end">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="linkEntityFormControl.patchValue('')">
+                        <ng-icon name="lucideX" />
                       </button>
+                      </hlm-input-group-addon>
                     }
-                  }
-                </mat-form-field>
+                  </hlm-autocomplete-input>
+                  <hlm-autocomplete-content *hlmAutocompletePortal>
+                    <div hlmAutocompleteList>
+                      @if ((filteredLinkEntities$ | async)?.OneToManyRelationships?.length) {
+                        <div hlmAutocompleteGroup>
+                          <div hlmAutocompleteLabel>One To Many Relationships</div>
+                          @for (relation of (filteredLinkEntities$ | async)?.OneToManyRelationships; track relation) {
+                            <hlm-autocomplete-item [value]="relation">
+                              <div class="option-content">
+                                <div class="logical-name">{{relation.ReferencingEntityName}}</div>
+                                <div class="display-name">{{relation.SchemaName}}</div>
+                              </div>
+                            </hlm-autocomplete-item>
+                          }
+                        </div>
+                      }
+                      @if ((filteredLinkEntities$ | async)?.ManyToOneRelationships?.length) {
+                        <div hlmAutocompleteGroup>
+                          <div hlmAutocompleteLabel>Many To One Relationships</div>
+                          @for (relation of (filteredLinkEntities$ | async)?.ManyToOneRelationships; track relation) {
+                            <hlm-autocomplete-item [value]="relation">
+                              <div class="option-content">
+                                <div class="logical-name">{{relation.ReferencedEntityName}}</div>
+                                <div class="display-name">{{relation.SchemaName}}</div>
+                              </div>
+                            </hlm-autocomplete-item>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </hlm-autocomplete-content>
+                </hlm-autocomplete-search>
+              </div>
               }
 
-              <mat-form-field >
-                <mat-label>From Attribute</mat-label>
-                <input type="text" matInput [formControl]="fromAttributeFormControl"
-                  [matAutocomplete]="fromAttrAuto" placeholder="Select from attribute">
-                  <mat-autocomplete #fromAttrAuto="matAutocomplete">
-                    @for (attr of filteredFromAttributes$ | async; track attr) {
-                      <mat-option [value]="attr.logicalName">
-                        <div class="relationship-option">
-                          <div class="entity-name">{{attr.logicalName}}</div>
-                          <div class="relation-name">{{attr.displayName}}</div>
-                        </div>
-                      </mat-option>
-                    }
-                  </mat-autocomplete>
-                  @if (isLoadingFromAttributes$ | async) {
-                    <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-                  }
-                  @if (fromAttributeFormControl.value) {
-                    @if (!(isLoadingFromAttributes$ | async)) {
-                      <button matSuffix mat-icon-button aria-label="Clear" (click)="fromAttributeFormControl.patchValue('')">
-                        <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
+              <div class="flex flex-col gap-1.5 ">
+                <label hlmLabel for="link-from-attribute">From Attribute</label>
+                <hlm-autocomplete-search [formControl]="fromAttributeFormControl" >
+                  <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Select from attribute" [showSearch]="false" >
+                    @if ((isLoadingFromAttributes$ | async)) {
+                      <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                    } @else if (fromAttributeFormControl.value) {
+                      <hlm-input-group-addon align="inline-end">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="fromAttributeFormControl.patchValue('')">
+                        <ng-icon name="lucideX" />
                       </button>
+                      </hlm-input-group-addon>
                     }
-                  }
-                </mat-form-field>
-
-                <mat-form-field>
-                  <mat-label>To Attribute</mat-label>
-                  <input type="text" matInput [formControl]="toAttributeFormControl"
-                    [matAutocomplete]="toAttrAuto" placeholder="Select to attribute">
-                    <mat-autocomplete #toAttrAuto="matAutocomplete">
-                      @for (attr of filteredToAttributes$ | async; track attr) {
-                        <mat-option [value]="attr.logicalName">
-                          <div class="relationship-option">
-                            <div class="entity-name">{{attr.logicalName}}</div>
-                            <div class="relation-name">{{attr.displayName}}</div>
+                  </hlm-autocomplete-input>
+                  <hlm-autocomplete-content *hlmAutocompletePortal>
+                    <div hlmAutocompleteList>
+                      @for (attr of filteredFromAttributes$ | async; track attr) {
+                        <hlm-autocomplete-item [value]="attr.logicalName">
+                          <div class="option-content">
+                            <span class="logical-name">{{attr.logicalName}}</span>
+                            <span class="display-name">{{attr.displayName}}</span>
                           </div>
-                        </mat-option>
+                        </hlm-autocomplete-item>
                       }
-                    </mat-autocomplete>
-                    @if (isLoadingToAttributes$ | async) {
-                      <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-                    }
-                    @if (toAttributeFormControl.value) {
-                      @if (!(isLoadingToAttributes$ | async)) {
-                        <button matSuffix mat-icon-button aria-label="Clear" (click)="toAttributeFormControl.patchValue('')">
-                          <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
+                    </div>
+                  </hlm-autocomplete-content>
+                </hlm-autocomplete-search>
+              </div>
+
+                <div class="flex flex-col gap-1.5 ">
+                  <label hlmLabel for="link-to-attribute">To Attribute</label>
+                  <hlm-autocomplete-search [formControl]="toAttributeFormControl" >
+                    <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Select to attribute" [showSearch]="false" >
+                      @if ((isLoadingToAttributes$ | async)) {
+                        <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                      } @else if (toAttributeFormControl.value) {
+                        <hlm-input-group-addon align="inline-end">
+                          <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="toAttributeFormControl.patchValue('')">
+                          <ng-icon name="lucideX" />
                         </button>
+                        </hlm-input-group-addon>
                       }
-                    }
-                  </mat-form-field>
+                    </hlm-autocomplete-input>
+                    <hlm-autocomplete-content *hlmAutocompletePortal>
+                      <div hlmAutocompleteList>
+                        @for (attr of filteredToAttributes$ | async; track attr) {
+                          <hlm-autocomplete-item [value]="attr.logicalName">
+                            <div class="option-content">
+                              <span class="logical-name">{{attr.logicalName}}</span>
+                              <span class="display-name">{{attr.displayName}}</span>
+                            </div>
+                          </hlm-autocomplete-item>
+                        }
+                      </div>
+                    </hlm-autocomplete-content>
+                  </hlm-autocomplete-search>
+                </div>
 
-                  <mat-form-field >
-                    <mat-label>Link Type</mat-label>
-                    <mat-select [formControl]="linkTypeFormControl">
-                      <mat-option>--</mat-option>
-                      @for (type of linkTypes; track type) {
-                        <mat-option [value]="type">
-                          {{type}}
-                        </mat-option>
-                      }
-                    </mat-select>
-                  </mat-form-field>
+                  <div class="flex flex-col gap-1.5 ">
+                    <label hlmLabel for="link-type">Link Type</label>
+                    <div class="relative">
+                      <hlm-select [formControl]="linkTypeFormControl">
+                        <hlm-select-trigger buttonId="link-type" class="w-full">
+                          <hlm-select-value placeholder="" />
+                        </hlm-select-trigger>
+                        <hlm-select-content *hlmSelectPortal>
+                          <hlm-select-item [value]="''">--</hlm-select-item>
+                          @for (type of linkTypes; track type) {
+                            <hlm-select-item [value]="type">{{type}}</hlm-select-item>
+                          }
+                        </hlm-select-content>
+                      </hlm-select>
+                    </div>
+                  </div>
 
-                  <mat-form-field >
-                    <mat-label>Alias</mat-label>
-                    <input type="text" matInput [formControl]="aliasFormControl" placeholder="Enter an alias">
-                    @if (aliasFormControl.value) {
-                      <button matSuffix mat-icon-button aria-label="Clear" (click)="aliasFormControl.patchValue('')">
-                        <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                      </button>
-                    }
-                  </mat-form-field>
-
-                  <div>
-                    <mat-checkbox [formControl]="intersectFormControl">
-                      Intersect
-                    </mat-checkbox>
+                  <div class="flex flex-col gap-1.5 ">
+                    <label hlmLabel for="link-alias">Alias</label>
+                    <hlm-input-group>
+                      <input hlmInputGroupInput id="link-alias" type="text" [formControl]="aliasFormControl" placeholder="Enter an alias"  />
+                      @if (aliasFormControl.value) {
+                          <hlm-input-group-addon align="inline-end">
+                            <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="aliasFormControl.patchValue('')">
+                            <ng-icon name="lucideX" />
+                          </button>
+                          </hlm-input-group-addon>
+                        }
+                    </hlm-input-group>
                   </div>
 
                   <div>
-                    <mat-checkbox [formControl]="visibleFormControl">
-                      Visible
-                    </mat-checkbox>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="intersect-checkbox" [formControl]="intersectFormControl" />
+                      <label hlmLabel for="intersect-checkbox">Intersect</label>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="visible-checkbox" [formControl]="visibleFormControl" />
+                      <label hlmLabel for="visible-checkbox">Visible</label>
+                    </div>
                   </div>
                 </div>
               </div>

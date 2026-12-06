@@ -1,14 +1,7 @@
 import { Component, OnInit, Inject, ChangeDetectionStrategy } from '@angular/core';
-import { MatFormField, MatError, MatFormFieldModule } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
-import { MatButton } from '@angular/material/button';
-import { MatLabel } from '@angular/material/form-field';
-import { MatDialogRef, MatDialogModule } from '@angular/material/dialog';
-import { MatSnackBarModule } from '@angular/material/snack-bar';
+import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { AbstractControl, FormControl, ReactiveFormsModule, FormGroup, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
 import { BehaviorSubject } from 'rxjs';
-import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { MatListModule } from '@angular/material/list';
 import { AsyncPipe, CommonModule } from '@angular/common';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
@@ -16,6 +9,9 @@ import { AccountInfo } from 'src/app/models/account-info';
 import { DesktopAuthService } from 'src/app/services/desktop-auth.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { isSameEnvironment, parseEnvironmentUrl } from 'src/app/services/environment-url';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmLabel } from '@spartan-ng/helm/label';
 
 function environmentUrlValidator(control: AbstractControl<string>): ValidationErrors | null {
   // An empty field is reported by the required validator
@@ -30,24 +26,17 @@ function environmentUrlValidator(control: AbstractControl<string>): ValidationEr
     styleUrls: ['./connections-desktop.component.css'],
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
-    MatFormField,
-    MatInput,
-    MatButton,
-    MatLabel,
-    ReactiveFormsModule,
-    MatProgressSpinner,
-    MatListModule,
-    AsyncPipe,
-    MatError,
-    MatFormFieldModule,
-    CommonModule,
-    MatSnackBarModule,
-    MatDialogModule
-]
+        HlmButtonImports,
+        HlmInput,
+        HlmLabel,
+        ReactiveFormsModule,
+        AsyncPipe,
+        CommonModule
+    ]
 })
 export class ConnectionsDesktopComponent implements OnInit {
 
-  constructor(private dialogRef: MatDialogRef<ConnectionsDesktopComponent>,
+  constructor(private dialogRef: BrnDialogRef,
     private fb: FormBuilder,
     private notificationService: NotificationService,
     private authService: DesktopAuthService,
@@ -66,8 +55,6 @@ export class ConnectionsDesktopComponent implements OnInit {
   
   ngOnInit() {
     this.isLoading = true;
-    
-    this.dialogRef.updateSize();
     
     this.authService.getEnvironments().subscribe(environments => {
       this.environments$.next(environments);

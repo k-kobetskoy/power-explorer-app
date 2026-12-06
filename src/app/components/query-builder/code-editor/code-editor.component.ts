@@ -1,13 +1,13 @@
 // CodeEditorComponent - Fixing component declaration issue
 import { NodeTreeService } from '../services/node-tree.service';
 import { LinterProviderService } from '../services/xml-parsing-services/linter-provider.service';
-import { ChangeDetectionStrategy, Component, ElementRef, Inject, OnInit, ViewChild, ViewEncapsulation, DOCUMENT } from '@angular/core';
-import { Observable } from 'rxjs';
+import { ChangeDetectionStrategy, Component, ElementRef, Inject, OnDestroy, OnInit, ViewChild, ViewEncapsulation, DOCUMENT } from '@angular/core';
+import { Observable, Subscription } from 'rxjs';
 import { QueryRenderService } from '../services/query-render.service';
 import { basicSetup, minimalSetup } from 'codemirror';
 
 import { xml, xmlLanguage } from "@codemirror/lang-xml";
-import { EditorState, Extension } from '@codemirror/state';
+import { Compartment, EditorState, Extension } from '@codemirror/state';
 import { keymap, EditorView, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine, keymap as viewKeymap } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { lintGutter } from "@codemirror/lint"
@@ -22,7 +22,8 @@ import { XmlParseService } from '../services/xml-parsing-services/xml-parse.serv
 
 
 // Import theme configuration from dedicated file
-import { powerExplorerTheme, foldGutterStyle, customFoldGutter } from './code-editor.theme';
+import { powerExplorerThemeFor, foldGutterStyle, customFoldGutter } from './code-editor.theme';
+import { ThemeService } from 'src/app/services/theme.service';
 
 @Component({
     imports: [
@@ -34,19 +35,23 @@ import { powerExplorerTheme, foldGutterStyle, customFoldGutter } from './code-ed
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class CodeEditorComponent implements OnInit {
+export class CodeEditorComponent implements OnInit, OnDestroy {
   @ViewChild('myeditor') myEditor: ElementRef;
   editorFormControl = new FormControl('');
 
   xmlRequest$: Observable<string>;
   xmlSyntaxErrors: any;
   private editorView: EditorView;
+  // Holds the light or dark theme so it can be swapped without recreating the editor
+  private themeCompartment = new Compartment();
+  private themeSubscription: Subscription;
 
   constructor(
     private nodeTreeProcessor: NodeTreeService,
     private linterProviderService: LinterProviderService,
     private queryRendererService: QueryRenderService,
     private xmlParseService: XmlParseService,
+    private themeService: ThemeService,
     @Inject(DOCUMENT) private document: Document
   ) { }
 
@@ -92,7 +97,7 @@ export class CodeEditorComponent implements OnInit {
     let editorExtensions: Extension = [
       customBasicSetup,
       xml({ elements: [{ name: 'fetch', children: ['attribute', 'filter', 'link-entity', 'order', 'paging', 'value', 'link-entity'] }, xmlLanguage] }),
-      powerExplorerTheme,
+      this.themeCompartment.of(powerExplorerThemeFor('dark')),
       foldGutterStyle,
       customFoldGutter,
       linter,
@@ -112,11 +117,21 @@ export class CodeEditorComponent implements OnInit {
       ]
     });
 
+    this.themeSubscription = this.themeService.resolvedTheme$.subscribe(theme => {
+      this.editorView.dispatch({
+        effects: this.themeCompartment.reconfigure(powerExplorerThemeFor(theme))
+      });
+    });
+
     this.xmlRequest$.subscribe(xml => {
       this.editorView.dispatch({
         changes: { from: 0, to: this.editorView.state.doc.length, insert: xml }
       });
     });
+  }
+
+  ngOnDestroy(): void {
+    this.themeSubscription?.unsubscribe();
   }
 
   // Method to handle the Parse XML button click
