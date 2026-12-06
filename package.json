@@ -32,7 +32,7 @@
     "@angular/platform-browser": "^22.3.2",
     "@angular/platform-browser-dynamic": "^22.3.2",
     "@angular/router": "^22.3.2",
-    "@azure/msal-node": "^3.5.1",
+    "@azure/msal-node": "^7.2.4",
     "@codemirror/lang-json": "^6.0.1",
     "@codemirror/lang-xml": "^6.1.0",
     "@codemirror/lint": "^6.8.5",
@@ -45,8 +45,8 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "codemirror": "^6.0.1",
-    "electron-store": "^8.1.0",
-    "electron-updater": "^6.6.2",
+    "electron-store": "^12.0.0",
+    "electron-updater": "^6.8.12",
     "ngx-sonner": "^3.1.0",
     "postcss": "^8.5.34",
     "rxjs": "~7.8.0",
@@ -65,9 +65,9 @@
     "@types/jasmine": "~6.0.0",
     "@types/node": "^24.19.4",
     "angular-eslint": "^22.8.0",
-    "concurrently": "^8.2.2",
-    "electron": "^30.0.5",
-    "electron-builder": "^24.13.3",
+    "concurrently": "^10.1.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.1",
     "eslint": "^9.15.0",
     "hack-font": "^3.3.0",
     "istanbul-lib-instrument": "^6.0.3",
@@ -79,7 +79,7 @@
     "karma-jasmine-html-reporter": "~2.3.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
-    "wait-on": "^7.2.0"
+    "wait-on": "^9.5.1"
   },
   "build": {
     "appId": "com.powerexplorer.app",
@@ -110,8 +110,5 @@
       ],
       "icon": "src/assets/icons/icon.ico"
     }
-  },
-  "allowScripts": {
-    "electron@30.5.1": true
   }
 }
