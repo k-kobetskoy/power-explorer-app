@@ -20,18 +20,17 @@ export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-    AngularSplitModule,
-    FormsModule,
-    ResultTableComponent,
-    CodeEditorComponent,
-    QueryTreeButtonBlockComponent,
-    TreePanelComponent,
-    ControlPanelComponent,
-    CodeEditorComponent,
-    ConnectionsComponent,
-    SettingsComponent,
-    ToggleButtonComponent
-]
+        AngularSplitModule,
+        FormsModule,
+        ResultTableComponent,
+        CodeEditorComponent,
+        QueryTreeButtonBlockComponent,
+        TreePanelComponent,
+        ControlPanelComponent,
+        ConnectionsComponent,
+        SettingsComponent,
+        ToggleButtonComponent
+    ]
 })
 export class QueryBuilder implements OnInit {
   selectedTabIndex = 0;

@@ -7,8 +7,10 @@ import { NgIcon } from '@ng-icons/core';
 
 @Component({
     imports: [
-    NgIcon,
-    HlmButtonImports,MatDialogModule],
+        NgIcon,
+        HlmButtonImports,
+        MatDialogModule
+    ],
     selector: 'app-about-dialog',
     templateUrl: './about-dialog.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

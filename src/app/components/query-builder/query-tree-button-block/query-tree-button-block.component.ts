@@ -5,8 +5,6 @@ import { CommonModule } from '@angular/common';
 import { FormControl } from '@angular/forms';
 import { FormGroup } from '@angular/forms';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { ValidationResult } from '../services/validation.service';
 import { XmlExecutorService } from '../services/xml-executor.service';
 import { QueryRenderService } from '../services/query-render.service';
@@ -26,12 +24,10 @@ export interface XmlRequestEvent {
     styleUrls: ['./query-tree-button-block.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-    NgIcon,
-    HlmButtonImports,
+        NgIcon,
+        HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
         MatTooltipModule
     ]
 })

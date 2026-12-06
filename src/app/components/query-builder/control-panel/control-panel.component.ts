@@ -5,8 +5,6 @@ import { Observable } from 'rxjs';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryNode } from '../models/query-node';
 import { CommonModule } from '@angular/common';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { EntityFormComponent } from './query-forms/entity-form/entity-form.component';
 import { FilterConditionFormComponent } from './query-forms/filter-condition-form/filter-condition-form.component';
 import { FilterFormComponent } from './query-forms/filter-form/filter-form.component';
@@ -20,8 +18,6 @@ import { RootFormComponent } from './query-forms/root-form/root-form.component';
 @Component({
     imports: [
         CommonModule,
-        MatFormFieldModule,
-        MatInputModule,
         EntityFormComponent,
         RootFormComponent,
         AttributeFormComponent,

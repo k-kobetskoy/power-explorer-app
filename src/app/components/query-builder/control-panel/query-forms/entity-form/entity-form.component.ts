@@ -7,16 +7,11 @@ import { debounceTime, distinctUntilChanged, filter, map, startWith, takeUntil, 
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
-import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { CommonModule } from '@angular/common';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatOptionModule } from '@angular/material/core';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { FormsModule } from '@angular/forms';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { suggestions$ } from '../helpers/suggestions';
 import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
@@ -24,19 +19,22 @@ import { EnvironmentModel } from 'src/app/models/environment-model';
 import { AccountInfo } from 'src/app/models/account-info';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
+import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
 @Component({
     imports: [
-    NgIcon,
-    HlmButtonImports,
+        NgIcon,
+        HlmSpinner,
+        HlmLabel,
+        HlmInputGroupImports,
+        HlmAutocompleteImports,
+        HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
-        MatAutocompleteModule,
-        MatOptionModule,
         QuickActionsComponent,
         FormsModule,
-        MatProgressSpinnerModule,
         NodeActionsComponent
     ],
     selector: 'app-entity-form',

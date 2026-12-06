@@ -10,9 +10,9 @@ import { BehaviorSubject } from 'rxjs';
 import { NgIcon } from '@ng-icons/core';
 @Component({
     imports: [
-    NgIcon,
+        NgIcon,
         CommonModule,
-        MatRippleModule,
+        MatRippleModule
     ],
     selector: 'app-connections',
     templateUrl: './connections.component.html',

@@ -7,35 +7,28 @@ import { PicklistModel } from 'src/app/models/incoming/picklist/picklist-model';
 import { AttributeType } from '../../../../models/constants/dataverse/attribute-types';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { MultiValueNodesService } from 'src/app/components/query-builder/services/multi-value-nodes.service';
-import { MatInputModule } from '@angular/material/input';
 import { ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatOptionModule } from '@angular/material/core';
 import { QuickActionsComponent } from '../../quick-actions/quick-actions.component';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { parentEntityMetadata$ } from '../../helpers/entity-metadata'; 
 import { FormsModule } from '@angular/forms';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSelectModule } from '@angular/material/select';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
 @Component({
     imports: [
-    NgIcon,
-    HlmButtonImports,
+        NgIcon,
+        HlmButtonImports,
+        HlmSpinner,
+        HlmLabel,
+        HlmSelectImports,
         CommonModule,
         ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
-        MatAutocompleteModule,
-        MatOptionModule,
         MultiValueFormComponent,
-        FormsModule,
-        MatProgressSpinnerModule,
-        MatSelectModule,
-        MatInputModule
+        FormsModule
     ],
     selector: 'app-picklist-form',
     templateUrl: './picklist-form.component.html',

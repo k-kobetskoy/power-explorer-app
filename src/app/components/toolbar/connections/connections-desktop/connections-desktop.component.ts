@@ -31,20 +31,20 @@ function environmentUrlValidator(control: AbstractControl<string>): ValidationEr
     styleUrls: ['./connections-desktop.component.css'],
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
-    HlmButtonImports,
-    MatFormField,
-    MatInput,
-    MatLabel,
-    ReactiveFormsModule,
-    MatProgressSpinner,
-    MatListModule,
-    AsyncPipe,
-    MatError,
-    MatFormFieldModule,
-    CommonModule,
-    MatSnackBarModule,
-    MatDialogModule
-]
+        HlmButtonImports,
+        MatFormField,
+        MatInput,
+        MatLabel,
+        ReactiveFormsModule,
+        MatProgressSpinner,
+        MatListModule,
+        AsyncPipe,
+        MatError,
+        MatFormFieldModule,
+        CommonModule,
+        MatSnackBarModule,
+        MatDialogModule
+    ]
 })
 export class ConnectionsDesktopComponent implements OnInit {
 

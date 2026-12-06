@@ -1,10 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatOptionModule } from '@angular/material/core';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { FilterOperatorTypes } from '../../../../models/constants/ui/option-set-types';
 import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
@@ -12,6 +8,9 @@ import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.c
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { HlmLabel } from '@spartan-ng/helm/label';
 
 export type ScalarFilterType = typeof FilterOperatorTypes.NUMBER | typeof FilterOperatorTypes.ID | typeof FilterOperatorTypes.DATE_TIME;
 
@@ -30,14 +29,13 @@ const SCALAR_FILTERS = {
 /** Operator and a value typed into one input: number, id and date-time attributes. */
 @Component({
     imports: [
-    NgIcon,
-    HlmButtonImports,
+        NgIcon,
+        HlmLabel,
+        HlmInputGroupImports,
+        HlmSelectImports,
+        HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
-        MatOptionModule,
-        MatSelectModule,
         MultiValueFormComponent
     ],
     selector: 'app-scalar-value-form',

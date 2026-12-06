@@ -5,16 +5,16 @@ import { distinctUntilChanged, takeUntil } from 'rxjs/operators';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
 import { BaseFormComponent } from '../base-form.component';
-import { MatFormFieldModule } from '@angular/material/form-field';
 
-import { MatInputModule } from '@angular/material/input';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { HlmLabel } from '@spartan-ng/helm/label';
 
 @Component({
     imports: [
+    HlmLabel,
+    HlmInputGroupImports,
     ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
     NodeActionsComponent
 ],
     selector: 'app-value-form',

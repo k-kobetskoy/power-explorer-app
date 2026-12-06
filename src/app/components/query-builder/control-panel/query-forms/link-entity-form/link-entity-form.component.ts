@@ -1,7 +1,8 @@
-import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ViewEncapsulation } from '@angular/core';
+import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ViewChild, ViewEncapsulation } from '@angular/core';
+import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Observable, Subject, combineLatest, shareReplay, BehaviorSubject } from 'rxjs';
+import { Observable, Subject, combineLatest, defer, shareReplay, BehaviorSubject } from 'rxjs';
 import { map, startWith, takeUntil, filter, take } from 'rxjs/operators';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
@@ -13,41 +14,39 @@ import { AttributeData, IAttributeData } from '../../../models/constants/attribu
 import { LinkEntityService } from '../../../services/entity-services/link-entity.service';
 import { LinkEntityResponseModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import { CommonModule } from '@angular/common';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatOptionModule } from '@angular/material/core';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { MetadataSource, entityMetadata$, parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { SUGGESTION_LIMIT, suggestions$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
+import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
 // Interface for relation object to improve type safety
 interface RelationObject extends RelationshipModel { }
 
 @Component({
     imports: [
-    NgIcon,
-    HlmButtonImports,
+        NgIcon,
+        HlmSpinner,
+        HlmLabel,
+        HlmInputGroupImports,
+        HlmSelectImports,
+        HlmAutocompleteImports,
+        HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatFormFieldModule,
         MatCheckboxModule,
-        MatInputModule,
-        MatAutocompleteModule,
-        MatSelectModule,
-        MatOptionModule,
         MatTooltipModule,
         QuickActionsComponent,
         FormsModule,
-        MatProgressSpinnerModule,
         NodeActionsComponent
     ],
     selector: 'app-link-entity-form',
@@ -58,6 +57,7 @@ interface RelationObject extends RelationshipModel { }
 })
 export class LinkEntityFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
   @Input() selectedNode: QueryNode;
+  @ViewChild('linkEntityAutocomplete', { read: BrnAutocompleteSearch }) linkEntityAutocomplete?: BrnAutocompleteSearch<RelationshipModel>;
 
   private destroy$ = new Subject<void>();
 
@@ -198,7 +198,8 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
 
   private setupLinkEntityAutocomplete() {
     this.filteredLinkEntities$ = combineLatest([
-      this.linkEntityFormControl.valueChanges.pipe(startWith(this.linkEntityFormControl.value || '')),
+      // Deferred: the list is opened lazily, so every subscriber starts from the text the control holds then
+      defer(() => this.linkEntityFormControl.valueChanges.pipe(startWith(this.linkEntityFormControl.value || ''))),
       this.linkEntities$,
     ]).pipe(
       map(([searchTerm, linkEntities]) => this.filterRelationships(searchTerm, linkEntities)),
@@ -355,6 +356,15 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     }
 
     return '';
+  }
+
+  // The autocomplete holds the name of the entity as text; the relationship behind the chosen option
+  // fills the from and to attributes, as it did when the control held the whole relationship
+  onLinkEntityValueChange(text: string) {
+    const relation = this.linkEntityAutocomplete?.keyManager.activeItem?.value();
+    if (relation && typeof relation === 'object' && text === this.displayEntityName(relation)) {
+      this.handleFullRelationObject(relation);
+    }
   }
 
   private handleFullRelationObject(relation: RelationshipModel): void {

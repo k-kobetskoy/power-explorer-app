@@ -10,10 +10,10 @@ import { NgIcon } from '@ng-icons/core';
   encapsulation: ViewEncapsulation.None,
   standalone: true,
   imports: [
-    NgIcon,
-    HlmButtonImports,
-    CommonModule,
-  ]
+        NgIcon,
+        HlmButtonImports,
+        CommonModule
+    ]
 })
 export class CodeEditorFooterComponent implements OnInit {
 

@@ -16,29 +16,34 @@
       </div>
       <div class="form-body">
         <div class="form-flex">
-          <mat-form-field  class="input-full-width">
-            <mat-label>Attribute</mat-label>
-            <input type="text" matInput [formControl]="attributeFormControl" [matAutocomplete]="attributeAutoComplete">
-
-            <mat-autocomplete #attributeAutoComplete="matAutocomplete">
-              @for (option of filteredAttributes$ | async; track option) {
-                <mat-option [value]="option.logicalName">
-                  <div class="option-content">
-                    <span class="logical-name">{{option.logicalName}}</span>
-                    <span class="display-name">{{option.displayName}}</span>
-                  </div>
-                </mat-option>
-              }
-            </mat-autocomplete>
-            @if ((isLoadingAttributes$ | async)) {
-              <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-            }
-            @if (attributeFormControl.value) {
-              <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="attributeFormControl.patchValue('')">
-<ng-icon name="lucideX" />
-</button>
-            }
-          </mat-form-field>
+          <div class="flex flex-col gap-1.5 input-full-width">
+            <label hlmLabel for="order-attribute">Attribute</label>
+            <hlm-autocomplete-search [formControl]="attributeFormControl" >
+              <hlm-autocomplete-input inputId="order-attribute" placeholder="" [showSearch]="false" >
+                @if ((isLoadingAttributes$ | async)) {
+                  <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                } @else if (attributeFormControl.value) {
+                  <hlm-input-group-addon align="inline-end">
+                    <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeFormControl.patchValue('')">
+                    <ng-icon name="lucideX" />
+                  </button>
+                  </hlm-input-group-addon>
+                }
+              </hlm-autocomplete-input>
+              <hlm-autocomplete-content *hlmAutocompletePortal>
+                <div hlmAutocompleteList>
+                  @for (option of filteredAttributes$ | async; track option) {
+                    <hlm-autocomplete-item [value]="option.logicalName">
+                      <div class="option-content">
+                        <span class="logical-name">{{option.logicalName}}</span>
+                        <span class="display-name">{{option.displayName}}</span>
+                      </div>
+                    </hlm-autocomplete-item>
+                  }
+                </div>
+              </hlm-autocomplete-content>
+            </hlm-autocomplete-search>
+          </div>
 
           <mat-checkbox [formControl]="descendingFormControl">
             Descending Order

@@ -163,10 +163,11 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
   it('limits the entities of the entity form', fakeAsync(() => {
     select(entity);
     const input: HTMLInputElement = fixture.nativeElement.querySelector('app-entity-form input');
-    input.dispatchEvent(new Event('focusin'));
+    // The list opens on the arrow key; there is no text to filter by yet
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
     settle();
 
-    expect(document.querySelectorAll('mat-option').length).toBe(SUGGESTION_LIMIT);
+    expect(document.querySelectorAll('hlm-autocomplete-item').length).toBe(SUGGESTION_LIMIT);
     finish();
   }));
 

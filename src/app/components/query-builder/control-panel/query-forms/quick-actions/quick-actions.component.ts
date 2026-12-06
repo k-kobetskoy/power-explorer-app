@@ -4,20 +4,16 @@ import { QueryNode } from '../../../models/query-node';
 import { AttributeData, EntityAttributeData } from '../../../models/constants/attribute-data';
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { ReactiveFormsModule } from '@angular/forms';
 
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 @Component({
     imports: [
-    NgIcon,
-    HlmButtonImports,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-],
+        NgIcon,
+        HlmButtonImports,
+        ReactiveFormsModule
+    ],
     selector: 'app-quick-actions',
     templateUrl: './quick-actions.component.html',
     styleUrls: ['./quick-actions.component.css'],

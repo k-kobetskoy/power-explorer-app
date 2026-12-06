@@ -15,7 +15,7 @@ import { NgIcon } from '@ng-icons/core';
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-    NgIcon,
+        NgIcon,
         CommonModule,
         MatTooltipModule
     ]

@@ -8,10 +8,10 @@ import { NgIcon } from '@ng-icons/core';
 @Component({
     selector: 'app-node-actions',
     imports: [
-    NgIcon,
-    HlmButtonImports,
-    MatTooltipModule
-],
+        NgIcon,
+        HlmButtonImports,
+        MatTooltipModule
+    ],
     templateUrl: './node-actions.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./node-actions.component.css']

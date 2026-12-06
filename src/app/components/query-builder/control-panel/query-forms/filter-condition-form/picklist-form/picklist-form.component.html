@@ -1,42 +1,52 @@
 <div class="form-container">
 
   <div>
-    <mat-form-field class="form-field">
-      <mat-label>Operator</mat-label>
-      <mat-select [formControl]="operatorFormControl">
-        @for (option of filterOperators; track option) {
-          <mat-option [value]="option.value">
-            <div class="option-content">
-              <span>{{option.name}}</span>
-            </div>
-          </mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+    <div class="flex flex-col gap-1.5 ">
+      <label hlmLabel for="picklist-operator">Operator</label>
+      <div class="relative">
+        <hlm-select [formControl]="operatorFormControl">
+          <hlm-select-trigger buttonId="picklist-operator" class="w-full">
+            <hlm-select-value placeholder="" />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            @for (option of filterOperators; track option) {
+              <hlm-select-item [value]="option.value">{{option.name}}</hlm-select-item>
+            }
+          </hlm-select-content>
+        </hlm-select>
+      </div>
+    </div>
 
     <!-- Display standard input for normal operators -->
     @if (!(showMultiValueInput$ | async)) {
-      <mat-form-field class="form-field">
-        <mat-label>Value</mat-label>
-        <mat-select [formControl]="valueFormControl">
-          @for (option of picklistOptions$ | async; track option) {
-            <mat-option [value]="option.value">
-              <div class="option-content">
-                <span class="option-label">{{option.label}}</span>
-                <span class="option-value">{{option.value}}</span>
-              </div>
-            </mat-option>
-          }
-        </mat-select>
-        @if ((isLoading$ | async)) {
-          <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-        }
-        @if (valueFormControl.value) {
-          <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="valueFormControl.patchValue('')">
-<ng-icon name="lucideX" />
-</button>
-        }
-      </mat-form-field>
+      <div class="flex flex-col gap-1.5 ">
+        <label hlmLabel for="picklist-value">Value</label>
+        <div class="relative">
+          <hlm-select [formControl]="valueFormControl">
+            <hlm-select-trigger buttonId="picklist-value" class="w-full">
+              <hlm-select-value placeholder="" />
+            </hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal>
+              @for (option of picklistOptions$ | async; track option) {
+                <hlm-select-item [value]="option.value">
+                  <div class="option-content">
+                    <span class="option-label">{{option.label}}</span>
+                    <span class="option-value">{{option.value}}</span>
+                  </div>
+                </hlm-select-item>
+              }
+            </hlm-select-content>
+          </hlm-select>
+          <div class="absolute inset-y-0 right-8 z-10 flex items-center">
+            @if ((isLoading$ | async)) { <hlm-spinner /> }
+            @else if (valueFormControl.value) {
+              <button hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="valueFormControl.patchValue('')">
+                <ng-icon name="lucideX" />
+              </button>
+            }
+          </div>
+        </div>
+      </div>
     }
 
     <!-- Use the dedicated multi-value-form component -->

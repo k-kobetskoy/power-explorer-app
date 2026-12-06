@@ -17,34 +17,34 @@
 
         <div class="form-flex">
 
-          <mat-form-field class="input-full-width">
-            <mat-label>Attrubute</mat-label>
-            <input type="text" matInput [formControl]="attributeFormControl" [matAutocomplete]="auto"
-              (keyup)="onKeyPressed($event)" (change)="commitAttribute(attributeFormControl.value)">
-
-              <mat-autocomplete #auto="matAutocomplete" (optionSelected)="commitAttribute($event.option.value)">
-                @for (option of filteredAttributes$ | async; track option) {
-                  <mat-option [value]="option.logicalName">
-                    <div class="option-content">
-                      <span class="logical-name"> {{option.logicalName}} </span>
-                      <span class="display-name">{{option.displayName}}</span>
-                    </div>
-                  </mat-option>
+          <div class="flex flex-col gap-1.5 input-full-width">
+            <label hlmLabel for="condition-attribute">Attrubute</label>
+            <hlm-autocomplete-search #attributeAutocomplete [formControl]="attributeFormControl" (valueChange)="onAttributeValueChange($event)">
+              <hlm-autocomplete-input inputId="condition-attribute" placeholder="" [showSearch]="false" (change)="commitAttribute(attributeFormControl.value)">
+                @if ((isLoadingAttributes$ | async)) {
+                  <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                } @else if (attributeFormControl.value) {
+                  <hlm-input-group-addon align="inline-end">
+                    <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeFormControl.patchValue('')">
+                    <ng-icon name="lucideX" />
+                  </button>
+                  </hlm-input-group-addon>
                 }
-                @if (isLoadingAttributes$ | async) {
-                  <mat-spinner class="loading-spinner" diameter="20" matSuffix
-                  ></mat-spinner>
-                }
-              </mat-autocomplete>
-              @if (attributeFormControl.value) {
-                @if (!(isLoadingAttributes$ | async)) {
-                  <button matSuffix hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear"
-                    (click)="attributeFormControl.patchValue('')">
-<ng-icon name="lucideX" />
-</button>
-                }
-              }
-            </mat-form-field>
+              </hlm-autocomplete-input>
+              <hlm-autocomplete-content *hlmAutocompletePortal>
+                <div hlmAutocompleteList>
+                  @for (option of filteredAttributes$ | async; track option) {
+                    <hlm-autocomplete-item [value]="option.logicalName">
+                      <div class="option-content">
+                        <span class="logical-name">{{option.logicalName}}</span>
+                        <span class="display-name">{{option.displayName}}</span>
+                      </div>
+                    </hlm-autocomplete-item>
+                  }
+                </div>
+              </hlm-autocomplete-content>
+            </hlm-autocomplete-search>
+          </div>
 
             @if (selectedAttribute$ | async; as attribute) {
               @switch (getFilterOperatorType(attribute)) {
