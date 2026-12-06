@@ -9,17 +9,16 @@ import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 @Component({
-  selector: 'app-tree-panel',
-  templateUrl: './tree-panel.component.html',
-  styleUrls: ['./tree-panel.component.css'],
-  encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: true,
-  imports: [
-      CommonModule,
-      MatIconModule,
-      MatTooltipModule
-  ],
+    selector: 'app-tree-panel',
+    templateUrl: './tree-panel.component.html',
+    styleUrls: ['./tree-panel.component.css'],
+    encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        CommonModule,
+        MatIconModule,
+        MatTooltipModule
+    ]
 })
 export class TreePanelComponent implements OnInit {
 

@@ -21,20 +21,19 @@ export interface XmlRequestEvent {
 }
 
 @Component({
-  selector: 'app-query-tree-button-block',
-  templateUrl: './query-tree-button-block.component.html',
-  styleUrls: ['./query-tree-button-block.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatButtonModule,
-    MatIconModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatTooltipModule
-  ]
+    selector: 'app-query-tree-button-block',
+    templateUrl: './query-tree-button-block.component.html',
+    styleUrls: ['./query-tree-button-block.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatButtonModule,
+        MatIconModule,
+        MatFormFieldModule,
+        MatInputModule,
+        MatTooltipModule
+    ]
 })
 export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   protected testForm = new FormGroup({

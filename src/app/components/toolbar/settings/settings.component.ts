@@ -11,11 +11,10 @@ import { AccountInfo } from 'src/app/models/account-info';
 import { BehaviorSubject, Subject } from 'rxjs';
 
 @Component({
-  standalone: true,
-  imports: [MatIconModule, MatMenuModule, MatDialogModule, CommonModule],
-  selector: 'app-settings',
-  templateUrl: './settings.component.html',
-  styleUrls: ['./settings.component.css'],
+    imports: [MatIconModule, MatMenuModule, MatDialogModule, CommonModule],
+    selector: 'app-settings',
+    templateUrl: './settings.component.html',
+    styleUrls: ['./settings.component.css']
 })
 export class SettingsComponent implements OnInit, OnDestroy {
   initials: string = '';

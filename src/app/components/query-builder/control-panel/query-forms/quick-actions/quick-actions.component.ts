@@ -10,18 +10,17 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule
-  ],  
-  selector: 'app-quick-actions',
-  templateUrl: './quick-actions.component.html',
-  styleUrls: ['./quick-actions.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatInputModule,
+        MatButtonModule
+    ],
+    selector: 'app-quick-actions',
+    templateUrl: './quick-actions.component.html',
+    styleUrls: ['./quick-actions.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class QuickActionsComponent implements OnInit {
 

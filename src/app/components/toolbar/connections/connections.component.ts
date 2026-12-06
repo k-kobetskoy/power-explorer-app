@@ -9,15 +9,14 @@ import { ConnectionsDesktopComponent } from './connections-desktop/connections-d
 import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { BehaviorSubject } from 'rxjs';
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatRippleModule,
-    MatIconModule
-  ],
-  selector: 'app-connections',
-  templateUrl: './connections.component.html',
-  styleUrls: ['./connections.component.css']
+    imports: [
+        CommonModule,
+        MatRippleModule,
+        MatIconModule
+    ],
+    selector: 'app-connections',
+    templateUrl: './connections.component.html',
+    styleUrls: ['./connections.component.css']
 })
 export class ConnectionsComponent implements OnInit {
 

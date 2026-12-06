@@ -11,17 +11,16 @@ import { MatInputModule } from '@angular/material/input';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    NodeActionsComponent
-  ],
-  selector: 'app-value-form',
-  templateUrl: './value-form.component.html',
-  styles: []
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatInputModule,
+        NodeActionsComponent
+    ],
+    selector: 'app-value-form',
+    templateUrl: './value-form.component.html',
+    styles: []
 })
 export class ValueFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
   protected destroy$ = new Subject<void>();

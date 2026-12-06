@@ -32,30 +32,29 @@ import { SUGGESTION_LIMIT, suggestions$ } from '../helpers/suggestions';
 // Interface for relation object to improve type safety
 interface RelationObject extends RelationshipModel { }
 
-@Component({  
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatCheckboxModule,
-    MatInputModule,
-    MatAutocompleteModule,
-    MatSelectModule,
-    MatOptionModule,
-    MatIconModule,
-    MatTooltipModule,
-    QuickActionsComponent,
-    MatButtonModule,
-    FormsModule,
-    MatProgressSpinnerModule,
-    NodeActionsComponent
-  ],
-  selector: 'app-link-entity-form',
-  templateUrl: './link-entity-form.component.html',
-  styleUrls: ['./link-entity-form.component.css'],    
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  encapsulation: ViewEncapsulation.None
+@Component({
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatCheckboxModule,
+        MatInputModule,
+        MatAutocompleteModule,
+        MatSelectModule,
+        MatOptionModule,
+        MatIconModule,
+        MatTooltipModule,
+        QuickActionsComponent,
+        MatButtonModule,
+        FormsModule,
+        MatProgressSpinnerModule,
+        NodeActionsComponent
+    ],
+    selector: 'app-link-entity-form',
+    templateUrl: './link-entity-form.component.html',
+    styleUrls: ['./link-entity-form.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    encapsulation: ViewEncapsulation.None
 })
 export class LinkEntityFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
   @Input() selectedNode: QueryNode;

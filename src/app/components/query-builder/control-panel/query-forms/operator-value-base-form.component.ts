@@ -10,7 +10,10 @@ import { BaseFormComponent } from './base-form.component';
 import { MultiValueNodesService } from '../../services/multi-value-nodes.service';
 import { bindControlToAttribute } from './helpers/attribute-binding';
 
-@Component({ template: '', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({
+    template: '', changeDetection: ChangeDetectionStrategy.OnPush,
+    standalone: false
+})
 export class OperatorValueBaseFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
     protected destroy$ = new Subject<void>();
 

@@ -14,13 +14,12 @@ import { syntaxHighlighting, defaultHighlightStyle, indentOnInput, bracketMatchi
 import { powerExplorerTheme } from '../query-builder/code-editor/code-editor.theme';
 
 @Component({
-  selector: 'app-raw-result-panel',
-  templateUrl: './raw-result-panel.component.html',
-  styleUrls: ['./raw-result-panel.component.css'],
-  standalone: true,
-  imports: [CommonModule],
-  encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush
+    selector: 'app-raw-result-panel',
+    templateUrl: './raw-result-panel.component.html',
+    styleUrls: ['./raw-result-panel.component.css'],
+    imports: [CommonModule],
+    encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class RawResultPanelComponent implements OnInit, OnDestroy {
   @ViewChild('myeditor') myEditor: ElementRef;

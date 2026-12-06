@@ -23,25 +23,24 @@ import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$ } from '../helpers/suggestions';
 
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatAutocompleteModule,
-    MatOptionModule,
-    QuickActionsComponent,
-    MatIconModule,
-    MatButtonModule,
-    FormsModule,
-    MatProgressSpinnerModule,
-    NodeActionsComponent,
-  ],
-  selector: 'app-attribute-form',
-  templateUrl: './attribute-form.component.html',
-  styleUrls: ['./attribute-form.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatInputModule,
+        MatAutocompleteModule,
+        MatOptionModule,
+        QuickActionsComponent,
+        MatIconModule,
+        MatButtonModule,
+        FormsModule,
+        MatProgressSpinnerModule,
+        NodeActionsComponent,
+    ],
+    selector: 'app-attribute-form',
+    templateUrl: './attribute-form.component.html',
+    styleUrls: ['./attribute-form.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 
 export class AttributeFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {

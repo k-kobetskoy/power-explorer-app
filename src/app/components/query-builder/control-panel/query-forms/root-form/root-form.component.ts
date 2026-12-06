@@ -13,8 +13,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSelectModule } from '@angular/material/select';
 import { MatExpansionModule } from '@angular/material/expansion';
 
-@Component({    
-    standalone: true,
+@Component({
     imports: [
         CommonModule,
         ReactiveFormsModule,

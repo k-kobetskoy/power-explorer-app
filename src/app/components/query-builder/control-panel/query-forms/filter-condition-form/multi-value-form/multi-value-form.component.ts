@@ -10,7 +10,6 @@ import { MultiValueNodesService } from '../../../../services/multi-value-nodes.s
 
 /** Input for the values of In, Between and the like; each value becomes a value node of the condition. */
 @Component({
-    standalone: true,
     imports: [
         CommonModule,
         ReactiveFormsModule,

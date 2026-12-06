@@ -16,28 +16,27 @@ import { ToggleButtonComponent } from '../toggle-button/toggle-button.component'
 export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
 
 @Component({
-  selector: 'app-query-builder',
-  templateUrl: './query-builder.component.html',
-  styleUrls: ['./query-builder.component.css'],
-  encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  standalone: true,
-  imports: [
-    CommonModule,
-    AngularSplitModule,
-    FormsModule,
-    ResultTableComponent,
-    CodeEditorComponent,
-    QueryTreeButtonBlockComponent,
-    TreePanelComponent,
-    ControlPanelComponent,
-    MatIconModule,
-    CodeEditorComponent,
-    MatButtonModule,
-    ConnectionsComponent,
-    SettingsComponent,
-    ToggleButtonComponent
-  ],
+    selector: 'app-query-builder',
+    templateUrl: './query-builder.component.html',
+    styleUrls: ['./query-builder.component.css'],
+    encapsulation: ViewEncapsulation.None,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        CommonModule,
+        AngularSplitModule,
+        FormsModule,
+        ResultTableComponent,
+        CodeEditorComponent,
+        QueryTreeButtonBlockComponent,
+        TreePanelComponent,
+        ControlPanelComponent,
+        MatIconModule,
+        CodeEditorComponent,
+        MatButtonModule,
+        ConnectionsComponent,
+        SettingsComponent,
+        ToggleButtonComponent
+    ]
 })
 export class QueryBuilder implements OnInit {
   selectedTabIndex = 0;

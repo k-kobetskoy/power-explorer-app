@@ -25,27 +25,26 @@ function environmentUrlValidator(control: AbstractControl<string>): ValidationEr
 }
 
 @Component({
-  selector: 'app-connections-desktop',
-  templateUrl: './connections-desktop.component.html',
-  styleUrls: ['./connections-desktop.component.css'],
-  standalone: true,
-  imports: [
-    MatFormField, 
-    MatInput, 
-    MatButton, 
-    MatLabel, 
-    ReactiveFormsModule, 
-    MatProgressSpinner,
-    MatListModule,
-    NgFor,
-    AsyncPipe,
-    MatError,
-    MatFormFieldModule,
-    NgIf,
-    CommonModule,
-    MatSnackBarModule,
-    MatDialogModule
-  ]
+    selector: 'app-connections-desktop',
+    templateUrl: './connections-desktop.component.html',
+    styleUrls: ['./connections-desktop.component.css'],
+    imports: [
+        MatFormField,
+        MatInput,
+        MatButton,
+        MatLabel,
+        ReactiveFormsModule,
+        MatProgressSpinner,
+        MatListModule,
+        NgFor,
+        AsyncPipe,
+        MatError,
+        MatFormFieldModule,
+        NgIf,
+        CommonModule,
+        MatSnackBarModule,
+        MatDialogModule
+    ]
 })
 export class ConnectionsDesktopComponent implements OnInit {
 

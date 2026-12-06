@@ -6,11 +6,10 @@ import { CommonModule } from '@angular/common';
 import { ExternalLinkService } from '../../../../services/external-link.service';
 
 @Component({
-  standalone: true,
-  imports: [CommonModule, MatDialogModule, MatButtonModule, MatIconModule],
-  selector: 'app-about-dialog',
-  templateUrl: './about-dialog.component.html',
-  styleUrls: ['./about-dialog.component.css']
+    imports: [CommonModule, MatDialogModule, MatButtonModule, MatIconModule],
+    selector: 'app-about-dialog',
+    templateUrl: './about-dialog.component.html',
+    styleUrls: ['./about-dialog.component.css']
 })
 export class AboutDialogComponent {
   constructor(

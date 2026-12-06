@@ -19,25 +19,24 @@ import { RootFormComponent } from './query-forms/root-form/root-form.component';
 
 
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatIconModule,
-    MatFormFieldModule,
-    MatInputModule,
-    EntityFormComponent,
-    RootFormComponent,
-    AttributeFormComponent,
-    FilterFormComponent,
-    FilterConditionFormComponent,
-    LinkEntityFormComponent,
-    OrderFormComponent,
-    ValueFormComponent
-  ],
-  selector: 'app-control-panel',
-  templateUrl: './control-panel.component.html',
-  styleUrls: ['./control-panel.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    imports: [
+        CommonModule,
+        MatIconModule,
+        MatFormFieldModule,
+        MatInputModule,
+        EntityFormComponent,
+        RootFormComponent,
+        AttributeFormComponent,
+        FilterFormComponent,
+        FilterConditionFormComponent,
+        LinkEntityFormComponent,
+        OrderFormComponent,
+        ValueFormComponent
+    ],
+    selector: 'app-control-panel',
+    templateUrl: './control-panel.component.html',
+    styleUrls: ['./control-panel.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ControlPanelComponent implements OnInit {
 

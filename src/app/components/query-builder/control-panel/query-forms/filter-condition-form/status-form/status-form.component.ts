@@ -20,25 +20,24 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatAutocompleteModule,
-    MatOptionModule,
-    MultiValueFormComponent,
-    MatButtonModule,
-    FormsModule,
-    MatIconModule,
-    MatProgressSpinnerModule,
-    MatSelectModule
-  ],  
-  selector: 'app-status-form',
-  templateUrl: './status-form.component.html',
-  styleUrls: ['./status-form.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatInputModule,
+        MatAutocompleteModule,
+        MatOptionModule,
+        MultiValueFormComponent,
+        MatButtonModule,
+        FormsModule,
+        MatIconModule,
+        MatProgressSpinnerModule,
+        MatSelectModule
+    ],
+    selector: 'app-status-form',
+    templateUrl: './status-form.component.html',
+    styleUrls: ['./status-form.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StatusFormComponent extends OperatorValueBaseFormComponent {
 

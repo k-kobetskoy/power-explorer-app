@@ -18,23 +18,22 @@ import { NodeTreeService } from 'src/app/components/query-builder/services/node-
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 
 @Component({
-  standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    QuickActionsComponent,
-    MatOptionModule,
-    MatSelectModule,
-    MatCheckboxModule,
-    FormsModule,
-    NodeActionsComponent
-  ],
-  selector: 'app-filter-form',
-  templateUrl: './filter-form.component.html',
-  styleUrls: ['./filter-form.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        MatFormFieldModule,
+        MatInputModule,
+        QuickActionsComponent,
+        MatOptionModule,
+        MatSelectModule,
+        MatCheckboxModule,
+        FormsModule,
+        NodeActionsComponent
+    ],
+    selector: 'app-filter-form',
+    templateUrl: './filter-form.component.html',
+    styleUrls: ['./filter-form.component.css'],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FilterFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
   private destroy$ = new Subject<void>();
