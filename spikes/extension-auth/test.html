@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>PER-39: тест входа в расширении</title>
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; max-width: 820px; margin: 24px auto; padding: 0 16px; }
+    label { display: block; margin: 10px 0 2px; font-weight: 600; }
+    input[type=text], select { width: 100%; padding: 6px; box-sizing: border-box; }
+    .row { margin: 14px 0; }
+    button { padding: 8px 14px; margin-right: 8px; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 10px; white-space: pre-wrap; word-break: break-word; min-height: 3em; }
+    .note { color: #555; }
+  </style>
+</head>
+<body>
+  <h2>PER-39: вход через client ID десктопа (тест)</h2>
+  <p class="note">Одноразовый тест. Токены хранятся только в памяти этой страницы; в отчёт и на экран они не попадают.</p>
+
+  <label for="env">Адрес окружения</label>
+  <input type="text" id="env" placeholder="https://org.crm4.dynamics.com">
+
+  <label for="authority">Authority</label>
+  <select id="authority">
+    <option value="organizations" selected>organizations</option>
+    <option value="common">common</option>
+  </select>
+
+  <label><input type="checkbox" id="stripOrigin"> Удалять заголовок Origin (только если шаг 1 дал AADSTS9002326)</label>
+
+  <div class="row">
+    <button id="btnSignIn">1. Войти</button>
+    <button id="btnDisco">2. Global Discovery</button>
+    <button id="btnWhoToken">3. WhoAmI по токену</button>
+    <button id="btnWhoCookie">4. WhoAmI по cookie</button>
+  </div>
+
+  <div class="row">
+    <button id="btnCopy">Скопировать отчёт</button>
+    <button id="btnReset">Сбросить</button>
+  </div>
+
+  <h3>Отчёт</h3>
+  <pre id="report">Пока пусто.</pre>
+  <script src="test.js"></script>
+</body>
+</html>

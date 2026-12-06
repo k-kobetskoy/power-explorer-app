@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "PER-39 auth spike",
+  "version": "0.0.1",
+  "description": "One-off test: sign in with the desktop public client ID from a Chrome/Edge extension. Not part of the product.",
+  "minimum_chrome_version": "101",
+  "action": { "default_title": "Open auth test" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["tabs", "declarativeNetRequestWithHostAccess"],
+  "host_permissions": [
+    "https://login.microsoftonline.com/*",
+    "https://globaldisco.crm.dynamics.com/*",
+    "https://*.dynamics.com/*"
+  ]
+}
