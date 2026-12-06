@@ -19,7 +19,7 @@
   align-items: center;
   gap: 0.5rem;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.6);
+  color: var(--accent);
 }
 
 .hint-info mat-icon {
@@ -33,7 +33,7 @@
 }
 
 .error-message {
-    color: var(--color-error);
+    color: var(--destructive);
     font-size: 0.75rem;
     margin-top: 0.25rem;
 } 

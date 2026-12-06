@@ -9,25 +9,24 @@
   height: 28px;
   border-radius: 6px;
   overflow: hidden;
-  outline: 1px solid #31343b;
+  outline: 1px solid var(--border);
 }
 
 .toggle-button:hover {
-  background-color: #17181a;
+  background-color: var(--accent);
 }
 
 .toggle-slider {
   position: absolute;
   width: 62px;
   height: 24px;
-  /* background-color: #1c1e1f; */
-  background-color: #cccccc;
+  background-color: var(--secondary);
   border-radius: 4px;
   top: 2px;
   left: 2px;
   transition: transform 0.3s ease;
   z-index: 1;
-  box-shadow: 0 0px 6px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 0px 6px var(--accent);
 }
 
 .toggle-slider.slide-right {
@@ -55,11 +54,11 @@
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
-  color: #8C8E95;
+  color: var(--muted-foreground);
   transition: color 0.2s ease;
 }
 
 .option.active {
-  color: #2f2f2f;
+  color: var(--foreground);
   font-weight: 600;
 } 

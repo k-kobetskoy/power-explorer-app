@@ -29,7 +29,7 @@
 
 .settings-icon {
     font-size: 1.3rem;
-    color: var(--main-text-color);
+    color: var(--foreground);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -46,5 +46,5 @@ mat-icon.settings-icon {
 }
 
 .settings-button:hover .settings-icon {
-    color: var(--main-text-color-hover);
+    color: var(--foreground);
 } 

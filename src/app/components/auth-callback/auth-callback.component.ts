@@ -23,8 +23,8 @@ import { NotificationService } from 'src/app/services/notification.service';
       padding: 2rem;
     }
     .spinner {
-      border: 4px solid #f3f3f3;
-      border-top: 4px solid #0078d4;
+      border: 4px solid var(--muted);
+      border-top: 4px solid var(--primary);
       border-radius: 50%;
       width: 40px;
       height: 40px;

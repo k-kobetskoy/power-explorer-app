@@ -17,6 +17,12 @@
     </button>
   }
 
+  @for (option of themeOptions; track option.value) {
+    <button mat-menu-item (click)="onThemeSelect(option.value)">
+      <span class="settings-menu-item-text">{{ option.label }}{{ (themePreference$ | async) === option.value ? ' ✓' : '' }}</span>
+    </button>
+  }
+
   <button mat-menu-item (click)="onAboutClick()">
     <span class="settings-menu-item-text">About</span>
   </button>

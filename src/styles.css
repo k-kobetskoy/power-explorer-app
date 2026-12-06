@@ -1,18 +1,12 @@
-/* Reset and base styles */
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  font-feature-settings: "kern" 1;
-  font-kerning: normal;
-}
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css';
 
-/* Custom variables */
+@import "@spartan-ng/brain/hlm-tailwind-preset.css";
+
+/* Layout dimensions */
 :root {
-  /* Layout dimensions */
   --min-width: 960px;
   --width: calc(100vw - calc(100vw - 100%));
   --min-height: 740px;
@@ -20,82 +14,141 @@
   --header-height: 60px;
   --code-footer-height: 60px;
   --tab-bar-height: 40px;
-
-  /* Text colors */
-  --main-text-color: #E0E0E0;
-  --main-text-color-hover: #FFFFFF;
-  
-  /* Button Colors */
-  --color-white: #FFFFFF;
-  --color-dark: #28292B;
-
-  /* Primary Button - Updated to custom blue */
-  --color-primary: #5091F4;
-  --color-primary-hover: #3A7FEE;
-  --color-primary-active: #2C60D4;
-
-  /* Accent Button */
-  --color-accent: #93BFFF;
-  --color-accent-hover: #6AA6FF;
-  --color-accent-active: #5091F4;
-
-  /* Secondary Button */
-  --color-secondary: #9CA3AF;
-  --color-secondary-hover: #6B7280;
-  --color-secondary-active: #4B5563;
-
-  /* Danger Button */
-  --color-danger: #EF4444;
-  --color-danger-hover: #DC2626;
-  --color-danger-active: #B91C1C;
-
-  /* Success Button */
-  --color-success: #10B981;
-  --color-success-hover: #059669;
-  --color-success-active: #047857;
-
-  /* Warning Button */
-  --color-warning: #F59E0B;
-  --color-warning-hover: #D97706;
-  --color-warning-active: #B45309;
-
-  /* Neutral Button */
-  --color-neutral: #374151;
-  --color-neutral-hover: #4B5563;
-  --color-neutral-active: #6B7280;
 }
 
-/* Base styles */
-html,
-body {
-  height: 100%;
-  overflow: hidden; /* Prevent scrolling at the root */
-  font-family: "Inter", sans-serif;
-  font-optical-sizing: auto;
-  font-style: normal;
-  text-rendering: optimizeLegibility;
-  font-smooth: always;
-  background-color: #28292B;
-  color: #E0E0E0;
+/*
+ * Semantic colour tokens (Spartan default theme, neutral palette).
+ * `:root` is the light theme, `:root.dark` the dark one; ThemeService toggles the class.
+ */
+:root {
+  color-scheme: light;
+
+  --font-sans: "Inter", sans-serif;
+
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
-/* Typography */
-p {
-  font-size: .9rem !important;
-  line-height: 1.5 !important;
-  letter-spacing: 0.01em !important;
+:root.dark {
+  color-scheme: dark;
+
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.985 0 0);
+  --sidebar-primary-foreground: oklch(0.205 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
 }
 
-.small {
-  font-size: .85rem !important;
-  /* font-weight: 500 !important; */
-  letter-spacing: 0.01em !important;
-}
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "kern" 1;
+    font-kerning: normal;
+  }
 
-h3 {
-  font-weight: 600;
-  font-size: .95rem;
-  letter-spacing: 0.01em;
+  html,
+  body {
+    @apply bg-background text-foreground;
+    height: 100%;
+    overflow: hidden; /* Prevent scrolling at the root */
+    font-family: "Inter", sans-serif;
+    font-optical-sizing: auto;
+    font-style: normal;
+  }
+
+  p {
+    font-size: .9rem;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+  }
+
+  .small {
+    font-size: .85rem;
+    letter-spacing: 0.01em;
+  }
+
+  h3 {
+    font-weight: 600;
+    font-size: .95rem;
+    letter-spacing: 0.01em;
+  }
+
+  /* Scrollbars follow the theme through color-scheme; keep them slim */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background-color: var(--muted);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--muted-foreground);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--foreground);
+  }
 }
 
 /* Utility classes */
@@ -104,31 +157,13 @@ h3 {
   user-select: none;
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-::-webkit-scrollbar-track {
-  background-color: #303030;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #5f5f5f;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #5091F4;
-}
-
 /* Monospace text styles */
 .monospace {
   font-family: 'Hack', monospace;
   font-size: 0.9rem;
   line-height: 1.5;
   letter-spacing: -0.05em;
-  background-color: #424242;
+  background-color: var(--muted);
   padding: 0.2em 0.4em;
   border-radius: 3px;
   white-space: pre-wrap;
@@ -139,10 +174,10 @@ h3 {
   font-family: 'Hack', monospace;
   font-size: 0.9rem;
   line-height: 1.5;
-  background-color: #424242;
+  background-color: var(--muted);
   padding: 1rem;
   border-radius: 4px;
-  border-left: 3px solid #5091F4; /* Blue accent color for left border */
+  border-left: 3px solid var(--ring);
   overflow-x: auto;
   white-space: pre;
   margin: 1rem 0;
@@ -157,7 +192,7 @@ h3 {
   display: flex;
   flex-direction: column;
   gap: 10px; /* Add spacing between toolbar and content */
-  background-color: #28292B !important;
+  background-color: var(--background);
 }
 
 .view-container {
@@ -180,17 +215,6 @@ h3 {
   flex: 1 1 auto;
   overflow: hidden;
   height: calc(100vh);
-}
-
-/* Taiga UI related styles */
-.tui-root {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.t-root-content {
-  background-color: #1e1e1e;
 }
 
 /* Router container styles */
@@ -216,47 +240,8 @@ router-outlet+* {
   min-height: 0 !important;
 }
 
-/* Button styles */
-.custom-default-button {
-  margin-left: 10px;
-  background-color: var(--color-primary);
-  color: white;
-  border: none;
-  border-radius: 4px;
-  padding: 0 8px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-}
-
-.custom-default-button:hover {
-  background-color: var(--color-primary-hover); /* Slightly darker */
-  transition: background-color 0.2s ease;
-}
-
-.custom-default-button:active {
-  background-color: var(--color-primary-active); /* Even darker */
-  transform: translateY(0.2px); /* Slight push down effect */
-}
-
-.custom-default-button:disabled {
-  background-color: var(--color-neutral);
-  cursor: not-allowed;
-  pointer-events: none; /* Prevents hover effects when disabled */
-}
-
-.custom-button-text {
-  margin: 0 8px;
-}
-
 app-button, app-custom-button {
   display: flex;
-}
-
-.tui-custom-rounded-button {
-  border-radius: 2px !important;
-  background-color: var(--color-primary) !important;
 }
 
 /* Validation styles */

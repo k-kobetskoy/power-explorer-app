@@ -9,6 +9,7 @@ import { CommonModule } from '@angular/common';
 import { ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
 import { AccountInfo } from 'src/app/models/account-info';
 import { BehaviorSubject, Subject } from 'rxjs';
+import { ThemePreference, ThemeService } from 'src/app/services/theme.service';
 
 @Component({
     imports: [MatIconModule, MatMenuModule, MatDialogModule, CommonModule],
@@ -19,13 +20,25 @@ import { BehaviorSubject, Subject } from 'rxjs';
 })
 export class SettingsComponent implements OnInit, OnDestroy {
   initials: string = '';
-  backgroundColor: string = '#000';
+  backgroundColor: string = 'var(--muted)';
 
   constructor(
     @Inject(ACTIVE_ACCOUNT_MODEL) public activeAccount: BehaviorSubject<AccountInfo>,
     private dialog: MatDialog,
-    private electronAuthService: DesktopAuthService
+    private electronAuthService: DesktopAuthService,
+    private themeService: ThemeService
   ) { }
+
+  themePreference$ = this.themeService.preference$;
+  themeOptions: { value: ThemePreference, label: string }[] = [
+    { value: 'system', label: 'Theme: Same as system' },
+    { value: 'light', label: 'Theme: Light' },
+    { value: 'dark', label: 'Theme: Dark' }
+  ];
+
+  onThemeSelect(preference: ThemePreference) {
+    this.themeService.setPreference(preference);
+  }
 
   destroyed$ = new Subject<void>();
 

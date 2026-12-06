@@ -62,11 +62,11 @@ import { MatSelectModule } from '@angular/material/select';
 
     .option-value {
       font-size: 0.85em;
-      color: rgba(255, 255, 255, 0.6);
+      color: var(--muted-foreground);
     }
 
     .error-message {
-      color: #f44336;
+      color: var(--destructive);
       font-size: 12px;
       margin-top: 4px;
     }

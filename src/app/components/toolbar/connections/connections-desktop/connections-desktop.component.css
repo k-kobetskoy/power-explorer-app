@@ -8,7 +8,7 @@
   flex-direction: column;
   padding: 20px;
   overflow: auto;
-  background-color: #28292B;
+  background-color: var(--background);
 }
 
 
@@ -29,19 +29,19 @@
 }
 
 .connections-desktop-container form:hover:not(.form-active) {
-  background-color: rgba(0, 0, 0, 0.04);
+  background-color: var(--accent);
 }
 
 .connections-desktop-container form.form-active,
 form.form-active {
-  background-color: rgba(34, 80, 189, 0.1) !important;
-  box-shadow: 0 0 0 2px rgba(34, 80, 189, 0.4) !important;
+  background-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--ring) !important;
 }
 
 /* Make sure input focus also maintains the active appearance */
 .connections-desktop-container form:has(input:focus) {
-  background-color: rgba(34, 80, 189, 0.1) !important;
-  box-shadow: 0 0 0 2px rgba(34, 80, 189, 0.4) !important;
+  background-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--ring) !important;
 }
 
 .connections-desktop-container button {
@@ -75,12 +75,12 @@ form.form-active {
 }
 
 .custom-list-item:hover {
-  background-color: rgba(0, 0, 0, 0.04);
+  background-color: var(--accent);
 }
 
 .custom-list-item.selected {
-  background-color: rgba(34, 80, 189, 0.1);
-  box-shadow: 0 0 0 2px rgba(34, 80, 189, 0.3);
+  background-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--ring);
 }
 
 .custom-list-item-content {
@@ -92,14 +92,14 @@ form.form-active {
   font-family: "Work Sans", sans-serif;
   font-weight: 500;
   font-size: 0.9rem;
-  color:#D8D8D9;
+  color:var(--foreground);
 }
 
 .custom-list-item-subtitle {
   font-family: "Work Sans", sans-serif;
   font-weight: 400;
   font-size: 0.8rem;
-  color: rgba(163, 163, 163, 0.87);
+  color: var(--muted-foreground);
   margin-top: 4px;
 }
 
@@ -149,8 +149,8 @@ form.form-active {
 
 /* Specific rule for the form-active class */
 .form-active {
-  background-color: rgba(34, 80, 189, 0.1) !important;
-  box-shadow: 0 0 0 2px rgba(34, 80, 189, 0.3) !important;
+  background-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--ring) !important;
 }
 
 

@@ -27,7 +27,7 @@
 }
 
 .right-panel {
-  background-color: #1D1F21;
+  background-color: var(--background);
   flex: 1 1 auto !important;
   display: flex;
   flex-direction: column;
@@ -75,7 +75,7 @@ as-split[direction="vertical"] > .as-split-gutter {
 
 as-split[direction="vertical"] > .as-split-gutter .as-split-gutter-icon {
   background-image: none !important;
-  background-color: #3A3D44;
+  background-color: var(--border);
   z-index: 50;
   width: 100% !important;
   height: 2px !important;
@@ -83,7 +83,7 @@ as-split[direction="vertical"] > .as-split-gutter .as-split-gutter-icon {
 }
 
 as-split[direction="vertical"] > .as-split-gutter:hover .as-split-gutter-icon {
-  background-color: #5091F4;
+  background-color: var(--ring);
   opacity: 1;
   transform: scaleY(2);
 }
@@ -97,7 +97,7 @@ as-split[direction="horizontal"] > .as-split-gutter {
 
 as-split[direction="horizontal"] > .as-split-gutter .as-split-gutter-icon {
   background-image: none !important;
-  background-color: #3A3D44;
+  background-color: var(--border);
   z-index: 50;
   width: 2px !important;
   height: 100% !important;
@@ -105,7 +105,7 @@ as-split[direction="horizontal"] > .as-split-gutter .as-split-gutter-icon {
 }
 
 as-split[direction="horizontal"] > .as-split-gutter:hover .as-split-gutter-icon {
-  background-color: #5091F4;
+  background-color: var(--ring);
   opacity: 1;
   transform: scaleX(2);
 }
@@ -156,7 +156,7 @@ app-tree-panel, app-control-panel {
 .switch-label {
   font-size: 12px;
   font-weight: 500;
-  color: #555969;
+  color: var(--muted-foreground);
 }
 
 .tab-content {
@@ -235,8 +235,8 @@ as-split[direction="vertical"] > as-split-area {
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  border-top: 2px solid #3A3D44;
-  border-bottom: 2px solid #3A3D44;
+  border-top: 2px solid var(--border);
+  border-bottom: 2px solid var(--border);
 
 }
 
@@ -249,7 +249,7 @@ as-split[direction="vertical"] > as-split-area {
 .switch-label {
   font-size: 12px;
   font-weight: 500;
-  color: #555969;
+  color: var(--muted-foreground);
 }
 
 .query-builder-container {
