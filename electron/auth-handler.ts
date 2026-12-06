@@ -26,7 +26,6 @@ interface InteractiveRequest {
     openBrowser: (url: string) => Promise<void>;
     successTemplate?: string;
     errorTemplate?: string;
-    redirectUri: string;
     authority?: string;
 }
 
@@ -37,7 +36,6 @@ class AuthHandler {
     private store: Store;
     private authority: string = 'https://login.microsoftonline.com/common';
     private clientId: string = '51f81489-12ee-4a9e-aaae-a2591f45987d';
-    private redirectUri: string = 'http://localhost';
     private loginTimeoutMs = 5 * 60 * 1000;
     // The only interactive sign-in that may be running at a time
     private activeLogin: {
@@ -272,14 +270,23 @@ class AuthHandler {
     }
 
     // MSAL's loopback listener has no timeout and cannot be cancelled from outside.
-    // Answering it with an error redirect makes acquireTokenInteractive fail and close it.
+    // Posting an error response to it makes acquireTokenInteractive fail and close it.
     private stopLoopbackListener(signInUrl: string | null): void {
         if (!signInUrl) return;
 
         try {
-            const redirectUri = new URL(new URL(signInUrl).searchParams.get('redirect_uri'));
-            http.get({ host: '127.0.0.1', port: redirectUri.port, path: '/?error=access_denied' }, response => response.resume())
-                .on('error', () => { /* the listener is already closed */ });
+            const url = new URL(signInUrl);
+            const redirectUri = new URL(url.searchParams.get('redirect_uri'));
+            const body = new URLSearchParams({ error: 'access_denied', state: url.searchParams.get('state') ?? '' }).toString();
+            const request = http.request({
+                host: '127.0.0.1',
+                port: redirectUri.port,
+                path: '/',
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) }
+            }, response => response.resume());
+            request.on('error', () => { /* the listener is already closed */ });
+            request.end(body);
         } catch (error) {
             console.warn('[AUTH-HANDLER] Could not close the sign-in listener:', (error as Error)?.name);
         }
@@ -421,7 +428,6 @@ class AuthHandler {
             const interactiveRequest: InteractiveRequest = {
                 scopes: scopes,
                 openBrowser: openBrowser,
-                redirectUri: this.redirectUri,
                 authority: this.authority,
                 successTemplate: successTemplate,
                 errorTemplate: errorTemplate
