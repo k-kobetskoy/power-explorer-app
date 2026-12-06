@@ -6,18 +6,17 @@ import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
 import { BaseFormComponent } from '../base-form.component';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { CommonModule } from '@angular/common';
+
 import { MatInputModule } from '@angular/material/input';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 
 @Component({
     imports: [
-        CommonModule,
-        ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
-        NodeActionsComponent
-    ],
+    ReactiveFormsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    NodeActionsComponent
+],
     selector: 'app-value-form',
     templateUrl: './value-form.component.html',
     styles: []

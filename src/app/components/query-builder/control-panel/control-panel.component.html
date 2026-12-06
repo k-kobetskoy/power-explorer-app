@@ -1,23 +1,34 @@
-<ng-container *ngIf="selectedNode$ | async as selected; else elseBlock">
-    
-    <ng-container [ngSwitch]="selected.nodeName">
-        <app-entity-form [selectedNode]="selected"  *ngSwitchCase='nodeTypes.Entity.NodeName'></app-entity-form>
-        <ng-container *ngSwitchCase='nodeTypes.Fetch.NodeName'>
-            <!-- Parse replaces the root node: recreate the form, it does not reset controls of absent attributes -->
-            @for (root of [selected]; track root) {
-                <app-root-form [selectedNode]="root"></app-root-form>
-            }
-        </ng-container>
-        <app-attribute-form [selectedNode]="selected"  *ngSwitchCase='nodeTypes.Attribute.NodeName'></app-attribute-form>
-        <app-filter-form [selectedNode]="selected"  *ngSwitchCase='nodeTypes.Filter.NodeName'></app-filter-form>
-        <app-filter-condition-form [selectedNode]="selected" *ngSwitchCase='nodeTypes.Condition.NodeName'></app-filter-condition-form>
-        <app-link-entity-form [selectedNode]="selected" *ngSwitchCase='nodeTypes.Link.NodeName'></app-link-entity-form>
-        <app-order-form [selectedNode]="selected" *ngSwitchCase='nodeTypes.Order.NodeName'></app-order-form>
-        <app-value-form [selectedNode]="selected" *ngSwitchCase='nodeTypes.Value.NodeName'></app-value-form>
-    </ng-container>
+@if (selectedNode$ | async; as selected) {
+  @switch (selected.nodeName) {
+    @case (nodeTypes.Entity.NodeName) {
+      <app-entity-form [selectedNode]="selected" ></app-entity-form>
+    }
+    @case (nodeTypes.Fetch.NodeName) {
+      <!-- Parse replaces the root node: recreate the form, it does not reset controls of absent attributes -->
+      @for (root of [selected]; track root) {
+        <app-root-form [selectedNode]="root"></app-root-form>
+      }
+    }
+    @case (nodeTypes.Attribute.NodeName) {
+      <app-attribute-form [selectedNode]="selected" ></app-attribute-form>
+    }
+    @case (nodeTypes.Filter.NodeName) {
+      <app-filter-form [selectedNode]="selected" ></app-filter-form>
+    }
+    @case (nodeTypes.Condition.NodeName) {
+      <app-filter-condition-form [selectedNode]="selected"></app-filter-condition-form>
+    }
+    @case (nodeTypes.Link.NodeName) {
+      <app-link-entity-form [selectedNode]="selected"></app-link-entity-form>
+    }
+    @case (nodeTypes.Order.NodeName) {
+      <app-order-form [selectedNode]="selected"></app-order-form>
+    }
+    @case (nodeTypes.Value.NodeName) {
+      <app-value-form [selectedNode]="selected"></app-value-form>
+    }
+  }
+} @else {
+  <div>no data</div>
+}
 
-</ng-container>
-
-<ng-template #elseBlock>
-    <div>no data</div>
-</ng-template>

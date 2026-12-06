@@ -7,7 +7,7 @@ import { FilterStaticData } from '../../../models/constants/ui/filter-static-dat
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { MatInputModule } from '@angular/material/input';
-import { CommonModule } from '@angular/common';
+
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { MatOptionModule } from '@angular/material/core';
@@ -19,17 +19,16 @@ import { NodeActionsComponent } from '../node-actions/node-actions.component';
 
 @Component({
     imports: [
-        CommonModule,
-        ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
-        QuickActionsComponent,
-        MatOptionModule,
-        MatSelectModule,
-        MatCheckboxModule,
-        FormsModule,
-        NodeActionsComponent
-    ],
+    ReactiveFormsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    QuickActionsComponent,
+    MatOptionModule,
+    MatSelectModule,
+    MatCheckboxModule,
+    FormsModule,
+    NodeActionsComponent
+],
     selector: 'app-filter-form',
     templateUrl: './filter-form.component.html',
     styleUrls: ['./filter-form.component.css'],

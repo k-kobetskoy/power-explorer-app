@@ -19,16 +19,15 @@ import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
 
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
-import { CommonModule } from '@angular/common';
+
 
 // Import theme configuration from dedicated file
 import { powerExplorerTheme, foldGutterStyle, customFoldGutter } from './code-editor.theme';
 
 @Component({
     imports: [
-        CommonModule,
-        ReactiveFormsModule
-    ],
+    ReactiveFormsModule
+],
     selector: 'app-code-editor',
     templateUrl: './code-editor.component.html',
     styleUrls: ['./code-editor.component.css'],

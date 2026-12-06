@@ -1,5 +1,5 @@
 import { Component, Input, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectionStrategy, ViewEncapsulation, DOCUMENT } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine } from '@codemirror/view';
 import { EditorState, Extension } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -17,7 +17,7 @@ import { powerExplorerTheme } from '../query-builder/code-editor/code-editor.the
     selector: 'app-raw-result-panel',
     templateUrl: './raw-result-panel.component.html',
     styleUrls: ['./raw-result-panel.component.css'],
-    imports: [CommonModule],
+    imports: [],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush
 })

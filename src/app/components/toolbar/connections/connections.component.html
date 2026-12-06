@@ -1,17 +1,16 @@
 <div>
   <a (click)="openDesktopEnvironmentDialog()" class="envName prevent-select">
     <div class="env-info">
-      <ng-container *ngIf="activeEnvironment$ | async as activeEnvironment; else noEnvironment">
+      @if (activeEnvironment$ | async; as activeEnvironment) {
         <p class="env-name">{{activeEnvironment.friendlyName}}</p>
         <p class="env-url small">{{activeEnvironment.urlName}}</p>
-      </ng-container>
-      <ng-template #noEnvironment>
+      } @else {
         <p class="env-name">Select Environment</p>
         <p class="env-url small">Click to connect</p>
-      </ng-template>
+      }
     </div>
-    <div class="chevron-container">      
-      <mat-icon class="chevron-icon">unfold_more</mat-icon>     
+    <div class="chevron-container">
+      <mat-icon class="chevron-icon">unfold_more</mat-icon>
     </div>
   </a>
 </div>

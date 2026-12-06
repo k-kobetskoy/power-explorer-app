@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { ChangeDetectionStrategy, Component, Input, OnChanges } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,13 +11,12 @@ import { MultiValueNodesService } from '../../../../services/multi-value-nodes.s
 /** Input for the values of In, Between and the like; each value becomes a value node of the condition. */
 @Component({
     imports: [
-        CommonModule,
-        ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
-        MatIconModule,
-        MatButtonModule
-    ],
+    ReactiveFormsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatIconModule,
+    MatButtonModule
+],
     selector: 'app-multi-value-form',
     templateUrl: './multi-value-form.component.html',
     styleUrls: ['./multi-value-form.component.css'],

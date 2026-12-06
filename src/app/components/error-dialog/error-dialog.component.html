@@ -1,9 +1,13 @@
 <h1 mat-dialog-title>{{data.title}}</h1>
 <div mat-dialog-content>
   <p>{{data.message}}</p>
-  <p *ngIf="data.details" class="error-details">{{data.details}}</p>
+  @if (data.details) {
+    <p class="error-details">{{data.details}}</p>
+  }
 </div>
 <div mat-dialog-actions align="end">
   <button mat-button (click)="close()">Close</button>
-  <button mat-flat-button color="primary" *ngIf="data.actionLabel" [mat-dialog-close]="true">{{data.actionLabel}}</button>
-</div> 
+  @if (data.actionLabel) {
+    <button mat-flat-button color="primary" [mat-dialog-close]="true">{{data.actionLabel}}</button>
+  }
+</div>

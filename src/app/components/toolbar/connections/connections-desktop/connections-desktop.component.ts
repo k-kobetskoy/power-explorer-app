@@ -9,7 +9,7 @@ import { AbstractControl, FormControl, ReactiveFormsModule, FormGroup, FormBuild
 import { BehaviorSubject } from 'rxjs';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatListModule } from '@angular/material/list';
-import { NgFor, AsyncPipe, NgIf, CommonModule } from '@angular/common';
+import { AsyncPipe, CommonModule } from '@angular/common';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { AccountInfo } from 'src/app/models/account-info';
@@ -29,22 +29,20 @@ function environmentUrlValidator(control: AbstractControl<string>): ValidationEr
     templateUrl: './connections-desktop.component.html',
     styleUrls: ['./connections-desktop.component.css'],
     imports: [
-        MatFormField,
-        MatInput,
-        MatButton,
-        MatLabel,
-        ReactiveFormsModule,
-        MatProgressSpinner,
-        MatListModule,
-        NgFor,
-        AsyncPipe,
-        MatError,
-        MatFormFieldModule,
-        NgIf,
-        CommonModule,
-        MatSnackBarModule,
-        MatDialogModule
-    ]
+    MatFormField,
+    MatInput,
+    MatButton,
+    MatLabel,
+    ReactiveFormsModule,
+    MatProgressSpinner,
+    MatListModule,
+    AsyncPipe,
+    MatError,
+    MatFormFieldModule,
+    CommonModule,
+    MatSnackBarModule,
+    MatDialogModule
+]
 })
 export class ConnectionsDesktopComponent implements OnInit {
 

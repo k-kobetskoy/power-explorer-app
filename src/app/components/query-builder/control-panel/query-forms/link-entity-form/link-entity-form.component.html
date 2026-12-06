@@ -1,159 +1,193 @@
 <div class="control-panel-container">
-    <!-- Quick actions - will be sticky -->
-    <div class="sticky-actions">
-        <app-quick-actions [selectedNode]="selectedNode"></app-quick-actions>
-    </div>
+  <!-- Quick actions - will be sticky -->
+  <div class="sticky-actions">
+    <app-quick-actions [selectedNode]="selectedNode"></app-quick-actions>
+  </div>
 
-    <div class="form-scrollable-content">
-        <div class="form-container">
-            <div class="form-header">
-                <span class="form-header-text">Node Properties</span>
-                <div class="form-header-actions">                                                
-                    <app-node-actions [selectedNode]="selectedNode"></app-node-actions>       
-                </div>
-
-            </div>
-            <div class="form-body">
-                <!-- Fetch All Entities checkbox at the top -->
-                <div class="form-flex">
-                    <div class="input-full-width">
-                        <mat-checkbox [formControl]="fetchAllEntitiesFormControl" matTooltip="When disabled, only shows entities with existing relationships." matTooltipPosition="right">
-                            Get All Entities
-                        </mat-checkbox>
-                    </div>
-                </div>
-
-                <div class="form-flex">
-                    <!-- Show entity picker when fetchAllEntitiesFormControl is true -->
-                    <mat-form-field class="input-full-width" *ngIf="fetchAllEntities$ | async">
-                        <mat-label>Entity</mat-label>
-                        <input type="text" matInput [formControl]="entityNameFormControl" [matAutocomplete]="entityAuto"
-                            placeholder="Select an entity">
-                        <mat-autocomplete #entityAuto="matAutocomplete">
-                            <mat-option *ngFor="let entity of filteredEntities$ | async" [value]="entity.logicalName">
-                                <div class="option-content">
-                                    <div class="logical-name">{{entity.logicalName}}</div>
-                                    <div class="display-name">{{entity.displayName}}</div>
-                                </div>
-                            </mat-option>
-                        </mat-autocomplete>
-                        <mat-spinner *ngIf="isLoadingEntities$ | async" class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-                        @if (entityNameFormControl.value) {
-                            <button *ngIf="!(isLoadingEntities$ | async)" matSuffix mat-icon-button aria-label="Clear" (click)="entityNameFormControl.patchValue('')">
-                              <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                            </button>
-                          }
-                    </mat-form-field>
-
-                    <mat-form-field  class="input-full-width" *ngIf="!(fetchAllEntities$ | async)">
-                        <mat-label>Link Entity</mat-label>
-                        <input type="text" matInput [formControl]="linkEntityFormControl"
-                            [matAutocomplete]="linkEntityAuto" placeholder="Select a link entity">
-                        <mat-autocomplete #linkEntityAuto="matAutocomplete" [displayWith]="displayEntityName">
-                            <mat-optgroup *ngIf="(filteredLinkEntities$ | async)?.OneToManyRelationships?.length"
-                                label="One To Many Relationships">
-                                <mat-option
-                                    *ngFor="let relation of (filteredLinkEntities$ | async)?.OneToManyRelationships"
-                                    [value]="relation">
-                                    <div class="option-content">
-                                        <div class="logical-name">{{relation.ReferencingEntityName}}</div>
-                                        <div class="display-name">{{relation.SchemaName}}</div>
-                                    </div>
-                                </mat-option>
-                            </mat-optgroup>
-                            <mat-optgroup *ngIf="(filteredLinkEntities$ | async)?.ManyToOneRelationships?.length"
-                                label="Many To One Relationships">
-                                <mat-option
-                                    *ngFor="let relation of (filteredLinkEntities$ | async)?.ManyToOneRelationships"
-                                    [value]="relation">
-                                    <div class="option-content">
-                                        <div class="logical-name">{{relation.ReferencedEntityName}}</div>
-                                        <div class="display-name">{{relation.SchemaName}}</div>
-                                    </div>
-                                </mat-option>
-                            </mat-optgroup>
-                        </mat-autocomplete>
-                        <mat-spinner *ngIf="isLoadingLinkEntities$ | async" class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-                        @if (linkEntityFormControl.value) {
-                            <button *ngIf="!(isLoadingLinkEntities$ | async)" matSuffix mat-icon-button aria-label="Clear" (click)="linkEntityFormControl.patchValue('')">
-                              <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                            </button>
-                          }
-                    </mat-form-field>
-
-                    <mat-form-field >
-                        <mat-label>From Attribute</mat-label>
-                        <input type="text" matInput [formControl]="fromAttributeFormControl"
-                            [matAutocomplete]="fromAttrAuto" placeholder="Select from attribute">
-                        <mat-autocomplete #fromAttrAuto="matAutocomplete">
-                            <mat-option *ngFor="let attr of filteredFromAttributes$ | async" [value]="attr.logicalName">
-                                <div class="relationship-option">
-                                    <div class="entity-name">{{attr.logicalName}}</div>
-                                    <div class="relation-name">{{attr.displayName}}</div>
-                                </div>
-                            </mat-option>
-                        </mat-autocomplete>
-                        <mat-spinner *ngIf="isLoadingFromAttributes$ | async" class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-                        @if (fromAttributeFormControl.value) {
-                            <button *ngIf="!(isLoadingFromAttributes$ | async)" matSuffix mat-icon-button aria-label="Clear" (click)="fromAttributeFormControl.patchValue('')">
-                              <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                            </button>
-                          }
-                    </mat-form-field>
-
-                    <mat-form-field>
-                        <mat-label>To Attribute</mat-label>
-                        <input type="text" matInput [formControl]="toAttributeFormControl"
-                            [matAutocomplete]="toAttrAuto" placeholder="Select to attribute">
-                        <mat-autocomplete #toAttrAuto="matAutocomplete">
-                            <mat-option *ngFor="let attr of filteredToAttributes$ | async" [value]="attr.logicalName">
-                                <div class="relationship-option">
-                                    <div class="entity-name">{{attr.logicalName}}</div>
-                                    <div class="relation-name">{{attr.displayName}}</div>
-                                </div>
-                            </mat-option>
-                        </mat-autocomplete>
-                        <mat-spinner *ngIf="isLoadingToAttributes$ | async" class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-                        @if (toAttributeFormControl.value) {
-                            <button *ngIf="!(isLoadingToAttributes$ | async)" matSuffix mat-icon-button aria-label="Clear" (click)="toAttributeFormControl.patchValue('')">
-                              <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                            </button>
-                          }
-                    </mat-form-field>
-
-                    <mat-form-field >
-                        <mat-label>Link Type</mat-label>
-                        <mat-select [formControl]="linkTypeFormControl">
-                            <mat-option>--</mat-option>
-                            <mat-option *ngFor="let type of linkTypes" [value]="type">
-                                {{type}}
-                            </mat-option>
-                        </mat-select>
-                    </mat-form-field>
-
-                    <mat-form-field >
-                        <mat-label>Alias</mat-label>
-                        <input type="text" matInput [formControl]="aliasFormControl" placeholder="Enter an alias">
-                        @if (aliasFormControl.value) {
-                            <button matSuffix mat-icon-button aria-label="Clear" (click)="aliasFormControl.patchValue('')">
-                              <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                            </button>
-                          }
-                    </mat-form-field>
-
-                    <div>
-                        <mat-checkbox [formControl]="intersectFormControl">
-                            Intersect
-                        </mat-checkbox>
-                    </div>
-
-                    <div>
-                        <mat-checkbox [formControl]="visibleFormControl">
-                            Visible
-                        </mat-checkbox>
-                    </div>
-                </div>
-            </div>
+  <div class="form-scrollable-content">
+    <div class="form-container">
+      <div class="form-header">
+        <span class="form-header-text">Node Properties</span>
+        <div class="form-header-actions">
+          <app-node-actions [selectedNode]="selectedNode"></app-node-actions>
         </div>
-    </div>
-</div>
+
+      </div>
+      <div class="form-body">
+        <!-- Fetch All Entities checkbox at the top -->
+        <div class="form-flex">
+          <div class="input-full-width">
+            <mat-checkbox [formControl]="fetchAllEntitiesFormControl" matTooltip="When disabled, only shows entities with existing relationships." matTooltipPosition="right">
+              Get All Entities
+            </mat-checkbox>
+          </div>
+        </div>
+
+        <div class="form-flex">
+          <!-- Show entity picker when fetchAllEntitiesFormControl is true -->
+          @if (fetchAllEntities$ | async) {
+            <mat-form-field class="input-full-width">
+              <mat-label>Entity</mat-label>
+              <input type="text" matInput [formControl]="entityNameFormControl" [matAutocomplete]="entityAuto"
+                placeholder="Select an entity">
+                <mat-autocomplete #entityAuto="matAutocomplete">
+                  @for (entity of filteredEntities$ | async; track entity) {
+                    <mat-option [value]="entity.logicalName">
+                      <div class="option-content">
+                        <div class="logical-name">{{entity.logicalName}}</div>
+                        <div class="display-name">{{entity.displayName}}</div>
+                      </div>
+                    </mat-option>
+                  }
+                </mat-autocomplete>
+                @if (isLoadingEntities$ | async) {
+                  <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
+                }
+                @if (entityNameFormControl.value) {
+                  @if (!(isLoadingEntities$ | async)) {
+                    <button matSuffix mat-icon-button aria-label="Clear" (click)="entityNameFormControl.patchValue('')">
+                      <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
+                    </button>
+                  }
+                }
+              </mat-form-field>
+            }
+
+            @if (!(fetchAllEntities$ | async)) {
+              <mat-form-field  class="input-full-width">
+                <mat-label>Link Entity</mat-label>
+                <input type="text" matInput [formControl]="linkEntityFormControl"
+                  [matAutocomplete]="linkEntityAuto" placeholder="Select a link entity">
+                  <mat-autocomplete #linkEntityAuto="matAutocomplete" [displayWith]="displayEntityName">
+                    @if ((filteredLinkEntities$ | async)?.OneToManyRelationships?.length) {
+                      <mat-optgroup
+                        label="One To Many Relationships">
+                        @for (relation of (filteredLinkEntities$ | async)?.OneToManyRelationships; track relation) {
+                          <mat-option
+                            [value]="relation">
+                            <div class="option-content">
+                              <div class="logical-name">{{relation.ReferencingEntityName}}</div>
+                              <div class="display-name">{{relation.SchemaName}}</div>
+                            </div>
+                          </mat-option>
+                        }
+                      </mat-optgroup>
+                    }
+                    @if ((filteredLinkEntities$ | async)?.ManyToOneRelationships?.length) {
+                      <mat-optgroup
+                        label="Many To One Relationships">
+                        @for (relation of (filteredLinkEntities$ | async)?.ManyToOneRelationships; track relation) {
+                          <mat-option
+                            [value]="relation">
+                            <div class="option-content">
+                              <div class="logical-name">{{relation.ReferencedEntityName}}</div>
+                              <div class="display-name">{{relation.SchemaName}}</div>
+                            </div>
+                          </mat-option>
+                        }
+                      </mat-optgroup>
+                    }
+                  </mat-autocomplete>
+                  @if (isLoadingLinkEntities$ | async) {
+                    <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
+                  }
+                  @if (linkEntityFormControl.value) {
+                    @if (!(isLoadingLinkEntities$ | async)) {
+                      <button matSuffix mat-icon-button aria-label="Clear" (click)="linkEntityFormControl.patchValue('')">
+                        <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
+                      </button>
+                    }
+                  }
+                </mat-form-field>
+              }
+
+              <mat-form-field >
+                <mat-label>From Attribute</mat-label>
+                <input type="text" matInput [formControl]="fromAttributeFormControl"
+                  [matAutocomplete]="fromAttrAuto" placeholder="Select from attribute">
+                  <mat-autocomplete #fromAttrAuto="matAutocomplete">
+                    @for (attr of filteredFromAttributes$ | async; track attr) {
+                      <mat-option [value]="attr.logicalName">
+                        <div class="relationship-option">
+                          <div class="entity-name">{{attr.logicalName}}</div>
+                          <div class="relation-name">{{attr.displayName}}</div>
+                        </div>
+                      </mat-option>
+                    }
+                  </mat-autocomplete>
+                  @if (isLoadingFromAttributes$ | async) {
+                    <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
+                  }
+                  @if (fromAttributeFormControl.value) {
+                    @if (!(isLoadingFromAttributes$ | async)) {
+                      <button matSuffix mat-icon-button aria-label="Clear" (click)="fromAttributeFormControl.patchValue('')">
+                        <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
+                      </button>
+                    }
+                  }
+                </mat-form-field>
+
+                <mat-form-field>
+                  <mat-label>To Attribute</mat-label>
+                  <input type="text" matInput [formControl]="toAttributeFormControl"
+                    [matAutocomplete]="toAttrAuto" placeholder="Select to attribute">
+                    <mat-autocomplete #toAttrAuto="matAutocomplete">
+                      @for (attr of filteredToAttributes$ | async; track attr) {
+                        <mat-option [value]="attr.logicalName">
+                          <div class="relationship-option">
+                            <div class="entity-name">{{attr.logicalName}}</div>
+                            <div class="relation-name">{{attr.displayName}}</div>
+                          </div>
+                        </mat-option>
+                      }
+                    </mat-autocomplete>
+                    @if (isLoadingToAttributes$ | async) {
+                      <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
+                    }
+                    @if (toAttributeFormControl.value) {
+                      @if (!(isLoadingToAttributes$ | async)) {
+                        <button matSuffix mat-icon-button aria-label="Clear" (click)="toAttributeFormControl.patchValue('')">
+                          <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
+                        </button>
+                      }
+                    }
+                  </mat-form-field>
+
+                  <mat-form-field >
+                    <mat-label>Link Type</mat-label>
+                    <mat-select [formControl]="linkTypeFormControl">
+                      <mat-option>--</mat-option>
+                      @for (type of linkTypes; track type) {
+                        <mat-option [value]="type">
+                          {{type}}
+                        </mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+
+                  <mat-form-field >
+                    <mat-label>Alias</mat-label>
+                    <input type="text" matInput [formControl]="aliasFormControl" placeholder="Enter an alias">
+                    @if (aliasFormControl.value) {
+                      <button matSuffix mat-icon-button aria-label="Clear" (click)="aliasFormControl.patchValue('')">
+                        <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
+                      </button>
+                    }
+                  </mat-form-field>
+
+                  <div>
+                    <mat-checkbox [formControl]="intersectFormControl">
+                      Intersect
+                    </mat-checkbox>
+                  </div>
+
+                  <div>
+                    <mat-checkbox [formControl]="visibleFormControl">
+                      Visible
+                    </mat-checkbox>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
