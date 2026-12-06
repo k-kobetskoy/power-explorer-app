@@ -620,12 +620,6 @@ class AuthHandler {
             // Store just the account ID instead of the full object
             this.store.set('activeAccountId', account.homeAccountId);
             
-            // Force immediate save to disk
-            if (typeof this.store.store === 'function') {
-                console.log('[AUTH-HANDLER: SET-ACTIVE-ACCOUNT] Flushing store to disk');
-                this.store.store();
-            }
-            
             // Create a clean account object for IPC transfer
             const cleanAccount: AccountInfo = {
                 homeAccountId: account.homeAccountId,
