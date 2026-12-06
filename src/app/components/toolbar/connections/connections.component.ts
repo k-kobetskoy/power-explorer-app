@@ -31,7 +31,9 @@ export class ConnectionsComponent implements OnInit {
 
   openDesktopEnvironmentDialog(){
     this.dialog.open(ConnectionsDesktopComponent, {
-      contentClass: 'h-[800px] max-h-[calc(100vh-2rem)] overflow-y-auto p-0 sm:max-w-[400px]',
+      contentClass: 'max-h-[min(800px,calc(100vh-2rem))] overflow-hidden p-0 sm:max-w-[400px]',
+      // the first field is not focused on open: a focus that is lost again would mark it as visited and show its error
+      autoFocus: 'dialog',
       showCloseButton: false
     })
   }  

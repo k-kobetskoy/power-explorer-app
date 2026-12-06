@@ -2,7 +2,7 @@ import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy
 import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Observable, Subject, combineLatest, defer, shareReplay, BehaviorSubject } from 'rxjs';
+import { Observable, Subject, combineLatest, defer, BehaviorSubject } from 'rxjs';
 import { map, startWith, takeUntil, filter, take } from 'rxjs/operators';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
@@ -19,7 +19,7 @@ import { NodeTreeService } from 'src/app/components/query-builder/services/node-
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { MetadataSource, entityMetadata$, parentEntityMetadata$ } from '../helpers/entity-metadata';
-import { SUGGESTION_LIMIT, suggestions$ } from '../helpers/suggestions';
+import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
@@ -29,11 +29,13 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { OpenOnFocusDirective } from '../helpers/open-on-focus.directive';
 // Interface for relation object to improve type safety
 interface RelationObject extends RelationshipModel { }
 
 @Component({
     imports: [
+        OpenOnFocusDirective,
     HlmTooltip,
         HlmLabel,
         HlmCheckbox,
@@ -197,16 +199,13 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   }
 
   private setupLinkEntityAutocomplete() {
-    this.filteredLinkEntities$ = combineLatest([
+    this.filteredLinkEntities$ = warm$(combineLatest([
       // Deferred: the list is opened lazily, so every subscriber starts from the text the control holds then
       defer(() => this.linkEntityFormControl.valueChanges.pipe(startWith(this.linkEntityFormControl.value || ''))),
       this.linkEntities$,
     ]).pipe(
-      map(([searchTerm, linkEntities]) => this.filterRelationships(searchTerm, linkEntities)),
-      takeUntil(this.destroy$),
-      // The template reads this list in several places
-      shareReplay({ bufferSize: 1, refCount: true })
-    );
+      map(([searchTerm, linkEntities]) => this.filterRelationships(searchTerm, linkEntities))
+    ), this.destroy$);
   }
 
   private setupBindings() {
@@ -295,19 +294,19 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   }
 
   private setupEntityAutocomplete() {
-    this.filteredEntities$ = suggestions$(this.entityNameFormControl, this.entityService.getEntities(true));
+    this.filteredEntities$ = warm$(suggestions$(this.entityNameFormControl, this.entityService.getEntities(true)), this.destroy$);
   }
 
   private setupFromAttributeAutocomplete() {
     const attributes$ = entityMetadata$(this.selectedNode, this.joinAttributes());
 
-    this.filteredFromAttributes$ = suggestions$(this.fromAttributeFormControl, attributes$).pipe(takeUntil(this.destroy$));
+    this.filteredFromAttributes$ = warm$(suggestions$(this.fromAttributeFormControl, attributes$), this.destroy$);
   }
 
   private setupToAttributeAutocomplete() {
     const attributes$ = parentEntityMetadata$(this.selectedNode.getParentEntity(), this.joinAttributes());
 
-    this.filteredToAttributes$ = suggestions$(this.toAttributeFormControl, attributes$).pipe(takeUntil(this.destroy$));
+    this.filteredToAttributes$ = warm$(suggestions$(this.toAttributeFormControl, attributes$), this.destroy$);
   }
 
   // Columns usable in `from` and `to`, primary keys included

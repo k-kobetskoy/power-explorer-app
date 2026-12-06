@@ -2,7 +2,6 @@ import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionS
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule    } from '@angular/forms';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { QueryNode } from '../../../models/query-node';
@@ -13,7 +12,7 @@ import { NodeTreeService } from 'src/app/components/query-builder/services/node-
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
-import { suggestions$ } from '../helpers/suggestions';
+import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
@@ -21,9 +20,11 @@ import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { OpenOnFocusDirective } from '../helpers/open-on-focus.directive';
 
 @Component({
     imports: [
+        OpenOnFocusDirective,
         HlmLabel,
         HlmCheckbox,
         NgIcon,
@@ -111,7 +112,7 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
       loading$: this.isLoadingAttributes$
     });
 
-    this.filteredAttributes$ = suggestions$(this.attributeFormControl, attributes$).pipe(takeUntil(this.destroy$));
+    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$), this.destroy$);
   }
 
   ngOnDestroy() {
