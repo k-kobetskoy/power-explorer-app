@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 import { AttributeData, IAttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
@@ -26,7 +25,7 @@ describe('Query forms: a node selected again shows its values', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ControlPanelComponent, TreePanelComponent],
-      providers: [...provideQueryBuilderTesting(), provideNoopAnimations()]
+      providers: [...provideQueryBuilderTesting()]
     });
     spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
       ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
