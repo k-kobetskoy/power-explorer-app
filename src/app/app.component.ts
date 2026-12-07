@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { DesktopAuthService } from './services/desktop-auth.service';
-import { ElectronService } from './services/electron.service';
+import { PlatformInfo } from './platform/platform-info';
+import { Updater } from './platform/updater';
 import { ThemeService } from './services/theme.service';
 
 @Component({
@@ -24,7 +25,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
   constructor(
     private electronAuthService: DesktopAuthService,
-    private electronService: ElectronService,    
+    private platformInfo: PlatformInfo,
+    private updater: Updater,
     // Injected so the saved or system theme is applied as soon as the app starts
     public readonly themeService: ThemeService,
   ) {
@@ -36,9 +38,9 @@ export class AppComponent implements OnInit, OnDestroy {
     this.electronAuthService.updateActiveAccount();
     this.electronAuthService.updateActiveEnvironment();
 
-    if (this.electronService.isElectronApp) {
-      this.electronService.send('app-ready');
-      
+    this.platformInfo.appReady();
+
+    if (this.platformInfo.supportsUpdates) {
       // Check for updates
       this.setupAutoUpdateListeners();
     }
@@ -60,18 +62,18 @@ export class AppComponent implements OnInit, OnDestroy {
    */
   private setupAutoUpdateListeners(): void {
     // For silent updates, we only need to listen for 'update-available'
-    this.updateAvailableUnsubscribe = this.electronService.updater.onUpdateAvailable((info) => {
+    this.updateAvailableUnsubscribe = this.updater.onUpdateAvailable((info) => {
       this.updateInfo = info;
       this.showUpdateNotification = true;
     });
     
     // Listen for errors (for logging purposes)
-    this.updateErrorUnsubscribe = this.electronService.updater.onUpdateError((error) => {
+    this.updateErrorUnsubscribe = this.updater.onUpdateError((error) => {
       console.error('[APP] Update error:', error);
     });
     
     // Trigger a check for updates
-    this.electronService.updater.checkForUpdates()
+    this.updater.checkForUpdates()
       .catch(err => console.error('[APP] Error checking for updates:', err));
   }
   

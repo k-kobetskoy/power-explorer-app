@@ -6,9 +6,9 @@ import { EnvironmentModel } from '../models/environment-model';
 import { RequestNotSentError } from '../models/request-not-sent-error';
 import { ACTIVE_ENVIRONMENT_MODEL } from '../models/tokens';
 import { DesktopAuthService } from './desktop-auth.service';
-import { ElectronHttpInterceptor } from './electron-http-interceptor.service';
+import { AuthHttpInterceptor } from './auth-http-interceptor.service';
 
-describe('ElectronHttpInterceptor', () => {
+describe('AuthHttpInterceptor', () => {
   const environment = {
     url: 'https://org.crm.dynamics.com',
     apiUrl: 'https://org.api.crm.dynamics.com',
@@ -29,7 +29,7 @@ describe('ElectronHttpInterceptor', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: HTTP_INTERCEPTORS, useClass: ElectronHttpInterceptor, multi: true },
+        { provide: HTTP_INTERCEPTORS, useClass: AuthHttpInterceptor, multi: true },
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: environment$ },

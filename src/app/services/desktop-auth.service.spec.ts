@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { Router, ActivatedRoute } from '@angular/router';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { BehaviorSubject, NEVER, Subject } from 'rxjs';
 import { EnvironmentModel } from '../models/environment-model';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from '../models/tokens';
 import { DesktopAuthService } from './desktop-auth.service';
-import { ElectronService } from './electron.service';
+import { AuthProvider } from '../platform/auth-provider';
+import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
 import { NotificationService } from './notification.service';
 
@@ -31,11 +31,10 @@ describe('DesktopAuthService sign-in prompt', () => {
       providers: [
         { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: environment$ },
         { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
-        { provide: ElectronService, useValue: { isElectronApp: true, electron: {}, receive: () => { }, auth: { login } } },
+        { provide: AuthProvider, useValue: { login, activeAccountChanged$: NEVER } },
+        { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: dialog },
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showSuccess', 'showError', 'showInfo']) },
-        { provide: Router, useValue: {} },
-        { provide: ActivatedRoute, useValue: {} }
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showSuccess', 'showError', 'showInfo']) }
       ]
     });
     service = TestBed.inject(DesktopAuthService);
