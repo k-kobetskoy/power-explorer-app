@@ -39,7 +39,7 @@
                   </tr>
                 </thead>
                 <tbody hlmTBody>
-                  @for (row of paginatedData; track row) {
+                  @for (row of paginatedData; track row['No.']) {
                     <tr hlmTr class="result-row" (click)="selectRow(row)" [attr.data-state]="selectedRow === row ? 'selected' : null">
                       @for (column of displayedColumns; track column) {
                         <td hlmTd class="result-cell" (click)="selectCell(row, $event)"
