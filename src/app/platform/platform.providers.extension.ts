@@ -21,5 +21,6 @@ export const PLATFORM_PROVIDERS: Provider[] = [
   { provide: Updater, useClass: ExtensionUpdater },
   { provide: ExternalLinks, useClass: ExtensionExternalLinks },
   // There is no server behind the pages: reloading a path such as /querybuilder would find no file
+  // Relies on `baseHref: "index.html"` of the build: with "./" the routes would drop the file name too
   { provide: LocationStrategy, useClass: HashLocationStrategy },
 ];

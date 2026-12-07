@@ -61,6 +61,7 @@
               }
             },
             "extension": {
+              "baseHref": "index.html",
               "outputPath": {
                 "base": "dist-extension",
                 "browser": ""
