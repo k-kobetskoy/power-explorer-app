@@ -1,0 +1,64 @@
+import { ChromeApi, ChromeStorageArea, ChromeTab } from './chrome-api';
+
+/** In-memory `chrome.*` for specs */
+export class FakeChrome implements ChromeApi {
+  static readonly SIGN_IN_TAB = 7;
+
+  readonly sessionData: { [key: string]: any } = {};
+  readonly localData: { [key: string]: any } = {};
+  readonly createdWindows: string[] = [];
+  readonly removedTabs: number[] = [];
+  /** Called with the address of every window the code opens */
+  onWindowOpened: (url: string) => void = () => { };
+
+  private readonly updatedListeners = new Set<(tabId: number, changeInfo: { url?: string }, tab: ChromeTab) => void>();
+  private readonly removedListeners = new Set<(tabId: number) => void>();
+
+  readonly storage = { session: area(this.sessionData), local: area(this.localData) };
+
+  readonly windows = {
+    create: async ({ url }: { url: string }) => {
+      this.createdWindows.push(url);
+      // after the code had the chance to start listening, as a real page load would
+      setTimeout(() => this.onWindowOpened(url));
+      return { id: 1, tabs: [{ id: FakeChrome.SIGN_IN_TAB }] };
+    },
+    update: async () => ({})
+  };
+
+  readonly tabs = {
+    create: async () => ({ id: 8, windowId: 2 }),
+    get: async (tabId: number) => ({ id: tabId }),
+    remove: async (tabId: number) => { this.removedTabs.push(tabId); },
+    onUpdated: {
+      addListener: listener => { this.updatedListeners.add(listener); },
+      removeListener: listener => { this.updatedListeners.delete(listener); }
+    },
+    onRemoved: {
+      addListener: listener => { this.removedListeners.add(listener); },
+      removeListener: listener => { this.removedListeners.delete(listener); }
+    }
+  };
+
+  get listenerCount(): number {
+    return this.updatedListeners.size + this.removedListeners.size;
+  }
+
+  navigate(tabId: number, url: string): void {
+    this.updatedListeners.forEach(listener => listener(tabId, { url }, { id: tabId, url }));
+  }
+
+  closeTab(tabId: number): void {
+    this.removedListeners.forEach(listener => listener(tabId));
+  }
+}
+
+// Values are copied, as the real storage serializes them
+function area(data: { [key: string]: any }): ChromeStorageArea {
+  const copy = value => JSON.parse(JSON.stringify(value));
+  return {
+    get: async key => key in data ? { [key]: copy(data[key]) } : {},
+    set: async items => { Object.assign(data, copy(items)); },
+    remove: async key => { delete data[key]; }
+  };
+}

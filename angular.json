@@ -60,6 +60,32 @@
                 }
               }
             },
+            "extension": {
+              "outputPath": {
+                "base": "dist-extension",
+                "browser": ""
+              },
+              "fileReplacements": [
+                {
+                  "replace": "src/app/platform/platform.providers.ts",
+                  "with": "src/app/platform/platform.providers.extension.ts"
+                }
+              ],
+              "assets": [
+                "src/favicon.ico",
+                "src/assets",
+                {
+                  "glob": "{apple-touch-icon,favicon-16x16,favicon-32x32}.png",
+                  "input": "src",
+                  "output": "/"
+                }
+              ],
+              "optimization": {
+                "styles": {
+                  "inlineCritical": false
+                }
+              }
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,
