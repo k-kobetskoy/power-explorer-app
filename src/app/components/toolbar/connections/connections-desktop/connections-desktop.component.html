@@ -31,6 +31,7 @@
             <input hlmInput id="environment-url" type="text" formControlName="environmentUrl"
               placeholder="orgXXXXXXXX.crmX.dynamics.com"
               (focus)="setFormActive(true)" />
+            <div class="min-h-7">
       @if (environmentForm.get('environmentUrl').touched && environmentForm.get('environmentUrl').hasError('required')) {
         <p class="text-destructive text-xs">URL is required</p>
       }
@@ -43,6 +44,7 @@
       @if (environmentForm.get('environmentUrl').touched && environmentForm.get('environmentUrl').hasError('urlName')) {
         <p class="text-destructive text-xs">{{environmentForm.get('environmentUrl').getError('urlName')}}</p>
       }
+            </div>
           </div>
         </div>
 
@@ -52,6 +54,7 @@
             <input hlmInput id="environment-friendly-name" type="text" formControlName="friendlyName"
               placeholder="My Environment"
               (focus)="setFormActive(true)" />
+            <div class="min-h-7">
       @if (environmentForm.get('friendlyName').touched && environmentForm.get('friendlyName').hasError('required')) {
         <p class="text-destructive text-xs">Friendly name is required</p>
       }
@@ -64,6 +67,7 @@
       @if (environmentForm.get('friendlyName').touched && environmentForm.get('friendlyName').hasError('friendlyName')) {
         <p class="text-destructive text-xs">{{environmentForm.get('friendlyName').getError('friendlyName')}}</p>
       }
+            </div>
           </div>
         </div>
         </form>

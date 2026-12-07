@@ -19,7 +19,7 @@
             <!-- First row: Two inputs in separate columns -->
             <div class="flex flex-col gap-1.5 input-full-width">
               <label hlmLabel for="entity-name">Name</label>
-              <hlm-autocomplete-search formControlName="name" >
+              <hlm-autocomplete-search appAutocompleteField formControlName="name" >
                 <hlm-autocomplete-input inputId="entity-name" placeholder="" [showSearch]="false" >
                   @if ((isLoading$ | async)) {
                     <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>

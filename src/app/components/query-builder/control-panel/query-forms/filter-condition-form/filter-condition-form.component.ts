@@ -23,16 +23,18 @@ import { MultiValueNodesService } from '../../../services/multi-value-nodes.serv
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
-import { suggestions$ } from '../helpers/suggestions';
+import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 
 @Component({
     imports: [
+        AutocompleteFieldDirective,
         HlmLabel,
         NgIcon,
         HlmSpinner,
@@ -103,7 +105,7 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
 
     bindControlToAttribute(this.attributeFormControl, this.selectedNode, this.conditionAttribute, this._destroy$);
 
-    this.filteredAttributes$ = suggestions$(this.attributeFormControl, this.attributes$).pipe(debounceTime(50));
+    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, this.attributes$).pipe(debounceTime(50)), this._destroy$);
   }
 
   removeNode() {

@@ -11,9 +11,11 @@ import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
+import { OptionLabelPipe } from '../helpers/option-label.pipe';
 
 @Component({
     imports: [
+        OptionLabelPipe,
         HlmLabel,
         HlmAccordionImports,
         HlmCheckbox,
@@ -28,6 +30,8 @@ import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class RootFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
+  readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'archive', label: 'Archive' }];
+
     private destroy$ = new Subject<void>();
 
     constructor() { super(); }

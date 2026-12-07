@@ -11,7 +11,8 @@ import { classes } from '@spartan-ng/helm/utils';
 			align: 'start',
 			sideOffset: 6,
 		}),
-		provideBrnPopoverDefaultOptions({ role: null }),
+		// A click outside takes the focus away from the field; giving it back would also open the list again
+		provideBrnPopoverDefaultOptions({ role: null, restoreFocus: false }),
 	],
 	hostDirectives: [
 		{

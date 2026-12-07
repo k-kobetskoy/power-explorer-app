@@ -1,4 +1,7 @@
+/* The dialog content is text-sm with Tailwind's line height; the layout was made for the browser defaults */
 .about-dialog-container {
+  font-size: 16px;
+  line-height: normal;
   padding: 52px;
   max-height: 100%;
   overflow-y: auto;
@@ -37,7 +40,9 @@ h2 {
 
 p {
   margin-bottom: 20px;
-  line-height: 1.6;
+  /* the global p rule of the app, which a Tailwind layer no longer forces over this one */
+  line-height: 1.5;
+  letter-spacing: 0.01em;
   font-size: 0.95rem !important;
 }
 

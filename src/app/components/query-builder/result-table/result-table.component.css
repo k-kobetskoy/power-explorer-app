@@ -4,10 +4,9 @@
   height: 100%;
 }
 
+/* The split lays its areas out as a grid itself: no display here */
 .results-container {
-  display: flex;
   height: 100%;
-  flex-direction: row;
   overflow: hidden;
 }
 

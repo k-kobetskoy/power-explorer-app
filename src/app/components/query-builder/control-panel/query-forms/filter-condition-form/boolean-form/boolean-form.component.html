@@ -2,7 +2,7 @@
 <div class="flex flex-col gap-1.5 ">
   <label hlmLabel for="boolean-operator">Operator</label>
   <div class="relative">
-    <hlm-select [formControl]="operatorFormControl">
+    <hlm-select [formControl]="operatorFormControl" [itemToString]="filterOperators | optionLabel">
       <hlm-select-trigger buttonId="boolean-operator" class="w-full">
         <hlm-select-value placeholder="" />
       </hlm-select-trigger>
@@ -19,7 +19,7 @@
   <div class="flex flex-col gap-1.5 ">
     <label hlmLabel for="boolean-value">Value</label>
     <div class="relative">
-      <hlm-select [formControl]="valueFormControl">
+      <hlm-select [formControl]="valueFormControl" [itemToString]="[(booleanOptions$ | async)?.true, (booleanOptions$ | async)?.false] | optionLabel: true" [isItemEqualToValue]="sameOptionValue">
         <hlm-select-trigger buttonId="boolean-value" class="w-full">
           <hlm-select-value placeholder="" />
         </hlm-select-trigger>

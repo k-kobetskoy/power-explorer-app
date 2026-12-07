@@ -68,7 +68,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   onAboutClick() {
     this.dialog.open(AboutDialogComponent, {
-      contentClass: 'h-[610px] max-h-[calc(100vh-2rem)] overflow-y-auto p-0 sm:max-w-[980px]',
+      contentClass: 'h-[610px] max-h-[calc(100vh-2rem)] overflow-hidden p-0 sm:max-w-[980px]',
       showCloseButton: false
     });
   }

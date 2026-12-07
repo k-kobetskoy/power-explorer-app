@@ -18,8 +18,10 @@ import { NgIcon } from '@ng-icons/core';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { OptionLabelPipe, sameOptionValue } from '../../helpers/option-label.pipe';
 @Component({
     imports: [
+        OptionLabelPipe,
         HlmLabel,
         NgIcon,
         HlmButtonImports,
@@ -67,6 +69,8 @@ import { HlmSpinner } from '@spartan-ng/helm/spinner';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PicklistFormComponent extends OperatorValueBaseFormComponent {
+  readonly sameOptionValue = sameOptionValue;
+
   readonly filterOperators = FilterStaticData.FilterPickListOperators;
   picklistOptions$: Observable<PicklistModel[]>;
   isLoading$ : BehaviorSubject<boolean>;

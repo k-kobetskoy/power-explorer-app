@@ -3,9 +3,7 @@
     <div class="quick-actions">
       @for (nodeName of getNodeActions(); track nodeName) {
         <button hlmBtn variant="outline" size="sm" type="button" (click)="addNode(nodeName)">
-          @if (nodeName!='Value') {
-            <ng-icon name="lucidePlus" />
-          }
+          <ng-icon name="lucidePlus" />
           {{nodeName}}
         </button>
       }
