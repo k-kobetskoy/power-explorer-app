@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
@@ -40,7 +39,7 @@ describe('ControlPanelComponent after Parse', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ControlPanelComponent],
-      providers: [...provideQueryBuilderTesting(), provideNoopAnimations()]
+      providers: [...provideQueryBuilderTesting()]
     });
     TestBed.inject(NodeTreeService);
     TestBed.inject(QueryRenderService);
