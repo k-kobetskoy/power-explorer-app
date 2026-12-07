@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { BehaviorSubject, NEVER, Observable } from 'rxjs';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
@@ -52,7 +51,6 @@ describe('Query forms: lists of suggestions', () => {
       imports: [ControlPanelComponent, TreePanelComponent],
       providers: [
         ...provideQueryBuilderTesting(),
-        provideNoopAnimations(),
         // Signed in to an environment: only then the entity form follows the loading flag
         { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject({ url: 'https://org.example.com', apiUrl: 'https://org.example.com/api', friendlyName: 'Org', urlName: 'org' }) },
         { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject({ username: 'user' }) },

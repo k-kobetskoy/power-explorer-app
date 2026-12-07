@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Observable, ReplaySubject, of } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../models/constants/attribute-data';
@@ -32,7 +31,7 @@ describe('Query forms: condition attribute, join columns and valueless operators
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ControlPanelComponent],
-      providers: [...provideQueryBuilderTesting(), provideNoopAnimations()]
+      providers: [...provideQueryBuilderTesting()]
     });
     spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
       ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: `${logicalName}s` }))));
