@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideIcons } from '@ng-icons/core';
-import { lucideMenu } from '@ng-icons/lucide';
+import { lucideEllipsis } from '@ng-icons/lucide';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { THEME_STORAGE_KEY, ThemeService } from 'src/app/services/theme.service';
 import { AboutDialogComponent } from './about-dialog/about-dialog.component';
@@ -29,7 +29,7 @@ describe('AppMenuComponent', () => {
     dialog = jasmine.createSpyObj<HlmDialogService>('HlmDialogService', ['open']);
     TestBed.configureTestingModule({
       imports: [AppMenuComponent],
-      providers: [provideIcons({ lucideMenu }), { provide: HlmDialogService, useValue: dialog }]
+      providers: [provideIcons({ lucideEllipsis }), { provide: HlmDialogService, useValue: dialog }]
     });
     fixture = TestBed.createComponent(AppMenuComponent);
     fixture.detectChanges();

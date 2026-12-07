@@ -1,3 +1,15 @@
+/* A long environment name is cut off instead of wrapping or pushing the app menu out of the toolbar */
+:host {
+    min-width: 0;
+}
+
+.env-name, .env-url {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .envName {
     display: flex;
     flex-direction: row;
@@ -42,6 +54,7 @@
     align-items: start;
     margin-right: 10px;    
     margin-left: 10px;
+    min-width: 0;
     h3, p {
         color: var(--foreground);
         z-index: 50;
