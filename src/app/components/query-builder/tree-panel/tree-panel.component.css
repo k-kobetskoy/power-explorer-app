@@ -135,28 +135,12 @@ app-tree-panel .node-element-select-area:hover {
   background-color: var(--accent);
 }
 
-.invisible-icon {
-  visibility: hidden;
-}
-
-.remove-icon-container {
-  border-radius: 4px;
-  width: 18px;
-  height: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  &:hover {
-    background-color: var(--accent);
-  }
-}
-
 .icons-container {
   display: flex;
   align-items: center;
   gap: 4px;
   margin-left: auto;
+  flex-shrink: 0;
 }
 
 .warning-icon {
@@ -167,17 +151,30 @@ app-tree-panel .node-element-select-area:hover {
 .remove-icon {
   width: 18px;
   height: 18px;
-  cursor: pointer;
-  font-size: 20px;
+}
+
+app-tree-panel .node-action,
+app-tree-panel .node-action-placeholder {
+  width: 20px;
+  height: 20px;
+}
+
+/* Hidden, not removed: the space stays reserved and the row does not shift on hover */
+app-tree-panel .node-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 4px;
-  &:hover {
-    background-color: var(--accent);
-  }
-}
-
-.placeholder-icon {
+  cursor: pointer;
   visibility: hidden;
-  cursor: default;
-  pointer-events: none;
 }
 
+/* Not var(--accent): the row under the pointer already has that background */
+app-tree-panel .node-action:hover {
+  background-color: color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+
+app-tree-panel .tree-node:hover .node-action,
+app-tree-panel .active .node-action {
+  visibility: visible;
+}

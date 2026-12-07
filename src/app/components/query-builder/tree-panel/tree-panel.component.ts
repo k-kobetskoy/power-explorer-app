@@ -41,8 +41,18 @@ toggleNode(node: QueryNode) {
   this.nodeTreeProcessor.toggleNode(node)
 }
 
+// Adds an empty node of the same type, not a copy
+addSiblingNode(node: QueryNode) {
+  this.nodeTreeProcessor.addNode(node.nodeName, node.parent)
+}
+
 removeNode(node: QueryNode) {
   this.nodeTreeProcessor.removeNode(node)
+}
+
+// Types the untyped context of the row template
+asNode(node: QueryNode): QueryNode {
+  return node
 }
 
 getNodeIcon(node: QueryNode) {
