@@ -3,7 +3,7 @@ import { PublicClientApplication, InteractionRequiredAuthError, ServerError, Log
 import Store from 'electron-store';
 import IpcChannels from './ipc-channels';
 import { openExternalLink } from './external-links';
-import { EnvironmentModel, AuthResponse, TokenResponse, EnvironmentsResponse, GenericResponse } from './types';
+import { EnvironmentModel, AuthResponse, TokenResponse, EnvironmentsResponse, GenericResponse, ConnectStage } from './types';
 import * as http from 'http';
 import { EncryptedCachePlugin } from './token-cache';
 import { handleTrusted } from './trusted-ipc';
@@ -41,8 +41,11 @@ class AuthHandler {
     private activeLogin: {
         environmentModel: EnvironmentModel;
         result: Promise<AuthenticationResult>;
+        // Stays pending if the sign-in fails before the browser opens
+        browserOpened: Promise<void>;
         abort: (reason: Error) => void;
     } | null = null;
+    private latestConnect = 0;
 
     constructor(mainWindow: BrowserWindow) {
         this.mainWindow = mainWindow;
@@ -254,11 +257,15 @@ class AuthHandler {
             signInUrl = url;
         };
 
+        let markBrowserOpened: () => void;
+        const browserOpened = new Promise<void>(resolve => markBrowserOpened = resolve);
+
         const timeoutId = setTimeout(() => abort(new Error('Authentication timed out')), this.loginTimeoutMs);
-        const attempt = { environmentModel: { ...environmentModel }, abort, result: null as Promise<AuthenticationResult> };
+        const attempt = { environmentModel: { ...environmentModel }, abort, browserOpened, result: null as Promise<AuthenticationResult> };
         this.activeLogin = attempt;
 
-        attempt.result = Promise.race([this.runInteractiveLogin(environmentModel, onBrowserUrl, () => abortReason), aborted])
+        const interactive = this.runInteractiveLogin(environmentModel, onBrowserUrl, () => abortReason, markBrowserOpened);
+        attempt.result = Promise.race([interactive, aborted])
             .finally(() => {
                 clearTimeout(timeoutId);
                 if (this.activeLogin === attempt) {
@@ -295,7 +302,8 @@ class AuthHandler {
     private async runInteractiveLogin(
         environmentModel: EnvironmentModel,
         onBrowserUrl: (url: string) => void,
-        getAbortReason: () => Error | null
+        getAbortReason: () => Error | null,
+        onBrowserOpened: () => void
     ): Promise<AuthenticationResult> {
         const scopes = [`${environmentModel.apiUrl}/user_impersonation`];
 
@@ -422,6 +430,7 @@ class AuthHandler {
                 if (!await openExternalLink(url)) {
                     throw new Error('Could not open the sign-in page');
                 }
+                onBrowserOpened();
             };
 
             // Start the login process
@@ -650,6 +659,9 @@ class AuthHandler {
     async setActiveEnvironment(environmentModel: EnvironmentModel): Promise<boolean> {
         if (!environmentModel) return false;
 
+        const report = this.trackConnect();
+        report('checking');
+
         try {            
             // Not necessarily saved yet; the IPC handler has validated it
             const token = await this.acquireTokenSilently(environmentModel);
@@ -657,18 +669,42 @@ class AuthHandler {
             if (token.loginRequired || token.refused) {
                 // Connecting is the user's own action, so signing in here is expected.
                 // A refusal can mean the active account belongs to another tenant
-                await this.login(environmentModel);
+                const signIn = this.login(environmentModel);
+                // Reported from here, so that a call which joins a running sign-in gets it too
+                this.activeLogin?.browserOpened.then(() => report('waiting-for-browser'));
+                await signIn;
             } else if (!token.success) {
+                report('failed');
                 return false;
             }
 
             this.store.set('activeEnvironment', environmentModel);
             this.sendToRenderer('environment-changed', environmentModel);
+            report('done');
             return true;
         } catch (error) {
             console.error('[AUTH-HANDLER] Error setting active environment:', error);
+            report('failed');
             return false;
         }
+    }
+
+    // Reports the stages of one connect to the log and the window. Only the latest connect reaches
+    // the window: an earlier one that is still ending must not overwrite its stage
+    private trackConnect(): (stage: ConnectStage) => void {
+        const connect = ++this.latestConnect;
+        const startedAt = Date.now();
+        let finished = false;
+
+        return stage => {
+            if (finished) return;
+            finished = stage === 'done' || stage === 'failed';
+
+            console.log(`[AUTH-HANDLER] stage=${stage} +${Date.now() - startedAt}ms (connect ${connect})`);
+            if (connect === this.latestConnect) {
+                this.sendToRenderer(IpcChannels.CONNECT_PROGRESS, stage);
+            }
+        };
     }
 
     removeActiveEnvironment(): void {

@@ -14,6 +14,7 @@ const ENV_GET_MODELS = 'getEnvironmentModels';
 const ENV_DELETE_MODEL = 'deleteEnvironmentModel';
 const ENV_SET_ACTIVE = 'setActiveEnvironment';
 const ENV_GET_ACTIVE = 'getActiveEnvironment';
+const CONNECT_PROGRESS = 'connect-progress';
 
 // Auto-update channels
 const UPDATE_CHECK = 'check-for-updates';
@@ -32,6 +33,7 @@ const IpcChannels = {
   ENV_DELETE_MODEL,
   ENV_SET_ACTIVE,
   ENV_GET_ACTIVE,
+  CONNECT_PROGRESS,
   UPDATE_CHECK,
   UPDATE_DOWNLOAD,
   UPDATE_QUIT_INSTALL,
@@ -82,7 +84,8 @@ const electronAPI: ElectronAPI = {
     receive: (channel: string, func: (...args: any[]) => void) => {
         const validChannels = [
             'deep-link', 'update-available', 'update-not-available', 'update-error', 'update-progress', 'update-downloaded',
-            'account-changed', 'environment-changed', 'auth-success', 'auth-failed', 'app-returned-from-auth'
+            'account-changed', 'environment-changed', 'auth-success', 'auth-failed', 'app-returned-from-auth',
+            IpcChannels.CONNECT_PROGRESS
         ];
         if (validChannels.includes(channel)) {
             // Deliberately strip event as it includes `sender` 

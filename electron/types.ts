@@ -10,6 +10,9 @@ export interface EnvironmentModel {
   urlName: string;
 }
 
+// Steps of connecting to an environment, as reported to the window
+export type ConnectStage = 'checking' | 'waiting-for-browser' | 'done' | 'failed';
+
 // Authentication configuration
 export interface AuthConfig {
   authority?: string;

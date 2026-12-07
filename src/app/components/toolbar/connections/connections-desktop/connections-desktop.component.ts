@@ -1,7 +1,9 @@
-import { Component, OnInit, Inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, Inject, ChangeDetectionStrategy, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { AbstractControl, FormControl, ReactiveFormsModule, FormGroup, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
 import { BehaviorSubject } from 'rxjs';
+import { finalize } from 'rxjs/operators';
 import { AsyncPipe, CommonModule } from '@angular/common';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
@@ -12,6 +14,14 @@ import { isSameEnvironment, parseEnvironmentUrl } from 'src/app/services/environ
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { ConnectStage } from 'src/app/platform/connection-store';
+
+// 'done' and 'failed' have no text: the toasts report the outcome
+const STAGE_TEXTS: Partial<Record<ConnectStage, string>> = {
+  'checking': 'Checking saved sign-in…',
+  'waiting-for-browser': 'Finish signing in in your browser…'
+};
 
 function environmentUrlValidator(control: AbstractControl<string>): ValidationErrors | null {
   // An empty field is reported by the required validator
@@ -29,6 +39,7 @@ function environmentUrlValidator(control: AbstractControl<string>): ValidationEr
         HlmButtonImports,
         HlmInput,
         HlmLabel,
+        HlmSpinner,
         ReactiveFormsModule,
         AsyncPipe,
         CommonModule
@@ -46,6 +57,9 @@ export class ConnectionsDesktopComponent implements OnInit {
   environments$: BehaviorSubject<EnvironmentModel[]> = new BehaviorSubject<EnvironmentModel[]>([]);
   isLoading = false;
   isFormActive = false;
+  isConnecting = false;
+  stageText: string | null = null;
+  private readonly destroyRef = inject(DestroyRef);
   selectedEnvironment: EnvironmentModel | null = null;
   
   environmentForm = new FormGroup({
@@ -55,6 +69,10 @@ export class ConnectionsDesktopComponent implements OnInit {
   
   ngOnInit() {
     this.isLoading = true;
+
+    this.authService.connectStage$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(stage => this.stageText = STAGE_TEXTS[stage] ?? null);
     
     this.authService.getEnvironments().subscribe(environments => {
       this.environments$.next(environments);
@@ -81,16 +99,7 @@ export class ConnectionsDesktopComponent implements OnInit {
       const current = this._activeEnvironmentModel.value;
 
       if (!current || !isSameEnvironment(current, this.selectedEnvironment)) {
-        try {
-          this.authService.setActiveEnvironment(this.selectedEnvironment)
-            .subscribe(success => {
-              if (success) {
-                this.closeDialog();
-              }
-            });
-        } catch (error) {
-          this.notificationService.showError(`Failed to connect to ${this.selectedEnvironment.friendlyName}`);
-        }
+        this.connect(this.selectedEnvironment);
       } else {
         this.notificationService.showInfo(`Already connected to ${this.selectedEnvironment.friendlyName}`);
         this.closeDialog();
@@ -109,19 +118,28 @@ export class ConnectionsDesktopComponent implements OnInit {
     const current = this._activeEnvironmentModel.value;
 
     if (!current || !isSameEnvironment(current, newEnvironment)) {
-      try {
-        this.authService.setActiveEnvironment(newEnvironment)
-          .subscribe(success => {
-            if (success) {
-              this.closeDialog();
-            }
-          });
-      } catch (error) {
-        this.notificationService.showError(`Failed to connect to ${friendlyName}`);
-      }
+      this.connect(newEnvironment);
     } else {
       this.notificationService.showInfo(`Already connected to ${friendlyName}`);
       this.closeDialog();
+    }
+  }
+
+  private connect(environment: EnvironmentModel) {
+    this.isConnecting = true;
+    this.stageText = null;
+
+    try {
+      this.authService.setActiveEnvironment(environment)
+        .pipe(finalize(() => this.isConnecting = false))
+        .subscribe(success => {
+          if (success) {
+            this.closeDialog();
+          }
+        });
+    } catch (error) {
+      this.isConnecting = false;
+      this.notificationService.showError(`Failed to connect to ${environment.friendlyName}`);
     }
   }
 
