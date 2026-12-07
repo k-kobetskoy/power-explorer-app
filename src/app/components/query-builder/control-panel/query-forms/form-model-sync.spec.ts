@@ -1,6 +1,5 @@
 import { SimpleChange } from '@angular/core';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
 import { QueryNode } from '../../models/query-node';
@@ -14,7 +13,7 @@ describe('Query forms and the attributes of their node', () => {
   let entity: QueryNode;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [NoopAnimationsModule], providers: provideQueryBuilderTesting() });
+    TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     nodeTree = TestBed.inject(NodeTreeService);
     entity = nodeTree.getNodeTree().value.root.next;
   });
