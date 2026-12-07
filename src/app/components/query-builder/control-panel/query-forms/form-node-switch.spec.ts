@@ -98,10 +98,10 @@ describe('Query forms when the selected node changes', () => {
     return input;
   }
 
-  const attributeInput = 'app-filter-condition-form .form-flex > mat-form-field input';
+  const attributeInput = 'app-filter-condition-form hlm-autocomplete-input input';
 
   function confirmAttribute(text: string): void {
-    typeInto(attributeInput, text).dispatchEvent(new Event('change'));
+    typeInto(attributeInput, text).dispatchEvent(new Event('change', { bubbles: true }));
     settle();
   }
 
@@ -219,10 +219,13 @@ describe('Query forms when the selected node changes', () => {
       select(condition);
 
       const input = typeInto(attributeInput, 'cit');
-      input.dispatchEvent(new Event('focusin'));
+      // The first round opens the list, which subscribes to the suggestions; the second one lets them arrive
       settle();
-      const option = Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
-        .find(element => element.textContent.trim() === 'city');
+      settle();
+      const option = Array.from(document.querySelectorAll<HTMLElement>('hlm-autocomplete-item'))
+        .find(element => element.textContent.trim().startsWith('city'));
+      // The pointer enters the option before it clicks, which is what makes it the active one
+      option.dispatchEvent(new MouseEvent('mouseenter'));
       option.click();
       settle();
 

@@ -9,17 +9,17 @@
     padding: 5px 10px;
     border-radius: 4px;
     transition: background-color 0.2s;
-    color: var(--main-text-color);
+    color: var(--foreground);
     
     &:hover {
-        color: var(--main-text-color-hover);        
+        color: var(--foreground);        
         
         .chevron-icon {
-            color: var(--main-text-color-hover);
+            color: var(--foreground);
         }
 
         .env-name, .env-url.small {
-            color: var(--main-text-color-hover);
+            color: var(--foreground);
         }
     }    
 }
@@ -27,13 +27,13 @@
 .env-name{
     font-weight: 600 !important;
     font-size: 0.83rem !important;
-    color: var(--main-text-color);
+    color: var(--foreground);
 }
 
 .env-url.small {
     margin: 0;
     font-size: 0.78rem !important;
-    color: var(--main-text-color);
+    color: var(--foreground);
 }
 
 .env-info {
@@ -43,7 +43,7 @@
     margin-right: 10px;    
     margin-left: 10px;
     h3, p {
-        color: var(--main-text-color);
+        color: var(--foreground);
         z-index: 50;
     }
 }
@@ -56,7 +56,7 @@
 .chevron-icon {
     width: 22px;
     height: 22px;
-    color: var(--main-text-color);
+    color: var(--foreground);
 }
 
 .environment-list {
@@ -73,11 +73,11 @@
 }
 
 .environment-item:hover {
-    background-color: #f5f5f5;
+    background-color: var(--accent);
 }
 
 .environment-item_selected {
-    background-color: rgba(95, 79, 247, 0.1);
+    background-color: var(--accent);
 }
 
 .environment-name {
@@ -87,7 +87,7 @@
 
 .environment-url {
     font-size: 0.85rem;
-    color: #6c757d;
+    color: var(--muted-foreground);
 }
 
 
@@ -100,9 +100,9 @@
 
 /* CDK Dialog Styles */
 .cdk-dialog-container {
-    background-color: white;
+    background-color: var(--popover);
     border-radius: 8px;
-    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 3px 14px var(--accent);
     overflow: hidden;
     min-width: 300px;
     display: flex;
@@ -116,14 +116,14 @@
     justify-content: space-between;
     align-items: center;
     padding: 16px 20px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--border);
 }
 
 .cdk-dialog-title {
     margin: 0;
     font-size: 1.2rem;
     font-weight: 500;
-    color: #333;
+    color: var(--foreground);
 }
 
 .cdk-dialog-close {
@@ -131,7 +131,7 @@
     border: none;
     cursor: pointer;
     font-size: 24px;
-    color: #888;
+    color: var(--muted-foreground);
     padding: 0 5px;
 }
 
@@ -145,14 +145,14 @@
     display: flex;
     justify-content: flex-end;
     padding: 16px 20px;
-    border-top: 1px solid #eee;
+    border-top: 1px solid var(--border);
     gap: 8px;
 }
 
 .empty-state {
     text-align: center;
     padding: 20px;
-    color: #666;
+    color: var(--muted-foreground);
 }
 
 .environment-list {
@@ -170,24 +170,24 @@
 }
 
 .environment-item:hover {
-    background-color: rgba(95, 79, 247, 0.05);
-    border-color: rgba(95, 79, 247, 0.2);
+    background-color: var(--accent);
+    border-color: var(--accent);
 }
 
 .environment-item_selected {
-    background-color: rgba(95, 79, 247, 0.1);
-    border-color: rgba(95, 79, 247, 0.3);
+    background-color: var(--accent);
+    border-color: var(--ring);
 }
 
 .environment-name {
     font-weight: 500;
     margin-bottom: 4px;
-    color: #333;
+    color: var(--foreground);
 }
 
 .environment-url {
     font-size: 0.85rem;
-    color: #6c757d;
+    color: var(--muted-foreground);
 }
 
 .dialog-btn {
@@ -199,8 +199,8 @@
 }
 
 .dialog-btn-primary {
-    background-color: #5F4FF7;
-    color: white;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
 }
 
 .dialog-btn-primary:disabled {
@@ -209,6 +209,6 @@
 }
 
 .dialog-btn-secondary {
-    background-color: #e9e9e9;
-    color: #333;
+    background-color: var(--secondary);
+    color: var(--foreground);
 }

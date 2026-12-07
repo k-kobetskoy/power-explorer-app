@@ -6,29 +6,27 @@ import { takeUntil } from 'rxjs/operators';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
-import { MatInputModule } from '@angular/material/input';
 
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { MatOptionModule } from '@angular/material/core';
-import { MatSelectModule } from '@angular/material/select';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import {FormsModule} from '@angular/forms';
 import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { OptionLabelPipe } from '../helpers/option-label.pipe';
 
 @Component({
     imports: [
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    QuickActionsComponent,
-    MatOptionModule,
-    MatSelectModule,
-    MatCheckboxModule,
-    FormsModule,
-    NodeActionsComponent
-],
+        OptionLabelPipe,
+        HlmLabel,
+        HlmCheckbox,
+        HlmSelectImports,
+        ReactiveFormsModule,
+        QuickActionsComponent,
+        FormsModule,
+        NodeActionsComponent
+    ],
     selector: 'app-filter-form',
     templateUrl: './filter-form.component.html',
     styleUrls: ['./filter-form.component.css'],

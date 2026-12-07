@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { MatTooltip } from '@angular/material/tooltip';
+import { BrnTooltip } from '@spartan-ng/brain/tooltip';
+import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { Observable, of, throwError } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
@@ -163,10 +164,11 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
   it('limits the entities of the entity form', fakeAsync(() => {
     select(entity);
     const input: HTMLInputElement = fixture.nativeElement.querySelector('app-entity-form input');
-    input.dispatchEvent(new Event('focusin'));
+    // The list opens on the arrow key; there is no text to filter by yet
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
     settle();
 
-    expect(document.querySelectorAll('mat-option').length).toBe(SUGGESTION_LIMIT);
+    expect(document.querySelectorAll('hlm-autocomplete-item').length).toBe(SUGGESTION_LIMIT);
     finish();
   }));
 
@@ -215,8 +217,8 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     condition.setAttribute(AttributeData.Condition.Attribute, 'name');
     select(condition);
     const actions = fixture.debugElement.query(By.directive(NodeActionsComponent));
-    const button = actions.query(By.directive(MatTooltip));
-    expect(button.injector.get(MatTooltip).message).toBe('Add another condition');
+    const button = actions.query(By.directive(HlmTooltip));
+    expect(button.injector.get(BrnTooltip).brnTooltip()).toBe('Add another condition');
 
     button.nativeElement.click();
     settle();

@@ -5,34 +5,28 @@ import { MultiValueNodesService } from 'src/app/components/query-builder/service
 import { FilterStaticData } from 'src/app/components/query-builder/models/constants/ui/filter-static-data';
 import { StateModel } from 'src/app/models/incoming/status/state-response-model';
 import { Observable, takeUntil } from 'rxjs';
-import { MatInputModule } from '@angular/material/input';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatOptionModule } from '@angular/material/core';
 import { QuickActionsComponent } from '../../quick-actions/quick-actions.component';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { parentEntityMetadata$ } from '../../helpers/entity-metadata';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSelectModule } from '@angular/material/select';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { OptionLabelPipe, sameOptionValue } from '../../helpers/option-label.pipe';
 
 @Component({
     imports: [
+        OptionLabelPipe,
+        HlmLabel,
+        NgIcon,
+        HlmButtonImports,
+        HlmSelectImports,
         CommonModule,
         ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
-        MatAutocompleteModule,
-        MatOptionModule,
         MultiValueFormComponent,
-        MatButtonModule,
-        FormsModule,
-        MatIconModule,
-        MatProgressSpinnerModule,
-        MatSelectModule
+        FormsModule
     ],
     selector: 'app-status-form',
     templateUrl: './status-form.component.html',
@@ -40,6 +34,8 @@ import { MatSelectModule } from '@angular/material/select';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StatusFormComponent extends OperatorValueBaseFormComponent {
+  readonly sameOptionValue = sameOptionValue;
+
 
   readonly filterOperators = FilterStaticData.FilterPickListOperators;
   statusOptions$: Observable<StateModel[]>;

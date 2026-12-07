@@ -1,4 +1,7 @@
+/* The dialog content is text-sm with Tailwind's line height; the layout was made for the browser defaults */
 .about-dialog-container {
+  font-size: 16px;
+  line-height: normal;
   padding: 52px;
   max-height: 100%;
   overflow-y: auto;
@@ -37,7 +40,9 @@ h2 {
 
 p {
   margin-bottom: 20px;
-  line-height: 1.6;
+  /* the global p rule of the app, which a Tailwind layer no longer forces over this one */
+  line-height: 1.5;
+  letter-spacing: 0.01em;
   font-size: 0.95rem !important;
 }
 
@@ -61,28 +66,28 @@ p {
 .social-icon {
   width: 29px;
   height: 29px;
-  background-color: #ffffff;
+  background-color: var(--background);
   border-radius: 8px;
   cursor: pointer;
 }
 
 .square-icon:nth-child(1) {
-  background-color: #4ccefd;
+  background-color: var(--chart-2);
 }
 
 .square-icon:nth-child(2) {
-  background-color: #0077b5;
+  background-color: var(--chart-1);
 }
 
 .square-icon:nth-child(3) {
-  background-color: #ea4335;
+  background-color: var(--destructive);
 }
 
 .dialog-footer {
   display: flex;
   justify-content: space-between;
   font-size: 14px;
-  color: #666;
+  color: var(--muted-foreground);
   margin-top: 30px;
   padding-top: 20px;
 }
@@ -91,16 +96,8 @@ p {
   position: absolute;
   top: 15px;
   right: 15px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-  border-radius: 50%;
 }
 
 .close-button:hover {
-  background-color: rgba(0, 0, 0, 0.04);
+  background-color: var(--accent);
 } 

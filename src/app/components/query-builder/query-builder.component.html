@@ -1,5 +1,5 @@
 <div class="query-builder query-builder-container">
-  <as-split direction="horizontal" class="main-split" [style.height.%]="100" [style.width.%]="100" [gutterSize]="0"
+  <as-split direction="horizontal" class="main-split" [style.height.%]="100" [style.width.%]="100" [gutterSize]="4"
     [useTransition]="true" unit="pixel">
     <!-- Left panel -->
     <as-split-area [size]="392" [minSize]="392" [maxSize]="600">
@@ -9,7 +9,7 @@
       </div>
 
       <as-split direction="vertical" [gutterSize]="10" [useTransition]="true" class="left-panel-split" unit="pixel">
-        <as-split-area [minSize]="400">
+        <as-split-area>
           <app-tree-panel></app-tree-panel>
         </as-split-area>
         <as-split-area [size]="417" order="4" [minSize]="218" [maxSize]="600">
