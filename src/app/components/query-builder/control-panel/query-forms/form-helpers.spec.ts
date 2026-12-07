@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { BrnTooltip } from '@spartan-ng/brain/tooltip';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { Observable, of, throwError } from 'rxjs';
@@ -49,7 +48,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     };
     TestBed.configureTestingModule({
       imports: [ControlPanelComponent, TreePanelComponent],
-      providers: [...provideQueryBuilderTesting(), provideNoopAnimations()]
+      providers: [...provideQueryBuilderTesting()]
     });
     spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
       ['account', 'contact', 'large', 'broken', ...many(SUGGESTION_LIMIT * 3).map(item => item.logicalName)]
