@@ -39,7 +39,7 @@ export interface ChromeTab {
   pendingUrl?: string;
 }
 
-export interface ChromeEvent<T extends Function> {
+export interface ChromeEvent<T extends (...args: any[]) => void> {
   addListener(listener: T): void;
   removeListener(listener: T): void;
 }
