@@ -13,6 +13,7 @@
     "electron": "node electron-launcher.js",
     "electron-dev": "npm run build:electron && concurrently \"npm run start\" \"wait-on http://localhost:4200 && set ELECTRON_START_URL=http://localhost:4200 && electron .\"",
     "electron-build": "ng build --configuration production && npm run build:electron && electron .",
+    "build:extension": "ng build --configuration production,extension && node scripts/copy-extension-files.js",
     "build:electron": "npx tsc -p electron/tsconfig.electron.json && node scripts/copy-electron-files.js",
     "package": "npm run build:prod && npm run build:electron && electron-builder build --win --publish never",
     "package-mac": "npm run build:prod && npm run build:electron && electron-builder build --mac --publish never",
