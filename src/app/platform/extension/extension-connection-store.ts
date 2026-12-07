@@ -1,5 +1,5 @@
 import { Inject, Injectable, NgZone } from '@angular/core';
-import { Observable, Subject } from 'rxjs';
+import { NEVER, Observable, Subject } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { toEnvironmentModel } from '../../../../electron/dataverse-hosts';
 import { EnvironmentModel } from '../../models/environment-model';
@@ -16,6 +16,8 @@ const MAX_ENVIRONMENTS = 6;
 export class ExtensionConnectionStore extends ConnectionStore {
   private readonly activeChanged = new Subject<EnvironmentModel | null>();
   readonly activeChanged$: Observable<EnvironmentModel | null> = this.activeChanged.asObservable();
+  /** No stages here: the dialog shows only that it is connecting */
+  readonly connectStage$ = NEVER;
 
   constructor(
     @Inject(CHROME_API) private chrome: ChromeApi,
