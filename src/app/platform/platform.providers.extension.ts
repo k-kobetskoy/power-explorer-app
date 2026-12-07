@@ -10,6 +10,8 @@ import { ExtensionConnectionStore } from './extension/extension-connection-store
 import { ExtensionExternalLinks } from './extension/extension-external-links';
 import { ExtensionPlatformInfo } from './extension/extension-platform-info';
 import { ExtensionUpdater } from './extension/extension-updater';
+import { EnvironmentDiscovery } from './environment-discovery';
+import { ExtensionEnvironmentDiscovery } from './extension/extension-environment-discovery';
 
 /**
  * The `extension` build uses this file in place of platform.providers.ts (angular.json fileReplacements).
@@ -17,6 +19,7 @@ import { ExtensionUpdater } from './extension/extension-updater';
 export const PLATFORM_PROVIDERS: Provider[] = [
   { provide: AuthProvider, useClass: ExtensionAuthProvider },
   { provide: ConnectionStore, useClass: ExtensionConnectionStore },
+  { provide: EnvironmentDiscovery, useClass: ExtensionEnvironmentDiscovery },
   { provide: PlatformInfo, useClass: ExtensionPlatformInfo },
   { provide: Updater, useClass: ExtensionUpdater },
   { provide: ExternalLinks, useClass: ExtensionExternalLinks },

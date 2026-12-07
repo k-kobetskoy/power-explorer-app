@@ -1,8 +1,11 @@
 import { AccountInfo } from "../models/account-info";
 import { EnvironmentModel } from "../models/environment-model";
 import { AuthResponse, EnvironmentResponse, EnvironmentsResponse, GenericResponse, TokenResponse } from "electron/types";
+import type { ConnectResult } from "../../../electron/connect-environment";
+import type { DiscoveryResult } from "../../../electron/discovery";
 export interface ElectronAuthAPI {
   login: (environmentModel: EnvironmentModel) => Promise<AuthResponse>;
+  signIn: () => Promise<AuthResponse>;
   getToken: (environmentModel: EnvironmentModel) => Promise<TokenResponse>;
   logout: () => Promise<GenericResponse>;
   getActiveAccount: () => Promise<AccountInfo | null>;
@@ -12,7 +15,8 @@ export interface ElectronAuthAPI {
 export interface ElectronEnvironmentAPI {
   getModels: () => Promise<EnvironmentsResponse>;
   deleteModel: (environmentModel: EnvironmentModel) => Promise<GenericResponse>;
-  setActive: (environmentModel: EnvironmentModel) => Promise<GenericResponse>;
+  setActive: (environmentModel: EnvironmentModel) => Promise<ConnectResult>;
+  discover: () => Promise<DiscoveryResult>;
   getActive: () => Promise<EnvironmentResponse>;
 }
 
