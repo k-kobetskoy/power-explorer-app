@@ -18,8 +18,10 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    /* Light in both themes: the background from generateColor is a mid tone whatever the theme */
-    color: oklch(0.985 0 0);
+    /* Light in both themes: the background from generateColor is a mid tone whatever the theme.
+       Behind a variable because the build would round a literal oklch() to a hex colour */
+    --avatar-foreground: oklch(0.985 0 0);
+    color: var(--avatar-foreground);
     font-weight: 300;
     display: flex;
     align-items: center;
