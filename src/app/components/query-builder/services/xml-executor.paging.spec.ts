@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
-import { MatDialog } from '@angular/material/dialog';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { BehaviorSubject, throwError } from 'rxjs';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
 import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
@@ -30,7 +30,7 @@ describe('XmlExecutorService paging and request limits', () => {
   let service: XmlExecutorService;
   let http: HttpTestingController;
   let environment$: BehaviorSubject<EnvironmentModel>;
-  let dialog: jasmine.SpyObj<MatDialog>;
+  let dialog: jasmine.SpyObj<HlmDialogService>;
   let states: ExecutionState[];
   let columnPlan: jasmine.Spy<() => ColumnPlan>;
 
@@ -58,9 +58,9 @@ describe('XmlExecutorService paging and request limits', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
-    dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+    dialog = jasmine.createSpyObj<HlmDialogService>('HlmDialogService', ['open']);
     TestBed.configureTestingModule({
-      providers: [...provideQueryBuilderTesting(), { provide: MatDialog, useValue: dialog }]
+      providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
 
     const nodeTree = TestBed.inject(NodeTreeService);

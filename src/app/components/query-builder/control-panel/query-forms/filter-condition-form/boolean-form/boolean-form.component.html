@@ -1,43 +1,45 @@
 
-<mat-form-field class="form-field">
-  <mat-label>Operator</mat-label>
-  <mat-select [formControl]="operatorFormControl">
-    @for (option of filterOperators; track option) {
-      <mat-option [value]="option.value">
-        <div class="option-content">
-          <span>{{option.name}}</span>
-        </div>
-      </mat-option>
-    }
-  </mat-select>
-</mat-form-field>
+<div class="flex flex-col gap-1.5 ">
+  <label hlmLabel for="boolean-operator">Operator</label>
+  <div class="relative">
+    <hlm-select [formControl]="operatorFormControl" [itemToString]="filterOperators | optionLabel">
+      <hlm-select-trigger buttonId="boolean-operator" class="w-full">
+        <hlm-select-value placeholder="" />
+      </hlm-select-trigger>
+      <hlm-select-content *hlmSelectPortal>
+        @for (option of filterOperators; track option) {
+          <hlm-select-item [value]="option.value">{{option.name}}</hlm-select-item>
+        }
+      </hlm-select-content>
+    </hlm-select>
+  </div>
+</div>
 
 @if (!(showMultiValueInput$ | async)) {
-  <mat-form-field class="form-field">
-    <mat-label>Value</mat-label>
-    <mat-select [formControl]="valueFormControl">
-      @if (booleanOptions$ | async; as booleanOptions) {
-        <mat-option [value]="booleanOptions.true.value">
-          <div class="option-content">
-            <span>{{booleanOptions.true.label}} ({{booleanOptions.true.value}})</span>
-          </div>
-        </mat-option>
-        <mat-option [value]="booleanOptions.false.value">
-          <div class="option-content">
-            <span>{{booleanOptions.false.label}} ({{booleanOptions.false.value}})</span>
-          </div>
-        </mat-option>
-      }
-    </mat-select>
-    @if ((isLoading$ | async)) {
-      <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-    }
-    @if (valueFormControl.value) {
-      <button matSuffix mat-icon-button aria-label="Clear" (click)="valueFormControl.patchValue('')">
-        <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-      </button>
-    }
-  </mat-form-field>
+  <div class="flex flex-col gap-1.5 ">
+    <label hlmLabel for="boolean-value">Value</label>
+    <div class="relative">
+      <hlm-select [formControl]="valueFormControl" [itemToString]="[(booleanOptions$ | async)?.true, (booleanOptions$ | async)?.false] | optionLabel: true" [isItemEqualToValue]="sameOptionValue">
+        <hlm-select-trigger buttonId="boolean-value" class="w-full">
+          <hlm-select-value placeholder="" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @if (booleanOptions$ | async; as booleanOptions) {
+            <hlm-select-item [value]="booleanOptions.true.value">{{booleanOptions.true.label}} ({{booleanOptions.true.value}})</hlm-select-item>
+            <hlm-select-item [value]="booleanOptions.false.value">{{booleanOptions.false.label}} ({{booleanOptions.false.value}})</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+      <div class="absolute inset-y-0 right-8 z-10 flex items-center">
+        @if ((isLoading$ | async)) { <hlm-spinner /> }
+        @else if (valueFormControl.value) {
+          <button hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Clear" (click)="valueFormControl.patchValue('')">
+            <ng-icon name="lucideX" />
+          </button>
+        }
+      </div>
+    </div>
+  </div>
 }
 
 @if (showMultiValueInput$ | async) {

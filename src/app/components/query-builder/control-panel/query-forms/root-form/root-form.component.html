@@ -10,60 +10,83 @@
             </div>
             <div class="form-body">
                 <div class="form-flex">
-                    <mat-form-field class="input-full-width">
-                        <mat-label>Top</mat-label>
-                        <input type="number" matInput [formControl]="topFormControl">
-                    </mat-form-field>
+                    <div class="flex flex-col gap-1.5 input-full-width">
+                      <label hlmLabel for="root-top">Top</label>
+                      <hlm-input-group>
+                        <input hlmInputGroupInput id="root-top" type="number" [formControl]="topFormControl"   />
+                        
+                      </hlm-input-group>
+                    </div>
 
-                    <mat-form-field>
-                        <mat-label>Page size</mat-label>
-                        <input type="number" matInput [formControl]="recordsPerPageFormControl">
-                    </mat-form-field>
+                    <div class="flex flex-col gap-1.5 ">
+                      <label hlmLabel for="root-page-size">Page size</label>
+                      <hlm-input-group>
+                        <input hlmInputGroupInput id="root-page-size" type="number" [formControl]="recordsPerPageFormControl"   />
+                        
+                      </hlm-input-group>
+                    </div>
 
-                    <mat-form-field>
-                        <mat-label>Page</mat-label>
-                        <input type="number" matInput [formControl]="pageFormControl">
-                    </mat-form-field>
+                    <div class="flex flex-col gap-1.5 ">
+                      <label hlmLabel for="root-page">Page</label>
+                      <hlm-input-group>
+                        <input hlmInputGroupInput id="root-page" type="number" [formControl]="pageFormControl"   />
+                        
+                      </hlm-input-group>
+                    </div>
 
-                    <mat-checkbox [formControl]="distinctFormControl">
-                        Distinct
-                    </mat-checkbox>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="distinct-checkbox" [formControl]="distinctFormControl" />
+                      <label hlmLabel for="distinct-checkbox">Distinct</label>
+                    </div>
 
-                    <mat-checkbox [formControl]="aggregateFormControl">
-                        Aggregate
-                    </mat-checkbox>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="aggregate-checkbox" [formControl]="aggregateFormControl" />
+                      <label hlmLabel for="aggregate-checkbox">Aggregate</label>
+                    </div>
 
-                    <mat-checkbox [formControl]="totalRecordsCountFormControl">
-                        Total record count
-                    </mat-checkbox>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="total-records-count-checkbox" [formControl]="totalRecordsCountFormControl" />
+                      <label hlmLabel for="total-records-count-checkbox">Total record count</label>
+                    </div>
 
-                    <mat-checkbox [formControl]="lateMaterializeFormControl">
-                        Late materialize
-                    </mat-checkbox>
+                    <div class="flex items-center gap-2">
+                      <hlm-checkbox inputId="late-materialize-checkbox" [formControl]="lateMaterializeFormControl" />
+                      <label hlmLabel for="late-materialize-checkbox">Late materialize</label>
+                    </div>
 
                     <!-- Advanced options in expansion panel -->
-                    <mat-expansion-panel class="input-full-width">
-                        <mat-expansion-panel-header>
-                            <mat-panel-title>
-                                Advanced Options
-                            </mat-panel-title>
-                        </mat-expansion-panel-header>
+                    <hlm-accordion class="input-full-width">
+<hlm-accordion-item>
+                        <hlm-accordion-trigger>Advanced Options</hlm-accordion-trigger>
+<hlm-accordion-content>
 
                         <div class="form-flex">
-                            <mat-form-field>
-                                <mat-label>Paging cookie</mat-label>
-                                <input type="text" matInput [formControl]="pagingCookieFormControl">
-                            </mat-form-field>
+                            <div class="flex flex-col gap-1.5 ">
+                              <label hlmLabel for="root-paging-cookie">Paging cookie</label>
+                              <hlm-input-group>
+                                <input hlmInputGroupInput id="root-paging-cookie" type="text" [formControl]="pagingCookieFormControl"   />
+                                
+                              </hlm-input-group>
+                            </div>
 
-                            <mat-form-field>
-                                <mat-label>Data source</mat-label>
-                                <mat-select [formControl]="dataSourceFormControl">
-                                    <mat-option></mat-option>
-                                    <mat-option value="archive">Archive</mat-option>
-                                </mat-select>
-                            </mat-form-field>
+                            <div class="flex flex-col gap-1.5 ">
+                              <label hlmLabel for="root-data-source">Data source</label>
+                              <div class="relative">
+                                <hlm-select [formControl]="dataSourceFormControl" [itemToString]="dataSourceOptions | optionLabel">
+                                  <hlm-select-trigger buttonId="root-data-source" class="w-full">
+                                    <hlm-select-value placeholder="" />
+                                  </hlm-select-trigger>
+                                  <hlm-select-content *hlmSelectPortal>
+                                    <hlm-select-item [value]="''">--</hlm-select-item>
+                                    <hlm-select-item value="archive">Archive</hlm-select-item>
+                                  </hlm-select-content>
+                                </hlm-select>
+                              </div>
+                            </div>
                         </div>
-                    </mat-expansion-panel>
+                    </hlm-accordion-content>
+</hlm-accordion-item>
+</hlm-accordion>
                 </div>
             </div>
         </div>

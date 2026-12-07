@@ -7,7 +7,6 @@ app-tree-panel .tree-container {
   display: flex;
   flex-direction: column;
   height: 100%;
-  /* background-color: rgb(245, 245, 248); */
   border-radius: 10px;  
   overflow-x: hidden;
 }
@@ -61,13 +60,13 @@ app-tree-panel .node-element-select-area {
 }
 
 app-tree-panel .node-element-select-area:active {
-  background-color: #0000004d !important;
+  background-color: var(--accent) !important;
 }
 
 app-tree-panel .active {
-  background-color: #0000004d !important;
+  background-color: var(--accent) !important;
   height: 24px;
-  border-left: 4px solid #4AA4F4 !important;
+  border-left: 4px solid var(--ring) !important;
   padding-left: 0px;
 }
 
@@ -108,7 +107,7 @@ app-tree-panel .parent-node-element {
 
 /* Expand icon */
 app-tree-panel .expand-icon {
-  color: var(--default-text-color);
+  color: var(--muted-foreground);
   transition: transform 0.3s ease;
   cursor: pointer;
   font-size: 18px;
@@ -117,7 +116,7 @@ app-tree-panel .expand-icon {
 }
 
 app-tree-panel .expand-icon:hover {
-  color: #666;
+  color: var(--muted-foreground);
 }
 
 app-tree-panel .expand-icon.collapsed {
@@ -133,7 +132,7 @@ app-tree-panel .expand-icon-disabled {
 
 /* Hover effect on the node */
 app-tree-panel .node-element-select-area:hover {
-  background-color: #0000004d;
+  background-color: var(--accent);
 }
 
 .invisible-icon {
@@ -142,7 +141,6 @@ app-tree-panel .node-element-select-area:hover {
 
 .remove-icon-container {
   border-radius: 4px;
-  /* background-color: rgb(244, 246, 248); */
   width: 18px;
   height: 18px;
   display: flex;
@@ -150,7 +148,7 @@ app-tree-panel .node-element-select-area:hover {
   justify-content: center;
 
   &:hover {
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: var(--accent);
   }
 }
 
@@ -171,10 +169,9 @@ app-tree-panel .node-element-select-area:hover {
   height: 18px;
   cursor: pointer;
   font-size: 20px;
-  /* background-color: rgb(236, 239, 243); */
   border-radius: 4px;
   &:hover {
-    background-color: rgba(0, 0, 0, 0.432);
+    background-color: var(--accent);
   }
 }
 

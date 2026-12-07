@@ -1,75 +1,59 @@
 import { EditorView, gutter, lineNumbers } from '@codemirror/view';
 import { foldGutter } from "@codemirror/language";
+import { Extension } from '@codemirror/state';
 
 /**
- * Dark theme for the CodeMirror editor
+ * Editor chrome (background, text, gutters, selection) reads the app's theme tokens, so it
+ * follows the active theme by itself. The two theme objects below only differ in what has no token:
+ * the syntax highlight palette and CodeMirror's `dark` flag, which selects its built-in base styles.
+ * Syntax colours are the one place where literal colours stay: there is no semantic token for them.
  */
-export const powerExplorerTheme = EditorView.theme({
+const chromeTheme = {
   '&': {
-    // backgroundColor: '#1e2130',
-    color: '#e0e0e0',
+    backgroundColor: 'var(--background)',
+    color: 'var(--foreground)',
     height: '100%'
   },
   '.cm-content': {
-    caretColor: '#7aa2f7',
+    caretColor: 'var(--foreground)',
     fontFamily: 'JetBrains Mono, monospace',
     fontSize: '13px',
     lineHeight: '1.5'
   },
   '.cm-cursor': {
-    borderLeftColor: '#7aa2f7',
+    borderLeftColor: 'var(--foreground)',
     borderLeftWidth: '2px'
   },
   '.cm-activeLine': {
-    backgroundColor: 'rgba(255, 255, 255, 0.06) !important'
+    backgroundColor: 'color-mix(in oklab, var(--foreground) 6%, transparent) !important'
   },
   '.cm-gutters': {
-    backgroundColor: '#1D1F21',
-    color: '#636b8a',
+    backgroundColor: 'var(--card)',
+    color: 'var(--muted-foreground)',
     border: 'none'
   },
   '.cm-foldGutter': {
-    color: '#636b8a'
-  },
-  '.cm-line': {
-    color: '#A8A8A8',
-  },
-  '.cm-line .ͼi': {
-    // color: '#869ED3',
-    color: '#86B9D3',
-  },
-  '.cm-line .ͼc': {
-    // color: '#869ED3',
-    color: '#9b95c7',
-  },
-  '.cm-line .ͼd': {
-    // color: '#869ED3',
-    color: '#7db19c',
-  },
-  '.cm-line .ͼe': {
-    // color: '#86D39A',
-     color: '#c4d386',
-    // color: '#D3869C',
+    color: 'var(--muted-foreground)'
   },
   '.cm-lineNumbers': {
-    color: 'rgba(255, 255, 255, 0.38)',
-    fontSize: '13px',   
+    color: 'var(--muted-foreground)',
+    fontSize: '13px',
     paddingTop: '2px',
     fontFamily: 'JetBrains Mono, monospace',
   },
   '.cm-activeLineGutter': {
-    backgroundColor: '#1D1F21',
-    color: 'rgba(255, 255, 255, 0.77)'
+    backgroundColor: 'var(--card)',
+    color: 'var(--foreground)'
   },
   '.cm-selectionMatch': {
-    backgroundColor: 'rgba(44, 109, 182, 0.4) !important'
+    backgroundColor: 'color-mix(in oklab, var(--ring) 40%, transparent) !important'
   },
   '.cm-selectionBackground': {
-    backgroundColor: 'rgba(44, 109, 182, 0.29) !important'
+    backgroundColor: 'color-mix(in oklab, var(--ring) 30%, transparent) !important'
   },
   '.cm-matchingBracket, .cm-nonmatchingBracket': {
-    backgroundColor: 'rgba(44, 109, 182, 0.4) !important',
-    color: '#e0e0e0'
+    backgroundColor: 'color-mix(in oklab, var(--ring) 40%, transparent) !important',
+    color: 'var(--foreground)'
   },
   // Custom lint marker styling
   '.cm-lint-marker': {
@@ -94,12 +78,42 @@ export const powerExplorerTheme = EditorView.theme({
     '&::after': {
       display: 'none !important'
     }
+  }
+};
+
+/**
+ * Dark theme for the CodeMirror editor
+ */
+export const powerExplorerDarkTheme = EditorView.theme({
+  ...chromeTheme,
+  '.cm-line': {
+    color: '#A8A8A8',
   },
-  // XML syntax highlight
-//   '.ͼ4': { color: '#bb9af7' }, // Tags
-//   '.ͼb': { color: '#7aa2f7' }, // Attributes
-//   '.ͼc': { color: '#9ece6a' }  // Attribute values
+  '.cm-line .ͼi': {
+    color: '#86B9D3',
+  },
+  '.cm-line .ͼc': {
+    color: '#9b95c7',
+  },
+  '.cm-line .ͼd': {
+    color: '#7db19c',
+  },
+  '.cm-line .ͼe': {
+    color: '#c4d386',
+  }
 }, { dark: true });
+
+/**
+ * Light theme for the CodeMirror editor: syntax colours come from CodeMirror's default highlight style
+ */
+export const powerExplorerLightTheme = EditorView.theme({
+  ...chromeTheme
+}, { dark: false });
+
+/** The theme extension for a resolved app theme, to be swapped through a Compartment */
+export function powerExplorerThemeFor(theme: 'light' | 'dark'): Extension {
+  return theme === 'dark' ? powerExplorerDarkTheme : powerExplorerLightTheme;
+}
 
 /**
  * Custom fold gutter style
@@ -128,14 +142,14 @@ export const customFoldGutter = foldGutter({
       // Open state - downward arrow
       marker.innerHTML = `
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M3.5 5.25L7 8.75L10.5 5.25" stroke="#636b8a" stroke-width="1.35417" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M3.5 5.25L7 8.75L10.5 5.25" stroke="currentColor" stroke-width="1.35417" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       `;
     } else {
       // Closed state - rightward arrow
       marker.innerHTML = `
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" style="transform: rotate(-90deg);">
-          <path d="M3.5 5.25L7 8.75L10.5 5.25" stroke="#636b8a" stroke-width="1.35417" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M3.5 5.25L7 8.75L10.5 5.25" stroke="currentColor" stroke-width="1.35417" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       `;
     }

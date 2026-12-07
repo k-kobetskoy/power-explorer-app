@@ -17,31 +17,34 @@
         <form [formGroup]="entityForm">
           <div class="form-flex">
             <!-- First row: Two inputs in separate columns -->
-            <mat-form-field class="input-full-width">
-              <mat-label>Name</mat-label>
-              <input type="text" matInput formControlName="name" [matAutocomplete]="auto">
-              <mat-autocomplete #auto="matAutocomplete">
-                @for (entity of filteredEntities$ | async; track entity) {
-                  <mat-option
-                    [value]="entity.logicalName">
-                    <div class="option-content">
-                      <span class="logical-name"> {{entity.logicalName}} </span>
-                      <span class="display-name">{{entity.displayName}}</span>
-                    </div>
-                  </mat-option>
-                }
-              </mat-autocomplete>
-              @if (isLoading$ | async) {
-                <mat-spinner class="loading-spinner" diameter="20" matSuffix></mat-spinner>
-              }
-              @if (entityForm.value.name) {
-                @if (!(isLoading$ | async)) {
-                  <button matSuffix mat-icon-button aria-label="Clear" (click)="entityForm.patchValue({name: ''})">
-                    <span class="form-clear-icon"><mat-icon>close</mat-icon></span>
-                  </button>
-                }
-              }
-            </mat-form-field>
+            <div class="flex flex-col gap-1.5 input-full-width">
+              <label hlmLabel for="entity-name">Name</label>
+              <hlm-autocomplete-search appAutocompleteField formControlName="name" >
+                <hlm-autocomplete-input inputId="entity-name" placeholder="" [showSearch]="false" >
+                  @if ((isLoading$ | async)) {
+                    <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                  } @else if (entityForm.value.name) {
+                    <hlm-input-group-addon align="inline-end">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="entityForm.patchValue({name: ''})">
+                      <ng-icon name="lucideX" />
+                    </button>
+                    </hlm-input-group-addon>
+                  }
+                </hlm-autocomplete-input>
+                <hlm-autocomplete-content *hlmAutocompletePortal>
+                  <div hlmAutocompleteList>
+                    @for (entity of filteredEntities$ | async; track entity) {
+                      <hlm-autocomplete-item [value]="entity.logicalName">
+                        <div class="option-content">
+                          <span class="logical-name">{{entity.logicalName}}</span>
+                          <span class="display-name">{{entity.displayName}}</span>
+                        </div>
+                      </hlm-autocomplete-item>
+                    }
+                  </div>
+                </hlm-autocomplete-content>
+              </hlm-autocomplete-search>
+            </div>
 
             <!-- Second column in first row -->
 

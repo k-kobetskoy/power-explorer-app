@@ -1,13 +1,14 @@
 import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
-import { BehaviorSubject, Observable, Subject } from 'rxjs';
+
+import { BehaviorSubject, NEVER, Observable, Subject } from 'rxjs';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { DesktopAuthService } from 'src/app/services/desktop-auth.service';
-import { ElectronHttpInterceptor } from 'src/app/services/electron-http-interceptor.service';
-import { ElectronService } from 'src/app/services/electron.service';
+import { AuthHttpInterceptor } from 'src/app/services/auth-http-interceptor.service';
+import { AuthProvider } from 'src/app/platform/auth-provider';
+import { ConnectionStore } from 'src/app/platform/connection-store';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { AttributeData } from '../models/constants/attribute-data';
@@ -52,16 +53,15 @@ describe('recovery after a required sign-in', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: HTTP_INTERCEPTORS, useClass: ElectronHttpInterceptor, multi: true },
+        { provide: HTTP_INTERCEPTORS, useClass: AuthHttpInterceptor, multi: true },
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
         { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(environment) },
         { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
-        { provide: ElectronService, useValue: { isElectronApp: true, electron: {}, receive: () => { }, auth } },
+        { provide: AuthProvider, useValue: { ...auth, activeAccountChanged$: NEVER } },
+        { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: dialog },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showSuccess', 'showError']) },
-        { provide: Router, useValue: {} },
-        { provide: ActivatedRoute, useValue: {} }
       ]
     });
     TestBed.inject(DesktopAuthService);

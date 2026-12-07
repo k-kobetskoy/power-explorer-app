@@ -7,36 +7,35 @@ import { debounceTime, distinctUntilChanged, filter, map, startWith, takeUntil, 
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
-import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { CommonModule } from '@angular/common';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatOptionModule } from '@angular/material/core';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
 import { FormsModule } from '@angular/forms';
 import { NodeTreeService } from '../../../services/node-tree.service';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
-import { suggestions$ } from '../helpers/suggestions';
+import { suggestions$, warm$ } from '../helpers/suggestions';
 import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { AccountInfo } from 'src/app/models/account-info';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
+import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 @Component({
     imports: [
+        AutocompleteFieldDirective,
+        HlmLabel,
+        NgIcon,
+        HlmSpinner,
+        HlmInputGroupImports,
+        HlmAutocompleteImports,
+        HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MatFormFieldModule,
-        MatInputModule,
-        MatAutocompleteModule,
-        MatOptionModule,
         QuickActionsComponent,
-        MatIconModule,
-        MatButtonModule,
         FormsModule,
-        MatProgressSpinnerModule,
         NodeActionsComponent
     ],
     selector: 'app-entity-form',
@@ -150,9 +149,9 @@ export class EntityFormComponent extends BaseFormComponent implements OnDestroy,
     private setupEntityAutocomplete() {
         const control = this.entityForm.get(this.nameInputName);
 
-        this.filteredEntities$ = suggestions$(control, this.entityService.getEntities(true)).pipe(
-            debounceTime(50),
-            takeUntil(this.destroy$)
+        this.filteredEntities$ = warm$(
+            suggestions$(control, this.entityService.getEntities(true)).pipe(debounceTime(50)),
+            this.destroy$
         );
     }
 

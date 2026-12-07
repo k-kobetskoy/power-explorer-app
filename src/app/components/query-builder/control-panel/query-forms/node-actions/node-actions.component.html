@@ -1,12 +1,10 @@
 <div class="node-actions-container">
   @if (selectedNode.tagName != 'entity') {
-    <div class="form-header-button" (click)="addSiblingNode()" [matTooltip]="'Add another ' + selectedNode.nodeName.toLowerCase()" [matTooltipShowDelay]="300">
-      <img class="form-header-copy-icon" src="assets/icons/copy.svg" alt="copy">
-      <img class="form-header-copy-icon-hover" src="assets/icons/copy-hover.svg" alt="copy">
-    </div>
+    <button hlmBtn variant="ghost" size="icon-sm" type="button" (click)="addSiblingNode()" [attr.aria-label]="'Add another ' + selectedNode.nodeName.toLowerCase()" [hlmTooltip]="'Add another ' + selectedNode.nodeName.toLowerCase()" [showDelay]="300">
+      <ng-icon name="lucideCopy" />
+    </button>
   }
-  <div class="form-header-button" (click)="removeNode()" matTooltip="Delete node" [matTooltipShowDelay]="300">
-    <img class="form-header-delete-icon" src="assets/icons/trash-2.svg" alt="delete">
-    <img class="form-header-delete-icon-hover" src="assets/icons/trash-2-hover.svg" alt="delete">
-  </div>
+  <button hlmBtn variant="ghost" size="icon-sm" type="button" (click)="removeNode()" aria-label="Delete node" hlmTooltip="Delete node" [showDelay]="300">
+    <ng-icon name="lucideTrash2" />
+  </button>
 </div>

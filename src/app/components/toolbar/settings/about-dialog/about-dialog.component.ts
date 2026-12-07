@@ -1,12 +1,15 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { MatDialogRef, MatDialogModule } from '@angular/material/dialog';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 
 import { ExternalLinkService } from '../../../../services/external-link.service';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
 
 @Component({
-    imports: [MatDialogModule, MatButtonModule, MatIconModule],
+    imports: [
+        NgIcon,
+        HlmButtonImports
+    ],
     selector: 'app-about-dialog',
     templateUrl: './about-dialog.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -14,7 +17,7 @@ import { ExternalLinkService } from '../../../../services/external-link.service'
 })
 export class AboutDialogComponent {
   constructor(
-    public dialogRef: MatDialogRef<AboutDialogComponent>,
+    public dialogRef: BrnDialogRef,
     private externalLinkService: ExternalLinkService
   ) {}
 

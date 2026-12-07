@@ -1,4 +1,4 @@
-import { Inject, Injectable, NgZone } from '@angular/core';
+import { Inject, Injectable } from '@angular/core';
 
 import { BehaviorSubject, Observable, from, of } from 'rxjs';
 import { map, catchError, tap, finalize, switchMap } from 'rxjs/operators';
@@ -6,8 +6,8 @@ import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from '../models/tokens
 import { EnvironmentModel } from '../models/environment-model';
 import { AccountInfo } from '../models/account-info';
 import { NotificationService } from './notification.service';
-import { ActivatedRoute } from '@angular/router';
-import { ElectronService, TokenResponse } from './electron.service';
+import { AuthProvider, TokenResult } from '../platform/auth-provider';
+import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
 import { isSameEnvironment } from './environment-url';
 
@@ -20,41 +20,27 @@ export class DesktopAuthService {
   constructor(
     @Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironmentModel: BehaviorSubject<EnvironmentModel>,
     @Inject(ACTIVE_ACCOUNT_MODEL) private activeAccount: BehaviorSubject<AccountInfo>,
-    private electronService: ElectronService,
+    private authProvider: AuthProvider,
+    private connectionStore: ConnectionStore,
     private notificationService: NotificationService,
-    private route: ActivatedRoute,
-    private errorDialogService: ErrorDialogService,
-    private ngZone: NgZone
-  ) { 
+    private errorDialogService: ErrorDialogService
+  ) {
     this.initializeListeners();
   }
 
   private initializeListeners(): void {
-    if (!this.electronService.isElectronApp || !this.electronService.electron) {
-      return;
-    }
-
-    // Listen for active environment changes from electron side
-    this.listen('environment-changed', (environment: EnvironmentModel) => {
+    // Active environment changes announced by the platform
+    this.connectionStore.activeChanged$.subscribe(environment => {
       this.publishEnvironment(environment || null);
     });
 
-    // Listen for active account changes from electron side
-    this.listen('account-changed', (account: AccountInfo) => {
-      if (account) {
-        this.activeAccount.next(account);
-      } else {
-        this.activeAccount.next(null);
-      }
+    // Active account changes announced by the platform
+    this.authProvider.activeAccountChanged$.subscribe(account => {
+      this.activeAccount.next(account || null);
     });
   }
 
-  // IPC callbacks arrive outside Angular's zone, so views would not update without run()
-  private listen(channel: string, handler: (data: any) => void): void {
-    this.electronService.receive(channel, data => this.ngZone.run(() => handler(data)));
-  }
-
-  // The main process announces a change and the call that caused it returns the same model:
+  // The platform announces a change and the call that caused it returns the same model:
   // publishing it twice would restart every request that follows the environment
   private publishEnvironment(environment: EnvironmentModel | null): void {
     const current = this.activeEnvironmentModel.value;
@@ -72,14 +58,7 @@ export class DesktopAuthService {
    * @param params URL parameters from the redirect
    */
   handleAuthRedirect(params: Record<string, string>): Observable<boolean> {
-    if (!this.electronService.isElectronApp) {
-      return of(false);
-    }
-
-    return from(this.electronService.auth.handleRedirect(params)).pipe(
-      map(result => {
-        return result.success;
-      }),
+    return from(this.authProvider.handleRedirect(params)).pipe(
       catchError(error => {
         console.error('[ELECTRON-AUTH] Error handling redirect:', error);
         return of(false);
@@ -88,28 +67,23 @@ export class DesktopAuthService {
   }
 
   setActiveEnvironment(environmentModel: EnvironmentModel): Observable<boolean> {
-    if (!this.electronService.isElectronApp) {
-      return of(false);
-    }
-
-
     // Connecting may sign in by itself: no prompt on top of it
     this.signInsInProgress++;
 
-    return from(this.electronService.environment.setActive(environmentModel)).pipe(
+    return from(this.connectionStore.connect(environmentModel)).pipe(
       finalize(() => this.signInsInProgress--),
-      map(result => {
-        
-        if (result.success) {
+      map(success => {
+
+        if (success) {
           this.publishEnvironment(environmentModel);
           this.notificationService.showSuccess(`Connected to ${environmentModel.friendlyName}`);
         } else {
           this.notificationService.showError(`Failed to connect to ${environmentModel.friendlyName}`);
         }
-        
+
         this.updateActiveAccount();
 
-        return result.success;
+        return success;
       }),
       catchError(error => {
         console.error('[ELECTRON-AUTH] Error setting environment URL:', error);
@@ -120,21 +94,11 @@ export class DesktopAuthService {
   }
 
   getEnvironments(): Observable<EnvironmentModel[]> {
-    if (!this.electronService.isElectronApp) {
-      return of([]);
-    }
-
-    return from(this.electronService.environment.getModels()).pipe(
-      map(result => result.environments)
-    );
+    return from(this.connectionStore.getEnvironments());
   }
 
   updateActiveAccount(): void {
-    if (!this.electronService.isElectronApp || !this.electronService.electron) {
-      return;
-    }
-  
-    from(this.electronService.auth.getActiveAccount())
+    from(this.authProvider.getActiveAccount())
       .pipe(
         catchError(error => {
           console.error('[DESKTOP-AUTH] Error getting the active account:', error?.message);
@@ -147,13 +111,9 @@ export class DesktopAuthService {
   }
 
   updateActiveEnvironment(): void {
-    if (!this.electronService.isElectronApp || !this.electronService.electron) {
-      return;
-    }
-
-    from(this.electronService.environment.getActive()).subscribe(result => {
-      if (result.success && result.environment) {
-        this.publishEnvironment(result.environment);
+    from(this.connectionStore.getActive()).subscribe(environment => {
+      if (environment) {
+        this.publishEnvironment(environment);
       }
     });
   }
@@ -162,14 +122,10 @@ export class DesktopAuthService {
    * Initiate the login process
    */
   login(environmentModel: EnvironmentModel): Observable<boolean> {
-    if (!this.electronService.isElectronApp || !this.electronService.electron) {
-      return of(false);
-    }
-
     this.signInsInProgress++;
 
     // A failed or abandoned sign-in leaves the active environment and account as they are
-    return from(this.electronService.auth.login(environmentModel)).pipe(
+    return from(this.authProvider.login(environmentModel)).pipe(
       finalize(() => this.signInsInProgress--),
       tap(result => {
         if (result.success) {
@@ -214,16 +170,12 @@ export class DesktopAuthService {
   }
 
   /**
-   * Get an access token for the specified scopes
+   * Get an access token for the specified environment
    */
-  getToken(environmentModel: EnvironmentModel): Observable<TokenResponse> {
-    const unavailable: TokenResponse = { success: false, error: 'Could not get an access token' };
+  getToken(environmentModel: EnvironmentModel): Observable<TokenResult> {
+    const unavailable: TokenResult = { success: false, error: 'Could not get an access token' };
 
-    if (!this.electronService.isElectronApp || !this.electronService.electron) {
-      return of(unavailable);
-    }
-
-    return from(this.electronService.auth.getToken(environmentModel)).pipe(
+    return from(this.authProvider.getToken(environmentModel)).pipe(
       catchError(() => of(unavailable))
     );
   }
@@ -232,17 +184,13 @@ export class DesktopAuthService {
    * Log the user out
    */
   logout(): Observable<boolean> {
-    if (!this.electronService.isElectronApp) {
-      return of(false);
-    }
-
-    return from(this.electronService.auth.logout()).pipe(
-      tap(result => {
+    return from(this.authProvider.logout()).pipe(
+      tap(() => {
         this.activeAccount.next(null);
         this.activeEnvironmentModel.next(null);
         this.notificationService.showInfo('You have been logged out');
       }),
-      map(result => true), 
+      map(() => true),
       catchError(error => {
         this.activeAccount.next(null);
         this.activeEnvironmentModel.next(null);
@@ -252,4 +200,4 @@ export class DesktopAuthService {
     );
   }
 
-} 
+}

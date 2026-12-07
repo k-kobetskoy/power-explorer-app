@@ -1,0 +1,157 @@
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { of } from 'rxjs';
+import { AttributeData, IAttributeData } from '../../models/constants/attribute-data';
+import { QueryNodeData } from '../../models/constants/query-node-data';
+import { QueryNode } from '../../models/query-node';
+import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
+import { BooleanEntityService } from '../../services/entity-services/boolean-entity.service';
+import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
+import { LinkEntityService } from '../../services/entity-services/link-entity.service';
+import { PicklistEntityService } from '../../services/entity-services/picklist-entity.service';
+import { StatusEntityService } from '../../services/entity-services/status-entity.service';
+import { NodeTreeService } from '../../services/node-tree.service';
+import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
+import { TreePanelComponent } from '../../tree-panel/tree-panel.component';
+import { ControlPanelComponent } from '../control-panel.component';
+
+describe('Query forms: a node selected again shows its values', () => {
+  let fixture: ComponentFixture<ControlPanelComponent>;
+  let nodeTree: NodeTreeService;
+  let entity: QueryNode;
+
+  const column = (logicalName: string, attributeType: string) => ({ logicalName, displayName: '', attributeType });
+  const options = [{ value: 1, label: 'Active' }, { value: 2, label: 'Inactive' }];
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ControlPanelComponent, TreePanelComponent],
+      providers: [...provideQueryBuilderTesting(), provideNoopAnimations()]
+    });
+    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+      ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
+    const attributeService = TestBed.inject(AttributeEntityService);
+    const columns = of([column('name', 'String'), column('statecode', 'State'), column('prioritycode', 'Picklist'),
+      column('donotemail', 'Boolean'), column('primarycontactid', 'Lookup'), column('contactid', 'Uniqueidentifier')]);
+    spyOn(attributeService, 'getAttributes').and.returnValue(columns);
+    spyOn(attributeService, 'getJoinAttributes').and.returnValue(columns);
+    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    spyOn(TestBed.inject(StatusEntityService), 'getStateOrStatusCodeValues').and.returnValue(of(options as never));
+    spyOn(TestBed.inject(PicklistEntityService), 'getOptions').and.returnValue(of(options as never));
+    spyOn(TestBed.inject(BooleanEntityService), 'getBooleanValues').and.returnValue(of(
+      { true: { value: 1, label: 'Yes' }, false: { value: 0, label: 'No' } } as never));
+
+    nodeTree = TestBed.inject(NodeTreeService);
+    entity = nodeTree.getNodeTree().value.root.next;
+    entity.setAttribute(AttributeData.Entity.Name, 'account');
+    fixture = TestBed.createComponent(ControlPanelComponent);
+  });
+
+  function settle(): void {
+    fixture.detectChanges();
+    tick(100);
+    fixture.detectChanges();
+    tick(100);
+    fixture.detectChanges();
+  }
+
+  function select(node: QueryNode): void {
+    nodeTree.selectedNode$ = node;
+    settle();
+  }
+
+  /** What the field with this id displays: the text of an input, of a closed select, or the state of a checkbox. */
+  function shown(id: string): string {
+    const element = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#' + id);
+    if (element instanceof HTMLInputElement) {
+      return element.value;
+    }
+    if (element.getAttribute('role') === 'checkbox') {
+      return element.getAttribute('aria-checked');
+    }
+    return element.querySelector('[data-slot=select-value]')?.textContent.trim() ?? element.textContent.trim();
+  }
+
+  /** Selects the node, another one of a different kind, then the node again, and reads its fields. */
+  function expectFields(node: QueryNode, expected: { [id: string]: string }): void {
+    const other = node === entity ? nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity) : entity;
+    const read = () => Object.keys(expected).reduce((values, id) => ({ ...values, [id]: shown(id) }), {});
+
+    select(node);
+    expect(read()).withContext('selected for the first time').toEqual(expected);
+    select(other);
+    select(node);
+    expect(read()).withContext('selected again').toEqual(expected);
+
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }
+
+  function add(nodeName: string, attributes: [IAttributeData, string][], parent = entity): QueryNode {
+    const node = nodeTree.addNode(nodeName, parent);
+    for (const [attribute, value] of attributes) {
+      node.setAttribute(attribute, value);
+    }
+    return node;
+  }
+
+  const condition = (attribute: string, operator: string, value: string) => add(QueryNodeData.Condition.NodeName, [
+    [AttributeData.Condition.Attribute, attribute], [AttributeData.Condition.Operator, operator], [AttributeData.Condition.Value, value]]);
+
+  it('entity', fakeAsync(() => {
+    expectFields(entity, { 'entity-name': 'account' });
+  }));
+
+  it('attribute', fakeAsync(() => {
+    const node = add(QueryNodeData.Attribute.NodeName, [[AttributeData.Attribute.Name, 'name'], [AttributeData.Attribute.Alias, 'n']]);
+    expectFields(node, { 'attribute-name': 'name', 'attribute-alias': 'n' });
+  }));
+
+  it('order', fakeAsync(() => {
+    const node = add(QueryNodeData.Order.NodeName, [[AttributeData.Order.Attribute, 'name'], [AttributeData.Order.Desc, 'true']]);
+    expectFields(node, { 'order-attribute': 'name', 'descending-checkbox': 'true' });
+  }));
+
+  it('link-entity', fakeAsync(() => {
+    const node = add(QueryNodeData.Link.NodeName, [[AttributeData.Link.Entity, 'contact'], [AttributeData.Link.From, 'contactid'],
+      [AttributeData.Link.To, 'primarycontactid'], [AttributeData.Link.Type, 'outer'], [AttributeData.Link.Alias, 'c']]);
+    expectFields(node, {
+      'link-entity-relation': 'contact', 'link-from-attribute': 'contactid', 'link-to-attribute': 'primarycontactid',
+      'link-type': 'outer', 'link-alias': 'c'
+    });
+  }));
+
+  it('condition with a text value', fakeAsync(() => {
+    expectFields(condition('name', 'like', 'x%'), { 'condition-attribute': 'name', 'string-operator': 'Like', 'string-value': 'x%' });
+  }));
+
+  it('condition with a state value: the selects show the labels', fakeAsync(() => {
+    expectFields(condition('statecode', 'eq', '1'), { 'condition-attribute': 'statecode', 'status-operator': 'Equal', 'status-value': 'Active (1)' });
+  }));
+
+  it('condition with a picklist value', fakeAsync(() => {
+    expectFields(condition('prioritycode', 'eq', '2'), { 'condition-attribute': 'prioritycode', 'picklist-operator': 'Equal', 'picklist-value': 'Inactive (2)' });
+  }));
+
+  it('condition with a boolean value', fakeAsync(() => {
+    expectFields(condition('donotemail', 'eq', '1'), { 'condition-attribute': 'donotemail', 'boolean-operator': 'Equal', 'boolean-value': 'Yes (1)' });
+  }));
+
+  it('condition with a lookup value', fakeAsync(() => {
+    const id = '00000000-0000-0000-0000-000000000001';
+    expectFields(condition('primarycontactid', 'eq', id), { 'condition-attribute': 'primarycontactid', 'scalar-operator': 'Equal', 'scalar-value': id });
+  }));
+
+  it('filter', fakeAsync(() => {
+    const node = add(QueryNodeData.Filter.NodeName, [[AttributeData.Filter.Type, 'or']]);
+    expectFields(node, { 'filter-type': 'Or' });
+  }));
+
+  it('root', fakeAsync(() => {
+    const root = nodeTree.getNodeTree().value.root;
+    root.setAttribute(AttributeData.Root.Top, '10');
+    root.setAttribute(AttributeData.Root.DataSource, 'archive');
+    expectFields(root, { 'root-top': '10', 'root-data-source': 'Archive' });
+  }));
+});
