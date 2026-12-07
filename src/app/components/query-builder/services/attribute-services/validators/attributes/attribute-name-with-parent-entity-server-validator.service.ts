@@ -62,6 +62,9 @@ export class AttributeNameWithParentEntityServerValidatorService implements IAtt
 
             return this.attributeService.getAttributes(entityName).pipe(
               map((attributes: AttributeModel[]) => {
+                if (!this.attributeService.hasActiveEnvironment) {
+                  return VALID_RESULT;
+                }
                 if (!attributes || attributes.length === 0) {
                   return {
                     isValid: false,

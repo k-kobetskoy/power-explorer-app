@@ -44,6 +44,9 @@ export class FromAttributeLinkEntityServerValidatorService implements IAttribute
                 }
                 return this.attributeService.getJoinAttributes(entityNameAttribute.value$.value).pipe(
                   map(attributes => {
+                    if (!this.attributeService.hasActiveEnvironment) {
+                      return VALID_RESULT;
+                    }
                     if (!attributes || attributes.length === 0) {
                       return {
                         isValid: false,

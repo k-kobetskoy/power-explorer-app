@@ -10,6 +10,7 @@ import { AuthProvider, TokenResult } from '../platform/auth-provider';
 import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
 import { isSameEnvironment } from './environment-url';
+import { CacheStorageService } from './data-sorage/cache-storage.service';
 
 @Injectable({ providedIn: 'root' })
 
@@ -23,7 +24,8 @@ export class DesktopAuthService {
     private authProvider: AuthProvider,
     private connectionStore: ConnectionStore,
     private notificationService: NotificationService,
-    private errorDialogService: ErrorDialogService
+    private errorDialogService: ErrorDialogService,
+    private cacheStorage: CacheStorageService
   ) {
     this.initializeListeners();
   }
@@ -185,19 +187,21 @@ export class DesktopAuthService {
    */
   logout(): Observable<boolean> {
     return from(this.authProvider.logout()).pipe(
-      tap(() => {
-        this.activeAccount.next(null);
-        this.activeEnvironmentModel.next(null);
-        this.notificationService.showInfo('You have been logged out');
-      }),
+      tap(() => this.endSession()),
       map(() => true),
       catchError(error => {
-        this.activeAccount.next(null);
-        this.activeEnvironmentModel.next(null);
-        this.notificationService.showInfo('You have been logged out');
+        this.endSession();
         return of(true); // Always consider logout successful
       })
     );
+  }
+
+  private endSession(): void {
+    // The next account may have other permissions: nothing loaded for this one is kept
+    this.cacheStorage.clear();
+    this.activeAccount.next(null);
+    this.activeEnvironmentModel.next(null);
+    this.notificationService.showInfo('You have been logged out');
   }
 
 }

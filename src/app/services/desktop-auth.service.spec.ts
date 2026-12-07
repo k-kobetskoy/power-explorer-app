@@ -7,6 +7,7 @@ import { AuthProvider } from '../platform/auth-provider';
 import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
 import { NotificationService } from './notification.service';
+import { CacheStorageService } from './data-sorage/cache-storage.service';
 
 describe('DesktopAuthService sign-in prompt', () => {
   const environment = { url: 'https://org.crm.dynamics.com', friendlyName: 'Test' } as EnvironmentModel;
@@ -76,5 +77,39 @@ describe('DesktopAuthService sign-in prompt', () => {
     expect(dialog.showError).toHaveBeenCalledTimes(2);
     // a failed sign-in keeps the environment
     expect(environment$.value).toBe(environment);
+  });
+});
+
+describe('DesktopAuthService logout', () => {
+  const environment = { url: 'https://org.crm.dynamics.com', friendlyName: 'Test' } as EnvironmentModel;
+
+  [
+    ['succeeds', () => Promise.resolve()],
+    ['fails', () => Promise.reject(new Error('boom'))]
+  ].forEach(([outcome, logout]: [string, () => Promise<void>]) => {
+    it(`clears the metadata cache and the environment when the platform logout ${outcome}`, done => {
+      const environment$ = new BehaviorSubject<EnvironmentModel>(environment);
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: environment$ },
+          { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+          { provide: AuthProvider, useValue: { logout, activeAccountChanged$: NEVER } },
+          { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
+          { provide: ErrorDialogService, useValue: {} },
+          { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showInfo']) }
+        ]
+      });
+      const cache = TestBed.inject(CacheStorageService);
+      cache.setItem(['account'], 'key');
+      const held$ = cache.getItem<string[]>('key');
+
+      TestBed.inject(DesktopAuthService).logout().subscribe(() => {
+        expect(cache.getItem('key').value).toBeNull();
+        // whoever holds the old entry is not sent null
+        expect(held$.value).toEqual(['account']);
+        expect(environment$.value).toBeNull();
+        done();
+      });
+    });
   });
 });
