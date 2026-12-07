@@ -14,10 +14,7 @@
                 </div>
                 <!-- Node content including selection area -->
                 <div class="node-element-select-area" (click)="selectNode(node)"
-                  [ngClass]="{active: (this.selectedNode$ | async) ===node, inactive: (this.selectedNode$ | async)!==node}"
-                  [hlmTooltip]="(node.validationResult$|async)?.isValid === false ? ((node.validationResult$|async)?.errors || []).join('\n') : ''"
-                  [tooltipDisabled]="(node.validationResult$|async)?.isValid !== false"
-                  position="bottom">
+                  [ngClass]="{active: (this.selectedNode$ | async) ===node, inactive: (this.selectedNode$ | async)!==node}">
                   <!-- Node icon -->
                   @if (getNodeIcon(node)) {
                     @switch(node.tagName) {
@@ -48,7 +45,8 @@
                   <!-- Warning icon should alway be on the fixed position so when node is not selected it should left the place for remove icon -->
                   <div class="icons-container">
                     @if (!(node.validationResult$|async)?.isValid) {
-                      <img class="warning-icon" src="assets/icons/warning-gutter.svg" alt="warning">
+                      <img class="warning-icon" src="assets/icons/warning-gutter.svg" alt="warning"
+                        [hlmTooltip]="((node.validationResult$|async)?.errors || []).join('\n')" [showDelay]="400" position="bottom">
                     }
                     @if (node.parent && (selectedNode$ | async) === node) {
                       <img class="remove-icon" (click)="removeNode(node)" src="assets/icons/x.svg" alt="x">
@@ -70,10 +68,7 @@
                   <ng-icon name="lucideChevronRight" size="18" class="expand-icon-disabled" />
                 </div>
                 <div class="node-element-select-area" (click)="selectNode(node)"
-                  [ngClass]="{active: (this.selectedNode$ | async)===node, inactive: (this.selectedNode$ | async)!==node}"
-                  [hlmTooltip]="(node.validationResult$|async)?.isValid === false ? ((node.validationResult$|async)?.errors || []).join('\n') : ''"
-                  [tooltipDisabled]="(node.validationResult$|async)?.isValid !== false"
-                  position="bottom">
+                  [ngClass]="{active: (this.selectedNode$ | async)===node, inactive: (this.selectedNode$ | async)!==node}">
                   @if (getNodeIcon(node)) {
                     @switch(node.tagName) {
                       @case('entity') {
@@ -102,7 +97,8 @@
                   <!-- Warning icon should alway be on the fixed position so when node is not selected it should left the place for remove icon -->
                   <div class="icons-container">
                     @if (!(node.validationResult$|async)?.isValid) {
-                      <img class="warning-icon" src="assets/icons/warning-gutter.svg" alt="warning">
+                      <img class="warning-icon" src="assets/icons/warning-gutter.svg" alt="warning"
+                        [hlmTooltip]="((node.validationResult$|async)?.errors || []).join('\n')" [showDelay]="400" position="bottom">
                     }
                     @if (node.parent && (selectedNode$ | async) === node) {
                       <img class="remove-icon" (click)="removeNode(node)" src="assets/icons/x.svg" alt="x">

@@ -3,6 +3,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { BehaviorSubject, NEVER, Observable } from 'rxjs';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
+import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNode } from '../../models/query-node';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
 import { NodeTreeService } from '../../services/node-tree.service';
@@ -125,6 +126,38 @@ describe('Query forms: lists of suggestions', () => {
       settle();
 
       expect(options().length).toBe(entities.length);
+      finish();
+    }));
+
+    it('closes on a click outside and does not take the focus back', fakeAsync(() => {
+      document.body.appendChild(fixture.nativeElement);
+      select(entity);
+      const field = input();
+      field.focus();
+      settle();
+      expect(options().length).toBe(entities.length);
+
+      // the browser takes the focus on mousedown, a synthetic click does not
+      field.blur();
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      document.body.click();
+      settle();
+      settle();
+
+      expect(document.activeElement).not.toBe(field);
+      expect(options().length).toBe(0);
+      fixture.nativeElement.remove();
+      finish();
+    }));
+
+    it('is not opened by the clear button next to the field', fakeAsync(() => {
+      entity.setAttribute(AttributeData.Entity.Name, 'account');
+      select(entity);
+
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-entity-form [aria-label=Clear]').click();
+      settle();
+
+      expect(options().length).toBe(0);
       finish();
     }));
 

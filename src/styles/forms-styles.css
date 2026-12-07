@@ -66,7 +66,7 @@
 .form-flex {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 16px;
+    gap: 14px 16px;
     width: 100%;
   
 }
@@ -103,3 +103,24 @@
     color: var(--muted-foreground);
 }
 
+/* The value forms of a condition: stacked fields, spaced like the fields of every other form */
+app-boolean-form,
+app-string-form,
+app-scalar-value-form,
+app-scalar-value-form > div,
+app-picklist-form,
+app-picklist-form .form-container,
+app-picklist-form .form-container > div,
+app-status-form,
+app-status-form .form-container,
+app-status-form .form-container > div,
+app-multi-value-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+app-picklist-form .form-container,
+app-status-form .form-container {
+    padding: 0;
+}

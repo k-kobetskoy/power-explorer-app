@@ -20,11 +20,11 @@ import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
-import { OpenOnFocusDirective } from '../helpers/open-on-focus.directive';
+import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 
 @Component({
     imports: [
-        OpenOnFocusDirective,
+        AutocompleteFieldDirective,
         HlmLabel,
         HlmCheckbox,
         NgIcon,

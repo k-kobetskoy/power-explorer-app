@@ -14,9 +14,11 @@ import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { OptionLabelPipe } from '../helpers/option-label.pipe';
 
 @Component({
     imports: [
+        OptionLabelPipe,
         HlmLabel,
         HlmCheckbox,
         HlmSelectImports,

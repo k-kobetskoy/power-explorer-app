@@ -29,13 +29,13 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
-import { OpenOnFocusDirective } from '../helpers/open-on-focus.directive';
+import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 // Interface for relation object to improve type safety
 interface RelationObject extends RelationshipModel { }
 
 @Component({
     imports: [
-        OpenOnFocusDirective,
+        AutocompleteFieldDirective,
     HlmTooltip,
         HlmLabel,
         HlmCheckbox,

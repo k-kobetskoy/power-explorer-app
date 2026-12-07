@@ -29,7 +29,7 @@
           @if (fetchAllEntities$ | async) {
             <div class="flex flex-col gap-1.5 input-full-width">
               <label hlmLabel for="link-entity-name">Entity</label>
-              <hlm-autocomplete-search appOpenOnFocus [formControl]="entityNameFormControl" >
+              <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" >
                 <hlm-autocomplete-input inputId="link-entity-name" placeholder="Select an entity" [showSearch]="false" >
                   @if ((isLoadingEntities$ | async)) {
                     <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
@@ -60,7 +60,7 @@
             @if (!(fetchAllEntities$ | async)) {
               <div class="flex flex-col gap-1.5 input-full-width">
                 <label hlmLabel for="link-entity-relation">Link Entity</label>
-                <hlm-autocomplete-search appOpenOnFocus #linkEntityAutocomplete [formControl]="linkEntityFormControl" [itemToString]="displayEntityName" (valueChange)="onLinkEntityValueChange($event)">
+                <hlm-autocomplete-search appAutocompleteField #linkEntityAutocomplete [formControl]="linkEntityFormControl" [itemToString]="displayEntityName" (valueChange)="onLinkEntityValueChange($event)">
                   <hlm-autocomplete-input inputId="link-entity-relation" placeholder="Select a link entity" [showSearch]="false" >
                     @if ((isLoadingLinkEntities$ | async)) {
                       <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
@@ -108,7 +108,7 @@
 
               <div class="flex flex-col gap-1.5 ">
                 <label hlmLabel for="link-from-attribute">From Attribute</label>
-                <hlm-autocomplete-search appOpenOnFocus [formControl]="fromAttributeFormControl" >
+                <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl" >
                   <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Select from attribute" [showSearch]="false" >
                     @if ((isLoadingFromAttributes$ | async)) {
                       <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
@@ -137,7 +137,7 @@
 
                 <div class="flex flex-col gap-1.5 ">
                   <label hlmLabel for="link-to-attribute">To Attribute</label>
-                  <hlm-autocomplete-search appOpenOnFocus [formControl]="toAttributeFormControl" >
+                  <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl" >
                     <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Select to attribute" [showSearch]="false" >
                       @if ((isLoadingToAttributes$ | async)) {
                         <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>

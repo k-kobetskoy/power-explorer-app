@@ -18,7 +18,7 @@
         <div class="form-flex">
           <div class="flex flex-col gap-1.5 input-full-width">
             <label hlmLabel for="order-attribute">Attribute</label>
-            <hlm-autocomplete-search appOpenOnFocus [formControl]="attributeFormControl" >
+            <hlm-autocomplete-search appAutocompleteField [formControl]="attributeFormControl" >
               <hlm-autocomplete-input inputId="order-attribute" placeholder="" [showSearch]="false" >
                 @if ((isLoadingAttributes$ | async)) {
                   <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>

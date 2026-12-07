@@ -14,9 +14,11 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { OptionLabelPipe, sameOptionValue } from '../../helpers/option-label.pipe';
 
 @Component({
     imports: [
+        OptionLabelPipe,
         HlmLabel,
         NgIcon,
         HlmButtonImports,
@@ -32,6 +34,8 @@ import { HlmLabel } from '@spartan-ng/helm/label';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StatusFormComponent extends OperatorValueBaseFormComponent {
+  readonly sameOptionValue = sameOptionValue;
+
 
   readonly filterOperators = FilterStaticData.FilterPickListOperators;
   statusOptions$: Observable<StateModel[]>;

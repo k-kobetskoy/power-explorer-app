@@ -18,7 +18,7 @@
           <div class="flex flex-col gap-1.5 input-full-width">
             <label hlmLabel for="filter-type">Filter type</label>
             <div class="relative">
-              <hlm-select [formControl]="filterTypeFormControl">
+              <hlm-select [formControl]="filterTypeFormControl" [itemToString]="filterTypeOptions | optionLabel">
                 <hlm-select-trigger buttonId="filter-type" class="w-full">
                   <hlm-select-value placeholder="" />
                 </hlm-select-trigger>
