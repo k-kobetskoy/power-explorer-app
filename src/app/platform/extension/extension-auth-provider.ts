@@ -20,7 +20,7 @@ const INVALID_ENVIRONMENT_ERROR = 'This is not a supported Dataverse environment
 const LOGIN_REQUIRED_ERROR_CODES = ['invalid_grant', 'interaction_required', 'consent_required', 'login_required'];
 const REFUSAL_ERROR_CODES = ['invalid_resource', 'invalid_client', 'unauthorized_client', 'invalid_scope', 'invalid_request', 'access_denied'];
 
-/** What survives a reload of the window. `chrome.storage.session` never reaches the disk */
+/** What survives a reload of the page. `chrome.storage.session` never reaches the disk */
 interface Session {
   refreshToken: string;
   account: AccountInfo;

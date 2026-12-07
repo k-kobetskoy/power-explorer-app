@@ -1,32 +1,34 @@
 'use strict';
 
-// A click on the toolbar icon opens the app in its own window, or brings the open one forward
+// A click on the toolbar icon opens the app in a tab of the current window, or switches to the tab that has it
 
 const APP_PAGE = 'index.html';
-// Survives restarts of this service worker; cleared, like the window itself, when the browser closes
-const WINDOW_ID_KEY = 'appWindowId';
 
 let opening = null;
 
 chrome.action.onClicked.addListener(() => {
-  // Clicks that arrive while the window is being created must not create a second one
-  opening ??= openAppWindow().finally(() => { opening = null; });
+  // Clicks that arrive while the tab is being opened must not open a second one
+  opening ??= openApp().finally(() => { opening = null; });
 });
 
-async function openAppWindow() {
-  const { [WINDOW_ID_KEY]: windowId } = await chrome.storage.session.get(WINDOW_ID_KEY);
+async function openApp() {
+  const tab = await findAppTab();
 
-  if (windowId !== undefined) {
-    try {
-      const { state } = await chrome.windows.get(windowId);
-      await chrome.windows.update(windowId, state === 'minimized' ? { state: 'normal', focused: true } : { focused: true });
-      return;
-    } catch {
-      // the window has been closed
-    }
+  if (!tab) {
+    await chrome.tabs.create({ url: APP_PAGE });
+    return;
   }
 
-  // The size of the desktop app's window
-  const created = await chrome.windows.create({ url: APP_PAGE, type: 'popup', width: 1600, height: 1000, focused: true });
-  await chrome.storage.session.set({ [WINDOW_ID_KEY]: created.id });
+  await chrome.tabs.update(tab.id, { active: true });
+  const { state } = await chrome.windows.get(tab.windowId);
+  await chrome.windows.update(tab.windowId, state === 'minimized' ? { state: 'normal', focused: true } : { focused: true });
+}
+
+// Without the "tabs" permission only the addresses of the extension's own pages are readable here, which is
+// enough. Unlike runtime.getContexts, this also finds a tab that is still loading or that the browser has
+// discarded to save memory. A tab the user has taken to another site does not match
+async function findAppTab() {
+  const appUrl = chrome.runtime.getURL(APP_PAGE);
+  const tabs = await chrome.tabs.query({});
+  return tabs.find(tab => (tab.pendingUrl || tab.url)?.startsWith(appUrl));
 }

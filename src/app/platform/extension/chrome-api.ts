@@ -10,7 +10,6 @@ export interface ChromeApi {
   };
   windows: {
     create(options: { url: string; type: 'normal' | 'popup'; width: number; height: number; focused: boolean }): Promise<ChromeWindow>;
-    update(windowId: number, options: { focused: boolean }): Promise<unknown>;
   };
   tabs: {
     create(options: { url: string }): Promise<ChromeTab>;

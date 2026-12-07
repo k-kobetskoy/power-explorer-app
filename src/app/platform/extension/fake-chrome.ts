@@ -22,8 +22,7 @@ export class FakeChrome implements ChromeApi {
       // after the code had the chance to start listening, as a real page load would
       setTimeout(() => this.onWindowOpened(url));
       return { id: 1, tabs: [{ id: FakeChrome.SIGN_IN_TAB }] };
-    },
-    update: async () => ({})
+    }
   };
 
   readonly tabs = {

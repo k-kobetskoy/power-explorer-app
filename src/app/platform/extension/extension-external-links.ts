@@ -20,9 +20,7 @@ export class ExtensionExternalLinks extends ExternalLinks {
       return;
     }
 
-    // The app window cannot hold tabs, so the tab lands in another window: bring that one forward
     this.chrome.tabs.create({ url: parsed.href })
-      .then(tab => this.chrome.windows.update(tab.windowId, { focused: true }))
       .catch(err => console.error('Failed to open external URL:', err?.message));
   }
 }
