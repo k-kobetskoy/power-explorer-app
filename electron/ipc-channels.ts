@@ -14,6 +14,8 @@ export const ENV_GET_MODELS = 'getEnvironmentModels';
 export const ENV_DELETE_MODEL = 'deleteEnvironmentModel';
 export const ENV_SET_ACTIVE = 'setActiveEnvironment';
 export const ENV_GET_ACTIVE = 'getActiveEnvironment';
+// Sent by the main process while it connects to an environment
+export const CONNECT_PROGRESS = 'connect-progress';
 
 // Create a type for all channel names
 export type IpcChannel = 
@@ -26,6 +28,7 @@ export type IpcChannel =
   | typeof ENV_DELETE_MODEL
   | typeof ENV_SET_ACTIVE
   | typeof ENV_GET_ACTIVE
+  | typeof CONNECT_PROGRESS
   | typeof AUTH_HANDLE_REDIRECT;
 
 // Export all channels as a single object for CommonJS compatibility
@@ -40,4 +43,5 @@ export default {
   ENV_DELETE_MODEL,
   ENV_SET_ACTIVE,
   ENV_GET_ACTIVE,
+  CONNECT_PROGRESS,
 }; 

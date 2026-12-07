@@ -7,7 +7,7 @@ import { EnvironmentModel } from '../models/environment-model';
 import { AccountInfo } from '../models/account-info';
 import { NotificationService } from './notification.service';
 import { AuthProvider, TokenResult } from '../platform/auth-provider';
-import { ConnectionStore } from '../platform/connection-store';
+import { ConnectionStore, ConnectStage } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
 import { isSameEnvironment } from './environment-url';
 
@@ -64,6 +64,11 @@ export class DesktopAuthService {
         return of(false);
       })
     );
+  }
+
+  /** The step the latest setActiveEnvironment() has reached */
+  get connectStage$(): Observable<ConnectStage> {
+    return this.connectionStore.connectStage$;
   }
 
   setActiveEnvironment(environmentModel: EnvironmentModel): Observable<boolean> {

@@ -74,6 +74,16 @@
 
         </div>
       </div>
-      <button hlmBtn type="button" (click)="connectToEnvironment()" [disabled]="!selectedEnvironment && environmentForm.invalid">Connect</button>
+      <button hlmBtn type="button" (click)="connectToEnvironment()" [disabled]="isConnecting || (!selectedEnvironment && environmentForm.invalid)">
+        @if (isConnecting) {
+          <hlm-spinner />
+          Connecting…
+        } @else {
+          Connect
+        }
+      </button>
+      @if (isConnecting && stageText) {
+        <p class="text-muted-foreground mt-2 text-center text-xs" role="status">{{stageText}}</p>
+      }
 
     </div>
