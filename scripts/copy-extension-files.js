@@ -13,11 +13,6 @@ if (!fs.existsSync(path.join(targetDir, 'index.html'))) {
 
 fs.cpSync(sourceDir, targetDir, { recursive: true });
 
-// The small icons already exist among the web icons of the app
-for (const size of [16, 32]) {
-  fs.copyFileSync(path.join(root, `src/favicon-${size}x${size}.png`), path.join(targetDir, `icons/icon-${size}.png`));
-}
-
 // The version of the extension is the version of the app
 const manifestPath = path.join(targetDir, 'manifest.json');
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
