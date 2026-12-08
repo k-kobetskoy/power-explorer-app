@@ -8,22 +8,22 @@
 
   <div class="flex min-h-0 flex-col gap-3 overflow-y-auto">
 
-    @if (recent.length) {
+    @if (recent().length) {
       <section aria-label="Recent environments">
         <h3 class="text-muted-foreground flex h-8 items-center px-1 text-xs font-medium uppercase">Recent</h3>
         <ul class="flex flex-col gap-0.5">
-          @for (environment of filteredRecent; track environment.url) {
+          @for (environment of filteredRecent(); track environment.url) {
             <li>
               <div class="hover:bg-accent flex items-center gap-1 rounded-md">
                 <button type="button" class="min-w-0 flex-1 cursor-pointer rounded-md px-3 py-2 text-left disabled:cursor-default"
-                  [disabled]="busy" (click)="connect(environment, 'recent:' + environment.url)">
+                  [disabled]="busy()" (click)="connect(environment, 'recent:' + environment.url)">
                   <span class="block truncate text-sm font-medium">{{ environment.friendlyName }}</span>
                   <span class="text-muted-foreground block truncate text-xs">{{ environment.url }}</span>
                 </button>
                 @if (isActive(environment)) {
                   <span class="bg-primary text-primary-foreground mr-2 rounded-md px-2 py-0.5 text-xs">Active</span>
                 } @else {
-                  <button hlmBtn variant="ghost" size="icon-sm" type="button" class="mr-1" [disabled]="busy"
+                  <button hlmBtn variant="ghost" size="icon-sm" type="button" class="mr-1" [disabled]="busy()"
                     [attr.aria-label]="'Remove ' + environment.friendlyName" title="Remove from recent"
                     (click)="remove(environment)">
                     <ng-icon name="lucideTrash2" />
@@ -42,80 +42,95 @@
     <section aria-label="Available environments">
       <div class="flex h-8 items-center gap-2 px-1">
         <h3 class="text-muted-foreground text-xs font-medium uppercase">Available</h3>
-        @if (!discovery?.loginRequired) {
+        @if (!discovery()?.loginRequired) {
           <span class="text-muted-foreground ml-auto truncate text-xs">{{ (activeAccount | async)?.name }}</span>
           <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Refresh the list" title="Refresh"
-            [disabled]="busy || !discovery" (click)="loadDiscovery()">
+            [disabled]="busy() || !discovery()" (click)="loadDiscovery()">
             <ng-icon name="lucideRefreshCw" />
           </button>
         }
       </div>
 
-      @if (signingIn) {
+      @if (signingIn()) {
         <div class="text-muted-foreground flex items-center gap-2 px-3 py-2 text-sm" role="status">
           <hlm-spinner /> Waiting for sign-in in the browser…
         </div>
-      } @else if (!discovery) {
+      } @else if (!discovery()) {
         <div class="text-muted-foreground flex items-center gap-2 px-3 py-2 text-sm">
           <hlm-spinner /> Loading environments…
         </div>
-      } @else if (discovery.loginRequired) {
+      } @else if (discovery().loginRequired) {
         <div class="flex flex-col items-start gap-2 px-3 py-2">
           <p class="text-muted-foreground text-sm">Sign in to see the environments you have access to.</p>
-          <button hlmBtn size="sm" type="button" [disabled]="busy" (click)="signIn()">Sign in</button>
+          <button hlmBtn size="sm" type="button" [disabled]="busy()" (click)="signIn()">Sign in</button>
         </div>
-      } @else if (!discovery.success) {
+      } @else if (!discovery().success) {
         <div class="flex flex-col items-start gap-2 px-3 py-2">
-          <p class="text-destructive text-sm" role="alert">{{ discovery.error }}</p>
+          <p class="text-destructive text-sm" role="alert">{{ discovery().error }}</p>
           <div class="flex gap-2">
-            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy" (click)="loadDiscovery()">Try again</button>
-            @if (discovery.signInMayHelp) {
-              <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy" (click)="signIn()">Sign in</button>
+            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy()" (click)="loadDiscovery()">Try again</button>
+            @if (discovery().signInMayHelp) {
+              <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy()" (click)="signIn()">Sign in</button>
             }
           </div>
         </div>
       } @else {
         <ul class="flex flex-col gap-0.5">
-          @for (environment of filteredDiscovered; track environment.url) {
+          @for (environment of filteredDiscovered(); track environment.url) {
             <li>
               <div class="hover:bg-accent flex items-center gap-1 rounded-md" [class.opacity-50]="!environment.enabled">
                 <button type="button" class="min-w-0 flex-1 cursor-pointer rounded-md px-3 py-2 text-left disabled:cursor-default"
-                  [disabled]="busy" (click)="connect(environment, 'available:' + environment.url)">
+                  [disabled]="busy()" (click)="connect(environment, 'available:' + environment.url)">
                   <span class="block truncate text-sm font-medium">
                     {{ environment.friendlyName }}@if (!environment.enabled) { (disabled) }
                   </span>
-                  <span class="text-muted-foreground block truncate text-xs">
-                    {{ environment.urlName }} · {{ environment.uniqueName }} · {{ environment.region }}
-                  </span>
-                  <span class="text-muted-foreground block truncate font-mono text-xs">{{ environment.id }}</span>
+                  <span class="text-muted-foreground block truncate text-xs">{{ environment.url }}</span>
                 </button>
                 @if (isActive(environment)) {
                   <span class="bg-primary text-primary-foreground mr-2 rounded-md px-2 py-0.5 text-xs">Active</span>
                 }
+                <button hlmBtn variant="ghost" size="icon-sm" type="button" class="mr-1"
+                  [attr.aria-expanded]="isExpanded(environment)"
+                  [attr.aria-label]="'Details of ' + environment.friendlyName" title="Details"
+                  (click)="toggleDetails(environment)">
+                  <ng-icon [name]="isExpanded(environment) ? 'lucideChevronDown' : 'lucideChevronRight'" />
+                </button>
               </div>
+              @if (isExpanded(environment)) {
+                <dl class="text-muted-foreground grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-3 pb-2 text-xs">
+                  <dt>Unique name</dt>
+                  <dd class="truncate select-text">{{ environment.uniqueName }}</dd>
+                  <dt>URL name</dt>
+                  <dd class="truncate select-text">{{ environment.urlName }}</dd>
+                  <dt>Region</dt>
+                  <dd class="truncate select-text">{{ environment.region }}</dd>
+                  <dt>ID</dt>
+                  <dd class="truncate font-mono select-text">{{ environment.id }}</dd>
+                </dl>
+              }
               <ng-container *ngTemplateOutlet="status; context: { entry: 'available:' + environment.url }" />
             </li>
           } @empty {
             <li class="text-muted-foreground px-3 py-1 text-xs">
-              {{ search.value ? 'No environments match the search' : 'No environments found for this account' }}
+              {{ searchTerm() ? 'No environments match the search' : 'No environments found for this account' }}
             </li>
           }
         </ul>
       }
-      @if (signInError) {
-        <p class="text-destructive px-3 py-1 text-xs" role="alert">{{ signInError }}</p>
+      @if (signInError()) {
+        <p class="text-destructive px-3 py-1 text-xs" role="alert">{{ signInError() }}</p>
       }
     </section>
   </div>
 
   <div class="border-border shrink-0 border-t pt-2">
-    <button hlmBtn variant="ghost" size="sm" type="button" [attr.aria-expanded]="manualOpen"
-      (click)="manualOpen = !manualOpen">
-      <ng-icon [name]="manualOpen ? 'lucideChevronDown' : 'lucideChevronRight'" />
+    <button hlmBtn variant="ghost" size="sm" type="button" [attr.aria-expanded]="manualOpen()"
+      (click)="manualOpen.set(!manualOpen())">
+      <ng-icon [name]="manualOpen() ? 'lucideChevronDown' : 'lucideChevronRight'" />
       Connect by URL
     </button>
 
-    @if (manualOpen) {
+    @if (manualOpen()) {
       <form class="flex flex-col gap-3 px-1 pt-2" [formGroup]="environmentForm" (ngSubmit)="connectByUrl()">
         <div class="flex flex-col gap-1.5">
           <label hlmLabel for="environment-url">Environment URL</label>
@@ -139,7 +154,7 @@
             <p class="text-destructive text-xs">Name cannot exceed 50 characters</p>
           }
         </div>
-        <button hlmBtn type="submit" [disabled]="busy">Connect</button>
+        <button hlmBtn type="submit" [disabled]="busy()">Connect</button>
         <ng-container *ngTemplateOutlet="status; context: { entry: manualEntry }" />
       </form>
     }
@@ -147,11 +162,11 @@
 </div>
 
 <ng-template #status let-entry="entry">
-  @if (connecting === entry) {
+  @if (connecting() === entry) {
     <div class="text-muted-foreground flex items-center gap-2 px-3 py-1 text-xs" role="status">
-      <hlm-spinner /> {{ waitingForSignIn ? 'Waiting for sign-in in the browser…' : 'Connecting…' }}
+      <hlm-spinner /> {{ waitingForSignIn() ? 'Waiting for sign-in in the browser…' : 'Connecting…' }}
     </div>
-  } @else if (failure?.entry === entry) {
-    <p class="text-destructive px-3 py-1 text-xs break-words" role="alert">{{ failure.message }}</p>
+  } @else if (failure()?.entry === entry) {
+    <p class="text-destructive px-3 py-1 text-xs break-words" role="alert">{{ failure().message }}</p>
   }
 </ng-template>
