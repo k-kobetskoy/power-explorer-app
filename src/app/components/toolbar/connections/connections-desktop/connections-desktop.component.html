@@ -14,7 +14,7 @@
         <ul class="flex flex-col gap-0.5">
           @for (environment of filteredRecent(); track environment.url) {
             <li>
-              <div class="hover:bg-accent flex items-center gap-1 rounded-md">
+              <div class="group hover:bg-accent flex items-center gap-1 rounded-md">
                 <button type="button" class="min-w-0 flex-1 cursor-pointer rounded-md px-3 py-2 text-left disabled:cursor-default"
                   [disabled]="busy()" (click)="connect(environment, 'recent:' + environment.url)">
                   <span class="block truncate text-sm font-medium">{{ environment.friendlyName }}</span>
@@ -23,7 +23,9 @@
                 @if (isActive(environment)) {
                   <span class="bg-primary text-primary-foreground mr-2 rounded-md px-2 py-0.5 text-xs">Active</span>
                 } @else {
-                  <button hlmBtn variant="ghost" size="icon-sm" type="button" class="mr-1" [disabled]="busy()"
+                  <!-- Shown on hover and on keyboard focus; the space stays reserved so the row does not jump -->
+                  <button hlmBtn variant="ghost" size="icon-sm" type="button" [disabled]="busy()"
+                    class="hover:bg-foreground/10 dark:hover:bg-foreground/10 mr-1 opacity-0 transition-[opacity,background-color] group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
                     [attr.aria-label]="'Remove ' + environment.friendlyName" title="Remove from recent"
                     (click)="remove(environment)">
                     <ng-icon name="lucideTrash2" />
@@ -89,7 +91,8 @@
                 @if (isActive(environment)) {
                   <span class="bg-primary text-primary-foreground mr-2 rounded-md px-2 py-0.5 text-xs">Active</span>
                 }
-                <button hlmBtn variant="ghost" size="icon-sm" type="button" class="mr-1"
+                <button hlmBtn variant="ghost" size="icon-sm" type="button"
+                  class="hover:bg-foreground/10 dark:hover:bg-foreground/10 aria-expanded:bg-foreground/10 mr-1 transition-colors"
                   [attr.aria-expanded]="isExpanded(environment)"
                   [attr.aria-label]="'Details of ' + environment.friendlyName" title="Details"
                   (click)="toggleDetails(environment)">
