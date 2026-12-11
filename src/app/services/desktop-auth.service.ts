@@ -11,6 +11,17 @@ import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
 import { isSameEnvironment } from './environment-url';
 import { ConnectResult, connectFailure } from '../../../electron/connect-environment';
+import { CacheStorageService } from './data-sorage/cache-storage.service';
+
+/** No account yet counts as the same: there is nothing loaded for it to drop. */
+function isSameAccount(previous: AccountInfo | null, next: AccountInfo | null): boolean {
+  if (!previous || !next) {
+    return !previous;
+  }
+  // The extension knows the display name only
+  const identity = (account: AccountInfo) => account.homeAccountId ?? account.username ?? account.name;
+  return identity(previous) === identity(next);
+}
 
 @Injectable({ providedIn: 'root' })
 
@@ -24,7 +35,8 @@ export class DesktopAuthService {
     private authProvider: AuthProvider,
     private connectionStore: ConnectionStore,
     private notificationService: NotificationService,
-    private errorDialogService: ErrorDialogService
+    private errorDialogService: ErrorDialogService,
+    private cacheStorage: CacheStorageService
   ) {
     this.initializeListeners();
   }
@@ -101,6 +113,10 @@ export class DesktopAuthService {
       finalize(() => this.signInsInProgress--),
       tap(result => {
         if (result.success) {
+          // Another account may have other permissions: what was loaded for the previous one is not kept
+          if (!isSameAccount(this.activeAccount.value, result.account)) {
+            this.cacheStorage.clear();
+          }
           this.activeAccount.next(result.account);
           // Publishing the environment again re-sends the requests that were waiting for a sign-in
           const current = this.activeEnvironmentModel.value;
@@ -209,19 +225,21 @@ export class DesktopAuthService {
    */
   logout(): Observable<boolean> {
     return from(this.authProvider.logout()).pipe(
-      tap(() => {
-        this.activeAccount.next(null);
-        this.activeEnvironmentModel.next(null);
-        this.notificationService.showInfo('You have been logged out');
-      }),
+      tap(() => this.endSession()),
       map(() => true),
       catchError(error => {
-        this.activeAccount.next(null);
-        this.activeEnvironmentModel.next(null);
-        this.notificationService.showInfo('You have been logged out');
+        this.endSession();
         return of(true); // Always consider logout successful
       })
     );
+  }
+
+  private endSession(): void {
+    // The next account may have other permissions: nothing loaded for this one is kept
+    this.cacheStorage.clear();
+    this.activeAccount.next(null);
+    this.activeEnvironmentModel.next(null);
+    this.notificationService.showInfo('You have been logged out');
   }
 
 }
