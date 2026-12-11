@@ -32,13 +32,14 @@ export class PicklistEntityService extends BaseRequestService {
 
         const url = API_ENDPOINTS.picklist.getResourceUrl(envUrl, entityLogicalName, attributeName, attributeType);
 
-        return this.httpClient.get<PicklistResponseModel>(url).pipe(
+        return this.coalesce(options$, this.httpClient.get<PicklistResponseModel>(url).pipe(
+          this.track(),
           map(({ Options }) => Options.map(({ Value, Label }): PicklistModel =>
             ({ value: Value, label: Label?.UserLocalizedLabel ? Label.UserLocalizedLabel.Label : '' }))),
-          tap(data => this.cacheService.setItem<PicklistModel[]>(data, key)),
+          tap(data => options$.next(data)),
           tap(() => isLoading ? this.getPicklistOptionsIsLoading$.next(false) : null),
           this.waitForSignIn(this.getPicklistOptionsIsLoading$)
-        );
+        ));
       })
     );
   }

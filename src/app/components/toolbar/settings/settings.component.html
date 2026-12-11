@@ -20,6 +20,12 @@
     }
 
     <div hlmDropdownMenuSeparator></div>
+    <button hlmDropdownMenuCheckbox [checked]="cacheMetadata$ | async" (triggered)="onCacheMetadataToggle()">
+      <hlm-dropdown-menu-checkbox-indicator />
+      Cache metadata
+    </button>
+
+    <div hlmDropdownMenuSeparator></div>
     <button hlmDropdownMenuItem (triggered)="onAboutClick()">About</button>
     <button hlmDropdownMenuItem (triggered)="onLogoutClick()">Logout</button>
   </div>

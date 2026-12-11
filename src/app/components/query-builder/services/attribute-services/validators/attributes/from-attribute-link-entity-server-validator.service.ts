@@ -2,8 +2,9 @@ import { Injectable } from '@angular/core';
 import { AttributeEntityService } from '../../../entity-services/attribute-entity.service';
 import { IAttributeValidator } from '../../abstract/i-attribute-validator';
 import { NodeAttribute } from '../../../../models/node-attribute';
-import { Observable, catchError, distinctUntilChanged, map, of, switchMap, takeUntil } from 'rxjs';
+import { NEVER, Observable, catchError, distinctUntilChanged, map, of, switchMap, takeUntil } from 'rxjs';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
+import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
 
 @Injectable({ providedIn: 'root' })
@@ -12,6 +13,8 @@ export class FromAttributeLinkEntityServerValidatorService implements IAttribute
   constructor(private attributeService: AttributeEntityService) { }
 
   validate(attribute: NodeAttribute): Observable<ValidationResult> {
+    // The lookup runs once per entity, not on every change of the name being typed
+    const lookup = sharedLookup((entityName: string) => this.attributeService.getJoinAttributes(entityName), attribute.destroyed$ ?? NEVER);
     const parentNode = attribute.parentNode;
 
     const entityNameAttribute$ = parentNode.attributes$.pipe(
@@ -42,7 +45,7 @@ export class FromAttributeLinkEntityServerValidatorService implements IAttribute
                 if (!attributeValue) {
                   return of(VALID_RESULT);
                 }
-                return this.attributeService.getJoinAttributes(entityNameAttribute.value$.value).pipe(
+                return lookup(entityNameAttribute.value$.value).pipe(
                   map(attributes => {
                     if (!this.attributeService.hasActiveEnvironment) {
                       return VALID_RESULT;

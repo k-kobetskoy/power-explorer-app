@@ -1,13 +1,52 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { IDataStorageService } from './abstract/i-data-storage-service';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Observable } from 'rxjs';
+import { MetadataCacheSettingsService } from '../metadata-cache-settings.service';
+
+/**
+ * An entry that is not kept: it lives while a request for it is in flight, so that equal concurrent
+ * requests find the same entry, and leaves the store as soon as a value is put into it.
+ */
+class TransientEntry<T> extends BehaviorSubject<T> {
+  constructor(private readonly onValue: () => void) {
+    super(null);
+  }
+
+  override next(value: T): void {
+    super.next(value);
+    this.onValue();
+  }
+}
 
 @Injectable({ providedIn: 'root', })
 export class CacheStorageService implements IDataStorageService {
 
+  private settings = inject(MetadataCacheSettingsService);
+
   private items = new Map<string, BehaviorSubject<any>>();
+  private transientItems = new Map<string, BehaviorSubject<any>>();
+
+  private readonly versionSubject = new BehaviorSubject<number>(0);
+  private readonly pendingSubject = new BehaviorSubject<number>(0);
+
+  /**
+   * Changes on every reload. The metadata streams listen to it next to the active environment, so
+   * the streams that are open ask for their data again and update in place.
+   */
+  readonly version$: Observable<number> = this.versionSubject.asObservable();
+
+  /** Number of metadata requests in flight */
+  readonly pending$: Observable<number> = this.pendingSubject.asObservable();
+
+  get pending(): number {
+    return this.pendingSubject.value;
+  }
 
   getItem<T>(key: string): BehaviorSubject<T> {
+    if (!this.settings.enabled) {
+      return this.getTransientItem<T>(key);
+    }
+
     let item$: BehaviorSubject<T> = this.items.get(key);
     if (!item$) {
       item$ = new BehaviorSubject<T>(null);
@@ -23,9 +62,42 @@ export class CacheStorageService implements IDataStorageService {
   /**
    * Forgets everything cached. Subjects handed out earlier keep their value and get nothing new
    * (subscribers do not expect null), so a stream has to ask again to see fresh data: the metadata
-   * streams do that when the environment is published.
+   * streams do that when the environment is published or after reload().
    */
   clear(): void {
     this.items.clear();
+    this.transientItems.clear();
+  }
+
+  /** Forgets everything cached and makes the open metadata streams load their data again. */
+  reload(): void {
+    this.clear();
+    this.versionSubject.next(this.versionSubject.value + 1);
+  }
+
+  /** Called when a metadata request starts; the returned function is called when it ends. */
+  trackRequest(): () => void {
+    this.pendingSubject.next(this.pendingSubject.value + 1);
+    let ended = false;
+    return () => {
+      if (!ended) {
+        ended = true;
+        this.pendingSubject.next(this.pendingSubject.value - 1);
+      }
+    };
+  }
+
+  private getTransientItem<T>(key: string): BehaviorSubject<T> {
+    let item$: BehaviorSubject<T> = this.transientItems.get(key);
+    if (!item$) {
+      const entry = new TransientEntry<T>(() => {
+        if (this.transientItems.get(key) === entry) {
+          this.transientItems.delete(key);
+        }
+      });
+      item$ = entry;
+      this.transientItems.set(key, item$);
+    }
+    return item$;
   }
 }

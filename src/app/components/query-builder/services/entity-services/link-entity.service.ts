@@ -32,7 +32,8 @@ export class LinkEntityService extends BaseRequestService {
 
         const url = API_ENDPOINTS.link.getResourceUrl(envUrl, entityLogicalName);
 
-        return this.httpClient.get<any>(url).pipe(
+        return this.coalesce(linkEntities$, this.httpClient.get<any>(url).pipe(
+          this.track(),
           map(response => {
             const oneToManyRelationships: RelationshipModel[] = this.mapToRelationshipModel(
               response.OneToManyRelationships || [],
@@ -49,13 +50,13 @@ export class LinkEntityService extends BaseRequestService {
               ManyToOneRelationships: manyToOneRelationships
             };
           }),
-          tap(data => { this.cacheService.setItem(data, key); }),
+          tap(data => { linkEntities$.next(data); }),
           tap(() => isLoading ? this.getLinkEntitiesIsLoading$.next(false) : null),
           catchError(error => {
             console.error('Error fetching link entities:', error);
             return of({ OneToManyRelationships: [], ManyToOneRelationships: [] });
           })
-        );
+        ));
       })
     );
   }
