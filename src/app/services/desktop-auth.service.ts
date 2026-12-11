@@ -6,11 +6,22 @@ import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from '../models/tokens
 import { EnvironmentModel } from '../models/environment-model';
 import { AccountInfo } from '../models/account-info';
 import { NotificationService } from './notification.service';
-import { AuthProvider, TokenResult } from '../platform/auth-provider';
+import { AuthProvider, LoginResult, TokenResult } from '../platform/auth-provider';
 import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
 import { isSameEnvironment } from './environment-url';
+import { ConnectResult, connectFailure } from '../../../electron/connect-environment';
 import { CacheStorageService } from './data-sorage/cache-storage.service';
+
+/** No account yet counts as the same: there is nothing loaded for it to drop. */
+function isSameAccount(previous: AccountInfo | null, next: AccountInfo | null): boolean {
+  if (!previous || !next) {
+    return !previous;
+  }
+  // The extension knows the display name only
+  const identity = (account: AccountInfo) => account.homeAccountId ?? account.username ?? account.name;
+  return identity(previous) === identity(next);
+}
 
 @Injectable({ providedIn: 'root' })
 
@@ -68,35 +79,62 @@ export class DesktopAuthService {
     );
   }
 
-  setActiveEnvironment(environmentModel: EnvironmentModel): Observable<boolean> {
+  /** A failure is returned, not announced: the caller shows it next to what the user picked */
+  setActiveEnvironment(environmentModel: EnvironmentModel): Observable<ConnectResult> {
     // Connecting may sign in by itself: no prompt on top of it
     this.signInsInProgress++;
 
     return from(this.connectionStore.connect(environmentModel)).pipe(
       finalize(() => this.signInsInProgress--),
-      map(success => {
-
-        if (success) {
+      tap(result => {
+        if (result.success) {
           this.publishEnvironment(environmentModel);
           this.notificationService.showSuccess(`Connected to ${environmentModel.friendlyName}`);
-        } else {
-          this.notificationService.showError(`Failed to connect to ${environmentModel.friendlyName}`);
         }
-
         this.updateActiveAccount();
-
-        return success;
       }),
       catchError(error => {
         console.error('[ELECTRON-AUTH] Error setting environment URL:', error);
-        this.notificationService.showError(`Error connecting to ${environmentModel.friendlyName}`);
-        return of(false);
+        return of(connectFailure('unknown', 'Could not connect to the environment.', error?.message || error?.error));
       })
+    );
+  }
+
+  /** Emits when connecting goes on to an interactive sign-in */
+  get connectSignInStarted$(): Observable<void> {
+    return this.connectionStore.signInStarted$;
+  }
+
+  /** Signs in an account without choosing an environment */
+  signIn(): Observable<LoginResult> {
+    this.signInsInProgress++;
+
+    return from(this.authProvider.signIn()).pipe(
+      finalize(() => this.signInsInProgress--),
+      tap(result => {
+        if (result.success) {
+          // Another account may have other permissions: what was loaded for the previous one is not kept
+          if (!isSameAccount(this.activeAccount.value, result.account)) {
+            this.cacheStorage.clear();
+          }
+          this.activeAccount.next(result.account);
+          // Publishing the environment again re-sends the requests that were waiting for a sign-in
+          const current = this.activeEnvironmentModel.value;
+          if (current) {
+            this.activeEnvironmentModel.next(current);
+          }
+        }
+      }),
+      catchError(error => of<LoginResult>({ success: false, error: error?.message || error?.error || 'Unknown error' }))
     );
   }
 
   getEnvironments(): Observable<EnvironmentModel[]> {
     return from(this.connectionStore.getEnvironments());
+  }
+
+  removeEnvironment(environmentModel: EnvironmentModel): Observable<void> {
+    return from(this.connectionStore.remove(environmentModel));
   }
 
   updateActiveAccount(): void {

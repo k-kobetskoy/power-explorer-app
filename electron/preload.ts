@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron';
 import { EnvironmentModel, AuthResponse, TokenResponse } from './types';
+import type { ConnectResult } from './connect-environment';
+import type { DiscoveryResult } from './discovery';
 import { AccountInfo } from '@azure/msal-node';
 
 // Authentication channels
@@ -9,11 +11,13 @@ const AUTH_LOGOUT = 'logout';
 // const AUTH_SET_ENVIRONMENT_URL = 'setEnvironmentUrl'; // Removing non-implemented method
 const AUTH_GET_ACTIVE_ACCOUNT = 'getActiveAccount';
 const AUTH_HANDLE_REDIRECT = 'handleRedirect';
+const AUTH_SIGN_IN = 'signInAccount';
 // Environment model channels
 const ENV_GET_MODELS = 'getEnvironmentModels';
 const ENV_DELETE_MODEL = 'deleteEnvironmentModel';
 const ENV_SET_ACTIVE = 'setActiveEnvironment';
 const ENV_GET_ACTIVE = 'getActiveEnvironment';
+const ENV_DISCOVER = 'discoverEnvironments';
 
 // Auto-update channels
 const UPDATE_CHECK = 'check-for-updates';
@@ -32,6 +36,8 @@ const IpcChannels = {
   ENV_DELETE_MODEL,
   ENV_SET_ACTIVE,
   ENV_GET_ACTIVE,
+  AUTH_SIGN_IN,
+  ENV_DISCOVER,
   UPDATE_CHECK,
   UPDATE_DOWNLOAD,
   UPDATE_QUIT_INSTALL,
@@ -44,6 +50,7 @@ interface ElectronAPI {
     receive: (channel: string, func: (...args: any[]) => void) => void;
     auth: {
         login: (environmentModel: EnvironmentModel) => Promise<AuthResponse>;
+        signIn: () => Promise<AuthResponse>;
         getToken: (environmentModel: EnvironmentModel) => Promise<TokenResponse>;
         logout: () => Promise<void>;
         getActiveAccount: () => Promise<AccountInfo | null>;
@@ -53,7 +60,8 @@ interface ElectronAPI {
     environment: {
         getModels: () => Promise<EnvironmentModel[]>;
         deleteModel: (environmentModel: EnvironmentModel) => Promise<any>;
-        setActive: (environmentModel: EnvironmentModel) => Promise<boolean>;
+        setActive: (environmentModel: EnvironmentModel) => Promise<ConnectResult>;
+        discover: () => Promise<DiscoveryResult>;
         getActive: () => Promise<EnvironmentModel | null>;
     };
     updater: {
@@ -82,7 +90,7 @@ const electronAPI: ElectronAPI = {
     receive: (channel: string, func: (...args: any[]) => void) => {
         const validChannels = [
             'deep-link', 'update-available', 'update-not-available', 'update-error', 'update-progress', 'update-downloaded',
-            'account-changed', 'environment-changed', 'auth-success', 'auth-failed', 'app-returned-from-auth'
+            'account-changed', 'environment-changed', 'sign-in-started', 'auth-success', 'auth-failed', 'app-returned-from-auth'
         ];
         if (validChannels.includes(channel)) {
             // Deliberately strip event as it includes `sender` 
@@ -91,6 +99,7 @@ const electronAPI: ElectronAPI = {
     },
     auth: {
         login: (environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.AUTH_LOGIN, environmentModel),
+        signIn: () => ipcRenderer.invoke(IpcChannels.AUTH_SIGN_IN),
         getToken: (environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.AUTH_GET_TOKEN, environmentModel),
         logout: () => ipcRenderer.invoke(IpcChannels.AUTH_LOGOUT),
         getActiveAccount: () => ipcRenderer.invoke(IpcChannels.AUTH_GET_ACTIVE_ACCOUNT),
@@ -101,7 +110,8 @@ const electronAPI: ElectronAPI = {
         getModels: () => ipcRenderer.invoke(IpcChannels.ENV_GET_MODELS),
         deleteModel: (environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.ENV_DELETE_MODEL, environmentModel),
         setActive: (environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.ENV_SET_ACTIVE, environmentModel),
-        getActive: () => ipcRenderer.invoke(IpcChannels.ENV_GET_ACTIVE)
+        getActive: () => ipcRenderer.invoke(IpcChannels.ENV_GET_ACTIVE),
+        discover: () => ipcRenderer.invoke(IpcChannels.ENV_DISCOVER)
     },
     updater: {
         checkForUpdates: () => ipcRenderer.invoke(IpcChannels.UPDATE_CHECK),
