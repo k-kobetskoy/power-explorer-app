@@ -16,45 +16,14 @@
                 <div class="node-element-select-area" (click)="selectNode(node)"
                   [ngClass]="{active: (this.selectedNode$ | async) ===node, inactive: (this.selectedNode$ | async)!==node}">
                   <!-- Node icon -->
-                  @if (getNodeIcon(node)) {
-                    @switch(node.tagName) {
-                      @case('entity') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/entity-icon.svg" alt="entity-icon">
-                      }
-                      @case('attribute') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/attribute-icon.svg" alt="attribute-icon">
-                      }
-                      @case ('condition') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/condition-icon.svg" alt="condition-icon">
-                      }
-                      @case ('filter') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/filter-icon.svg" alt="filter-icon">
-                      }
-                      @case ('link-entity') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/link-icon.svg" alt="link-icon">
-                      }
-                      @case ('order') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/order-icon.svg" alt="order-icon">
-                      }
-                    }
+                  @if (getNodeIcon(node); as icon) {
+                    <img class="tree-element-icon prevent-select" [src]="icon.src" [alt]="icon.alt">
                   }
                   <!-- Node text -->
                   <p class="small prevent-select">
                     {{node.nodeDisplayValue$|async}}
                   </p>
-                  <!-- Warning icon should alway be on the fixed position so when node is not selected it should left the place for remove icon -->
-                  <div class="icons-container">
-                    @if (!(node.validationResult$|async)?.isValid) {
-                      <img class="warning-icon" src="assets/icons/warning-gutter.svg" alt="warning"
-                        [hlmTooltip]="((node.validationResult$|async)?.errors || []).join('\n')" [showDelay]="400" position="bottom">
-                    }
-                    @if (node.parent && (selectedNode$ | async) === node) {
-                      <img class="remove-icon" (click)="removeNode(node)" src="assets/icons/x.svg" alt="x">
-                    }
-                    @if (!node.parent || (selectedNode$ | async) !== node) {
-                      <img class="remove-icon placeholder-icon" src="assets/icons/x.svg" alt="x">
-                    }
-                  </div>
+                  <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: node }" />
                 </div>
               </div>
             </div>
@@ -69,44 +38,13 @@
                 </div>
                 <div class="node-element-select-area" (click)="selectNode(node)"
                   [ngClass]="{active: (this.selectedNode$ | async)===node, inactive: (this.selectedNode$ | async)!==node}">
-                  @if (getNodeIcon(node)) {
-                    @switch(node.tagName) {
-                      @case('entity') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/entity-icon.svg" alt="entity-icon">
-                      }
-                      @case('attribute') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/attribute-icon.svg" alt="attribute-icon">
-                      }
-                      @case ('condition') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/condition-icon.svg" alt="condition-icon">
-                      }
-                      @case ('filter') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/filter-icon.svg" alt="filter-icon">
-                      }
-                      @case ('link-entity') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/link-icon.svg" alt="link-icon">
-                      }
-                      @case ('order') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/order-icon.svg" alt="order-icon">
-                      }
-                    }
+                  @if (getNodeIcon(node); as icon) {
+                    <img class="tree-element-icon prevent-select" [src]="icon.src" [alt]="icon.alt">
                   }
                   <p class="small prevent-select">
                     {{node.nodeDisplayValue$|async}}
                   </p>
-                  <!-- Warning icon should alway be on the fixed position so when node is not selected it should left the place for remove icon -->
-                  <div class="icons-container">
-                    @if (!(node.validationResult$|async)?.isValid) {
-                      <img class="warning-icon" src="assets/icons/warning-gutter.svg" alt="warning"
-                        [hlmTooltip]="((node.validationResult$|async)?.errors || []).join('\n')" [showDelay]="400" position="bottom">
-                    }
-                    @if (node.parent && (selectedNode$ | async) === node) {
-                      <img class="remove-icon" (click)="removeNode(node)" src="assets/icons/x.svg" alt="x">
-                    }
-                    @if (!node.parent || (selectedNode$ | async) !== node) {
-                      <img class="remove-icon placeholder-icon" src="assets/icons/x.svg" alt="x">
-                    }
-                  </div>
+                  <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: node }" />
                 </div>
               </div>
             </div>
@@ -116,3 +54,31 @@
     }
   </div>
 </div>
+
+<!-- Right after the name: the error icon, then the actions pushed to the right edge, the delete button last.
+     The hidden actions keep their space (opacity), so nothing moves when the row is hovered -->
+<ng-template #nodeIcons let-node>
+  @let item = asNode(node);
+  @if (!(item.validationResult$|async)?.isValid) {
+    <span class="error-icon" role="img" aria-label="error"
+      [hlmTooltip]="((item.validationResult$|async)?.errors || []).join('
+')" [showDelay]="400" position="bottom">
+      <ng-icon name="lucideCircleAlert" size="14" />
+    </span>
+  }
+  @if (item.parent) {
+    <div class="node-actions">
+      @if (item.tagName !== 'entity') {
+        <button type="button" class="node-action add-sibling-button" (click)="$event.stopPropagation(); addSiblingNode(item)"
+          [attr.aria-label]="'Add another ' + item.nodeName.toLowerCase()"
+          [hlmTooltip]="'Add another ' + item.nodeName.toLowerCase()" [showDelay]="300">
+          <ng-icon name="lucideCopy" size="16" />
+        </button>
+      }
+      <button type="button" class="node-action remove-button" (click)="$event.stopPropagation(); removeNode(item)"
+        aria-label="Delete node" hlmTooltip="Delete node" [showDelay]="300">
+        <ng-icon name="lucideX" size="16" />
+      </button>
+    </div>
+  }
+</ng-template>

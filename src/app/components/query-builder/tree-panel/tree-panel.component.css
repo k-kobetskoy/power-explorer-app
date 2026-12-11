@@ -72,14 +72,14 @@ app-tree-panel .active {
 
 app-tree-panel p {
   display: block;
-  flex: 1;
+  flex: 0 1 auto;
+  min-width: 0;
   padding-top: 2px;
   padding-bottom: 2px;
   padding-left: 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: calc(100% - 50px);
 }
 
 app-tree-panel .tree-element-icon {
@@ -89,15 +89,6 @@ app-tree-panel .tree-element-icon {
   overflow: visible;
   font-size: medium;
   margin-left: 3px;
-}
-
-app-tree-panel .warning-icon {
-  width: 15;
-  height: 15px;
-  overflow: visible;
-  margin-right: 4px;
-  margin-left: auto;
-  display: flex;
 }
 
 app-tree-panel .parent-node-element {
@@ -135,49 +126,69 @@ app-tree-panel .node-element-select-area:hover {
   background-color: var(--accent);
 }
 
-.invisible-icon {
-  visibility: hidden;
-}
-
-.remove-icon-container {
-  border-radius: 4px;
-  width: 18px;
-  height: 18px;
+/* Hidden by opacity, not visibility: the buttons stay in the tab order and keyboard focus can reveal them.
+   :focus-visible, not :focus-within: a button clicked with the mouse keeps focus and would keep its row's actions shown */
+app-tree-panel .node-actions {
   display: flex;
-  align-items: center;
-  justify-content: center;
-
-  &:hover {
-    background-color: var(--accent);
-  }
-}
-
-.icons-container {
-  display: flex;
-  align-items: center;
+  flex: none;
   gap: 4px;
   margin-left: auto;
-}
-
-.warning-icon {
-  width: 16px;
-  height: 16px;
-}
-
-.remove-icon {
-  width: 18px;
-  height: 18px;
-  cursor: pointer;
-  font-size: 20px;
-  border-radius: 4px;
-  &:hover {
-    background-color: var(--accent);
-  }
-}
-
-.placeholder-icon {
-  visibility: hidden;
-  cursor: default;
+  opacity: 0;
   pointer-events: none;
 }
 
+app-tree-panel .tree-node:hover .node-actions,
+app-tree-panel .tree-node:has(.node-action:focus-visible) .node-actions,
+app-tree-panel .active .node-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+app-tree-panel .node-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--muted-foreground);
+}
+
+/* Not var(--accent): the row under the pointer already has that background */
+app-tree-panel .node-action:hover {
+  color: var(--foreground);
+  background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+app-tree-panel .node-action.remove-button:hover {
+  color: var(--destructive);
+  background-color: color-mix(in oklab, var(--destructive) 12%, transparent);
+}
+
+/* Negative offset: the row has overflow: hidden */
+app-tree-panel .node-action:focus-visible {
+  outline: 2px solid var(--muted-foreground);
+  outline-offset: -2px;
+}
+
+app-tree-panel .error-icon {
+  display: flex;
+  flex: none;
+  margin-left: 4px;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--destructive);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  app-tree-panel .node-actions {
+    transition: opacity 120ms ease-out;
+  }
+
+  app-tree-panel .node-action {
+    transition: color 120ms ease-out, background-color 120ms ease-out;
+  }
+}
