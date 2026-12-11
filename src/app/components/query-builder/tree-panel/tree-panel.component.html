@@ -17,7 +17,7 @@
                   [ngClass]="{active: (this.selectedNode$ | async) ===node, inactive: (this.selectedNode$ | async)!==node}">
                   <!-- Node icon -->
                   @if (getNodeIcon(node); as icon) {
-                    <ng-icon class="tree-element-icon prevent-select" [name]="icon" size="16" />
+                    <img class="tree-element-icon prevent-select" [src]="icon.src" [alt]="icon.alt">
                   }
                   <!-- Node text -->
                   <p class="small prevent-select">
@@ -39,7 +39,7 @@
                 <div class="node-element-select-area" (click)="selectNode(node)"
                   [ngClass]="{active: (this.selectedNode$ | async)===node, inactive: (this.selectedNode$ | async)!==node}">
                   @if (getNodeIcon(node); as icon) {
-                    <ng-icon class="tree-element-icon prevent-select" [name]="icon" size="16" />
+                    <img class="tree-element-icon prevent-select" [src]="icon.src" [alt]="icon.alt">
                   }
                   <p class="small prevent-select">
                     {{node.nodeDisplayValue$|async}}

@@ -84,13 +84,11 @@ app-tree-panel p {
 
 app-tree-panel .tree-element-icon {
   display: flex;
+  width: 18px;
+  height: 18px;
   overflow: visible;
+  font-size: medium;
   margin-left: 3px;
-  color: var(--muted-foreground);
-}
-
-app-tree-panel .active .tree-element-icon {
-  color: var(--foreground);
 }
 
 app-tree-panel .parent-node-element {
