@@ -8,6 +8,15 @@ import { QueryNode } from '../models/query-node';
 import { CommonModule } from '@angular/common';
 import { NgIcon } from '@ng-icons/core';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+const NODE_ICONS: Record<string, string> = {
+  'entity': 'lucideTable2',
+  'attribute': 'lucideColumns3',
+  'filter': 'lucideFunnel',
+  'condition': 'lucideEqual',
+  'link-entity': 'lucideLink',
+  'order': 'lucideArrowUpDown',
+}
+
 @Component({
     selector: 'app-tree-panel',
     templateUrl: './tree-panel.component.html',
@@ -55,11 +64,8 @@ asNode(node: QueryNode): QueryNode {
   return node
 }
 
-getNodeIcon(node: QueryNode) {
-  if (node.tagName === 'fetch' || node.tagName === 'value') {
-    return false
-  }
-
-  return true;
+// Lucide icon of the node type; the root and the values have none
+getNodeIcon(node: QueryNode): string | undefined {
+  return NODE_ICONS[node.tagName]
 }
 }

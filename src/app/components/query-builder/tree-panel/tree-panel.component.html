@@ -16,27 +16,8 @@
                 <div class="node-element-select-area" (click)="selectNode(node)"
                   [ngClass]="{active: (this.selectedNode$ | async) ===node, inactive: (this.selectedNode$ | async)!==node}">
                   <!-- Node icon -->
-                  @if (getNodeIcon(node)) {
-                    @switch(node.tagName) {
-                      @case('entity') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/entity-icon.svg" alt="entity-icon">
-                      }
-                      @case('attribute') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/attribute-icon.svg" alt="attribute-icon">
-                      }
-                      @case ('condition') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/condition-icon.svg" alt="condition-icon">
-                      }
-                      @case ('filter') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/filter-icon.svg" alt="filter-icon">
-                      }
-                      @case ('link-entity') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/link-icon.svg" alt="link-icon">
-                      }
-                      @case ('order') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/order-icon.svg" alt="order-icon">
-                      }
-                    }
+                  @if (getNodeIcon(node); as icon) {
+                    <ng-icon class="tree-element-icon prevent-select" [name]="icon" size="16" />
                   }
                   <!-- Node text -->
                   <p class="small prevent-select">
@@ -57,27 +38,8 @@
                 </div>
                 <div class="node-element-select-area" (click)="selectNode(node)"
                   [ngClass]="{active: (this.selectedNode$ | async)===node, inactive: (this.selectedNode$ | async)!==node}">
-                  @if (getNodeIcon(node)) {
-                    @switch(node.tagName) {
-                      @case('entity') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/entity-icon.svg" alt="entity-icon">
-                      }
-                      @case('attribute') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/attribute-icon.svg" alt="attribute-icon">
-                      }
-                      @case ('condition') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/condition-icon.svg" alt="condition-icon">
-                      }
-                      @case ('filter') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/filter-icon.svg" alt="filter-icon">
-                      }
-                      @case ('link-entity') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/link-icon.svg" alt="link-icon">
-                      }
-                      @case ('order') {
-                        <img class="tree-element-icon prevent-select" src="assets/icons/order-icon.svg" alt="order-icon">
-                      }
-                    }
+                  @if (getNodeIcon(node); as icon) {
+                    <ng-icon class="tree-element-icon prevent-select" [name]="icon" size="16" />
                   }
                   <p class="small prevent-select">
                     {{node.nodeDisplayValue$|async}}
