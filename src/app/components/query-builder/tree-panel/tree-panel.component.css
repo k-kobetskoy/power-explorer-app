@@ -72,14 +72,14 @@ app-tree-panel .active {
 
 app-tree-panel p {
   display: block;
-  flex: 1;
+  flex: 0 1 auto;
+  min-width: 0;
   padding-top: 2px;
   padding-bottom: 2px;
   padding-left: 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: calc(100% - 50px);
 }
 
 app-tree-panel .tree-element-icon {
@@ -128,18 +128,12 @@ app-tree-panel .node-element-select-area:hover {
   background-color: var(--accent);
 }
 
-app-tree-panel .icons-container {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
 /* Hidden by opacity, not visibility: the buttons stay in the tab order and :focus-within can reveal them */
 app-tree-panel .node-actions {
   display: flex;
+  flex: none;
   gap: 4px;
+  margin-left: auto;
   opacity: 0;
   pointer-events: none;
 }
@@ -179,13 +173,15 @@ app-tree-panel .node-action:focus-visible {
   outline-offset: -2px;
 }
 
-app-tree-panel .warning-icon {
+app-tree-panel .error-icon {
   display: flex;
+  flex: none;
+  margin-left: 4px;
   align-items: center;
   justify-content: center;
   width: 20px;
   height: 20px;
-  color: var(--warning);
+  color: var(--destructive);
 }
 
 @media (prefers-reduced-motion: no-preference) {
