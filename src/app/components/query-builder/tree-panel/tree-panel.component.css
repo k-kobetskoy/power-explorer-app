@@ -91,15 +91,6 @@ app-tree-panel .tree-element-icon {
   margin-left: 3px;
 }
 
-app-tree-panel .warning-icon {
-  width: 15;
-  height: 15px;
-  overflow: visible;
-  margin-right: 4px;
-  margin-left: auto;
-  display: flex;
-}
-
 app-tree-panel .parent-node-element {
   padding-top: 1px;
   padding-bottom: 1px;
@@ -135,7 +126,7 @@ app-tree-panel .node-element-select-area:hover {
   background-color: var(--accent);
 }
 
-.icons-container {
+app-tree-panel .icons-container {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -143,38 +134,64 @@ app-tree-panel .node-element-select-area:hover {
   flex-shrink: 0;
 }
 
-.warning-icon {
-  width: 16px;
-  height: 16px;
+/* Hidden by opacity, not visibility: the buttons stay in the tab order and :focus-within can reveal them */
+app-tree-panel .node-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.remove-icon {
-  width: 18px;
-  height: 18px;
+app-tree-panel .tree-node:hover .node-actions,
+app-tree-panel .tree-node:focus-within .node-actions,
+app-tree-panel .active .node-actions {
+  opacity: 1;
+  pointer-events: auto;
 }
 
-app-tree-panel .node-action,
-app-tree-panel .node-action-placeholder {
-  width: 20px;
-  height: 20px;
-}
-
-/* Hidden, not removed: the space stays reserved and the row does not shift on hover */
 app-tree-panel .node-action {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 20px;
+  height: 20px;
   border-radius: 4px;
   cursor: pointer;
-  visibility: hidden;
+  color: var(--muted-foreground);
 }
 
 /* Not var(--accent): the row under the pointer already has that background */
 app-tree-panel .node-action:hover {
-  background-color: color-mix(in oklab, var(--foreground) 12%, transparent);
+  color: var(--foreground);
+  background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
 }
 
-app-tree-panel .tree-node:hover .node-action,
-app-tree-panel .active .node-action {
-  visibility: visible;
+app-tree-panel .node-action.remove-button:hover {
+  color: var(--destructive);
+  background-color: color-mix(in oklab, var(--destructive) 12%, transparent);
+}
+
+/* Negative offset: the row has overflow: hidden */
+app-tree-panel .node-action:focus-visible {
+  outline: 2px solid var(--muted-foreground);
+  outline-offset: -2px;
+}
+
+app-tree-panel .warning-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--warning);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  app-tree-panel .node-actions {
+    transition: opacity 120ms ease-out;
+  }
+
+  app-tree-panel .node-action {
+    transition: color 120ms ease-out, background-color 120ms ease-out;
+  }
 }

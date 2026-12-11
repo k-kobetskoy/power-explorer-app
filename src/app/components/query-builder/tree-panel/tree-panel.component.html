@@ -93,30 +93,31 @@
   </div>
 </div>
 
-<!-- Both action slots are always rendered, so the warning icon stays in place whatever buttons the row has -->
+<!-- Actions come first and the warning last, so the warnings line up in one column whatever actions a row has -->
 <ng-template #nodeIcons let-node>
   @let item = asNode(node);
   <div class="icons-container">
-    @if (!(item.validationResult$|async)?.isValid) {
-      <img class="warning-icon" src="assets/icons/warning-gutter.svg" alt="warning"
-        [hlmTooltip]="((item.validationResult$|async)?.errors || []).join('\n')" [showDelay]="400" position="bottom">
-    }
-    @if (item.parent && item.tagName !== 'entity') {
-      <button type="button" class="node-action add-sibling-button" (click)="$event.stopPropagation(); addSiblingNode(item)"
-        [attr.aria-label]="'Add another ' + item.nodeName.toLowerCase()"
-        [hlmTooltip]="'Add another ' + item.nodeName.toLowerCase()" [showDelay]="300">
-        <ng-icon name="lucideCopy" size="16" />
-      </button>
-    } @else {
-      <span class="node-action-placeholder"></span>
-    }
     @if (item.parent) {
-      <button type="button" class="node-action remove-button" (click)="$event.stopPropagation(); removeNode(item)"
-        aria-label="Delete node" hlmTooltip="Delete node" [showDelay]="300">
-        <img class="remove-icon" src="assets/icons/x.svg" alt="">
-      </button>
-    } @else {
-      <span class="node-action-placeholder"></span>
+      <div class="node-actions">
+        @if (item.tagName !== 'entity') {
+          <button type="button" class="node-action add-sibling-button" (click)="$event.stopPropagation(); addSiblingNode(item)"
+            [attr.aria-label]="'Add another ' + item.nodeName.toLowerCase()"
+            [hlmTooltip]="'Add another ' + item.nodeName.toLowerCase()" [showDelay]="300">
+            <ng-icon name="lucideCopy" size="16" />
+          </button>
+        }
+        <button type="button" class="node-action remove-button" (click)="$event.stopPropagation(); removeNode(item)"
+          aria-label="Delete node" hlmTooltip="Delete node" [showDelay]="300">
+          <ng-icon name="lucideX" size="16" />
+        </button>
+      </div>
+    }
+    @if (!(item.validationResult$|async)?.isValid) {
+      <span class="warning-icon" role="img" aria-label="warning"
+        [hlmTooltip]="((item.validationResult$|async)?.errors || []).join('
+')" [showDelay]="400" position="bottom">
+        <ng-icon name="lucideTriangleAlert" size="14" />
+      </span>
     }
   </div>
 </ng-template>
