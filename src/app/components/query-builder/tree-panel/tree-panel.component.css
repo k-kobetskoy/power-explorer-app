@@ -126,7 +126,8 @@ app-tree-panel .node-element-select-area:hover {
   background-color: var(--accent);
 }
 
-/* Hidden by opacity, not visibility: the buttons stay in the tab order and :focus-within can reveal them */
+/* Hidden by opacity, not visibility: the buttons stay in the tab order and keyboard focus can reveal them.
+   :focus-visible, not :focus-within: a button clicked with the mouse keeps focus and would keep its row's actions shown */
 app-tree-panel .node-actions {
   display: flex;
   flex: none;
@@ -137,7 +138,7 @@ app-tree-panel .node-actions {
 }
 
 app-tree-panel .tree-node:hover .node-actions,
-app-tree-panel .tree-node:focus-within .node-actions,
+app-tree-panel .tree-node:has(.node-action:focus-visible) .node-actions,
 app-tree-panel .active .node-actions {
   opacity: 1;
   pointer-events: auto;
