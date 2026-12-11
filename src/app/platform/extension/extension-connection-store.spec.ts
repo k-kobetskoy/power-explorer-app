@@ -20,13 +20,15 @@ describe('ExtensionConnectionStore', () => {
   let accountChanged: Subject<AccountInfo | null>;
   let announced: (EnvironmentModel | null)[];
   let store: ExtensionConnectionStore;
+  let whoAmI: jasmine.Spy;
+  let restoreSession: jasmine.Spy;
 
   function createStore(): ExtensionConnectionStore {
     TestBed.resetTestingModule().configureTestingModule({
       providers: [
         ExtensionConnectionStore,
         { provide: CHROME_API, useValue: chrome },
-        { provide: AuthProvider, useValue: { ...auth, activeAccountChanged$: accountChanged } }
+        { provide: AuthProvider, useValue: { ...auth, rememberSession: async () => restoreSession, activeAccountChanged$: accountChanged } }
       ]
     });
     const created = TestBed.inject(ExtensionConnectionStore);
@@ -40,6 +42,8 @@ describe('ExtensionConnectionStore', () => {
     auth.getToken.and.resolveTo({ success: true, accessToken: 'token' });
     accountChanged = new Subject();
     announced = [];
+    whoAmI = spyOn(window, 'fetch').and.callFake(async () => new Response('{}'));
+    restoreSession = jasmine.createSpy('restoreSession').and.resolveTo();
     store = createStore();
   });
 
@@ -49,8 +53,9 @@ describe('ExtensionConnectionStore', () => {
   });
 
   it('saves the environment, makes it active and announces it on connect', async () => {
-    expect(await store.connect(environment('one'))).toBeTrue();
+    expect(await store.connect(environment('one'))).toEqual({ success: true });
 
+    expect(whoAmI.calls.mostRecent().args[0]).toBe('https://one.crm.dynamics.com/api/data/v9.2/WhoAmI');
     expect(await store.getActive()).toEqual(environment('one'));
     expect(await store.getEnvironments()).toEqual([environment('one')]);
     expect(announced).toEqual([environment('one')]);
@@ -74,10 +79,10 @@ describe('ExtensionConnectionStore', () => {
 
   for (const answer of [{ success: false, loginRequired: true }, { success: false, refused: true }]) {
     it(`signs in first when the token answer is ${JSON.stringify(answer)}`, async () => {
-      auth.getToken.and.resolveTo(answer);
+      auth.getToken.and.returnValues(Promise.resolve(answer), Promise.resolve({ success: true, accessToken: 'token' }));
       auth.login.and.resolveTo({ success: true });
 
-      expect(await store.connect(environment('one'))).toBeTrue();
+      expect((await store.connect(environment('one'))).success).toBeTrue();
       expect(auth.login).toHaveBeenCalledOnceWith(environment('one'));
     });
   }
@@ -87,7 +92,7 @@ describe('ExtensionConnectionStore', () => {
     auth.getToken.and.resolveTo({ success: false, loginRequired: true });
     auth.login.and.resolveTo({ success: false, error: 'closed' });
 
-    expect(await store.connect(environment('two'))).toBeFalse();
+    expect((await store.connect(environment('two'))).reason).toBe('sign-in');
 
     expect(await store.getActive()).toEqual(environment('one'));
     expect(await store.getEnvironments()).toEqual([environment('one')]);
@@ -97,7 +102,7 @@ describe('ExtensionConnectionStore', () => {
   it('does not connect on another token error', async () => {
     auth.getToken.and.resolveTo({ success: false, error: 'offline' });
 
-    expect(await store.connect(environment('one'))).toBeFalse();
+    expect(await store.connect(environment('one'))).toEqual({ success: false, reason: 'token', error: 'offline' });
     expect(auth.login).not.toHaveBeenCalled();
     expect(await store.getActive()).toBeNull();
   });
@@ -105,9 +110,40 @@ describe('ExtensionConnectionStore', () => {
   it('accepts Dataverse addresses only', async () => {
     const foreign = { ...environment('one'), url: 'https://example.com', apiUrl: 'https://example.com' };
 
-    expect(await store.connect(foreign)).toBeFalse();
+    expect((await store.connect(foreign)).reason).toBe('invalid-url');
     expect(auth.getToken).not.toHaveBeenCalled();
     expect(chrome.localData).toEqual({});
+  });
+
+  it('changes nothing and brings the account back when the environment refuses it', async () => {
+    await store.connect(environment('one'));
+    whoAmI.and.callFake(async () => new Response('{}', { status: 403 }));
+
+    expect((await store.connect(environment('two'))).reason).toBe('access-denied');
+
+    expect(restoreSession).toHaveBeenCalledTimes(1);
+    expect(await store.getActive()).toEqual(environment('one'));
+    expect(await store.getEnvironments()).toEqual([environment('one')]);
+    expect(announced).toEqual([environment('one')]);
+  });
+
+  it('lets only the latest of two connects change the environment', async () => {
+    const first = store.connect(environment('one'));
+    const second = store.connect(environment('two'));
+
+    expect((await first).reason).toBe('superseded');
+    expect((await second).success).toBeTrue();
+    expect(await store.getEnvironments()).toEqual([environment('two')]);
+  });
+
+  it('removes a saved environment and keeps the others and the active one', async () => {
+    await store.connect(environment('one'));
+    await store.connect(environment('two'));
+
+    await store.remove(environment('one'));
+
+    expect(await store.getEnvironments()).toEqual([environment('two')]);
+    expect(await store.getActive()).toEqual(environment('two'));
   });
 
   it('disconnects on logout and keeps the saved environments', async () => {

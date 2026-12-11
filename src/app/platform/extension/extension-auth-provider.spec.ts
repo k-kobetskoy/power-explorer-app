@@ -57,6 +57,40 @@ describe('ExtensionAuthProvider', () => {
     chrome.sessionData['auth'] = { refreshToken: 'refresh-0', account: { name: 'Tester' } };
   }
 
+  describe('sign-in without an environment', () => {
+    it('signs in for the discovery service', async () => {
+      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
+      tokenAnswers.push(tokens('1'));
+
+      expect((await provider.signIn()).success).toBeTrue();
+
+      expect(new URL(chrome.createdWindows[0]).searchParams.get('scope'))
+        .toBe('https://globaldisco.crm.dynamics.com/user_impersonation offline_access openid profile');
+    });
+
+    it('can bring back the account that was signed in before another sign-in', async () => {
+      signedIn();
+      const restore = await provider.rememberSession();
+      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
+      tokenAnswers.push(tokens('1'));
+      await provider.login(environment);
+
+      await restore();
+
+      expect(await provider.getActiveAccount()).toEqual({ name: 'Tester' });
+    });
+
+    it('does not bring an account back after a logout', async () => {
+      signedIn();
+      const restore = await provider.rememberSession();
+      await provider.logout();
+
+      await restore();
+
+      expect(await provider.getActiveAccount()).toBeNull();
+    });
+  });
+
   describe('login', () => {
     it('asks for a code with PKCE and redeems it with the matching verifier', async () => {
       redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));

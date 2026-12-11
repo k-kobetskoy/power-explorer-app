@@ -60,6 +60,9 @@ constructor(private attributeService: AttributeEntityService) { }
   
             return this.attributeService.getJoinAttributes(entityName).pipe(
               map((attributes: AttributeModel[]) => {
+                if (!this.attributeService.hasActiveEnvironment) {
+                  return VALID_RESULT;
+                }
                 if (!attributes || attributes.length === 0) {
                   return {
                     isValid: false,
