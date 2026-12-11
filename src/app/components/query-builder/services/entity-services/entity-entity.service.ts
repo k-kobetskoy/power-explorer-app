@@ -71,6 +71,7 @@ export class EntityEntityService extends BaseRequestService {
       const url = API_ENDPOINTS.entities.getResourceUrl(envUrl as string);
 
       this.inFlightRequests.set(cached$, this.httpClient.get<EntityDefinitionsResponseModel>(url).pipe(
+        this.track(),
         map(({ value }) => value.map(({
           LogicalName: logicalName,
           DisplayName: { UserLocalizedLabel } = {},

@@ -9,6 +9,8 @@ import { ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
 import { AccountInfo } from 'src/app/models/account-info';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { ThemePreference, ThemeService } from 'src/app/services/theme.service';
+import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
+import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 
 @Component({
     imports: [HlmDropdownMenuImports, CommonModule],
@@ -25,8 +27,18 @@ export class SettingsComponent implements OnInit, OnDestroy {
     @Inject(ACTIVE_ACCOUNT_MODEL) public activeAccount: BehaviorSubject<AccountInfo>,
     private dialog: HlmDialogService,
     private electronAuthService: DesktopAuthService,
-    private themeService: ThemeService
+    private themeService: ThemeService,
+    private cacheSettings: MetadataCacheSettingsService,
+    private cacheStorage: CacheStorageService
   ) { }
+
+  cacheMetadata$ = this.cacheSettings.enabled$;
+
+  onCacheMetadataToggle() {
+    this.cacheSettings.setEnabled(!this.cacheSettings.enabled);
+    // What was loaded under the old setting is dropped, and the open lists load again under the new one
+    this.cacheStorage.reload();
+  }
 
   themePreference$ = this.themeService.preference$;
   themeOptions: { value: ThemePreference, label: string }[] = [

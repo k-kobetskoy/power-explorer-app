@@ -1,4 +1,4 @@
-<div>
+<div class="flex items-center">
   <a (click)="openDesktopEnvironmentDialog()" class="envName prevent-select">
     <div class="env-info">
       @if (activeEnvironment$ | async; as activeEnvironment) {
@@ -13,4 +13,8 @@
       <ng-icon name="lucideChevronsUpDown" size="22" class="chevron-icon" />
     </div>
   </a>
+  <button hlmBtn variant="ghost" size="icon-sm" type="button" class="ml-1" aria-label="Reload metadata" hlmTooltip="Reload metadata" [showDelay]="300"
+    [disabled]="!(canReload$ | async)" (click)="reloadMetadata()">
+    <ng-icon name="lucideRefreshCw" [class.animate-spin]="reloading$ | async" />
+  </button>
 </div>
