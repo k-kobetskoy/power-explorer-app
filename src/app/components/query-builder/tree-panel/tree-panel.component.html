@@ -1,7 +1,7 @@
 <div class="tree-container">
   <!-- Tree content only -->
   <div class="tree">
-    @for (node of dataSource$ | async; track node) {
+    @for (node of dataSource$ | async; track $index) {
       <div>
         <div class="node-container" [style.padding-left.px]="node ? node.level * 20 : 0">
           <!-- Expandable node -->

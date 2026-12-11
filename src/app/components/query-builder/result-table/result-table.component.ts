@@ -435,26 +435,16 @@ export class ResultTableComponent implements OnInit, OnDestroy {
     return false;
   }
 
+  // The rows hold both values and the template picks one, so they are not rebuilt:
+  // the page and the selected row stay as they are
   toggleValueFormat() {
-    // Store the currently selected row before toggling
-    const currentSelectedRow = this.selectedRow ? { ...this.selectedRow } : null;
-
     this.showFormattedValues = !this.showFormattedValues;
 
     // Reset cell selection when toggling format
     this.selectedOverflowCell = null;
     this.selectedColumn = null;
 
-    // Refresh the data source with the new format
-    this.refreshDataSource();
-
-    // Restore the selected row if possible
-    if (currentSelectedRow && this.dataSource.length > 0) {
-      const rowIndex = currentSelectedRow['No.'] - 1;
-      if (rowIndex >= 0 && rowIndex < this.dataSource.length) {
-        this.selectedRow = this.dataSource[rowIndex];
-      }
-    }
+    this.cdr.markForCheck();
   }
 
   private refreshDataSource(keepPage = false) {
@@ -505,8 +495,7 @@ export class ResultTableComponent implements OnInit, OnDestroy {
         if (rowData.dataverseRowLink) {
           newItem['__entity_url'] = {
             url: rowData.dataverseRowLink,
-            text: '🔗',
-            isRawView: !this.showFormattedValues
+            text: '🔗'
           };
         }
         
