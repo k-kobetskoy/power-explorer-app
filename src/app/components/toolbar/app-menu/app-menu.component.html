@@ -1,0 +1,18 @@
+<button hlmBtn variant="ghost" size="icon-lg" type="button" aria-label="Application menu" [hlmDropdownMenuTrigger]="appMenu" align="end">
+  <ng-icon name="lucideEllipsis" class="text-[length:--spacing(5)]" />
+</button>
+
+<ng-template #appMenu>
+  <div hlmDropdownMenu class="w-56">
+    <div hlmDropdownMenuLabel>Theme</div>
+    @for (option of themeOptions; track option.value) {
+      <button hlmDropdownMenuRadio [checked]="(themePreference$ | async) === option.value" (triggered)="onThemeSelect(option.value)">
+        <hlm-dropdown-menu-radio-indicator />
+        {{ option.label }}
+      </button>
+    }
+
+    <div hlmDropdownMenuSeparator></div>
+    <button hlmDropdownMenuItem (triggered)="onAboutClick()">About</button>
+  </div>
+</ng-template>
