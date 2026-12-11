@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { firstValueFrom, of } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../models/constants/attribute-data';
@@ -34,7 +33,7 @@ describe('Query forms when the selected node changes', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ControlPanelComponent],
-      providers: [...provideQueryBuilderTesting(), provideNoopAnimations()]
+      providers: [...provideQueryBuilderTesting()]
     });
     // Metadata as an environment would answer it; spied before the tree asks for it
     spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([

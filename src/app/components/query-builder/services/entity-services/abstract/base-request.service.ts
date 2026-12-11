@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, EMPTY, MonoTypeOperatorFunction, Observable, catchError, filter, map, throwError } from 'rxjs';
+import { BehaviorSubject, EMPTY, MonoTypeOperatorFunction, Observable, catchError, map, throwError } from 'rxjs';
 import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 import { EnvironmentModel } from 'src/app/models/environment-model';
@@ -16,11 +16,16 @@ export abstract class BaseRequestService {
     protected activeEnvironmentUrlSubject$: BehaviorSubject<EnvironmentModel> = inject(ACTIVE_ENVIRONMENT_MODEL);
 
     constructor() {        
-        // Initialize activeEnvironmentUrl$ from the activeEnvironmentUrlSubject$
+        // null when there is no active environment: the metadata streams must let go of the data of the
+        // previous one
         this.activeEnvironmentUrl$ = this.activeEnvironmentUrlSubject$.pipe(
-            filter(env => !!env),
-            map(env => env.url)
+            map(env => env?.url ?? null)
         );
+    }
+
+    /** Without an environment the metadata streams are empty, which says nothing about a name being wrong. */
+    get hasActiveEnvironment(): boolean {
+        return !!this.activeEnvironmentUrlSubject$.value;
     }
 
     /**

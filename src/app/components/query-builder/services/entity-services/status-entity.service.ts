@@ -19,7 +19,7 @@ export class StatusEntityService extends BaseRequestService {
       switchMap(envUrl => {
         if (!envUrl) {
           isLoading ? this.getStateOrStatusCodeValuesIsLoading$.next(false) : null;
-          return of(null);
+          return of([]);
         }
 
         const key = `${this.prepareEnvUrl(envUrl)}_${entityLogicalName}_${stateOrStatusCodeName}_${CacheKeys.StateStatus}`;

@@ -1,79 +1,175 @@
-<div class="connections-desktop-container">
-  <div class="form-header">
+<div class="flex min-h-0 flex-col gap-3 p-5">
+  <div class="form-header pr-8">
     <span class="form-header-text">Select or add an environment</span>
   </div>
-  <div class="form-body">
-    <div class="form-desktop-flex">
 
-      <div class="custom-list-container">
-        <ul class="custom-list">
-          @for (environment of environments$ | async; track environment) {
-            <li
-              class="custom-list-item"
-              [class.selected]="environment === selectedEnvironment"
-              (click)="onEnvironmentSelected(environment)">
-              <div class="custom-list-item-content">
-                <div class="custom-list-item-title">{{environment.urlName}}</div>
-                <div class="custom-list-item-subtitle">{{environment.friendlyName}}</div>
+  <input hlmInput type="search" [formControl]="search" aria-label="Search environments"
+    placeholder="Search by name, URL or ID" />
+
+  <div class="flex min-h-0 flex-col gap-3 overflow-y-auto">
+
+    @if (recent().length) {
+      <section aria-label="Recent environments">
+        <h3 class="text-muted-foreground flex h-8 items-center px-1 text-xs font-medium uppercase">Recent</h3>
+        <ul class="flex flex-col gap-0.5">
+          @for (environment of filteredRecent(); track environment.url) {
+            <li>
+              <div class="group hover:bg-accent flex items-center gap-1 rounded-md">
+                <button type="button" class="min-w-0 flex-1 cursor-pointer rounded-md px-3 py-2 text-left disabled:cursor-default"
+                  [disabled]="busy()" (click)="connect(environment, 'recent:' + environment.url)">
+                  <span class="block truncate text-sm font-medium">{{ environment.friendlyName }}</span>
+                  <span class="text-muted-foreground block truncate text-xs">{{ environment.url }}</span>
+                </button>
+                @if (isActive(environment)) {
+                  <span class="bg-primary text-primary-foreground mr-2 rounded-md px-2 py-0.5 text-xs">Active</span>
+                } @else {
+                  <!-- Shown on hover and on keyboard focus; the space stays reserved so the row does not jump -->
+                  <button hlmBtn variant="ghost" size="icon-sm" type="button" [disabled]="busy()"
+                    class="hover:bg-foreground/10 dark:hover:bg-foreground/10 mr-1 opacity-0 transition-[opacity,background-color] group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
+                    [attr.aria-label]="'Remove ' + environment.friendlyName" title="Remove from recent"
+                    (click)="remove(environment)">
+                    <ng-icon name="lucideTrash2" />
+                  </button>
+                }
               </div>
+              <ng-container *ngTemplateOutlet="status; context: { entry: 'recent:' + environment.url }" />
+            </li>
+          } @empty {
+            <li class="text-muted-foreground px-3 py-1 text-xs">No recent environments match the search</li>
+          }
+        </ul>
+      </section>
+    }
+
+    <section aria-label="Available environments">
+      <div class="flex h-8 items-center gap-2 px-1">
+        <h3 class="text-muted-foreground text-xs font-medium uppercase">Available</h3>
+        @if (!discovery()?.loginRequired) {
+          <span class="text-muted-foreground ml-auto truncate text-xs">{{ (activeAccount | async)?.name }}</span>
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Refresh the list" title="Refresh"
+            [disabled]="busy() || !discovery()" (click)="loadDiscovery()">
+            <ng-icon name="lucideRefreshCw" />
+          </button>
+        }
+      </div>
+
+      @if (signingIn()) {
+        <div class="text-muted-foreground flex items-center gap-2 px-3 py-2 text-sm" role="status">
+          <hlm-spinner /> Waiting for sign-in in the browser…
+        </div>
+      } @else if (!discovery()) {
+        <div class="text-muted-foreground flex items-center gap-2 px-3 py-2 text-sm">
+          <hlm-spinner /> Loading environments…
+        </div>
+      } @else if (discovery().loginRequired) {
+        <div class="flex flex-col items-start gap-2 px-3 py-2">
+          <p class="text-muted-foreground text-sm">Sign in to see the environments you have access to.</p>
+          <button hlmBtn size="sm" type="button" [disabled]="busy()" (click)="signIn()">Sign in</button>
+        </div>
+      } @else if (!discovery().success) {
+        <div class="flex flex-col items-start gap-2 px-3 py-2">
+          <p class="text-destructive text-sm" role="alert">{{ discovery().error }}</p>
+          <div class="flex gap-2">
+            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy()" (click)="loadDiscovery()">Try again</button>
+            @if (discovery().signInMayHelp) {
+              <button hlmBtn variant="outline" size="sm" type="button" [disabled]="busy()" (click)="signIn()">Sign in</button>
+            }
+          </div>
+        </div>
+      } @else {
+        <ul class="flex flex-col gap-0.5">
+          @for (environment of filteredDiscovered(); track environment.url) {
+            <li>
+              <div class="hover:bg-accent flex items-center gap-1 rounded-md" [class.opacity-50]="!environment.enabled">
+                <button type="button" class="min-w-0 flex-1 cursor-pointer rounded-md px-3 py-2 text-left disabled:cursor-default"
+                  [disabled]="busy()" (click)="connect(environment, 'available:' + environment.url)">
+                  <span class="block truncate text-sm font-medium">
+                    {{ environment.friendlyName }}@if (!environment.enabled) { (disabled) }
+                  </span>
+                  <span class="text-muted-foreground block truncate text-xs">{{ environment.url }}</span>
+                </button>
+                @if (isActive(environment)) {
+                  <span class="bg-primary text-primary-foreground mr-2 rounded-md px-2 py-0.5 text-xs">Active</span>
+                }
+                <button hlmBtn variant="ghost" size="icon-sm" type="button"
+                  class="hover:bg-foreground/10 dark:hover:bg-foreground/10 aria-expanded:bg-foreground/10 mr-1 transition-colors"
+                  [attr.aria-expanded]="isExpanded(environment)"
+                  [attr.aria-label]="'Details of ' + environment.friendlyName" title="Details"
+                  (click)="toggleDetails(environment)">
+                  <ng-icon [name]="isExpanded(environment) ? 'lucideChevronDown' : 'lucideChevronRight'" />
+                </button>
+              </div>
+              @if (isExpanded(environment)) {
+                <dl class="text-muted-foreground grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-3 pb-2 text-xs">
+                  <dt>Unique name</dt>
+                  <dd class="truncate select-text">{{ environment.uniqueName }}</dd>
+                  <dt>URL name</dt>
+                  <dd class="truncate select-text">{{ environment.urlName }}</dd>
+                  <dt>Region</dt>
+                  <dd class="truncate select-text">{{ environment.region }}</dd>
+                  <dt>ID</dt>
+                  <dd class="truncate font-mono select-text">{{ environment.id }}</dd>
+                </dl>
+              }
+              <ng-container *ngTemplateOutlet="status; context: { entry: 'available:' + environment.url }" />
+            </li>
+          } @empty {
+            <li class="text-muted-foreground px-3 py-1 text-xs">
+              {{ searchTerm() ? 'No environments match the search' : 'No environments found for this account' }}
             </li>
           }
         </ul>
-      </div>
-      <form [formGroup]="environmentForm"
-        class="{{isFormActive ? 'form-active' : ''}}"
-        (mousedown)="setFormActive(true)"
-        (click)="setFormActive(true)"
-        (focusout)="checkFormFocus($event)">
-                <div class="form-desktop-input-container">
-          <div class="flex flex-col gap-1.5 input-full-width">
-            <label hlmLabel for="environment-url">Environment URL</label>
-            <input hlmInput id="environment-url" type="text" formControlName="environmentUrl"
-              placeholder="orgXXXXXXXX.crmX.dynamics.com"
-              (focus)="setFormActive(true)" />
-            <div class="min-h-7">
-      @if (environmentForm.get('environmentUrl').touched && environmentForm.get('environmentUrl').hasError('required')) {
-        <p class="text-destructive text-xs">URL is required</p>
       }
-      @if (environmentForm.get('environmentUrl').touched && environmentForm.get('environmentUrl').hasError('pattern')) {
-        <p class="text-destructive text-xs">Enter a valid environment URL</p>
+      @if (signInError()) {
+        <p class="text-destructive px-3 py-1 text-xs" role="alert">{{ signInError() }}</p>
       }
-      @if (environmentForm.get('environmentUrl').touched && environmentForm.get('environmentUrl').hasError('urlFormat')) {
-        <p class="text-destructive text-xs">{{environmentForm.get('environmentUrl').getError('urlFormat')}}</p>
-      }
-      @if (environmentForm.get('environmentUrl').touched && environmentForm.get('environmentUrl').hasError('urlName')) {
-        <p class="text-destructive text-xs">{{environmentForm.get('environmentUrl').getError('urlName')}}</p>
-      }
-            </div>
-          </div>
-        </div>
+    </section>
+  </div>
 
-        <div class="form-desktop-input-container">
-          <div class="flex flex-col gap-1.5 input-full-width">
-            <label hlmLabel for="environment-friendly-name">Environment Friendly Name</label>
-            <input hlmInput id="environment-friendly-name" type="text" formControlName="friendlyName"
-              placeholder="My Environment"
-              (focus)="setFormActive(true)" />
-            <div class="min-h-7">
-      @if (environmentForm.get('friendlyName').touched && environmentForm.get('friendlyName').hasError('required')) {
-        <p class="text-destructive text-xs">Friendly name is required</p>
-      }
-      @if (environmentForm.get('friendlyName').touched && environmentForm.get('friendlyName').hasError('minlength')) {
-        <p class="text-destructive text-xs">Name must be at least 3 characters</p>
-      }
-      @if (environmentForm.get('friendlyName').touched && environmentForm.get('friendlyName').hasError('maxlength')) {
-        <p class="text-destructive text-xs">Name cannot exceed 50 characters</p>
-      }
-      @if (environmentForm.get('friendlyName').touched && environmentForm.get('friendlyName').hasError('friendlyName')) {
-        <p class="text-destructive text-xs">{{environmentForm.get('friendlyName').getError('friendlyName')}}</p>
-      }
-            </div>
-          </div>
-        </div>
-        </form>
+  <div class="border-border shrink-0 border-t pt-2">
+    <button hlmBtn variant="ghost" size="sm" type="button" [attr.aria-expanded]="manualOpen()"
+      (click)="manualOpen.set(!manualOpen())">
+      <ng-icon [name]="manualOpen() ? 'lucideChevronDown' : 'lucideChevronRight'" />
+      Connect by URL
+    </button>
 
+    @if (manualOpen()) {
+      <form class="flex flex-col gap-3 px-1 pt-2" [formGroup]="environmentForm" (ngSubmit)="connectByUrl()">
+        <div class="flex flex-col gap-1.5">
+          <label hlmLabel for="environment-url">Environment URL</label>
+          <input hlmInput id="environment-url" type="text" formControlName="environmentUrl"
+            placeholder="orgXXXXXXXX.crmX.dynamics.com" />
+          @if (environmentForm.controls.environmentUrl.touched && environmentForm.controls.environmentUrl.hasError('required')) {
+            <p class="text-destructive text-xs">URL is required</p>
+          }
+          @if (environmentForm.controls.environmentUrl.touched && environmentForm.controls.environmentUrl.hasError('urlFormat')) {
+            <p class="text-destructive text-xs">{{ environmentForm.controls.environmentUrl.getError('urlFormat') }}</p>
+          }
         </div>
-      </div>
-      <button hlmBtn type="button" (click)="connectToEnvironment()" [disabled]="!selectedEnvironment && environmentForm.invalid">Connect</button>
+        <div class="flex flex-col gap-1.5">
+          <label hlmLabel for="environment-friendly-name">Environment Friendly Name</label>
+          <input hlmInput id="environment-friendly-name" type="text" formControlName="friendlyName"
+            placeholder="My Environment" />
+          @if (environmentForm.controls.friendlyName.touched && environmentForm.controls.friendlyName.hasError('required')) {
+            <p class="text-destructive text-xs">Friendly name is required</p>
+          }
+          @if (environmentForm.controls.friendlyName.touched && environmentForm.controls.friendlyName.hasError('maxlength')) {
+            <p class="text-destructive text-xs">Name cannot exceed 50 characters</p>
+          }
+        </div>
+        <button hlmBtn type="submit" [disabled]="busy()">Connect</button>
+        <ng-container *ngTemplateOutlet="status; context: { entry: manualEntry }" />
+      </form>
+    }
+  </div>
+</div>
 
+<ng-template #status let-entry="entry">
+  @if (connecting() === entry) {
+    <div class="text-muted-foreground flex items-center gap-2 px-3 py-1 text-xs" role="status">
+      <hlm-spinner /> {{ waitingForSignIn() ? 'Waiting for sign-in in the browser…' : 'Connecting…' }}
     </div>
+  } @else if (failure()?.entry === entry) {
+    <p class="text-destructive px-3 py-1 text-xs break-words" role="alert">{{ failure().message }}</p>
+  }
+</ng-template>

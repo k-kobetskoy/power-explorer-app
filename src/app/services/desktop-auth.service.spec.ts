@@ -7,6 +7,8 @@ import { AuthProvider } from '../platform/auth-provider';
 import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
 import { NotificationService } from './notification.service';
+import { AccountInfo } from '../models/account-info';
+import { CacheStorageService } from './data-sorage/cache-storage.service';
 
 describe('DesktopAuthService sign-in prompt', () => {
   const environment = { url: 'https://org.crm.dynamics.com', friendlyName: 'Test' } as EnvironmentModel;
@@ -76,5 +78,91 @@ describe('DesktopAuthService sign-in prompt', () => {
     expect(dialog.showError).toHaveBeenCalledTimes(2);
     // a failed sign-in keeps the environment
     expect(environment$.value).toBe(environment);
+  });
+});
+
+describe('DesktopAuthService logout', () => {
+  const environment = { url: 'https://org.crm.dynamics.com', friendlyName: 'Test' } as EnvironmentModel;
+
+  [
+    ['succeeds', () => Promise.resolve()],
+    ['fails', () => Promise.reject(new Error('boom'))]
+  ].forEach(([outcome, logout]: [string, () => Promise<void>]) => {
+    it(`clears the metadata cache and the environment when the platform logout ${outcome}`, done => {
+      const environment$ = new BehaviorSubject<EnvironmentModel>(environment);
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: environment$ },
+          { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+          { provide: AuthProvider, useValue: { logout, activeAccountChanged$: NEVER } },
+          { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
+          { provide: ErrorDialogService, useValue: {} },
+          { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showInfo']) }
+        ]
+      });
+      const cache = TestBed.inject(CacheStorageService);
+      cache.setItem(['account'], 'key');
+      const held$ = cache.getItem<string[]>('key');
+
+      TestBed.inject(DesktopAuthService).logout().subscribe(() => {
+        expect(cache.getItem('key').value).toBeNull();
+        // whoever holds the old entry is not sent null
+        expect(held$.value).toEqual(['account']);
+        expect(environment$.value).toBeNull();
+        done();
+      });
+    });
+  });
+});
+
+describe('DesktopAuthService signIn', () => {
+  const environment = { url: 'https://org.crm.dynamics.com', friendlyName: 'Test' } as EnvironmentModel;
+
+  function setUp(previous: AccountInfo, signedIn: AccountInfo) {
+    const environment$ = new BehaviorSubject<EnvironmentModel>(environment);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: environment$ },
+        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(previous) },
+        { provide: AuthProvider, useValue: { signIn: () => Promise.resolve({ success: true, account: signedIn }), activeAccountChanged$: NEVER } },
+        { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
+        { provide: ErrorDialogService, useValue: {} },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showInfo']) }
+      ]
+    });
+    const cache = TestBed.inject(CacheStorageService);
+    cache.setItem(['account'], 'key');
+    return { cache, environment$, service: TestBed.inject(DesktopAuthService) };
+  }
+
+  it('clears the metadata cache and republishes the environment when another account signs in', done => {
+    const { cache, environment$, service } = setUp({ homeAccountId: 'one', name: 'A' }, { homeAccountId: 'two', name: 'A' });
+    const published: EnvironmentModel[] = [];
+    environment$.subscribe(value => published.push(value));
+
+    service.signIn().subscribe(() => {
+      expect(cache.getItem('key').value).toBeNull();
+      // the streams ask for the metadata again
+      expect(published.length).toBe(2);
+      done();
+    });
+  });
+
+  it('keeps the metadata cache when the same account signs in again', done => {
+    const { cache, service } = setUp({ homeAccountId: 'one', name: 'A' }, { homeAccountId: 'one', name: 'A' });
+
+    service.signIn().subscribe(() => {
+      expect(cache.getItem('key').value).toEqual(['account']);
+      done();
+    });
+  });
+
+  it('compares the display name when the account has no other identity', done => {
+    const { cache, service } = setUp({ name: 'A' }, { name: 'B' });
+
+    service.signIn().subscribe(() => {
+      expect(cache.getItem('key').value).toBeNull();
+      done();
+    });
   });
 });

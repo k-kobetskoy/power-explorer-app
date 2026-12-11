@@ -44,6 +44,8 @@ Thumbs.db
 # Ignore build artifacts and large files
 /release/
 dist-electron/
+# Output of `npm run build:extension`. Outside dist/, which the desktop installer packs whole
+/dist-extension/
 # Intermediate tsc output of `npm run build:electron` (copied into dist-electron/)
 /electron/dist/
 

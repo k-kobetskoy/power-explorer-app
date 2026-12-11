@@ -1,17 +1,24 @@
-import { Component, OnInit, Inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, OnInit, Inject, ChangeDetectionStrategy, Signal, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
-import { AbstractControl, FormControl, ReactiveFormsModule, FormGroup, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
+import { AbstractControl, FormControl, ReactiveFormsModule, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { BehaviorSubject } from 'rxjs';
-import { AsyncPipe, CommonModule } from '@angular/common';
+import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideChevronDown, lucideChevronRight, lucideRefreshCw, lucideTrash2 } from '@ng-icons/lucide';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { AccountInfo } from 'src/app/models/account-info';
 import { DesktopAuthService } from 'src/app/services/desktop-auth.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { isSameEnvironment, parseEnvironmentUrl } from 'src/app/services/environment-url';
+import { EnvironmentDiscovery } from 'src/app/platform/environment-discovery';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import type { DiscoveredEnvironment, DiscoveryResult } from '../../../../../../electron/discovery';
+import { matchesSearch } from './environment-search';
 
 function environmentUrlValidator(control: AbstractControl<string>): ValidationErrors | null {
   // An empty field is reported by the required validator
@@ -20,145 +27,194 @@ function environmentUrlValidator(control: AbstractControl<string>): ValidationEr
     : { urlFormat: 'Enter a Dataverse address such as org.crm.dynamics.com' };
 }
 
+/** Where the connect attempt, or its failure, is shown */
+export const MANUAL_ENTRY = 'manual';
+
 @Component({
     selector: 'app-connections-desktop',
     templateUrl: './connections-desktop.component.html',
-    styleUrls: ['./connections-desktop.component.css'],
     changeDetection: ChangeDetectionStrategy.Eager,
+    host: { class: 'flex max-h-[min(800px,calc(100vh-2rem))] min-w-0 flex-col' },
+    providers: [provideIcons({ lucideChevronDown, lucideChevronRight, lucideRefreshCw, lucideTrash2 })],
     imports: [
         HlmButtonImports,
         HlmInput,
         HlmLabel,
+        HlmSpinner,
+        NgIcon,
         ReactiveFormsModule,
         AsyncPipe,
-        CommonModule
+        NgTemplateOutlet
     ]
 })
 export class ConnectionsDesktopComponent implements OnInit {
+  readonly manualEntry = MANUAL_ENTRY;
+
+  private readonly destroyRef = inject(DestroyRef);
+  private destroyed = false;
+  private discoveryRequest = 0;
 
   constructor(private dialogRef: BrnDialogRef,
-    private fb: FormBuilder,
     private notificationService: NotificationService,
     private authService: DesktopAuthService,
-    @Inject(ACTIVE_ACCOUNT_MODEL) private activeAccount: BehaviorSubject<AccountInfo>,
-    @Inject(ACTIVE_ENVIRONMENT_MODEL) private _activeEnvironmentModel: BehaviorSubject<EnvironmentModel>) { }
+    private environmentDiscovery: EnvironmentDiscovery,
+    @Inject(ACTIVE_ACCOUNT_MODEL) public activeAccount: BehaviorSubject<AccountInfo>,
+    @Inject(ACTIVE_ENVIRONMENT_MODEL) activeEnvironmentModel: BehaviorSubject<EnvironmentModel>) {
+    this.activeEnvironment = toSignal(activeEnvironmentModel);
+  }
 
-  environments$: BehaviorSubject<EnvironmentModel[]> = new BehaviorSubject<EnvironmentModel[]>([]);
-  isLoading = false;
-  isFormActive = false;
-  selectedEnvironment: EnvironmentModel | null = null;
-  
+  private readonly activeEnvironment: Signal<EnvironmentModel>;
+
+  // The view state is held in signals: the dialog content around this component is OnPush,
+  // so a plain field set by a late answer would not be rendered until the next click
+  readonly recent = signal<EnvironmentModel[]>([]);
+  /** null while loading. Nothing is kept between openings of the dialog */
+  readonly discovery = signal<DiscoveryResult | null>(null);
+  readonly search = new FormControl('', { nonNullable: true });
+  readonly searchTerm = toSignal(this.search.valueChanges, { initialValue: '' });
+
+  /** The entry being connected to; every other action waits for it */
+  readonly connecting = signal<string | null>(null);
+  readonly waitingForSignIn = signal(false);
+  readonly failure = signal<{ entry: string, message: string } | null>(null);
+  readonly signingIn = signal(false);
+  readonly signInError = signal<string | null>(null);
+  readonly manualOpen = signal(false);
+  /** Addresses of the available environments whose details are shown */
+  private readonly expanded = signal<ReadonlySet<string>>(new Set());
+
+  readonly busy = computed(() => !!this.connecting() || this.signingIn());
+
+  readonly filteredRecent = computed(() => {
+    const term = this.searchTerm();
+    const discovered = this.discovery()?.environments;
+    // A saved environment can also be found by the id and unique name discovery knows it by
+    return this.recent().filter(saved => matchesSearch(saved, term)
+      || discovered?.some(found => isSameEnvironment(saved, found) && matchesSearch(found, term)));
+  });
+
+  readonly filteredDiscovered = computed(() =>
+    (this.discovery()?.environments ?? []).filter(found => matchesSearch(found, this.searchTerm())));
+
   environmentForm = new FormGroup({
     environmentUrl: new FormControl('', [Validators.required, environmentUrlValidator]),
-    friendlyName: new FormControl('My Environment', [Validators.required, Validators.minLength(1), Validators.maxLength(50)])
+    friendlyName: new FormControl('My Environment', [Validators.required, Validators.maxLength(50)])
   });
-  
+
   ngOnInit() {
-    this.isLoading = true;
-    
-    this.authService.getEnvironments().subscribe(environments => {
-      this.environments$.next(environments);
-      this.isLoading = false;
+    this.destroyRef.onDestroy(() => this.destroyed = true);
+    this.authService.connectSignInStarted$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.waitingForSignIn.set(!!this.connecting()));
+
+    this.authService.updateActiveAccount();
+    this.loadRecent();
+    this.loadDiscovery();
+  }
+
+  isActive(environment: EnvironmentModel): boolean {
+    const current = this.activeEnvironment();
+    return !!current && isSameEnvironment(current, environment);
+  }
+
+  isExpanded(environment: DiscoveredEnvironment): boolean {
+    return this.expanded().has(environment.url);
+  }
+
+  toggleDetails(environment: DiscoveredEnvironment): void {
+    this.expanded.update(current => {
+      const next = new Set(current);
+      if (!next.delete(environment.url)) {
+        next.add(environment.url);
+      }
+      return next;
     });
   }
 
-  updateFormActiveState() {
-    if (this.environmentForm.dirty) {
-      this.isFormActive = true;
-    } else if (!this.selectedEnvironment) {
-      this.isFormActive = this.environmentForm.dirty;
-    }
-  }
-  
-
-  createEnvironmentModel(url: string, friendlyName: string): EnvironmentModel {
-    return { ...parseEnvironmentUrl(url), friendlyName: friendlyName };
-  }
-
-  connectToEnvironment() {
-    if (this.selectedEnvironment) {
-      // If an environment is selected, use that environment
-      const current = this._activeEnvironmentModel.value;
-
-      if (!current || !isSameEnvironment(current, this.selectedEnvironment)) {
-        try {
-          this.authService.setActiveEnvironment(this.selectedEnvironment)
-            .subscribe(success => {
-              if (success) {
-                this.closeDialog();
-              }
-            });
-        } catch (error) {
-          this.notificationService.showError(`Failed to connect to ${this.selectedEnvironment.friendlyName}`);
+  loadDiscovery(): void {
+    const request = ++this.discoveryRequest;
+    this.discovery.set(null);
+    this.environmentDiscovery.discover()
+      .catch((error): DiscoveryResult => ({ success: false, error: error?.message || error?.error || 'The list of environments could not be loaded.' }))
+      .then(result => {
+        if (request === this.discoveryRequest) {
+          this.discovery.set(result);
         }
+      });
+  }
+
+  signIn(): void {
+    if (this.busy()) {
+      return;
+    }
+    this.signingIn.set(true);
+    this.signInError.set(null);
+    this.authService.signIn().subscribe(result => {
+      this.signingIn.set(false);
+      if (result.success) {
+        this.loadDiscovery();
       } else {
-        this.notificationService.showInfo(`Already connected to ${this.selectedEnvironment.friendlyName}`);
-        this.closeDialog();
+        this.signInError.set(`Sign-in was not completed. ${(result.error ?? '').split('\n')[0]}`);
       }
+    });
+  }
+
+  connect(environment: EnvironmentModel, entry: string): void {
+    if (this.busy()) {
       return;
     }
-    
+    if (this.isActive(environment)) {
+      this.dialogRef.close();
+      return;
+    }
+
+    // Discovered entries carry more than the app keeps for an environment
+    const { url, apiUrl, friendlyName, urlName } = environment;
+    this.connecting.set(entry);
+    this.waitingForSignIn.set(false);
+    this.failure.set(null);
+
+    this.authService.setActiveEnvironment({ url, apiUrl, friendlyName, urlName }).subscribe(result => {
+      this.connecting.set(null);
+      this.waitingForSignIn.set(false);
+
+      if (this.destroyed) {
+        // The dialog was closed while connecting, so there is no entry to show the reason at
+        if (!result.success && result.reason !== 'superseded') {
+          this.notificationService.showError(`Failed to connect to ${friendlyName}. ${result.error}`);
+        }
+      } else if (result.success) {
+        this.dialogRef.close();
+      } else {
+        this.failure.set({ entry, message: result.error });
+        // Connecting may have signed an account in, which makes the list available
+        if (this.discovery()?.loginRequired) {
+          this.loadDiscovery();
+        }
+      }
+    });
+  }
+
+  connectByUrl(): void {
     if (this.environmentForm.invalid) {
-      this.notificationService.showError('Please correct validation errors before connecting');
+      this.environmentForm.markAllAsTouched();
       return;
     }
-    
-    const environmentUrl = this.environmentForm.get('environmentUrl').value;
-    const friendlyName = this.environmentForm.get('friendlyName').value;
-    const newEnvironment = this.createEnvironmentModel(environmentUrl, friendlyName);
-    const current = this._activeEnvironmentModel.value;
-
-    if (!current || !isSameEnvironment(current, newEnvironment)) {
-      try {
-        this.authService.setActiveEnvironment(newEnvironment)
-          .subscribe(success => {
-            if (success) {
-              this.closeDialog();
-            }
-          });
-      } catch (error) {
-        this.notificationService.showError(`Failed to connect to ${friendlyName}`);
-      }
-    } else {
-      this.notificationService.showInfo(`Already connected to ${friendlyName}`);
-      this.closeDialog();
-    }
+    const { environmentUrl, friendlyName } = this.environmentForm.getRawValue();
+    this.connect({ ...parseEnvironmentUrl(environmentUrl), friendlyName }, MANUAL_ENTRY);
   }
 
-  closeDialog() {
-    this.dialogRef.close();
+  remove(environment: EnvironmentModel): void {
+    this.authService.removeEnvironment(environment).subscribe({
+      next: () => this.loadRecent(),
+      error: () => this.notificationService.showError(`Failed to remove ${environment.friendlyName}`)
+    });
   }
-  
-  onEnvironmentSelected(environment: EnvironmentModel) {
-    this.selectedEnvironment = environment;
-    this.isFormActive = false;
-    
-    this.environmentForm.markAsPristine();
-    this.environmentForm.setErrors(null);
+
+  private loadRecent(): void {
+    this.authService.getEnvironments().subscribe({
+      next: environments => this.recent.set(environments ?? []),
+      error: () => this.notificationService.showError('Failed to load the recent environments')
+    });
   }
-  
-  setFormActive(active: boolean) {
-    if (active) {
-      this.selectedEnvironment = null;
-      // Restore validators when form becomes active
-    } else {
-      // Clear errors when form inactive
-      this.environmentForm.get('friendlyName').setErrors(null);
-    }
-    this.isFormActive = active;
-    
-    // Force revalidation of the form
-    this.environmentForm.updateValueAndValidity();
-  }
-  
-  checkFormFocus(event: FocusEvent) {
-    setTimeout(() => {
-      const activeElement = document.activeElement;
-      const form = document.querySelector('form');
-      
-      if (!form?.contains(activeElement)) {
-        this.isFormActive = false;
-      }
-    }, 0);
-  }  
 }
