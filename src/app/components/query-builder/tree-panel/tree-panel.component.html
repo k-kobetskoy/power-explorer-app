@@ -2,55 +2,29 @@
   <!-- Tree content only -->
   <div class="tree">
     @for (node of dataSource$ | async; track node) {
-      <div>
-        <div class="node-container" [style.padding-left.px]="node ? node.level * 20 : 0">
-          <!-- Expandable node -->
-          @if (node&&node.expandable&&node.visible) {
-            <div>
-              <div class="tree-node parent-node-element">
-                <!-- Separate the expand icon -->
-                <div class="expand-icon-container">
-                  <ng-icon name="lucideChevronDown" size="18" class="expand-icon" [class.collapsed]="!node.isExpanded" (click)="toggleNode(node)" />
-                </div>
-                <!-- Node content including selection area -->
-                <div class="node-element-select-area" (click)="selectNode(node)"
-                  [ngClass]="{active: (this.selectedNode$ | async) ===node, inactive: (this.selectedNode$ | async)!==node}">
-                  <!-- Node icon -->
-                  @if (getNodeIcon(node); as icon) {
-                    <img class="tree-element-icon prevent-select" [src]="icon.src" [alt]="icon.alt">
-                  }
-                  <!-- Node text -->
-                  <p class="small prevent-select">
-                    {{node.nodeDisplayValue$|async}}
-                  </p>
-                  <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: node }" />
-                </div>
-              </div>
-            </div>
+      @if (node && node.visible) {
+        <!-- The whole row, indent included, selects the node -->
+        <div class="tree-row" [class.selected]="(selectedNode$ | async) === node" (click)="selectNode(node)">
+          <!-- Indent guides: one line per ancestor column, the root column excluded -->
+          @if (node.level > 0) {
+            <span class="tree-indent" [style.width.px]="node.level * 16"></span>
           }
-          <!-- Non-expandable node -->
-          @if (node&&!node.expandable&&node.visible) {
-            <div>
-              <div class="tree-node">
-                <!-- Keep consistent spacing with fixed width container -->
-                <div class="expand-icon-container">
-                  <ng-icon name="lucideChevronRight" size="18" class="expand-icon-disabled" />
-                </div>
-                <div class="node-element-select-area" (click)="selectNode(node)"
-                  [ngClass]="{active: (this.selectedNode$ | async)===node, inactive: (this.selectedNode$ | async)!==node}">
-                  @if (getNodeIcon(node); as icon) {
-                    <img class="tree-element-icon prevent-select" [src]="icon.src" [alt]="icon.alt">
-                  }
-                  <p class="small prevent-select">
-                    {{node.nodeDisplayValue$|async}}
-                  </p>
-                  <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: node }" />
-                </div>
-              </div>
-            </div>
+          <!-- Fixed width slot, so leaves line up with expandable nodes -->
+          <div class="expand-slot">
+            @if (node.expandable) {
+              <ng-icon name="lucideChevronDown" size="16" class="expand-icon" [class.collapsed]="!node.isExpanded"
+                (click)="$event.stopPropagation(); toggleNode(node)" />
+            }
+          </div>
+          @if (getNodeIcon(node); as icon) {
+            <ng-icon [name]="icon" size="16" class="type-icon" [class.attribute-icon]="node.tagName === 'attribute'" />
           }
+          <p class="small prevent-select">
+            {{node.nodeDisplayValue$|async}}
+          </p>
+          <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: node }" />
         </div>
-      </div>
+      }
     }
   </div>
 </div>

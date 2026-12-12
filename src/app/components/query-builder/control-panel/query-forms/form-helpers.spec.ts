@@ -234,7 +234,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     const tree = TestBed.createComponent(TreePanelComponent);
     tree.detectChanges();
 
-    const rows: HTMLElement[] = Array.from(tree.nativeElement.querySelectorAll('.tree-node'));
+    const rows: HTMLElement[] = Array.from(tree.nativeElement.querySelectorAll('.tree-row'));
     const labels = rows.map(row => Array.from(row.querySelectorAll('button'), button => button.getAttribute('aria-label')));
 
     // fetch, entity, attribute
@@ -251,7 +251,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     const selected: QueryNode[] = [];
     const sub = nodeTree.selectedNode$.subscribe(node => selected.push(node));
     const click = (selector: string) => {
-      const rows = tree.nativeElement.querySelectorAll('.tree-node');
+      const rows = tree.nativeElement.querySelectorAll('.tree-row');
       rows[2].querySelector(selector).click();
       settle();
       tree.detectChanges();
