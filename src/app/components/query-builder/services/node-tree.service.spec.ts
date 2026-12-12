@@ -2,6 +2,7 @@ import { TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { NodeTreeService } from './node-tree.service';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { AttributeData } from '../models/constants/attribute-data';
+import { QueryNode } from '../models/query-node';
 import { DefaultAttributesFactoryService } from './attribute-services/attribute-factories/default-attributes-factory.service';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 
@@ -54,6 +55,42 @@ describe('NodeTreeService', () => {
 
     nodeTreeService.removeNode(attributeNode);
     expect(changes).toBe(afterSet + 2);
+    sub.unsubscribe();
+    flush();
+  }));
+
+  it('moves the selection to the previous node when the selected node or its ancestor is removed', fakeAsync(() => {
+    const entity = nodeTreeService.getNodeTree().value.root.next;
+    const first = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+    const second = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+    let selected: QueryNode;
+    const sub = nodeTreeService.selectedNode$.subscribe(node => selected = node);
+
+    nodeTreeService.removeNode(second);
+    expect(selected).toBe(first);
+
+    const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+    expect(selected).toBe(filter.next);
+
+    nodeTreeService.removeNode(filter);
+    expect(selected).toBe(first);
+    sub.unsubscribe();
+    flush();
+  }));
+
+  it('keeps the selection when another node is removed', fakeAsync(() => {
+    const entity = nodeTreeService.getNodeTree().value.root.next;
+    const first = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+    const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+    const second = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+    let selected: QueryNode;
+    const sub = nodeTreeService.selectedNode$.subscribe(node => selected = node);
+
+    nodeTreeService.removeNode(first);
+    expect(selected).toBe(second);
+
+    nodeTreeService.removeNode(filter);
+    expect(selected).toBe(second);
     sub.unsubscribe();
     flush();
   }));

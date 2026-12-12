@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Component } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { AngularSplitModule } from 'angular-split';
@@ -47,7 +46,6 @@ describe('ResultTableComponent', () => {
       imports: [ResultTableComponent],
       providers: [
         ...provideQueryBuilderTesting(),
-        provideNoopAnimations(),
         // the page links of the pagination are router links
         provideRouter([]),
         { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(null) },

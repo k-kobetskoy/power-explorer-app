@@ -26,6 +26,11 @@ export class ElectronAuthProvider extends AuthProvider {
     return { success: result.success, account: result.account, error: result.error };
   }
 
+  async signIn(): Promise<LoginResult> {
+    const result = await requireElectronApi().auth.signIn();
+    return { success: result.success, account: result.account, error: result.error };
+  }
+
   async logout(): Promise<void> {
     await requireElectronApi().auth.logout();
   }

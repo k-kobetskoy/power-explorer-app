@@ -8,8 +8,9 @@ import { BaseRequestService } from 'src/app/components/query-builder/services/en
 
 @Injectable({ providedIn: 'root' })
 export class AttributeEntityService extends BaseRequestService {
-  // Map to store in-flight requests to prevent duplicates
-  private inFlightRequests: { [key: string]: Observable<AttributeModel[]> } = {};
+  // In-flight requests to prevent duplicates. Keyed by the cache entry, not its name: after the cache is
+  // cleared a new request is sent and a late response to the old one does not get into the cache
+  private inFlightRequests = new WeakMap<BehaviorSubject<AttributeModel[]>, Observable<AttributeModel[]>>();
 
   constructor() {
     super();
@@ -65,10 +66,10 @@ export class AttributeEntityService extends BaseRequestService {
         }
         
         // Check if we have an in-flight request
-        if (this.inFlightRequests[cacheKey]) {
+        if (this.inFlightRequests.has(cachedAttributes)) {
           if (isLoading) {
             // Subscribe to the loading state of the in-flight request
-            this.inFlightRequests[cacheKey].subscribe({
+            this.inFlightRequests.get(cachedAttributes).subscribe({
               complete: () => {
                 if (isToAttribute) {
                   this.getToAttributesIsLoading$.next(false);
@@ -80,7 +81,7 @@ export class AttributeEntityService extends BaseRequestService {
               }
             });
           }
-          return this.inFlightRequests[cacheKey];
+          return this.inFlightRequests.get(cachedAttributes);
         }
         
         const url = API_ENDPOINTS.attributes.getResourceUrl(envUrl, entityLogicalName);
@@ -89,9 +90,9 @@ export class AttributeEntityService extends BaseRequestService {
         const request$ = this.httpClient.get<AttributeResponseModel>(url).pipe(
           map(response => this.toAttributeModels(response)),
           tap(data => { 
-            this.cacheService.setItem(data, cacheKey); 
+            cachedAttributes.next(data);
             // Remove from in-flight requests
-            delete this.inFlightRequests[cacheKey];
+            this.inFlightRequests.delete(cachedAttributes);
           }),
           tap(() => {
             if (isLoading) {
@@ -112,13 +113,13 @@ export class AttributeEntityService extends BaseRequestService {
           catchError(error => {
             console.error(`Error fetching attributes for entity ${entityLogicalName}:`, error);
             // Remove from in-flight requests on error
-            delete this.inFlightRequests[cacheKey];
+            this.inFlightRequests.delete(cachedAttributes);
             return of([]);
           })
         );
         
         // Store the request observable to avoid duplicate requests
-        this.inFlightRequests[cacheKey] = request$;
+        this.inFlightRequests.set(cachedAttributes, request$);
         
         return request$;
       }));
@@ -142,23 +143,23 @@ export class AttributeEntityService extends BaseRequestService {
           return cachedAttributes.asObservable();
         }
 
-        if (!this.inFlightRequests[cacheKey]) {
+        if (!this.inFlightRequests.has(cachedAttributes)) {
           const url = API_ENDPOINTS.joinAttributes.getResourceUrl(envUrl, entityLogicalName);
 
-          this.inFlightRequests[cacheKey] = this.httpClient.get<AttributeResponseModel>(url).pipe(
+          this.inFlightRequests.set(cachedAttributes, this.httpClient.get<AttributeResponseModel>(url).pipe(
             map(response => this.toAttributeModels(response)),
-            tap(data => this.cacheService.setItem(data, cacheKey)),
+            tap(data => cachedAttributes.next(data)),
             // Success is cached above; on error nothing is kept, so the next call sends a new request
-            finalize(() => delete this.inFlightRequests[cacheKey]),
+            finalize(() => this.inFlightRequests.delete(cachedAttributes)),
             shareReplay(1),
             catchError(error => {
               console.error(`Error fetching join attributes for entity ${entityLogicalName}:`, error);
               return of([]);
             })
-          );
+          ));
         }
 
-        return this.inFlightRequests[cacheKey];
+        return this.inFlightRequests.get(cachedAttributes);
       }));
   }
 

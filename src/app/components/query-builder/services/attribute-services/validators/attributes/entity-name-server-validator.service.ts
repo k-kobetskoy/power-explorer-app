@@ -23,6 +23,8 @@ export class EntityNameServerValidatorService implements IAttributeValidator {
               errors: ['Entity name is required']
             };
 
+            if (!this.entityService.hasActiveEnvironment) return VALID_RESULT;
+
             const entity = entities.find(e => e.logicalName === value);
 
             if (entity) {

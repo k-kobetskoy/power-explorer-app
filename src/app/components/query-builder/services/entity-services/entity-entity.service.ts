@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, map, tap, switchMap, of, shareReplay, distinctUntilChanged, BehaviorSubject, filter, finalize } from 'rxjs';
+import { Observable, map, tap, switchMap, of, shareReplay, distinctUntilChanged, BehaviorSubject, finalize } from 'rxjs';
 import { EntityDefinitionsResponseModel } from 'src/app/models/incoming/environment/entity-definitions-response-model';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { CacheKeys } from 'src/app/config/cache-keys';
@@ -21,8 +21,10 @@ export class EntityEntityService extends BaseRequestService {
 
   getEntitiesIsLoading$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
-  // Requests in flight per cache key, shared by concurrent subscribers on a cold cache
-  private inFlightRequests: { [key: string]: Observable<EntityModel[]> } = {};
+  // Requests in flight per cache entry, shared by concurrent subscribers on a cold cache. Keyed by the
+  // entry, not its name: after the cache is cleared a new request is sent and a late response to the old
+  // one does not get into the cache
+  private inFlightRequests = new WeakMap<BehaviorSubject<EntityModel[]>, Observable<EntityModel[]>>();
 
   private errorDialogService = inject(ErrorDialogService);
 
@@ -41,8 +43,12 @@ export class EntityEntityService extends BaseRequestService {
     }
     
     return this.activeEnvironmentUrl$.pipe(
-      filter(envUrl => envUrl != null), // Wait until we have a valid environment URL
       switchMap(envUrl => {
+        if (!envUrl) {
+          isLoading ? this.getEntitiesIsLoading$.next(false) : null;
+          return of([]);
+        }
+
         const key = `${this.prepareEnvUrl(envUrl)}_${CacheKeys.Entities}`;
         const entities$ = this.cacheService.getItem<EntityModel[]>(key);
 
@@ -51,7 +57,8 @@ export class EntityEntityService extends BaseRequestService {
           return entities$.asObservable();
         }
 
-        return this.getInFlightRequest(key, envUrl).pipe(
+        isLoading ? this.getEntitiesIsLoading$.next(true) : null;
+        return this.getInFlightRequest(entities$, envUrl).pipe(
           this.waitForSignIn(this.getEntitiesIsLoading$),
           tap(() => isLoading ? this.getEntitiesIsLoading$.next(false) : null)
         );
@@ -59,11 +66,11 @@ export class EntityEntityService extends BaseRequestService {
     );
   }
 
-  private getInFlightRequest(key: string, envUrl: string): Observable<EntityModel[]> {
-    if (!this.inFlightRequests[key]) {
+  private getInFlightRequest(cached$: BehaviorSubject<EntityModel[]>, envUrl: string): Observable<EntityModel[]> {
+    if (!this.inFlightRequests.has(cached$)) {
       const url = API_ENDPOINTS.entities.getResourceUrl(envUrl as string);
 
-      this.inFlightRequests[key] = this.httpClient.get<EntityDefinitionsResponseModel>(url).pipe(
+      this.inFlightRequests.set(cached$, this.httpClient.get<EntityDefinitionsResponseModel>(url).pipe(
         map(({ value }) => value.map(({
           LogicalName: logicalName,
           DisplayName: { UserLocalizedLabel } = {},
@@ -74,16 +81,16 @@ export class EntityEntityService extends BaseRequestService {
           entitySetName
         }))),
         tap({
-          next: data => this.cacheService.setItem(data, key),
+          next: data => cached$.next(data),
           error: error => this.reportNoResponse(error, envUrl)
         }),
         // Success is cached above; on error nothing is kept, so the next call sends a new request
-        finalize(() => delete this.inFlightRequests[key]),
+        finalize(() => this.inFlightRequests.delete(cached$)),
         shareReplay({ bufferSize: 1, refCount: false })
-      );
+      ));
     }
 
-    return this.inFlightRequests[key];
+    return this.inFlightRequests.get(cached$);
   }
 
   // Nothing works without the entity list, and the forms only show it empty. Status 0 means the page
