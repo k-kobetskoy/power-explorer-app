@@ -9,7 +9,7 @@ import { ValidationService } from './components/query-builder/services/validatio
 import { AuthCallbackComponent } from './components/auth-callback/auth-callback.component';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeftRight, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCircleAlert, lucideCopy, lucideFolderOpen, lucidePanelRight, lucidePlay, lucidePlus, lucideSave, lucideShare2, lucideTrash2, lucideX } from '@ng-icons/lucide';
+import { lucideArrowLeftRight, lucideArrowUpDown, lucideBox, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCircleAlert, lucideCopy, lucideDot, lucideFolderOpen, lucideFunnel, lucideLink2, lucidePanelRight, lucidePlay, lucidePlus, lucideSave, lucideSettings2, lucideShare2, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { AngularSplitModule } from 'angular-split';
 import { FormsModule } from '@angular/forms';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -43,7 +43,7 @@ import { AccountInfo } from './models/account-info';
     provideIcons({
       lucideArrowLeftRight, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCopy,
       lucideFolderOpen, lucidePanelRight, lucidePlay, lucidePlus, lucideSave, lucideShare2, lucideTrash2, lucideX,
-      lucideCircleAlert
+      lucideCircleAlert, lucideArrowUpDown, lucideBox, lucideDot, lucideFunnel, lucideLink2, lucideSettings2
     }),
     { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject<EnvironmentModel>(null) },
     { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject<AccountInfo>(null) },
