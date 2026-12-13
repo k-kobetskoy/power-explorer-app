@@ -33,7 +33,7 @@ export const MANUAL_ENTRY = 'manual';
 @Component({
     selector: 'app-connections-desktop',
     templateUrl: './connections-desktop.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'flex max-h-[min(800px,calc(100vh-2rem))] min-w-0 flex-col' },
     providers: [provideIcons({ lucideChevronDown, lucideChevronRight, lucideRefreshCw, lucideTrash2 })],
     imports: [

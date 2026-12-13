@@ -1,4 +1,4 @@
-import { Component, Inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Inject, OnDestroy, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { DesktopAuthService } from '../../../services/desktop-auth.service';
 import { take, takeUntil } from 'rxjs/operators';
@@ -11,7 +11,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
     imports: [HlmDropdownMenuImports, CommonModule],
     selector: 'app-settings',
     templateUrl: './settings.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrls: ['./settings.component.css']
 })
 export class SettingsComponent implements OnInit, OnDestroy {
@@ -20,7 +20,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   constructor(
     @Inject(ACTIVE_ACCOUNT_MODEL) public activeAccount: BehaviorSubject<AccountInfo>,
-    private electronAuthService: DesktopAuthService
+    private electronAuthService: DesktopAuthService,
+    private cdr: ChangeDetectorRef
   ) { }
 
   destroyed$ = new Subject<void>();
@@ -29,6 +30,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.activeAccount.pipe(takeUntil(this.destroyed$)).subscribe(account => {
       this.initials = this.getInitials(account?.name || '');
       this.backgroundColor = this.generateColor(account?.name || '');
+      // the account changes after a sign-in, outside a template event
+      this.cdr.markForCheck();
     });
   }
 
