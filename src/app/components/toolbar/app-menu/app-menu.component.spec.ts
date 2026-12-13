@@ -53,6 +53,13 @@ describe('AppMenuComponent', () => {
     expect(items[1]).toBe('About');
   });
 
+  it('renders an icon for the Settings and About items', () => {
+    openMenu();
+
+    expect(menuItem('Settings').querySelector('ng-icon svg')).not.toBeNull();
+    expect(menuItem('About').querySelector('ng-icon svg')).not.toBeNull();
+  });
+
   it('opens the Settings window from the menu and returns focus to the menu button when it closes', () => {
     openMenu();
 
