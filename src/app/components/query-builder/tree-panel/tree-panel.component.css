@@ -11,11 +11,6 @@ app-tree-panel .tree-container {
   overflow-x: hidden;
 }
 
-app-tree-panel .node-container {
-  margin-bottom: 2px;
-  
-}
-
 app-tree-panel .tree {
   display: flex;
   height: 100%;
@@ -30,100 +25,83 @@ app-tree-panel .button-block {
   height: 40px;
 }
 
-app-tree-panel .tree-node {
+/* One 24 px row, no gap between rows. The whole row, indent included, is the click target */
+app-tree-panel .tree-row {
   display: flex;
   align-items: center;
+  flex: none;
   height: 24px;
+  padding-right: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow: hidden;
 }
 
-/* Fixed width container for the chevron to ensure consistent spacing */
-app-tree-panel .expand-icon-container {
+app-tree-panel .tree-row:hover {
+  background-color: var(--accent);
+}
+
+app-tree-panel .tree-row.selected {
+  background-color: var(--row-selected);
+}
+
+/* One 1 px guide in the middle of each ancestor's chevron slot. The first 16 px (the fetch root's column)
+   are padding, left unpainted by background-clip */
+app-tree-panel .tree-indent {
+  flex: none;
+  align-self: stretch;
+  box-sizing: border-box;
+  padding-left: 16px;
+  background-image: repeating-linear-gradient(90deg,
+      transparent 0 7px, var(--tree-guide) 7px 8px, transparent 8px 16px);
+  background-clip: content-box;
+}
+
+/* Fixed width slot, so leaves line up with expandable nodes */
+app-tree-panel .expand-slot {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  min-width: 24px;
+  flex: none;
+  width: 16px;
   height: 24px;
 }
 
-app-tree-panel .node-element-select-area {
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  flex: 1;
-  position: relative;
-  height: 24px;
-  padding: 0 4px;
-  width: 100%;
-  max-width: 100%;
-  overflow: hidden;
-}
-
-app-tree-panel .node-element-select-area:active {
-  background-color: var(--accent) !important;
-}
-
-app-tree-panel .active {
-  background-color: var(--accent) !important;
-  height: 24px;
-  border-left: 4px solid var(--ring) !important;
-  padding-left: 0px;
-}
-
-app-tree-panel p {
-  display: block;
-  flex: 0 1 auto;
-  min-width: 0;
-  padding-top: 2px;
-  padding-bottom: 2px;
-  padding-left: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-app-tree-panel .tree-element-icon {
-  display: flex;
-  width: 18px;
-  height: 18px;
-  overflow: visible;
-  font-size: medium;
-  margin-left: 3px;
-}
-
-app-tree-panel .parent-node-element {
-  padding-top: 1px;
-  padding-bottom: 1px;
-}
-
-/* Expand icon */
 app-tree-panel .expand-icon {
   color: var(--muted-foreground);
-  transition: transform 0.3s ease;
   cursor: pointer;
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
-}
-
-app-tree-panel .expand-icon:hover {
-  color: var(--muted-foreground);
 }
 
 app-tree-panel .expand-icon.collapsed {
   transform: rotate(-90deg);
 }
 
-app-tree-panel .expand-icon-disabled {
-  opacity: 0;
-  visibility: hidden;
-  width: 18px;
-  height: 18px;
+app-tree-panel .type-icon {
+  flex: none;
+  color: var(--muted-foreground);
 }
 
-/* Hover effect on the node */
-app-tree-panel .node-element-select-area:hover {
-  background-color: var(--accent);
+/* A filled dot instead of the thin default stroke */
+app-tree-panel .type-icon.attribute-icon {
+  --ng-icon__stroke-width: 6;
+}
+
+app-tree-panel .tree-row.selected .type-icon {
+  color: var(--foreground);
+}
+
+app-tree-panel p {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-left: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+app-tree-panel .tree-row.selected p {
+  font-weight: 500;
 }
 
 /* Hidden by opacity, not visibility: the buttons stay in the tab order and keyboard focus can reveal them.
@@ -137,9 +115,9 @@ app-tree-panel .node-actions {
   pointer-events: none;
 }
 
-app-tree-panel .tree-node:hover .node-actions,
-app-tree-panel .tree-node:has(.node-action:focus-visible) .node-actions,
-app-tree-panel .active .node-actions {
+app-tree-panel .tree-row:hover .node-actions,
+app-tree-panel .tree-row:has(.node-action:focus-visible) .node-actions,
+app-tree-panel .tree-row.selected .node-actions {
   opacity: 1;
   pointer-events: auto;
 }
@@ -184,6 +162,10 @@ app-tree-panel .error-icon {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  app-tree-panel .expand-icon {
+    transition: transform 120ms ease-out;
+  }
+
   app-tree-panel .node-actions {
     transition: opacity 120ms ease-out;
   }
