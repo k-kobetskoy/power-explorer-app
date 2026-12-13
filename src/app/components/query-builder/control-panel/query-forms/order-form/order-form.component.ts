@@ -8,7 +8,6 @@ import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
@@ -53,8 +52,7 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
 
   @Input() selectedNode: QueryNode;
 
-  constructor(private attributeService: AttributeEntityService,
-    private nodeTreeService: NodeTreeService) {
+  constructor(private attributeService: AttributeEntityService) {
     super();
     this.isLoadingAttributes$ = this.attributeService.getAttributesIsLoading$;
   }
@@ -72,10 +70,6 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
     this.setupAttributeAutocomplete();
 
     this.setupBindings();
-  }
-
-  removeNode() {
-    this.nodeTreeService.removeNode(this.selectedNode);
   }
 
   private setupBindings() {

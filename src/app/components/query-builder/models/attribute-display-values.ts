@@ -4,7 +4,6 @@ import { NodeAttribute } from "./node-attribute";
 export class AttributeDisplayValues {
     displayOnTreeView: boolean;
     treeViewDisplayValue$: Observable<string>;
-    editorViewDisplayValue$: Observable<string>;
 
     private readonly editorViewDisplayName: string;
     private readonly ignoreFalseValues: boolean;
@@ -95,11 +94,6 @@ export class AttributeDisplayValues {
                 break;
         }
 
-        this.editorViewDisplayValue$ = attributeValue$.pipe(
-            distinctUntilChanged(),
-            map(value => this.getEditorViewDisplayValue(value, editorViewDisplayName, ignoreFalseValues)),
-            takeUntil(nodeAttribute.destroyed$)
-        );
     }
 
     /** The attribute as it appears in FetchXML (`name="value"`), or '' when it is omitted. */

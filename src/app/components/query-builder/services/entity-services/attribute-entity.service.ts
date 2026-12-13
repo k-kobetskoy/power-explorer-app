@@ -17,32 +17,18 @@ export class AttributeEntityService extends BaseRequestService {
   }
 
   getAttributesIsLoading$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-  getToAttributesIsLoading$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-  getFromAttributesIsLoading$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
-  getAttributes(entityLogicalName: string, isLoading: boolean = false, isToAttribute: boolean = false, isFromAttribute: boolean = false): Observable<AttributeModel[]> {
+  getAttributes(entityLogicalName: string, isLoading: boolean = false): Observable<AttributeModel[]> {
     return this.activeEnvironmentUrl$.pipe(
       tap(() => {
         if (isLoading) {
-          if (isToAttribute) {
-            this.getToAttributesIsLoading$.next(true);
-          } else if (isFromAttribute) {
-            this.getFromAttributesIsLoading$.next(true);
-          } else {
-            this.getAttributesIsLoading$.next(true);
-          }
+          this.getAttributesIsLoading$.next(true);
         }
       }),
       switchMap(envUrl => {
         if (!envUrl) {
           if (isLoading) {
-            if (isToAttribute) {
-              this.getToAttributesIsLoading$.next(false);
-            } else if (isFromAttribute) {
-              this.getFromAttributesIsLoading$.next(false);
-            } else {
-              this.getAttributesIsLoading$.next(false);
-            }
+            this.getAttributesIsLoading$.next(false);
           }
           return of([]);
         }
@@ -54,13 +40,7 @@ export class AttributeEntityService extends BaseRequestService {
         const cachedAttributes = this.cacheService.getItem<AttributeModel[]>(cacheKey);
         if (cachedAttributes.value) {
           if (isLoading) {
-            if (isToAttribute) {
-              this.getToAttributesIsLoading$.next(false);
-            } else if (isFromAttribute) {
-              this.getFromAttributesIsLoading$.next(false);
-            } else {
-              this.getAttributesIsLoading$.next(false);
-            }
+            this.getAttributesIsLoading$.next(false);
           }
           return cachedAttributes.asObservable();
         }
@@ -71,13 +51,7 @@ export class AttributeEntityService extends BaseRequestService {
             // Subscribe to the loading state of the in-flight request
             this.inFlightRequests.get(cachedAttributes).subscribe({
               complete: () => {
-                if (isToAttribute) {
-                  this.getToAttributesIsLoading$.next(false);
-                } else if (isFromAttribute) {
-                  this.getFromAttributesIsLoading$.next(false);
-                } else {
-                  this.getAttributesIsLoading$.next(false);
-                }
+                this.getAttributesIsLoading$.next(false);
               }
             });
           }
@@ -97,16 +71,8 @@ export class AttributeEntityService extends BaseRequestService {
           }),
           tap(() => {
             if (isLoading) {
-              if (isToAttribute) {
-                this.getToAttributesIsLoading$.next(false);
-              } else if (isFromAttribute) {
-                this.getFromAttributesIsLoading$.next(false);
-              } else {
-                this.getAttributesIsLoading$.next(false);
-              }
+              this.getAttributesIsLoading$.next(false);
             }
-          }),
-          tap(attributes => {
           }),
           // Use shareReplay to cache the result for the duration of the request
           // and share it with all subscribers

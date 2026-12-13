@@ -17,7 +17,6 @@ import { PicklistFormComponent } from './picklist-form/picklist-form.component';
 import { StatusFormComponent } from './status-form/status-form.component';
 import { StringFormComponent } from './string-form/string-form.component';
 import { FormsModule } from '@angular/forms';
-import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { MultiValueNodesService } from '../../../services/multi-value-nodes.service';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
@@ -82,7 +81,6 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
 
   constructor(
     private attributeEntityService: AttributeEntityService,
-    private nodeTreeService: NodeTreeService,
     private multiValueNodesService: MultiValueNodesService) {
     super();
     this.isLoadingAttributes$ = this.attributeEntityService.getAttributesIsLoading$;
@@ -106,10 +104,6 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
     bindControlToAttribute(this.attributeFormControl, this.selectedNode, this.conditionAttribute, this._destroy$);
 
     this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, this.attributes$).pipe(debounceTime(50)), this._destroy$);
-  }
-
-  removeNode() {
-    this.nodeTreeService.removeNode(this.selectedNode);
   }
 
   setupAttributesSubscription() {
@@ -162,7 +156,7 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
     }
 
     this.committedAttribute = attribute.logicalName;
-    this.updateAttribute(this.conditionAttribute, this.selectedNode, attribute.logicalName, attribute);
+    this.updateAttribute(this.conditionAttribute, this.selectedNode, attribute.logicalName);
     this.selectedAttribute$.next(attribute);
   }
 
@@ -194,12 +188,6 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
     // Removed and added again, not overwritten: the operator inputs follow added and removed attributes
     this.selectedNode.removeAttribute(this.conditionOperator.EditorName);
     this.updateAttribute(this.conditionOperator, this.selectedNode, FilterStaticData.DefaultOperator);
-  }
-
-  onKeyPressed($event: KeyboardEvent) {
-    if (($event.key === 'Delete' || $event.key === 'Backspace') &&
-      this.attributeFormControl.value === '') {
-    }
   }
 
 

@@ -146,11 +146,6 @@ export class ExtensionAuthProvider extends AuthProvider {
     return (await this.readSession())?.account ?? null;
   }
 
-  /** The redirect is read inside `login`, no page of the app ever receives it */
-  async handleRedirect(): Promise<boolean> {
-    return false;
-  }
-
   private async signInTo(origin: string, signal: AbortSignal): Promise<LoginResult> {
     const verifier = randomString(48);
     const state = randomString(16);
@@ -193,7 +188,7 @@ export class ExtensionAuthProvider extends AuthProvider {
       throw new Error('Sign-in was cancelled');
     }
 
-    const account: AccountInfo = { name: readName(body.id_token) };
+    const account = readAccount(body.id_token);
     this.startNewSession();
     await this.writeSession({ refreshToken: body.refresh_token, account });
     this.remember(origin, body);
@@ -278,15 +273,25 @@ async function codeChallenge(verifier: string): Promise<string> {
   return base64Url(new Uint8Array(digest));
 }
 
-/** The display name from the ID token. For display only, so the signature is not checked */
-function readName(idToken: string | undefined): string | undefined {
+/**
+ * The account from the ID token claims. For identification only, so the signature is not checked:
+ * the token came straight from the token endpoint. `homeAccountId` has the MSAL form (`oid.tid`),
+ * as in the desktop app; without `oid` it is left out and the display name identifies the account.
+ */
+function readAccount(idToken: string | undefined): AccountInfo {
+  let claims: { name?: string; oid?: string; tid?: string } = {};
   try {
     const payload = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const bytes = Uint8Array.from(atob(payload), char => char.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes)).name;
+    claims = JSON.parse(new TextDecoder().decode(bytes)) ?? {};
   } catch {
-    return undefined;
+    // an unreadable token leaves the account without a name
   }
+  const account: AccountInfo = { name: claims.name };
+  if (claims.oid) {
+    account.homeAccountId = claims.tid ? `${claims.oid}.${claims.tid}` : claims.oid;
+  }
+  return account;
 }
 
 // Entra appends trace and correlation ids on further lines
