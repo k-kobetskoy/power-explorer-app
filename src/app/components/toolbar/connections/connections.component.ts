@@ -19,7 +19,7 @@ import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.
     ],
     selector: 'app-connections',
     templateUrl: './connections.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrls: ['./connections.component.css']
 })
 export class ConnectionsComponent implements OnInit {

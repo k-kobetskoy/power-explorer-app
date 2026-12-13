@@ -12,7 +12,7 @@ import { NgIcon } from '@ng-icons/core';
     ],
     selector: 'app-about-dialog',
     templateUrl: './about-dialog.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrls: ['./about-dialog.component.css']
 })
 export class AboutDialogComponent {
