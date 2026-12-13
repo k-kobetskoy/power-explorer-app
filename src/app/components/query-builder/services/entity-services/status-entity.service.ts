@@ -39,13 +39,14 @@ export class StatusEntityService extends BaseRequestService {
           url = API_ENDPOINTS.statuscode.getResourceUrl(envUrl, entityLogicalName, stateOrStatusCodeName);
         }
 
-        return this.httpClient.get<StateResponseModel>(url).pipe(
+        return this.coalesce(statueOrStatusCodeOptions$, this.httpClient.get<StateResponseModel>(url).pipe(
+          this.track(),
           map(({ Options }): StateModel[] => Options.map(({ Value, Label }): StateModel =>
             ({ value: Value, label: Label?.UserLocalizedLabel ? Label.UserLocalizedLabel.Label : '' }))),
-          tap(data => this.cacheService.setItem<StateModel[]>(data, key)),
+          tap(data => statueOrStatusCodeOptions$.next(data)),
           tap(() => isLoading ? this.getStateOrStatusCodeValuesIsLoading$.next(false) : null),
           this.waitForSignIn(this.getStateOrStatusCodeValuesIsLoading$)
-        );
+        ));
       })
     );
   }

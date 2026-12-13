@@ -11,16 +11,6 @@
       <div hlmDropdownMenuSeparator></div>
     }
 
-    <div hlmDropdownMenuLabel>Theme</div>
-    @for (option of themeOptions; track option.value) {
-      <button hlmDropdownMenuRadio [checked]="(themePreference$ | async) === option.value" (triggered)="onThemeSelect(option.value)">
-        <hlm-dropdown-menu-radio-indicator />
-        {{ option.label }}
-      </button>
-    }
-
-    <div hlmDropdownMenuSeparator></div>
-    <button hlmDropdownMenuItem (triggered)="onAboutClick()">About</button>
     <button hlmDropdownMenuItem (triggered)="onLogoutClick()">Logout</button>
   </div>
 </ng-template>

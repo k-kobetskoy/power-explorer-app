@@ -62,6 +62,11 @@ export class DesktopAuthService {
       && current?.friendlyName === environment?.friendlyName;
 
     if (!unchanged) {
+      // Metadata is kept for one environment: switching to another one drops it, while the same
+      // environment published again (after a sign-in) keeps it
+      if (current && (!environment || !isSameEnvironment(current, environment))) {
+        this.cacheStorage.clear();
+      }
       this.activeEnvironmentModel.next(environment);
     }
   }

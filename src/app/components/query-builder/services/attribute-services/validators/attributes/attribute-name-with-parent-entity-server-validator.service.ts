@@ -6,6 +6,7 @@ import { NodeAttribute } from '../../../../models/node-attribute';
 import { ValidationResult } from '../../../validation.service';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { VALID_RESULT } from '../../../validation.service';
+import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
 
 @Injectable({ providedIn: 'root' })
 
@@ -14,6 +15,8 @@ export class AttributeNameWithParentEntityServerValidatorService implements IAtt
   constructor(private attributeService: AttributeEntityService) { }
 
   validate(attribute: NodeAttribute): Observable<ValidationResult> {
+    // The lookup runs once per entity, not on every change of the name being typed
+    const lookup = sharedLookup((entityName: string) => this.attributeService.getAttributes(entityName), attribute.destroyed$ ?? NEVER);
     const parentEntity = attribute.parentNode.getParentEntity();
     if (!parentEntity) {
       return of({
@@ -60,7 +63,7 @@ export class AttributeNameWithParentEntityServerValidatorService implements IAtt
             const attrName = attributeName.toString().trim();
             const entityName = entityLogicalName.toString().trim();
 
-            return this.attributeService.getAttributes(entityName).pipe(
+            return lookup(entityName).pipe(
               map((attributes: AttributeModel[]) => {
                 if (!this.attributeService.hasActiveEnvironment) {
                   return VALID_RESULT;

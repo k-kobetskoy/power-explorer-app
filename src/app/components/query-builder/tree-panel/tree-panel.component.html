@@ -1,7 +1,7 @@
 <div class="tree-container">
   <!-- Tree content only -->
   <div class="tree">
-    @for (node of dataSource$ | async; track node) {
+    @for (node of dataSource$ | async; track $index) {
       @if (node && node.visible) {
         <!-- The whole row, indent included, selects the node -->
         <div class="tree-row" [class.selected]="(selectedNode$ | async) === node" (click)="selectNode(node)">
