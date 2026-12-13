@@ -101,6 +101,14 @@ class AuthHandler {
         }
     }
 
+    // MSAL setup can fail in the constructor; callers then get a readable error instead of a null dereference
+    private requirePca(): PublicClientApplication {
+        if (!this.pca) {
+            throw new Error('Microsoft sign-in could not be initialized. Restart the app.');
+        }
+        return this.pca;
+    }
+
     registerIpcHandlers() {
         // Handle authentication requests from the renderer process
         handleTrusted(IpcChannels.AUTH_LOGIN, async (event, requested: unknown): Promise<AuthResponse> => {
@@ -459,7 +467,7 @@ class AuthHandler {
                 errorTemplate: errorTemplate
             };
 
-            const response = await this.pca.acquireTokenInteractive(interactiveRequest);
+            const response = await this.requirePca().acquireTokenInteractive(interactiveRequest);
 
             // A response that arrives after the abort must not change the stored state
             if (!getAbortReason()) {
@@ -497,13 +505,20 @@ class AuthHandler {
     // Never opens the browser. `refused` marks an answer where Microsoft declined this account,
     // which a sign-in may fix; network failures and outages are plain errors
     private async acquireTokenSilently(resource: string): Promise<TokenResponse> {
+        let pca: PublicClientApplication;
+        try {
+            pca = this.requirePca();
+        } catch (error) {
+            return { success: false, error: (error as Error).message };
+        }
+
         const activeAccount = await this.getActiveAccount();
         if (!activeAccount) {
             return { success: false, loginRequired: true };
         }
 
         try {
-            const response = await this.pca.acquireTokenSilent({
+            const response = await pca.acquireTokenSilent({
                 account: activeAccount,
                 scopes: [`${resource}/user_impersonation`],
                 authority: this.authority
@@ -532,7 +547,7 @@ class AuthHandler {
         const activeAccount = await this.getActiveAccount();
         if (activeAccount) {
             try {
-                await this.pca.getTokenCache().removeAccount(activeAccount);
+                await this.requirePca().getTokenCache().removeAccount(activeAccount);
                 this.removeActiveAccount();
                 this.removeActiveEnvironment();
             } catch (error) {
@@ -705,7 +720,7 @@ class AuthHandler {
 
     // A failed connect may have signed in another account: the environment that stays active needs its own
     private async restoreActiveAccount(accountId: string | null): Promise<void> {
-        if (!accountId || this.store.get('activeAccountId', null) === accountId) return;
+        if (!accountId || !this.pca || this.store.get('activeAccountId', null) === accountId) return;
 
         const account = (await this.pca.getTokenCache().getAllAccounts()).find(cached => cached.homeAccountId === accountId);
         if (account) {
