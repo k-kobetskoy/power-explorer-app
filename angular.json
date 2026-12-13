@@ -142,8 +142,10 @@
           "options": {
             "lintFilePatterns": [
               "src/**/*.ts",
-              "src/**/*.html"
-            ]
+              "src/**/*.html",
+              "electron/**/*.ts"
+            ],
+            "maxWarnings": 437
           }
         }
       }
