@@ -1,4 +1,4 @@
-import { HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, NEVER } from 'rxjs';
@@ -6,7 +6,7 @@ import { EnvironmentModel } from '../models/environment-model';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from '../models/tokens';
 import { AuthProvider, TokenResult } from '../platform/auth-provider';
 import { ConnectionStore } from '../platform/connection-store';
-import { AuthHttpInterceptor } from './auth-http-interceptor.service';
+import { authHttpInterceptor } from './auth-http-interceptor.service';
 import { ErrorDialogService } from './error-dialog.service';
 import { NotificationService } from './notification.service';
 
@@ -29,8 +29,7 @@ describe('AuthHttpInterceptor with a fake AuthProvider', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: HTTP_INTERCEPTORS, useClass: AuthHttpInterceptor, multi: true },
-        provideHttpClient(withXhr(), withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptors([authHttpInterceptor])),
         provideHttpClientTesting(),
         { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject<EnvironmentModel>(environment) },
         { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },

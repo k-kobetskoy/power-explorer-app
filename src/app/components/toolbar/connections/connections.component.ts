@@ -1,4 +1,4 @@
-import { Component, EventEmitter, OnInit, Output, Inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { Observable, combineLatest, map } from 'rxjs';
 import { EnvironmentModel } from 'src/app/models/environment-model';
@@ -24,7 +24,6 @@ import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.
 })
 export class ConnectionsComponent implements OnInit {
 
-  @Output() onEnvironmentConnection = new EventEmitter<EnvironmentModel>()
   activeEnvironment$: Observable<EnvironmentModel>
   reloading$: Observable<boolean>
   canReload$: Observable<boolean>

@@ -1,5 +1,4 @@
 import { Injectable, inject } from '@angular/core';
-import { IDataStorageService } from './abstract/i-data-storage-service';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { MetadataCacheSettingsService } from '../metadata-cache-settings.service';
 
@@ -19,7 +18,7 @@ class TransientEntry<T> extends BehaviorSubject<T> {
 }
 
 @Injectable({ providedIn: 'root', })
-export class CacheStorageService implements IDataStorageService {
+export class CacheStorageService {
 
   private settings = inject(MetadataCacheSettingsService);
 

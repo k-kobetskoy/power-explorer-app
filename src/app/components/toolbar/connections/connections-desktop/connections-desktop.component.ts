@@ -17,7 +17,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
-import type { DiscoveredEnvironment, DiscoveryResult } from '../../../../../../electron/discovery';
+import type { DiscoveredEnvironment, DiscoveryResult } from '../../../../../../shared/discovery';
 import { matchesSearch } from './environment-search';
 
 function environmentUrlValidator(control: AbstractControl<string>): ValidationErrors | null {

@@ -36,12 +36,6 @@ export class EntityEntityService extends BaseRequestService {
       this.getEntitiesIsLoading$.next(true);
     }
     
-    // Handle the case where activeEnvironmentUrl$ might not be properly initialized yet
-    if (!this.activeEnvironmentUrl$) {
-      console.warn('Active environment URL is not available yet. Waiting for initialization.');
-      return of([]);
-    }
-    
     return this.activeEnvironmentUrl$.pipe(
       switchMap(envUrl => {
         if (!envUrl) {
@@ -107,12 +101,5 @@ export class EntityEntityService extends BaseRequestService {
         details: 'Check the network connection. If it works, the environment may be refusing requests from this app (CORS): see the developer console.'
       });
     }
-  }
-
-  getEntityByLogicalName(logicalName: string): Observable<EntityModel | null> {
-    return this.getEntities().pipe(
-      map(entities => entities.find(entity => entity.logicalName === logicalName) || null),
-      shareReplay(1)
-    );
   }
 }

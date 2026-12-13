@@ -1,4 +1,4 @@
-import { ConnectFailureReason, ConnectSteps, establishConnection, statusFailure } from '../../../electron/connect-environment';
+import { ConnectFailureReason, ConnectSteps, establishConnection, statusFailure } from '../../../shared/connect-environment';
 
 describe('connecting to an environment', () => {
   const API_URL = 'https://org.api.crm.dynamics.com';

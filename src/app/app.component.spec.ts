@@ -1,5 +1,5 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AppComponent } from './app.component';
 import { PlatformInfo } from './platform/platform-info';
@@ -21,9 +21,9 @@ describe('AppComponent', () => {
     updater.onUpdateError.and.returnValue(() => { });
 
     TestBed.configureTestingModule({
-      declarations: [AppComponent],
-      schemas: [NO_ERRORS_SCHEMA],
+      imports: [AppComponent],
       providers: [
+        provideRouter([]),
         { provide: Updater, useValue: updater },
         { provide: PlatformInfo, useValue: { kind: 'desktop', supportsUpdates: true, appReady: () => { } } },
         { provide: DesktopAuthService, useValue: jasmine.createSpyObj<DesktopAuthService>('DesktopAuthService', ['updateActiveAccount', 'updateActiveEnvironment']) },
