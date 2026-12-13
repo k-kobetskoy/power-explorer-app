@@ -1,72 +1,92 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { provideIcons } from '@ng-icons/core';
 import { lucideEllipsis } from '@ng-icons/lucide';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { THEME_STORAGE_KEY, ThemeService } from 'src/app/services/theme.service';
-import { METADATA_CACHE_STORAGE_KEY, MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
-import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 import { AboutDialogComponent } from './about-dialog/about-dialog.component';
+import { SettingsDialogComponent } from './settings-dialog/settings-dialog.component';
 import { AppMenuComponent } from './app-menu.component';
 
 describe('AppMenuComponent', () => {
   let fixture: ComponentFixture<AppMenuComponent>;
   let dialog: jasmine.SpyObj<HlmDialogService>;
-  let cacheStorage: jasmine.SpyObj<CacheStorageService>;
+  let closed$: Subject<unknown>;
 
-  const resetTheme = () => {
-    localStorage.removeItem(THEME_STORAGE_KEY);
-    localStorage.removeItem(METADATA_CACHE_STORAGE_KEY);
-    document.documentElement.classList.remove('dark');
-    document.documentElement.style.colorScheme = '';
-  };
+  const menuButton = () => fixture.nativeElement.querySelector('button') as HTMLButtonElement;
 
   const openMenu = () => {
-    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    menuButton().click();
     fixture.detectChanges();
   };
 
   const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('[hlmDropdownMenu] button'))
-    .find(button => button.textContent.trim() === label);
+    .find(button => button.textContent.includes(label));
+
+  const pressCtrlComma = (init: KeyboardEventInit = { ctrlKey: true }) => {
+    const event = new KeyboardEvent('keydown', { key: ',', cancelable: true, ...init });
+    document.dispatchEvent(event);
+    return event;
+  };
 
   beforeEach(() => {
-    resetTheme();
+    closed$ = new Subject();
     dialog = jasmine.createSpyObj<HlmDialogService>('HlmDialogService', ['open']);
-    cacheStorage = jasmine.createSpyObj<CacheStorageService>('CacheStorageService', ['reload']);
+    dialog.open.and.returnValue({ closed$: closed$.asObservable() } as ReturnType<HlmDialogService['open']>);
     TestBed.configureTestingModule({
       imports: [AppMenuComponent],
-      providers: [provideIcons({ lucideEllipsis }), { provide: HlmDialogService, useValue: dialog },
-        { provide: CacheStorageService, useValue: cacheStorage }]
+      providers: [provideIcons({ lucideEllipsis }), { provide: HlmDialogService, useValue: dialog }]
     });
     fixture = TestBed.createComponent(AppMenuComponent);
     fixture.detectChanges();
   });
 
-  afterEach(() => {
-    fixture.destroy();
-    resetTheme();
-  });
+  afterEach(() => fixture.destroy());
 
-  it('applies the theme picked in the menu', () => {
+  it('has only the Settings and About items', () => {
     openMenu();
 
-    menuItem('Dark').click();
+    const items = Array.from(document.querySelectorAll('[hlmDropdownMenu] button')).map(b => b.textContent.trim());
 
-    expect(TestBed.inject(ThemeService).preference).toBe('dark');
-    expect(document.documentElement.classList.contains('dark')).toBeTrue();
+    expect(items.length).toBe(2);
+    expect(items[0]).toContain('Settings');
+    expect(items[0]).toContain('Ctrl+,');
+    expect(items[1]).toBe('About');
   });
 
-  it('turns metadata caching off and on and reloads the metadata each time', () => {
-    const settings = TestBed.inject(MetadataCacheSettingsService);
-    expect(settings.enabled).toBeTrue();
+  it('opens the Settings window from the menu and returns focus to the menu button when it closes', () => {
     openMenu();
 
-    menuItem('Cache metadata').click();
-    expect(settings.enabled).toBeFalse();
-    expect(cacheStorage.reload).toHaveBeenCalledTimes(1);
+    menuItem('Settings').click();
+    expect(dialog.open).toHaveBeenCalledOnceWith(SettingsDialogComponent, jasmine.any(Object));
 
-    menuItem('Cache metadata').click();
-    expect(settings.enabled).toBeTrue();
-    expect(cacheStorage.reload).toHaveBeenCalledTimes(2);
+    closed$.next(undefined);
+    expect(document.activeElement).toBe(menuButton());
+  });
+
+  it('opens the Settings window on Ctrl+, and Cmd+,', () => {
+    const ctrl = pressCtrlComma();
+    expect(ctrl.defaultPrevented).toBeTrue();
+    closed$.next(undefined);
+
+    pressCtrlComma({ metaKey: true });
+
+    expect(dialog.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not open a second Settings window while one is open', () => {
+    pressCtrlComma();
+    pressCtrlComma();
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+
+    closed$.next(undefined);
+    pressCtrlComma();
+    expect(dialog.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores a plain comma', () => {
+    pressCtrlComma({});
+
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 
   it('opens the About dialog', () => {
