@@ -211,6 +211,33 @@ describe('ResultTableComponent', () => {
     expect(text()).not.toContain('more are available');
   }));
 
+  it('keeps the page, the selected row and the row elements when the format is toggled', fakeAsync(() => {
+    const cell = { attributeLogicalName: 'name', attributeRawValue: '1', attributeFormattedValue: 'One' };
+    const rows = manyRows(60).rows.map(row => ({ ...row, attributes: new Map([['name', cell]]) }));
+    emit({ status: 'rows', result: { header: result.header, rows }, executionId: 1 });
+    const component = fixture.componentInstance;
+    const rowElements = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tr.result-row'));
+    const nameCell = () => rowElements()[0].querySelectorAll('td')[1].textContent.trim();
+    component.onPageChange({ pageIndex: 1, pageSize: 25, length: 60 });
+    fixture.detectChanges();
+    rowElements()[0].querySelectorAll('td')[1].click();
+    fixture.detectChanges();
+    const selected = component.selectedRow;
+    const before = rowElements();
+    expect(nameCell()).toBe('One');
+
+    component.toggleValueFormat();
+    fixture.detectChanges();
+    flush();
+
+    expect(nameCell()).toBe('1');
+    expect(component.pageIndex).toBe(1);
+    expect(component.selectedRow).toBe(selected);
+    expect(component.selectedOverflowCell).toBeNull();
+    expect(before[0].getAttribute('data-state')).toBe('selected');
+    rowElements().forEach((element, index) => expect(element).toBe(before[index]));
+  }));
+
   it('does not bring previous rows back after an empty result when the format is toggled', fakeAsync(() => {
     emit({ status: 'rows', result });
     expect(text()).toContain('Contoso');

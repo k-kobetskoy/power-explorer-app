@@ -1,4 +1,5 @@
-import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData, EntityAttributeData } from '../../../models/constants/attribute-data';
@@ -23,9 +24,17 @@ export class QuickActionsComponent implements OnInit {
 
   @Input() selectedNode: QueryNode
 
+  private changeDetector = inject(ChangeDetectorRef);
+  private destroyRef = inject(DestroyRef);
+
   constructor(private nodeTreeProcessor: NodeTreeService) { }
 
-  ngOnInit() { }
+  // The actions of the root depend on the tree: its entity can be removed while the root stays selected
+  ngOnInit() {
+    this.nodeTreeProcessor.getNodeTree()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.changeDetector.markForCheck());
+  }
 
   addNode(nodeName: string) {
     this.nodeTreeProcessor.addNode(nodeName);
