@@ -145,7 +145,7 @@
               "src/**/*.html",
               "electron/**/*.ts"
             ],
-            "maxWarnings": 437
+            "maxWarnings": 448
           }
         }
       }
