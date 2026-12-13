@@ -79,15 +79,6 @@ export class QueryBuilder implements OnInit {
       this.selectedTabIndex = 1;
       this.cdr.markForCheck();
     }
-    
-    // Now make sure the result table executes the query
-    // Need to use setTimeout to ensure ViewChild is initialized
-    setTimeout(() => {
-      if (this.resultTable) {
-        this.resultTable.executeWithData(event.xml, event.entityNode);
-      } else {
-        console.error('ResultTable component not found');
-      }
-    }, 0);
+    // The button block runs the query itself
   }
 }
