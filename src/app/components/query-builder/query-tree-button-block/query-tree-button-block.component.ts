@@ -1,15 +1,18 @@
 import { Component, EventEmitter, OnInit, Output, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
-import { Observable, Subject, map, takeUntil, BehaviorSubject, shareReplay, distinctUntilChanged, tap, take } from 'rxjs';
+import { Observable, Subject, map, takeUntil, BehaviorSubject, combineLatest, distinctUntilChanged } from 'rxjs';
 import { NodeTreeService } from '../services/node-tree.service';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule } from '@angular/forms';
-import { ValidationResult } from '../services/validation.service';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { ValidationResult } from '../models/validation-result';
+import { SkipValidationService } from '../services/skip-validation.service';
 import { XmlExecutorService } from '../services/xml-executor.service';
 import { QueryRenderService } from '../services/query-render.service';
 import { QueryNode } from '../models/query-node';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { HlmLabel } from '@spartan-ng/helm/label';
 // Define a safer event type
 export interface XmlRequestEvent {
   xml: string;
@@ -25,6 +28,8 @@ export interface XmlRequestEvent {
     HlmTooltip,
         NgIcon,
         HlmButtonImports,
+        HlmCheckbox,
+        HlmLabel,
         CommonModule,
         ReactiveFormsModule,
     ]
@@ -35,7 +40,15 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   // Use a BehaviorSubject for more control over the disabled state
   private validationState = new BehaviorSubject<ValidationResult>({ isValid: false, errors: ['Initial state'] });
   buttonDisabled$: Observable<ValidationResult> = this.validationState.asObservable();
-  
+
+  skipValidationControl: FormControl<boolean>;
+
+  /**
+   * Execute is open when the query is valid. With "Skip validation" on it is open whatever the validation
+   * says (Dataverse is then the one to check), but still needs an entity to run.
+   */
+  canExecute$: Observable<boolean>;
+
   private destroy$ = new Subject<void>();
 
   @Output() parse = new EventEmitter<void>();
@@ -43,10 +56,26 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   constructor(
     private nodeTreeProcessor: NodeTreeService,
     private xmlExecutorService: XmlExecutorService,
-    private queryRenderService: QueryRenderService
-  ) { }
+    private queryRenderService: QueryRenderService,
+    private skipValidationService: SkipValidationService
+  ) {
+    this.skipValidationControl = new FormControl<boolean>(this.skipValidationService.value);
+
+    this.canExecute$ = combineLatest([
+      this.validationState,
+      this.skipValidationService.changes$,
+      this.nodeTreeProcessor.getNodeTree().pipe(map(tree => !!tree?.root?.next))
+    ]).pipe(
+      map(([validation, skipValidation, hasEntity]) => skipValidation ? hasEntity : validation.isValid),
+      distinctUntilChanged()
+    );
+  }
 
   ngOnInit() {
+    this.skipValidationControl.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(skip => this.skipValidationService.set(!!skip));
+
     // One validation stream for the lifetime of NodeTreeService; it follows tree replacements by Parse
     this.nodeTreeProcessor.validationResult$
       .pipe(takeUntil(this.destroy$))
