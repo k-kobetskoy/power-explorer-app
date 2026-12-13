@@ -15,7 +15,6 @@ import { LinkEntityService } from '../../../services/entity-services/link-entity
 import { LinkEntityResponseModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { MetadataSource, entityMetadata$, parentEntityMetadata$ } from '../helpers/entity-metadata';
@@ -30,8 +29,6 @@ import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
-// Interface for relation object to improve type safety
-interface RelationObject extends RelationshipModel { }
 
 @Component({
     imports: [
@@ -81,27 +78,18 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   filteredToAttributes$: Observable<AttributeModel[]>; // To attribute of the parent entity
   filteredLinkEntities$: Observable<LinkEntityResponseModel>;
 
-  entities$: Observable<EntityModel[]>;
-  fromAttributes$: Observable<AttributeModel[]>;
-  toAttributes$: Observable<AttributeModel[]>;
-
   linkEntities$: Observable<LinkEntityResponseModel>;
   fetchAllEntities$: Observable<boolean>;
 
-  isLoadingToAttributes$ : BehaviorSubject<boolean>;
-  isLoadingFromAttributes$ : BehaviorSubject<boolean>;
   isLoadingLinkEntities$ : BehaviorSubject<boolean>;
   isLoadingEntities$ : BehaviorSubject<boolean>;
 
   constructor(
     private entityService: EntityEntityService,
     private linkEntityService: LinkEntityService,
-    private attributeService: AttributeEntityService,
-    private nodeTreeService: NodeTreeService) { super();
+    private attributeService: AttributeEntityService) { super();
       this.isLoadingLinkEntities$ = this.linkEntityService.getLinkEntitiesIsLoading$;
       this.isLoadingEntities$ = this.entityService.getEntitiesIsLoading$;
-      this.isLoadingFromAttributes$ = this.attributeService.getFromAttributesIsLoading$;
-      this.isLoadingToAttributes$ = this.attributeService.getToAttributesIsLoading$;
     }
   
 
@@ -132,10 +120,6 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     this.setupToAttributeAutocomplete();
 
     this.setupBindings();
-  }
-
-  removeNode() {
-    this.nodeTreeService.removeNode(this.selectedNode);
   }
 
   subscribeOnFetchAllEntitiesFormControlChanges() {
@@ -389,9 +373,6 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
         }
       }
     }
-  }
-  getAliasName(ReferencingEntityName: string, ReferencedAttribute: string): string {
-    return `${ReferencingEntityName.substring(0, 2).toLocaleUpperCase()}_${ReferencedAttribute.substring(0, 2).toLocaleUpperCase()}`;
   }
 
   ngOnDestroy() {

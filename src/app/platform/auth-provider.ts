@@ -32,6 +32,4 @@ export abstract class AuthProvider {
   abstract getActiveAccount(): Promise<AccountInfo | null>;
   /** Emits when the host reports that the active account changed (null: signed out) */
   abstract readonly activeAccountChanged$: Observable<AccountInfo | null>;
-  /** Completes an authorization redirect, for platforms that sign in through one */
-  abstract handleRedirect(params: Record<string, string>): Promise<boolean>;
 }

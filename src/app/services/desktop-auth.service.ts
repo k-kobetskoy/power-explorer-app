@@ -71,19 +71,6 @@ export class DesktopAuthService {
     }
   }
 
-  /**
-   * Handle auth redirect params
-   * @param params URL parameters from the redirect
-   */
-  handleAuthRedirect(params: Record<string, string>): Observable<boolean> {
-    return from(this.authProvider.handleRedirect(params)).pipe(
-      catchError(error => {
-        console.error('[ELECTRON-AUTH] Error handling redirect:', error);
-        return of(false);
-      })
-    );
-  }
-
   /** A failure is returned, not announced: the caller shows it next to what the user picked */
   setActiveEnvironment(environmentModel: EnvironmentModel): Observable<ConnectResult> {
     // Connecting may sign in by itself: no prompt on top of it

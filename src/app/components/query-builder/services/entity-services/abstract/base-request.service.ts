@@ -6,7 +6,7 @@ import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export abstract class BaseRequestService {
 
     protected activeEnvironmentUrl$: Observable<string>;
