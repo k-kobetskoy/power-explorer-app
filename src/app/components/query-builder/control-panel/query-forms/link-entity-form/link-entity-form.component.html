@@ -110,9 +110,7 @@
                 <label hlmLabel for="link-from-attribute">From Attribute</label>
                 <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl" >
                   <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Select from attribute" [showSearch]="false" >
-                    @if ((isLoadingFromAttributes$ | async)) {
-                      <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
-                    } @else if (fromAttributeFormControl.value) {
+                    @if (fromAttributeFormControl.value) {
                       <hlm-input-group-addon align="inline-end">
                         <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="fromAttributeFormControl.patchValue('')">
                         <ng-icon name="lucideX" />
@@ -139,9 +137,7 @@
                   <label hlmLabel for="link-to-attribute">To Attribute</label>
                   <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl" >
                     <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Select to attribute" [showSearch]="false" >
-                      @if ((isLoadingToAttributes$ | async)) {
-                        <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
-                      } @else if (toAttributeFormControl.value) {
+                      @if (toAttributeFormControl.value) {
                         <hlm-input-group-addon align="inline-end">
                           <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="toAttributeFormControl.patchValue('')">
                           <ng-icon name="lucideX" />

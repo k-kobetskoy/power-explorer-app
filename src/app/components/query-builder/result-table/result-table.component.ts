@@ -1,14 +1,14 @@
-import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef, Inject, ElementRef, ViewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef, Inject, ElementRef, ViewChild, Output, EventEmitter } from '@angular/core';
 import {  Subscription, takeUntil, tap, Subject, BehaviorSubject } from 'rxjs';
 import { ExecutionState, MatTableRawData, QueryContinuation, XmlExecutorService } from '../services/xml-executor.service';
 import { DEFAULT_PAGE_SIZE_OPTIONS, FALLBACK_PAGE_SIZE, PageSizePreference, fitPageSize } from './page-size';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmLabel } from '@spartan-ng/helm/label';
-import { HlmSwitch } from '@spartan-ng/helm/switch';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
-import { HlmNumberedPagination } from '@spartan-ng/helm/pagination';
-import { NgIcon } from '@ng-icons/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideBanknote, lucideCalendar, lucideChevronLeft, lucideChevronRight, lucideChevronsLeft, lucideChevronsRight, lucideCircleAlert, lucideHash, lucideKeyRound, lucideLink, lucideList, lucideText, lucideToggleLeft, lucideType } from '@ng-icons/lucide';
 import { QueryNode } from '../models/query-node';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,6 +17,8 @@ import { EnvironmentModel } from 'src/app/models/environment-model';
 import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { RawResultPanelComponent } from '../../raw-result-panel/raw-result-panel.component';
 import { AngularSplitModule } from 'angular-split';
+import { ResultHeaderType, ResultHeaderTypeService } from 'src/app/services/result-header-type.service';
+import { ColumnDescription, cellText as cellTextOf, describeColumn, isGuidText as isGuid } from './result-columns';
 
 /** A move to another page or page size; the page index counts from 0. */
 export interface PageChange {
@@ -25,22 +27,34 @@ export interface PageChange {
   length: number;
 }
 
+/** The view options the strip above the table shows; the table owns them */
+export interface ResultViewOptions {
+  showFormattedValues: boolean;
+  rawPanelOpen: boolean;
+}
+
+/** The first column, the row number. Its key stays as it was; it is shown as "#". */
+const ROW_NUMBER_COLUMN = 'No.';
+
 @Component({
     selector: 'app-result-table',
     imports: [
         CommonModule,
         FormsModule,
         HlmButtonImports,
-        HlmLabel,
-        HlmSwitch,
+        HlmSelectImports,
+        HlmTooltip,
         HlmTableImports,
         HlmProgress,
         HlmProgressIndicator,
-        HlmNumberedPagination,
         NgIcon,
         RawResultPanelComponent,
         AngularSplitModule,
     ],
+    providers: [provideIcons({
+        lucideType, lucideText, lucideHash, lucideBanknote, lucideToggleLeft, lucideCalendar, lucideLink, lucideKeyRound, lucideList,
+        lucideChevronsLeft, lucideChevronLeft, lucideChevronRight, lucideChevronsRight, lucideCircleAlert
+    })],
     templateUrl: './result-table.component.html',
     styleUrls: ['./result-table.component.css'],
     encapsulation: ViewEncapsulation.None,
@@ -54,6 +68,13 @@ export class ResultTableComponent implements OnInit, OnDestroy {
   selectedColumn: string | null = null;
 
   showFormattedValues = true; // Toggle for formatted/raw values
+
+  /** The strip above the table shows these; it is told on every change, and tells the table through the setters below */
+  @Output() viewOptionsChange = new EventEmitter<ResultViewOptions>();
+
+  /** How the header shows the type of a column */
+  headerType: ResultHeaderType = 'icon';
+  private columnDescriptions = new Map<string, ColumnDescription>();
 
   displayedColumns: string[] = [];
   dataSource: any[] = [];
@@ -94,12 +115,19 @@ export class ResultTableComponent implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef,
     private externalLinkService: ExternalLinkService,
     private pageSizePreference: PageSizePreference,
+    private headerTypeService: ResultHeaderTypeService,
     @Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironmentModel: BehaviorSubject<EnvironmentModel>
   ) {
     this.destroy$ = new Subject<void>();
   }
 
   ngOnInit() {
+    this.headerTypeService.type$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(type => {
+        this.headerType = type;
+        this.cdr.markForCheck();
+      });
 
     this.rawDataverseResult = this.xmlExecutor.getRawDataverseRawResult();
     
@@ -212,6 +240,9 @@ export class ResultTableComponent implements OnInit, OnDestroy {
     const hasEntityUrl = this.resultData.rows?.length > 0 && 
                         this.resultData.rows[0].attributes.has('__entity_url');
     
+    this.columnDescriptions = new Map(headerColumns.map(
+      column => [column, describeColumn(this.resultData.header[column]?.type, column)] as [string, ColumnDescription]));
+
     if (hasEntityUrl) {
       this.displayedColumns = ['No.', ...headerColumns, '__entity_url'];
     } else {
@@ -301,104 +332,33 @@ export class ResultTableComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
   }
 
-  getFieldType(columnName: string): string {
-    if (!this.resultData || !this.resultData.header || columnName === 'No.') {
-      return columnName === 'No.' ? 'number' : 'string';
-    }
-
-    const fieldInfo = this.resultData.header[columnName];
-    if (!fieldInfo) return 'string';
-
-    // Check for lookup fields by name pattern (_*_value)
-    if (columnName.includes('_value') || (fieldInfo.type && fieldInfo.type.toLowerCase() === 'lookup')) {
-      return 'lookup';
-    }
-
-    // Check if this column contains GUIDs in raw data
-    if (this.hasGuidValues(columnName)) {
-      return 'uniqueidentifier';
-    }
-
-    // Convert field types from the header to our internal types
-    switch (fieldInfo.type?.toLowerCase()) {
-      case 'money':
-      case 'decimal':
-      case 'double':
-      case 'integer':
-        return 'number';
-      case 'datetime':
-        return 'datetime';
-      case 'lookup':
-        return 'lookup';
-      case 'boolean':
-        return 'boolean';
-      case 'uniqueidentifier':
-        return 'uniqueidentifier';
-      case 'picklist':
-      case 'state':
-      case 'status':
-        return 'picklist';
-      default:
-        return 'string';
-    }
+  columnDescription(columnName: string): ColumnDescription | undefined {
+    return this.columnDescriptions.get(columnName);
   }
 
-  // Helper method to check if a column contains GUID values
-  private hasGuidValues(columnName: string): boolean {
-    if (!this.resultData || !this.resultData.rows || this.resultData.rows.length === 0) {
-      return false;
-    }
-    
-    // Regular expression for GUID validation
-    const guidRegEx = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    
-    // Check the first few rows to see if they contain GUID values
-    const sampleSize = Math.min(5, this.resultData.rows.length);
-    let guidCount = 0;
-    
-    for (let i = 0; i < sampleSize; i++) {
-      const row = this.resultData.rows[i];
-      if (row && row.attributes.has(columnName)) {
-        const cellData = row.attributes.get(columnName);
-        if (cellData && typeof cellData.attributeRawValue === 'string' && 
-            guidRegEx.test(cellData.attributeRawValue)) {
-          guidCount++;
-        }
-      }
-    }
-    
-    // If more than half of the sampled rows contain GUIDs, consider it a GUID column
-    return guidCount > sampleSize / 2;
+  /** The text of a cell as it is shown, whichever of the two values the toggle asks for */
+  cellText(cell: any): string {
+    return cellTextOf(cell, this.showFormattedValues);
   }
 
-  getCellClass(columnName: string): string {
-    if (columnName === 'No.') return 'number-cell';
+  isGuidText(text: string): boolean {
+    return isGuid(text);
+  }
 
-    const type = this.getFieldType(columnName);
+  /** The second name of a column: the logical name with formatted values on, the display name with them off */
+  private secondName(columnName: string): string {
+    const fieldInfo = this.resultData?.header?.[columnName];
+    return (this.showFormattedValues ? fieldInfo?.logicalName : fieldInfo?.displayName) || '';
+  }
 
-    switch (type.toLowerCase()) {
-      case 'string':
-      case 'memo':
-        return 'text-cell';
-      case 'number':
-        return 'number-cell';
-      case 'boolean':
-        return 'boolean-cell';
-      case 'datetime':
-        return 'date-cell';
-      case 'lookup':
-        return 'lookup-cell';
-      case 'uniqueidentifier':
-        return 'uniqueidentifier-cell';
-      case 'picklist':
-        return 'picklist-cell';
-      default:
-        return 'text-cell'; // Default styling
-    }
+  /** The tooltip of a header: "type · second name" with the icon, only the second name with the caption */
+  headerTooltip(columnName: string): string {
+    const typeLabel = this.headerType === 'icon' ? this.columnDescriptions.get(columnName)?.typeLabel : '';
+    return [typeLabel, this.secondName(columnName)].filter(Boolean).join(' · ');
   }
 
   getColumnDisplayName(columnName: string): string {
-    if (columnName === 'No.') return 'No.';
+    if (columnName === ROW_NUMBER_COLUMN) return '#';
 
     // Always show "View in Dynamics" for the entity URL column in both views
     if (columnName === '__entity_url') return 'View in Dynamics';
@@ -422,7 +382,7 @@ export class ResultTableComponent implements OnInit, OnDestroy {
   }
 
   hasFormattedValue(row: any, columnName: string): boolean {
-    if (!this.resultData || columnName === 'No.' || !row.attributes) {
+    if (!this.resultData || columnName === ROW_NUMBER_COLUMN || !row.attributes) {
       return false;
     }
     
@@ -438,13 +398,19 @@ export class ResultTableComponent implements OnInit, OnDestroy {
   // The rows hold both values and the template picks one, so they are not rebuilt:
   // the page and the selected row stay as they are
   toggleValueFormat() {
-    this.showFormattedValues = !this.showFormattedValues;
+    this.setShowFormattedValues(!this.showFormattedValues);
+  }
+
+  setShowFormattedValues(show: boolean) {
+    if (this.showFormattedValues === show) return;
+    this.showFormattedValues = show;
 
     // Reset cell selection when toggling format
     this.selectedOverflowCell = null;
     this.selectedColumn = null;
 
     this.cdr.markForCheck();
+    this.emitViewOptions();
   }
 
   private refreshDataSource(keepPage = false) {
@@ -564,7 +530,29 @@ export class ResultTableComponent implements OnInit, OnDestroy {
   }
 
   togglePanel() {
-    this.closedPanel = !this.closedPanel;
+    this.setRawPanelOpen(this.closedPanel);
+  }
+
+  setRawPanelOpen(open: boolean) {
+    if (this.closedPanel === !open) return;
+    this.closedPanel = !open;
+    this.cdr.markForCheck();
+    this.emitViewOptions();
+  }
+
+  private emitViewOptions() {
+    this.viewOptionsChange.emit({ showFormattedValues: this.showFormattedValues, rawPanelOpen: !this.closedPanel });
+  }
+
+  get pageCount(): number {
+    return Math.max(1, Math.ceil(this.totalRows / this.pageSize));
+  }
+
+  /** Moves to a page by its index (from 0); the first and the last page are one click away */
+  goToPage(pageIndex: number) {
+    const index = Math.min(Math.max(pageIndex, 0), this.pageCount - 1);
+    if (index === this.pageIndex) return;
+    this.onPageChange({ pageIndex: index, pageSize: this.pageSize, length: this.totalRows });
   }
 
   // Add a method to handle external link clicks

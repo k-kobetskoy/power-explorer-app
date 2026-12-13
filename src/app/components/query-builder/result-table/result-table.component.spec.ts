@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { Component } from '@angular/core';
-import { provideRouter } from '@angular/router';
 import { AngularSplitModule } from 'angular-split';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { ExternalLinkService } from 'src/app/services/external-link.service';
@@ -31,6 +30,7 @@ describe('ResultTableComponent', () => {
   let warn: jasmine.Spy;
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent;
+  const button = (name: string) => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.' + name);
   const emit = (state: ExecutionState) => {
     state$.next(state);
     fixture.detectChanges();
@@ -46,8 +46,6 @@ describe('ResultTableComponent', () => {
       imports: [ResultTableComponent],
       providers: [
         ...provideQueryBuilderTesting(),
-        // the page links of the pagination are router links
-        provideRouter([]),
         { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(null) },
         { provide: ExternalLinkService, useValue: externalLink },
         { provide: XmlExecutorService, useValue: { state$, getRawDataverseRawResult: () => new BehaviorSubject(null) } }
@@ -80,7 +78,7 @@ describe('ResultTableComponent', () => {
     // The split animates its sizes; a test reads them right after the drag
     host.style.setProperty('--as-transition-duration', '0s');
     emit({ status: 'rows', result });
-    host.querySelector<HTMLElement>('.closed-panel-icon').click();
+    fixture.componentInstance.setRawPanelOpen(true);
     fixture.detectChanges();
     flush();
 
@@ -95,11 +93,10 @@ describe('ResultTableComponent', () => {
     const mouse = (type: string, target: EventTarget, x: number) =>
       target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: box.top + 20, button: 0 }));
 
-    // One column only: the controls and the footer still take the whole width of the area
+    // The footer is under both frames: it takes the whole width of the view, the table frame the width of its area
     const area = width(areas()[0]);
-    expect(width(host.querySelector('.table-controls'))).toBe(area);
-    expect(width(host.querySelector('.table-footer'))).toBe(area);
-    expect(width(host.querySelector('.table-container'))).toBe(area);
+    expect(width(host.querySelector('.table-footer'))).toBe(width(host.querySelector('.result-view')) - 24);
+    expect(width(host.querySelector('.table-frame'))).toBe(area);
 
     const startX = box.left + box.width / 2;
     mouse('mousedown', gutter, startX);
@@ -168,12 +165,11 @@ describe('ResultTableComponent', () => {
     expect(fixture.componentInstance.pageSize).toBe(100);
   }));
 
-  it('moves to the page picked in the pagination, whose pages count from 1', fakeAsync(() => {
+  it('moves to the next page from the footer', fakeAsync(() => {
     emit({ status: 'rows', result: manyRows(60), executionId: 1 });
     const component = fixture.componentInstance;
-    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[hlmPaginationLink]'));
 
-    links.find(element => element.textContent.trim() === '2').click();
+    button('next-page').click();
     fixture.detectChanges();
     flush();
 
@@ -263,4 +259,122 @@ describe('ResultTableComponent', () => {
     expect(text()).not.toContain('Contoso');
     expect(text()).not.toContain('No results');
   }));
+
+  describe('footer', () => {
+    const pager = () => ['first-page', 'previous-page', 'next-page', 'last-page'].map(name => button(name));
+
+    it('disables first and previous on the first page, and next and last on the last', fakeAsync(() => {
+      emit({ status: 'rows', result: manyRows(60), executionId: 1 });
+      const component = fixture.componentInstance;
+      component.onPageChange({ pageIndex: 0, pageSize: 25, length: 60 });
+      fixture.detectChanges();
+      expect(pager().map(element => element.disabled)).toEqual([true, true, false, false]);
+      expect(text()).toContain('Page 1 of 3');
+
+      component.onPageChange({ pageIndex: 2, pageSize: 25, length: 60 });
+      fixture.detectChanges();
+      expect(pager().map(element => element.disabled)).toEqual([false, false, true, true]);
+      expect(text()).toContain('Page 3 of 3');
+    }));
+
+    it('reaches the first and the last page in one click', fakeAsync(() => {
+      emit({ status: 'rows', result: manyRows(60), executionId: 1 });
+      const component = fixture.componentInstance;
+      component.onPageChange({ pageIndex: 1, pageSize: 25, length: 60 });
+      fixture.detectChanges();
+
+      button('last-page').click();
+      expect(component.pageIndex).toBe(2);
+      fixture.detectChanges();
+      button('first-page').click();
+      expect(component.pageIndex).toBe(0);
+      fixture.detectChanges();
+      button('next-page').click();
+      fixture.detectChanges();
+      button('previous-page').click();
+      expect(component.pageIndex).toBe(0);
+    }));
+
+    it('counts the rows, and offers more only while the result is incomplete', fakeAsync(() => {
+      emit({ status: 'rows', result: manyRows(60), executionId: 1 });
+      expect(text()).toContain('60 rows');
+      expect(text()).not.toContain('Load more');
+    }));
+  });
+
+  describe('cells', () => {
+    const guid = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const attr = (name: string, raw: any, formatted?: string, link?: string) => [name, { attributeLogicalName: name, attributeRawValue: raw, attributeFormattedValue: formatted, link }] as const;
+    const typed = {
+      header: {
+        name: { logicalName: 'name', displayName: 'Account Name', type: 'String' },
+        revenue: { logicalName: 'revenue', displayName: 'Annual Revenue', type: 'Money' },
+        _parentid_value: { logicalName: '_parentid_value', displayName: 'Parent', type: 'Lookup' },
+        accountid: { logicalName: 'accountid', displayName: 'Account', type: 'Uniqueidentifier' }
+      },
+      rows: [{
+        rowIndex: 0,
+        attributes: new Map([attr('name', 'ACC-10230'), attr('revenue', 1500, '$1,500.00'), attr('_parentid_value', guid, 'Contoso', 'https://org.example.com/x'), attr('accountid', guid)]),
+        rowJson: {},
+        dataverseRowLink: link
+      }]
+    } as MatTableRawData;
+
+    const cell = (column: string) => {
+      const host = fixture.nativeElement as HTMLElement;
+      const index = fixture.componentInstance.displayedColumns.indexOf(column);
+      return host.querySelectorAll('tr.result-row td')[index] as HTMLElement;
+    };
+
+    it('sets in monospace only the text that is a GUID, whichever way the lookup is shown', fakeAsync(() => {
+      emit({ status: 'rows', result: typed });
+      expect(cell('_parentid_value').classList).not.toContain('is-guid');
+      expect(cell('_parentid_value').textContent.trim()).toBe('Contoso');
+      expect(cell('accountid').classList).toContain('is-guid');
+      expect(cell('name').classList).not.toContain('is-guid');
+
+      fixture.componentInstance.setShowFormattedValues(false);
+      fixture.detectChanges();
+
+      expect(cell('_parentid_value').classList).toContain('is-guid');
+      expect(cell('accountid').classList).toContain('is-guid');
+    }));
+
+    it('aligns numbers to the right with tabular figures, and nothing else', fakeAsync(() => {
+      emit({ status: 'rows', result: typed });
+
+      expect(cell('revenue').classList).toContain('is-numeric');
+      expect(cell('revenue').classList).toContain('is-tabular');
+      expect(cell('name').classList).not.toContain('is-numeric');
+      expect(cell('name').classList).not.toContain('is-tabular');
+    }));
+
+    it('shows the row number column as "#", and the type of a column in the header', fakeAsync(() => {
+      emit({ status: 'rows', result: typed });
+      const headers = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('th')).map(th => th.textContent.trim());
+
+      expect(headers[0]).toBe('#');
+      expect(headers[2]).toContain('Annual Revenue');
+      expect(headers[2]).toContain('Currency');
+    }));
+  });
+
+  describe('view options', () => {
+    it('tells the strip about every change, and does not repeat itself', fakeAsync(() => {
+      const seen: any[] = [];
+      fixture.componentInstance.viewOptionsChange.subscribe(options => seen.push(options));
+
+      fixture.componentInstance.setRawPanelOpen(true);
+      fixture.componentInstance.setRawPanelOpen(true);
+      fixture.componentInstance.setShowFormattedValues(false);
+      fixture.componentInstance.togglePanel();
+
+      expect(seen).toEqual([
+        { showFormattedValues: true, rawPanelOpen: true },
+        { showFormattedValues: false, rawPanelOpen: true },
+        { showFormattedValues: false, rawPanelOpen: false }
+      ]);
+      flush();
+    }));
+  });
 });

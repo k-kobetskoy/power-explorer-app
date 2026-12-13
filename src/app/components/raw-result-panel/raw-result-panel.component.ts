@@ -56,6 +56,7 @@ export class RawResultPanelComponent implements OnInit, OnDestroy {
       this.subscription.unsubscribe();
     }
     this.themeSubscription?.unsubscribe();
+    this.editorView?.destroy();
   }
 
   initializeCodeMirror() {

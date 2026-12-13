@@ -5,16 +5,21 @@
   width: 100%;
 }
 .raw-result-panel-header {
-    display: flex;
-    justify-content: flex-start;
-    padding: 10.5px 16px;
-    flex-shrink: 0; /* Prevent header from shrinking */
-  }
+  display: flex;
+  align-items: center;
+  flex-shrink: 0; /* Prevent header from shrinking */
+  /* The same height as the header of the table next to it; 36px when the table does not set it */
+  height: var(--result-header-h, 36px);
+  padding: 0 12px;
+  background-color: var(--muted);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
 
-  .raw-result-panel-title{
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--foreground);
+.raw-result-panel-title {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--foreground);
 }
 
 .raw-result-panel-content{

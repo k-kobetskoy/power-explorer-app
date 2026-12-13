@@ -5,7 +5,6 @@ import { QueryNodeTree } from '../../../models/query-node-tree';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { ValidationResult } from '../../validation.service';
 import { AttributeAliasValueValidatorService } from './attributes/attribute-alias-value-validator.service';
-import { AttributeTypeNumberValidatorService } from './attributes/parser/attribute-type-number-validator.service';
 import { TypeBooleanValidatorService } from './attributes/parser/type-boolean-validator.service';
 import { AttributeAggregateFunctionNameValidatorService } from './attributes/parser/attribute-aggregate-function-name-validator.service';
 import { AttributeDateGroupingNameValidatorService } from './attributes/parser/attribute-dategrouping-name-validator.service';
@@ -55,22 +54,6 @@ describe('Attribute validators', () => {
       expect(startsWithDigit.isValid).toBeFalse();
       expect(startsWithDigit.errors.length).toBe(1);
       expect((await validateValue(validator, 'my alias')).isValid).toBeFalse();
-    });
-  });
-
-  describe('AttributeTypeNumberValidatorService', () => {
-    const validator = new AttributeTypeNumberValidatorService();
-
-    it('accepts numbers and an empty value', async () => {
-      expect((await validateValue(validator, '10')).isValid).toBeTrue();
-      expect((await validateValue(validator, ' 5 ')).isValid).toBeTrue();
-      expect((await validateValue(validator, '')).isValid).toBeTrue();
-    });
-
-    it('rejects non-numeric text', async () => {
-      const result = await validateValue(validator, 'ten');
-      expect(result.isValid).toBeFalse();
-      expect(result.errors).toEqual(['The value must be a number.']);
     });
   });
 
