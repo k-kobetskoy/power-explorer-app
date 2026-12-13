@@ -9,6 +9,7 @@ import { ControlPanelComponent } from './control-panel/control-panel.component';
 import { ResultTableComponent } from './result-table/result-table.component';
 import { ConnectionsComponent } from '../toolbar/connections/connections.component';
 import { SettingsComponent } from '../toolbar/settings/settings.component';
+import { AppMenuComponent } from '../toolbar/app-menu/app-menu.component';
 import { ToggleButtonComponent } from '../toggle-button/toggle-button.component';
 
 export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
@@ -28,6 +29,7 @@ export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
         TreePanelComponent,
         ControlPanelComponent,
         ConnectionsComponent,
+        AppMenuComponent,
         SettingsComponent,
         ToggleButtonComponent
     ]

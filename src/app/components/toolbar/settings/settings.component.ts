@@ -1,16 +1,11 @@
 import { Component, Inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
-import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { AboutDialogComponent } from './about-dialog/about-dialog.component';
 import { DesktopAuthService } from '../../../services/desktop-auth.service';
 import { take, takeUntil } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
 import { ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
 import { AccountInfo } from 'src/app/models/account-info';
 import { BehaviorSubject, Subject } from 'rxjs';
-import { ThemePreference, ThemeService } from 'src/app/services/theme.service';
-import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
-import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 
 @Component({
     imports: [HlmDropdownMenuImports, CommonModule],
@@ -25,31 +20,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   constructor(
     @Inject(ACTIVE_ACCOUNT_MODEL) public activeAccount: BehaviorSubject<AccountInfo>,
-    private dialog: HlmDialogService,
-    private electronAuthService: DesktopAuthService,
-    private themeService: ThemeService,
-    private cacheSettings: MetadataCacheSettingsService,
-    private cacheStorage: CacheStorageService
+    private electronAuthService: DesktopAuthService
   ) { }
-
-  cacheMetadata$ = this.cacheSettings.enabled$;
-
-  onCacheMetadataToggle() {
-    this.cacheSettings.setEnabled(!this.cacheSettings.enabled);
-    // What was loaded under the old setting is dropped, and the open lists load again under the new one
-    this.cacheStorage.reload();
-  }
-
-  themePreference$ = this.themeService.preference$;
-  themeOptions: { value: ThemePreference, label: string }[] = [
-    { value: 'system', label: 'Same as system' },
-    { value: 'light', label: 'Light' },
-    { value: 'dark', label: 'Dark' }
-  ];
-
-  onThemeSelect(preference: ThemePreference) {
-    this.themeService.setPreference(preference);
-  }
 
   destroyed$ = new Subject<void>();
 
@@ -77,13 +49,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
 
 
-
-  onAboutClick() {
-    this.dialog.open(AboutDialogComponent, {
-      contentClass: 'h-[610px] max-h-[calc(100vh-2rem)] overflow-hidden p-0 sm:max-w-[980px]',
-      showCloseButton: false
-    });
-  }
 
   onLogoutClick() {
     this.electronAuthService.logout().pipe(take(1)).subscribe(result => {

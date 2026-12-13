@@ -7,6 +7,7 @@ import { APP_ENTRY_URL, registerAppScheme, serveAppScheme } from './app-protocol
 import AuthHandler from './auth-handler';
 import { openExternalLink } from './external-links';
 import { handleTrusted, isAppPage, onTrusted, trustAppPage } from './trusted-ipc';
+import { registerWindowShortcuts } from './window-shortcuts';
 
 
 // Get application info from package.json
@@ -101,6 +102,9 @@ if (!gotTheLock) {
       });
     }
 
+    // There is no application menu, so the window handles its own shortcuts
+    registerWindowShortcuts(mainWindow);
+
     // Open DevTools in development
     if (!app.isPackaged) {
       mainWindow.webContents.openDevTools();
@@ -181,8 +185,8 @@ if (!gotTheLock) {
   }
 
   app.on('ready', () => {
-    // Remove the application menu
-    // Menu.setApplicationMenu(null);
+    // Remove the application menu; the app has its own menu in the toolbar
+    Menu.setApplicationMenu(null);
     
     // Set up custom protocol before creating window
     if (!devServerUrl) {
