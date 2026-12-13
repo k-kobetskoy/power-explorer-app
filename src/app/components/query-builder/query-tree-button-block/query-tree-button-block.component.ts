@@ -83,8 +83,8 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       return;
     }
 
-    // Emit the event to notify parent component to execute the query
-    // The parent component will handle the actual execution
+    // The page switches to the results tab, then the query runs
     this.executeXmlRequest.emit({ xml, entityNode });
+    this.xmlExecutorService.execute(xml, entityNode);
   }
 }
