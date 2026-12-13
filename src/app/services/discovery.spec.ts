@@ -1,4 +1,4 @@
-import { DiscoveryInstance, discoverEnvironments, toDiscoveredEnvironments } from '../../../electron/discovery';
+import { DiscoveryInstance, discoverEnvironments, toDiscoveredEnvironments } from '../../../shared/discovery';
 
 describe('environment discovery', () => {
   const instance: DiscoveryInstance = {
