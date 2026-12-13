@@ -10,7 +10,6 @@ const AUTH_GET_TOKEN = 'getToken';
 const AUTH_LOGOUT = 'logout';
 // const AUTH_SET_ENVIRONMENT_URL = 'setEnvironmentUrl'; // Removing non-implemented method
 const AUTH_GET_ACTIVE_ACCOUNT = 'getActiveAccount';
-const AUTH_HANDLE_REDIRECT = 'handleRedirect';
 const AUTH_SIGN_IN = 'signInAccount';
 // Environment model channels
 const ENV_GET_MODELS = 'getEnvironmentModels';
@@ -31,7 +30,6 @@ const IpcChannels = {
   AUTH_GET_ACTIVE_ACCOUNT,
   AUTH_LOGOUT,
   // AUTH_SET_ENVIRONMENT_URL, // Removing non-implemented method
-  AUTH_HANDLE_REDIRECT,
   ENV_GET_MODELS,
   ENV_DELETE_MODEL,
   ENV_SET_ACTIVE,
@@ -46,7 +44,6 @@ const IpcChannels = {
 
 // Define types for the exposed APIs
 interface ElectronAPI {
-    send: (channel: string, data?: any) => void;
     receive: (channel: string, func: (...args: any[]) => void) => void;
     auth: {
         login: (environmentModel: EnvironmentModel) => Promise<AuthResponse>;
@@ -54,8 +51,6 @@ interface ElectronAPI {
         getToken: (environmentModel: EnvironmentModel) => Promise<TokenResponse>;
         logout: () => Promise<void>;
         getActiveAccount: () => Promise<AccountInfo | null>;
-        handleAuthRedirect: (params: any) => Promise<void>;
-        handleRedirect: (params: any) => Promise<any>;
     };
     environment: {
         getModels: () => Promise<EnvironmentModel[]>;
@@ -80,17 +75,10 @@ interface ElectronAPI {
 
 // Create the main electron API object
 const electronAPI: ElectronAPI = {
-    send: (channel: string, data?: any) => {
-        // whitelist channels
-        const validChannels = ['app-ready'];
-        if (validChannels.includes(channel)) {
-            ipcRenderer.send(channel, data);
-        }
-    },
     receive: (channel: string, func: (...args: any[]) => void) => {
         const validChannels = [
-            'deep-link', 'update-available', 'update-not-available', 'update-error', 'update-progress', 'update-downloaded',
-            'account-changed', 'environment-changed', 'sign-in-started', 'auth-success', 'auth-failed', 'app-returned-from-auth'
+            'update-available', 'update-not-available', 'update-error', 'update-progress', 'update-downloaded',
+            'account-changed', 'environment-changed', 'sign-in-started'
         ];
         if (validChannels.includes(channel)) {
             // Deliberately strip event as it includes `sender` 
@@ -102,9 +90,7 @@ const electronAPI: ElectronAPI = {
         signIn: () => ipcRenderer.invoke(IpcChannels.AUTH_SIGN_IN),
         getToken: (environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.AUTH_GET_TOKEN, environmentModel),
         logout: () => ipcRenderer.invoke(IpcChannels.AUTH_LOGOUT),
-        getActiveAccount: () => ipcRenderer.invoke(IpcChannels.AUTH_GET_ACTIVE_ACCOUNT),
-        handleAuthRedirect: (params: any) => ipcRenderer.invoke(IpcChannels.AUTH_HANDLE_REDIRECT, params),
-        handleRedirect: (params: any) => ipcRenderer.invoke(IpcChannels.AUTH_HANDLE_REDIRECT, params)
+        getActiveAccount: () => ipcRenderer.invoke(IpcChannels.AUTH_GET_ACTIVE_ACCOUNT)
     },
     environment: {
         getModels: () => ipcRenderer.invoke(IpcChannels.ENV_GET_MODELS),

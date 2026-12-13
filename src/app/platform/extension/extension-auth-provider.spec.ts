@@ -323,8 +323,4 @@ describe('ExtensionAuthProvider', () => {
     expect(await provider.getToken(environment)).toEqual({ success: false, loginRequired: true });
     expect(announced).toEqual([null]);
   });
-
-  it('has no redirect to handle', async () => {
-    expect(await provider.handleRedirect()).toBeFalse();
-  });
 });

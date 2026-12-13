@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import { APP_ENTRY_URL, registerAppScheme, serveAppScheme } from './app-protocol';
 import AuthHandler from './auth-handler';
 import { openExternalLink } from './external-links';
-import { handleTrusted, isAppPage, onTrusted, trustAppPage } from './trusted-ipc';
+import { handleTrusted, isAppPage, trustAppPage } from './trusted-ipc';
 import { registerWindowShortcuts } from './window-shortcuts';
 
 
@@ -142,16 +142,13 @@ if (!gotTheLock) {
       const origin = parsedUrl.hostname;
       
       if (origin === 'auth') {
-        // Forward to auth handler if available
-        if (authHandler && mainWindow) {
-          // Send the deep link to the auth handler
-          authHandler.handleAuthRedirect({});
-          
-          // Focus the main window
+        // Bring the window to the front after the browser sign-in page returns here
+        if (mainWindow && !mainWindow.isDestroyed()) {
           if (mainWindow.isMinimized()) {
             mainWindow.restore();
           }
           mainWindow.focus();
+          mainWindow.moveTop();
         }
       }
     } catch (error) {
@@ -260,10 +257,6 @@ if (!gotTheLock) {
     if (mainWindow === null) {
       createWindow();
     }
-  });
-
-  // Handle IPC messages from renderer process
-  onTrusted('app-ready', (event) => {
   });
 
   // Add IPC handler for opening external links

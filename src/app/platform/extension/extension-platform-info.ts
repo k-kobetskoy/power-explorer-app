@@ -5,8 +5,4 @@ import { PlatformInfo } from '../platform-info';
 export class ExtensionPlatformInfo extends PlatformInfo {
   readonly kind = 'extension';
   readonly supportsUpdates = false;
-
-  appReady(): void {
-    // The browser does not wait for the page
-  }
 }

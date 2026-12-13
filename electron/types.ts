@@ -10,13 +10,6 @@ export interface EnvironmentModel {
   urlName: string;
 }
 
-// Authentication configuration
-export interface AuthConfig {
-  authority?: string;
-  clientId?: string;
-  scopes?: string[];
-}
-
 // Authentication response
 export interface AuthResponse {
   success: boolean;
