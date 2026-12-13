@@ -10,6 +10,7 @@ import { QueryNode } from '../models/query-node';
 import { LinkAttributesFactoryService } from './attribute-services/attribute-factories/link-attributes-factory.service';
 import { NodeTreeService } from './node-tree.service';
 import { ValidationResult } from './validation.service';
+import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 
 describe('Node validation with environment metadata', () => {
   const envUrl = 'https://test.example.invalid';
@@ -79,6 +80,28 @@ describe('Node validation with environment metadata', () => {
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     answerMetadata();
   });
+
+  // An invalid tree would disable Execute, and Execute is what tells the user to connect
+  it('keeps a valid query valid after a logout, when there is nothing to check names against', fakeAsync(() => {
+    const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+    attribute.setAttribute(AttributeData.Attribute.Name, 'name');
+    const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
+    link.setAttribute(AttributeData.Link.Entity, 'contact');
+    link.setAttribute(AttributeData.Link.From, 'contactid');
+    link.setAttribute(AttributeData.Link.To, 'primarycontactid');
+    const results = [watch(entity), watch(attribute), watch(link)];
+    answerMetadata();
+    expect(treeResult.isValid).toBeTrue();
+
+    TestBed.inject(CacheStorageService).clear();
+    TestBed.inject(ACTIVE_ENVIRONMENT_MODEL).next(null);
+
+    expect(results.map(result => result().errors)).toEqual([[], [], []]);
+    expect(treeResult.isValid).toBeTrue();
+    expect(entity.entitySetName$.value).toBeNull();
+    http.expectNone(() => true);
+    flush();
+  }));
 
   it('reports a link-entity without a name and makes the tree invalid', fakeAsync(() => {
     expect(treeResult.isValid).toBeTrue();

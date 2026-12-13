@@ -34,15 +34,16 @@ export class BooleanEntityService extends BaseRequestService {
 
         const url = API_ENDPOINTS.boolean.getResourceUrl(envUrl, entityLogicalName, attributeName);
 
-        return this.httpClient.get<BooleanResponseModel>(url).pipe(
+        return this.coalesce(booleanOptions$, this.httpClient.get<BooleanResponseModel>(url).pipe(
+          this.track(),
           map(response => ({
             true: { value: response.TrueOption.Value, label: response.TrueOption.Label.UserLocalizedLabel.Label },
             false: { value: response.FalseOption.Value, label: response.FalseOption.Label.UserLocalizedLabel.Label }
           })),
-          tap(data => this.cacheService.setItem<BooleanModel>(data, key)),
+          tap(data => booleanOptions$.next(data)),
           tap(() => isLoading ? this.getBooleanValuesIsLoading$.next(false) : null),
           this.waitForSignIn(this.getBooleanValuesIsLoading$)
-        );
+        ));
       })
     );
   }

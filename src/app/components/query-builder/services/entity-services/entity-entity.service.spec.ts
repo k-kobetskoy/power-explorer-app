@@ -6,6 +6,7 @@ import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/t
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { EntityEntityService } from './entity-entity.service';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
+import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 
 describe('EntityEntityService', () => {
   const envUrl = 'https://test.example.invalid';
@@ -123,6 +124,39 @@ describe('EntityEntityService', () => {
     environment$.next(first);
     failRequest();
     expect(showError).toHaveBeenCalledTimes(4);
+  });
+
+  it('emits an empty list without an environment and loads again after connecting', () => {
+    const environment$ = TestBed.inject(ACTIVE_ENVIRONMENT_MODEL);
+    const environment = environment$.value;
+    let entities: EntityModel[];
+    service.getEntities().subscribe(result => entities = result);
+    http.expectOne(request => isEntitiesRequest(request.url)).flush(response);
+
+    // a logout
+    TestBed.inject(CacheStorageService).clear();
+    environment$.next(null);
+    expect(entities).toEqual([]);
+
+    environment$.next(environment);
+    http.expectOne(request => isEntitiesRequest(request.url)).flush(response);
+    expect(entities.length).toBe(2);
+  });
+
+  it('does not cache a response that arrives after the cache was cleared', () => {
+    service.getEntities().subscribe();
+    const late = http.expectOne(request => isEntitiesRequest(request.url));
+
+    TestBed.inject(CacheStorageService).clear();
+    let entities: EntityModel[];
+    service.getEntities().subscribe(result => entities = result);
+    const fresh = http.expectOne(request => isEntitiesRequest(request.url));
+    late.flush(response);
+    expect(entities).toBeUndefined();
+
+    fresh.flush({ value: [] });
+    service.getEntities().subscribe(result => entities = result);
+    expect(entities).toEqual([]);
   });
 
   it('shows no dialog when the environment answers with an error', () => {

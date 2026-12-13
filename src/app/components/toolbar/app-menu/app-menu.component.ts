@@ -5,6 +5,8 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { ThemePreference, ThemeService } from 'src/app/services/theme.service';
+import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
+import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 import { AboutDialogComponent } from './about-dialog/about-dialog.component';
 
 /** The application menu in the toolbar. It is available with or without a signed-in account. */
@@ -16,6 +18,7 @@ import { AboutDialogComponent } from './about-dialog/about-dialog.component';
     styleUrls: ['./app-menu.component.css']
 })
 export class AppMenuComponent {
+  cacheMetadata$ = this.cacheSettings.enabled$;
   themePreference$ = this.themeService.preference$;
   themeOptions: { value: ThemePreference, label: string }[] = [
     { value: 'system', label: 'Same as system' },
@@ -25,8 +28,16 @@ export class AppMenuComponent {
 
   constructor(
     private dialog: HlmDialogService,
-    private themeService: ThemeService
+    private themeService: ThemeService,
+    private cacheSettings: MetadataCacheSettingsService,
+    private cacheStorage: CacheStorageService
   ) { }
+
+  onCacheMetadataToggle() {
+    this.cacheSettings.setEnabled(!this.cacheSettings.enabled);
+    // What was loaded under the old setting is dropped, and the open lists load again under the new one
+    this.cacheStorage.reload();
+  }
 
   onThemeSelect(preference: ThemePreference) {
     this.themeService.setPreference(preference);

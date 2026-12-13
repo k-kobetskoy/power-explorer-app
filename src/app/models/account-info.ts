@@ -3,4 +3,7 @@
  */
 export interface AccountInfo {
   name?: string;
+  /** Sent by the desktop build; the extension has the name only */
+  homeAccountId?: string;
+  username?: string;
 }

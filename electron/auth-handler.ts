@@ -1,4 +1,4 @@
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, net } from 'electron';
 import { PublicClientApplication, InteractionRequiredAuthError, ServerError, LogLevel, AuthenticationResult, Configuration, AccountInfo } from '@azure/msal-node';
 import Store from 'electron-store';
 import IpcChannels from './ipc-channels';
@@ -8,6 +8,8 @@ import * as http from 'http';
 import { EncryptedCachePlugin } from './token-cache';
 import { handleTrusted } from './trusted-ipc';
 import { dataverseOrigin, toEnvironmentModel } from './dataverse-hosts';
+import { ConnectResult, FetchFunction, connectFailure, establishConnection, invalidUrlFailure, supersededFailure } from './connect-environment';
+import { DISCOVERY_ORIGIN, DiscoveryResult, discoverEnvironments } from './discovery';
 import { app } from 'electron';
 
 // Custom protocol for deep linking
@@ -39,10 +41,14 @@ class AuthHandler {
     private loginTimeoutMs = 5 * 60 * 1000;
     // The only interactive sign-in that may be running at a time
     private activeLogin: {
-        environmentModel: EnvironmentModel;
+        resource: string;
         result: Promise<AuthenticationResult>;
         abort: (reason: Error) => void;
     } | null = null;
+    // Counts connects and logouts: only the latest connect may change the active environment
+    private connectAttempt = 0;
+    // Chromium's network stack, so the system proxy settings apply
+    private fetch: FetchFunction = (url, init) => net.fetch(url, init);
 
     constructor(mainWindow: BrowserWindow) {
         this.mainWindow = mainWindow;
@@ -104,7 +110,7 @@ class AuthHandler {
                     return { success: false, error: INVALID_ENVIRONMENT_ERROR };
                 }
 
-                const result = await this.login(environmentModel);
+                const result = await this.login(environmentModel.apiUrl);
 
                 // Save the environment model with auth config
                 this.updateStoredEnvironments(environmentModel);
@@ -115,6 +121,27 @@ class AuthHandler {
                 return { success: true, account: result.account };
             } catch (error) {
                 const errorMessage = error instanceof Error ? error.message : 'Unknown error during login';
+                return { success: false, error: errorMessage };
+            }
+        });
+
+        // Signing in an account without an environment, to list the environments it can open
+        handleTrusted(IpcChannels.AUTH_SIGN_IN, async (): Promise<AuthResponse> => {
+            try {
+                const result = await this.login(DISCOVERY_ORIGIN);
+                return { success: true, account: result.account };
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : 'Unknown error during login';
+                return { success: false, error: errorMessage };
+            }
+        });
+
+        // The discovery token is requested and used here only: the window gets the list, never the token
+        handleTrusted(IpcChannels.ENV_DISCOVER, async (): Promise<DiscoveryResult> => {
+            try {
+                return await discoverEnvironments(await this.acquireTokenSilently(DISCOVERY_ORIGIN), this.fetch);
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : 'Unknown error loading environments';
                 return { success: false, error: errorMessage };
             }
         });
@@ -173,18 +200,17 @@ class AuthHandler {
             }
         });
 
-        handleTrusted(IpcChannels.ENV_SET_ACTIVE, async (event, requested: unknown): Promise<GenericResponse> => {
+        handleTrusted(IpcChannels.ENV_SET_ACTIVE, async (event, requested: unknown): Promise<ConnectResult> => {
             try {
                 const environmentModel = toEnvironmentModel(requested);
                 if (!environmentModel) {
-                    return { success: false, error: INVALID_ENVIRONMENT_ERROR };
+                    return invalidUrlFailure();
                 }
 
-                const result = await this.setActiveEnvironment(environmentModel);
-                return { success: result };
+                return await this.setActiveEnvironment(environmentModel);
             } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : 'Unknown error setting active environment';
-                return { success: false, error: errorMessage };
+                console.error('[AUTH-HANDLER] Error setting active environment:', (error as Error)?.name);
+                return connectFailure('unknown', 'Could not connect to the environment.', (error as Error)?.message);
             }
         });
 
@@ -227,11 +253,11 @@ class AuthHandler {
         }
     }
 
-    // A repeated request for the same environment joins the running sign-in;
-    // a request for another environment aborts it first
-    login(environmentModel: EnvironmentModel): Promise<AuthenticationResult> {
+    // A repeated request for the same resource (an environment, or discovery) joins the running sign-in;
+    // a request for another one aborts it first
+    login(resource: string): Promise<AuthenticationResult> {
         if (this.activeLogin) {
-            if (this.activeLogin.environmentModel.apiUrl === environmentModel.apiUrl) {
+            if (this.activeLogin.resource === resource) {
                 return this.activeLogin.result;
             }
             this.activeLogin.abort(new Error('Sign-in was replaced by a sign-in to another environment'));
@@ -255,10 +281,10 @@ class AuthHandler {
         };
 
         const timeoutId = setTimeout(() => abort(new Error('Authentication timed out')), this.loginTimeoutMs);
-        const attempt = { environmentModel: { ...environmentModel }, abort, result: null as Promise<AuthenticationResult> };
+        const attempt = { resource, abort, result: null as Promise<AuthenticationResult> };
         this.activeLogin = attempt;
 
-        attempt.result = Promise.race([this.runInteractiveLogin(environmentModel, onBrowserUrl, () => abortReason), aborted])
+        attempt.result = Promise.race([this.runInteractiveLogin(resource, onBrowserUrl, () => abortReason), aborted])
             .finally(() => {
                 clearTimeout(timeoutId);
                 if (this.activeLogin === attempt) {
@@ -293,11 +319,11 @@ class AuthHandler {
     }
 
     private async runInteractiveLogin(
-        environmentModel: EnvironmentModel,
+        resource: string,
         onBrowserUrl: (url: string) => void,
         getAbortReason: () => Error | null
     ): Promise<AuthenticationResult> {
-        const scopes = [`${environmentModel.apiUrl}/user_impersonation`];
+        const scopes = [`${resource}/user_impersonation`];
 
         try {
             console.log('[AUTH-HANDLER] Starting login process with interactive token acquisition');
@@ -437,7 +463,6 @@ class AuthHandler {
 
             // A response that arrives after the abort must not change the stored state
             if (!getAbortReason()) {
-                this.updateStoredEnvironments(environmentModel);
                 this.storeActiveAccount(response.account);
             }
 
@@ -455,7 +480,7 @@ class AuthHandler {
         if (!environmentModel) {
             return { success: false, error: 'This environment is not saved. Connect to it again.' };
         }
-        return this.acquireTokenSilently(environmentModel);
+        return this.acquireTokenSilently(environmentModel.apiUrl);
     }
 
     // The active environment counts too: it may be missing from the capped list of recent ones.
@@ -471,7 +496,7 @@ class AuthHandler {
 
     // Never opens the browser. `refused` marks an answer where Microsoft declined this account,
     // which a sign-in may fix; network failures and outages are plain errors
-    private async acquireTokenSilently(environmentModel: EnvironmentModel): Promise<TokenResponse> {
+    private async acquireTokenSilently(resource: string): Promise<TokenResponse> {
         const activeAccount = await this.getActiveAccount();
         if (!activeAccount) {
             return { success: false, loginRequired: true };
@@ -480,7 +505,7 @@ class AuthHandler {
         try {
             const response = await this.pca.acquireTokenSilent({
                 account: activeAccount,
-                scopes: [`${environmentModel.apiUrl}/user_impersonation`],
+                scopes: [`${resource}/user_impersonation`],
                 authority: this.authority
             });
             console.log('[AUTH-HANDLER: GET-TOKEN] Acquired token silently');
@@ -503,6 +528,7 @@ class AuthHandler {
     }
 
     async logout(): Promise<void> {
+        this.connectAttempt++;
         const activeAccount = await this.getActiveAccount();
         if (activeAccount) {
             try {
@@ -647,27 +673,43 @@ class AuthHandler {
         }
     }
 
-    async setActiveEnvironment(environmentModel: EnvironmentModel): Promise<boolean> {
-        if (!environmentModel) return false;
+    // The environment becomes active, and saved, only after it has let the account in
+    async setActiveEnvironment(environmentModel: EnvironmentModel): Promise<ConnectResult> {
+        const attempt = ++this.connectAttempt;
+        const previousAccountId = this.store.get('activeAccountId', null) as string;
 
-        try {            
-            // Not necessarily saved yet; the IPC handler has validated it
-            const token = await this.acquireTokenSilently(environmentModel);
+        // Not necessarily saved yet; the IPC handler has validated it
+        const result = await establishConnection(environmentModel.apiUrl, {
+            getToken: () => this.acquireTokenSilently(environmentModel.apiUrl),
+            signIn: async () => {
+                await this.login(environmentModel.apiUrl);
+                return { success: true };
+            },
+            onSignIn: () => this.sendToRenderer('sign-in-started'),
+            fetch: this.fetch
+        });
 
-            if (token.loginRequired || token.refused) {
-                // Connecting is the user's own action, so signing in here is expected.
-                // A refusal can mean the active account belongs to another tenant
-                await this.login(environmentModel);
-            } else if (!token.success) {
-                return false;
-            }
+        if (attempt !== this.connectAttempt) {
+            return supersededFailure();
+        }
+        if (!result.success) {
+            await this.restoreActiveAccount(previousAccountId);
+            return result;
+        }
 
-            this.store.set('activeEnvironment', environmentModel);
-            this.sendToRenderer('environment-changed', environmentModel);
-            return true;
-        } catch (error) {
-            console.error('[AUTH-HANDLER] Error setting active environment:', error);
-            return false;
+        this.updateStoredEnvironments(environmentModel);
+        this.store.set('activeEnvironment', environmentModel);
+        this.sendToRenderer('environment-changed', environmentModel);
+        return result;
+    }
+
+    // A failed connect may have signed in another account: the environment that stays active needs its own
+    private async restoreActiveAccount(accountId: string | null): Promise<void> {
+        if (!accountId || this.store.get('activeAccountId', null) === accountId) return;
+
+        const account = (await this.pca.getTokenCache().getAllAccounts()).find(cached => cached.homeAccountId === accountId);
+        if (account) {
+            this.storeActiveAccount(account);
         }
     }
 

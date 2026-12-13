@@ -1,6 +1,7 @@
 import { Inject, Injectable, NgZone } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { dataverseOrigin } from '../../../../electron/dataverse-hosts';
+import { DISCOVERY_ORIGIN } from '../../../../electron/discovery';
 import { AccountInfo } from '../../models/account-info';
 import { EnvironmentModel } from '../../models/environment-model';
 import { AuthProvider, LoginResult, TokenResult } from '../auth-provider';
@@ -101,7 +102,7 @@ export class ExtensionAuthProvider extends AuthProvider {
 
     const attempt = { origin, abort: new AbortController(), result: null as Promise<LoginResult> };
     this.activeLogin = attempt;
-    attempt.result = this.signIn(origin, attempt.abort.signal)
+    attempt.result = this.signInTo(origin, attempt.abort.signal)
       .catch((error): LoginResult => ({ success: false, error: error?.message || 'Unknown error during login' }))
       .finally(() => {
         if (this.activeLogin === attempt) {
@@ -109,6 +110,28 @@ export class ExtensionAuthProvider extends AuthProvider {
         }
       });
     return attempt.result;
+  }
+
+  signIn(): Promise<LoginResult> {
+    return this.login({ apiUrl: DISCOVERY_ORIGIN } as EnvironmentModel);
+  }
+
+  /**
+   * Returns a way back to the account that is signed in now, for when a sign-in made on the way
+   * to an environment turns out not to give access to it
+   */
+  async rememberSession(): Promise<() => Promise<void>> {
+    const previous = await this.readSession();
+    const sessionNumber = this.sessionNumber;
+    return async () => {
+      // Nothing to do without a new sign-in; after a logout there is nothing to bring back
+      if (!previous || sessionNumber === this.sessionNumber || !(await this.readSession())) {
+        return;
+      }
+      this.startNewSession();
+      await this.writeSession(previous);
+      this.ngZone.run(() => this.accountChanged.next(previous.account));
+    };
   }
 
   /** Forgets the tokens and the account. The Microsoft session of the browser stays as it is */
@@ -128,7 +151,7 @@ export class ExtensionAuthProvider extends AuthProvider {
     return false;
   }
 
-  private async signIn(origin: string, signal: AbortSignal): Promise<LoginResult> {
+  private async signInTo(origin: string, signal: AbortSignal): Promise<LoginResult> {
     const verifier = randomString(48);
     const state = randomString(16);
     const scope = `${origin}/user_impersonation offline_access openid profile`;

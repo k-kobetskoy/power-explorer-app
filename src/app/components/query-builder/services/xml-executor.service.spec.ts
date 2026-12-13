@@ -122,14 +122,16 @@ describe('XmlExecutorService execution pipeline', () => {
     expect(lastState().status).toBe('empty');
   });
 
-  it('reports a request error without sending anything when no environment is active', () => {
+  it('asks to connect, without a request or a dialog, when no environment is active', () => {
     environment$.next(null);
+    // as after a logout: the entity set name is not known either
+    const unresolved = { entitySetName$: new BehaviorSubject<string>(null) } as unknown as QueryNode;
 
-    service.execute(XML, entityNode);
+    service.execute(XML, unresolved);
 
     expect(executeRequests().length).toBe(0);
-    expect(lastState().status).toBe('requestError');
-    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(lastState()).toEqual({ status: 'requestError', message: 'Connect to an environment to run the query' });
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 
   it('reports a processing error, not empty, when the columns cannot be built', () => {

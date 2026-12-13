@@ -26,6 +26,8 @@ export abstract class AuthProvider {
   /** Token for requests to the given environment */
   abstract getToken(environment: EnvironmentModel): Promise<TokenResult>;
   abstract login(environment: EnvironmentModel): Promise<LoginResult>;
+  /** Signs in an account without an environment, enough to discover the environments it can open */
+  abstract signIn(): Promise<LoginResult>;
   abstract logout(): Promise<void>;
   abstract getActiveAccount(): Promise<AccountInfo | null>;
   /** Emits when the host reports that the active account changed (null: signed out) */

@@ -1,11 +1,6 @@
 import { AttributeType } from "../components/query-builder/models/constants/dataverse/attribute-types";
 
 export const API_ENDPOINTS = {
-    environments: {
-        base: 'https://globaldisco.crm.dynamics.com/api/discovery/v2.0',
-        instances: 'Instances',
-        getResourceUrl() { return `${this.base}/${this.instances}`; }
-    },
     entities: {
         entityParameters: ['LogicalName', 'DisplayName', 'EntitySetName'],
         getResourceUrl(apiUrl: string) { return `${apiUrl}/api/data/v9.2/EntityDefinitions?$select=${this.entityParameters.join(',')}`; }

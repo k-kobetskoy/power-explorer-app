@@ -149,6 +149,12 @@ export class XmlExecutorService extends BaseRequestService {
       // Read once: a later environment change must not re-send this query
       const environmentUrl = this._activeEnvironmentModel.value?.url;
 
+      // First of all checks: without an environment the entity set name is unknown too. Not an error
+      // to report in a dialog, the result panel says what to do
+      if (!environmentUrl) {
+        return of<ExecutionState>({ status: 'requestError', message: 'Connect to an environment to run the query' });
+      }
+
       if (!xml || !entityNode) {
         throw new Error('XML and entity information are required. Please ensure you have a valid query with entity information before executing');
       }
@@ -315,7 +321,7 @@ export class XmlExecutorService extends BaseRequestService {
     } else if (dataverseError?.message) {
       this.errorDialogService.showHttpError(error);
     } else {
-      // No Dataverse body (network failure, missing environment): keep the original text
+      // No Dataverse body (network failure, request not sent): keep the original text
       this.errorDialogService.showError({
         title: 'Query Execution Error',
         message: 'An error occurred while executing the query',
@@ -354,10 +360,6 @@ export class XmlExecutorService extends BaseRequestService {
   private executeRequest(xml: string, entitySetName: string, environmentUrl: string): Observable<DataverseExecuteXmlResponse> {
     if (!entitySetName) {
       throw new Error('Entity name is missing or invalid. Please select a valid entity for your query');
-    }
-
-    if (!environmentUrl) {
-      throw new Error('No active environment URL found. Please connect to an environment before executing the query');
     }
 
     const url = API_ENDPOINTS.execute.getResourceUrl(environmentUrl, entitySetName, encodeURIComponent(xml));

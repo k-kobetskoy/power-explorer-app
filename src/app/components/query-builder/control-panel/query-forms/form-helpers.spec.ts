@@ -229,18 +229,57 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     finish();
   }));
 
-  it('offers no delete icon on the root node of the tree', fakeAsync(() => {
+  it('offers the actions of a tree row by its node type', fakeAsync(() => {
+    nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
     const tree = TestBed.createComponent(TreePanelComponent);
-    const shownIcons = () => tree.nativeElement.querySelectorAll('.remove-icon:not(.placeholder-icon)').length;
-
-    nodeTree.selectedNode$ = nodeTree.getNodeTree().value.root;
     tree.detectChanges();
-    expect(shownIcons()).toBe(0);
 
-    nodeTree.selectedNode$ = entity;
-    tree.detectChanges();
-    expect(shownIcons()).toBe(1);
+    const rows: HTMLElement[] = Array.from(tree.nativeElement.querySelectorAll('.tree-node'));
+    const labels = rows.map(row => Array.from(row.querySelectorAll('button'), button => button.getAttribute('aria-label')));
+
+    // fetch, entity, attribute
+    expect(labels).toEqual([[], ['Delete node'], ['Add another attribute', 'Delete node']]);
     tree.destroy();
+    finish();
+  }));
+
+  it('runs a tree row action without selecting that row', fakeAsync(() => {
+    const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+    select(entity);
+    const tree = TestBed.createComponent(TreePanelComponent);
+    tree.detectChanges();
+    const selected: QueryNode[] = [];
+    const sub = nodeTree.selectedNode$.subscribe(node => selected.push(node));
+    const click = (selector: string) => {
+      const rows = tree.nativeElement.querySelectorAll('.tree-node');
+      rows[2].querySelector(selector).click();
+      settle();
+      tree.detectChanges();
+    };
+
+    click('.add-sibling-button');
+    const added = attribute.next;
+    expect(added.nodeName).toBe(QueryNodeData.Attribute.NodeName);
+    expect(selected).toEqual([entity, added]);
+
+    click('.remove-button');
+    expect(entity.next).toBe(added);
+    expect(selected).toEqual([entity, added]);
+    sub.unsubscribe();
+    tree.destroy();
+    finish();
+  }));
+
+  it('offers to add an entity once it is removed while the root stays selected', fakeAsync(() => {
+    select(nodeTree.getNodeTree().value.root);
+    const quickActions = () => Array.from(fixture.nativeElement.querySelectorAll('app-quick-actions button'),
+      (button: HTMLElement) => button.textContent.trim());
+    expect(quickActions()).toEqual([]);
+
+    nodeTree.removeNode(entity);
+    settle();
+
+    expect(quickActions()).toContain(QueryNodeData.Entity.NodeName);
     finish();
   }));
 });

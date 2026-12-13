@@ -210,6 +210,8 @@ export class NodeTreeService {
       throw new Error('Previous node not found.');
     }
 
+    const removesSelection = this.isSelectedOrItsAncestor(node);
+
     this.cleanupNodeAndChildren(node);
 
     previousNode.next = nextNode;
@@ -220,12 +222,25 @@ export class NodeTreeService {
       previousNode.expandable = false;
     }
 
-    this._selectedNode$.next(previousNode);
+    // Removing another node (from the tree) leaves the user on the node they are editing
+    if (removesSelection) {
+      this._selectedNode$.next(previousNode);
+    }
 
     // Explicitly emit from nodeTree$ to ensure validation is updated after node removal
     this._nodeTree$.next(this._nodeTree$.value);
 
     this._treeChanged$.next();
+  }
+
+  private isSelectedOrItsAncestor(node: QueryNode): boolean {
+    let current = this._selectedNode$.value;
+
+    while (current && current !== node) {
+      current = current.parent;
+    }
+
+    return current === node;
   }
 
   expandNode(node: QueryNode) {

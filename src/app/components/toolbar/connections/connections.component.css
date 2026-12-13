@@ -12,6 +12,7 @@
 
 .envName {
     display: flex;
+    min-width: 0;
     flex-direction: row;
     align-items: center;
     justify-content: flex-start;

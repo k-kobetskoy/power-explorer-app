@@ -9,6 +9,8 @@ import { ElectronConnectionStore } from './electron/electron-connection-store';
 import { ElectronExternalLinks } from './electron/electron-external-links';
 import { ElectronPlatformInfo } from './electron/electron-platform-info';
 import { ElectronUpdater } from './electron/electron-updater';
+import { EnvironmentDiscovery } from './environment-discovery';
+import { ElectronEnvironmentDiscovery } from './electron/electron-environment-discovery';
 
 /**
  * Every platform-specific implementation in one place.
@@ -17,6 +19,7 @@ import { ElectronUpdater } from './electron/electron-updater';
 export const PLATFORM_PROVIDERS: Provider[] = [
   { provide: AuthProvider, useClass: ElectronAuthProvider },
   { provide: ConnectionStore, useClass: ElectronConnectionStore },
+  { provide: EnvironmentDiscovery, useClass: ElectronEnvironmentDiscovery },
   { provide: PlatformInfo, useClass: ElectronPlatformInfo },
   { provide: Updater, useClass: ElectronUpdater },
   { provide: ExternalLinks, useClass: ElectronExternalLinks },
