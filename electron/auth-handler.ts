@@ -1,27 +1,25 @@
 import { BrowserWindow, net } from 'electron';
 import { PublicClientApplication, InteractionRequiredAuthError, ServerError, LogLevel, AuthenticationResult, Configuration, AccountInfo } from '@azure/msal-node';
 import Store from 'electron-store';
-import IpcChannels from './ipc-channels';
+import IpcChannels from '../shared/ipc-channels';
 import { openExternalLink } from './external-links';
-import { EnvironmentModel, AuthResponse, TokenResponse, EnvironmentsResponse, GenericResponse } from './types';
+import { EnvironmentModel, AuthResponse, TokenResponse, EnvironmentsResponse, EnvironmentResponse, GenericResponse } from '../shared/types';
 import * as http from 'http';
 import { EncryptedCachePlugin } from './token-cache';
 import { handleTrusted } from './trusted-ipc';
-import { dataverseOrigin, toEnvironmentModel } from './dataverse-hosts';
-import { ConnectResult, FetchFunction, connectFailure, establishConnection, invalidUrlFailure, supersededFailure } from './connect-environment';
-import { DISCOVERY_ORIGIN, DiscoveryResult, discoverEnvironments } from './discovery';
+import { dataverseOrigin, toEnvironmentModel } from '../shared/dataverse-hosts';
+import { ConnectResult, FetchFunction, connectFailure, establishConnection, invalidUrlFailure, supersededFailure } from '../shared/connect-environment';
+import { DISCOVERY_ORIGIN, DiscoveryResult, discoverEnvironments } from '../shared/discovery';
 import { app } from 'electron';
+import type { RendererEvent } from '../shared/bridge';
+import { APP_PROTOCOL } from './app-protocol';
+import { CLIENT_ID, INVALID_ENVIRONMENT_ERROR, REFUSAL_ERROR_CODES, MAX_RECENT_ENVIRONMENTS, withRecentEnvironment } from '../shared/auth-policy';
 
 // Custom protocol for deep linking
-const APP_PROTOCOL = 'powerexplorer';
 const DEEP_LINK_URL = `${APP_PROTOCOL}://auth`;
 
 // MSAL error codes for a request that got no usable answer from Microsoft
 const NETWORK_ERROR_CODES = ['network_error', 'endpoints_resolution_error', 'openid_config_error'];
-const INVALID_ENVIRONMENT_ERROR = 'This is not a supported Dataverse environment address';
-// OAuth codes by which Microsoft declines this account or application. A list of what counts, not of
-// what does not: after an outage or throttling MSAL replays the failure with an empty or numeric code
-const REFUSAL_ERROR_CODES = ['invalid_resource', 'invalid_client', 'unauthorized_client', 'invalid_scope', 'invalid_request', 'access_denied'];
 
 interface InteractiveRequest {
     scopes: string[];
@@ -37,7 +35,7 @@ class AuthHandler {
     private pca: PublicClientApplication | null;
     private store: Store;
     private authority: string = 'https://login.microsoftonline.com/common';
-    private clientId: string = '51f81489-12ee-4a9e-aaae-a2591f45987d';
+    private clientId: string = CLIENT_ID;
     private loginTimeoutMs = 5 * 60 * 1000;
     // The only interactive sign-in that may be running at a time
     private activeLogin: {
@@ -65,7 +63,7 @@ class AuthHandler {
         this.mainWindow = mainWindow;
     }
 
-    private sendToRenderer(channel: string, ...args: unknown[]): void {
+    private sendToRenderer(channel: RendererEvent, ...args: unknown[]): void {
         if (this.mainWindow && !this.mainWindow.isDestroyed()) {
             this.mainWindow.webContents.send(channel, ...args);
         }
@@ -99,6 +97,14 @@ class AuthHandler {
         } catch (error) {
             console.error('[AUTH-HANDLER] Error initializing MSAL:', error);
         }
+    }
+
+    // MSAL setup can fail in the constructor; callers then get a readable error instead of a null dereference
+    private requirePca(): PublicClientApplication {
+        if (!this.pca) {
+            throw new Error('Microsoft sign-in could not be initialized. Restart the app.');
+        }
+        return this.pca;
     }
 
     registerIpcHandlers() {
@@ -214,7 +220,7 @@ class AuthHandler {
             }
         });
 
-        handleTrusted(IpcChannels.ENV_GET_ACTIVE, async (): Promise<EnvironmentsResponse> => {
+        handleTrusted(IpcChannels.ENV_GET_ACTIVE, async (): Promise<EnvironmentResponse> => {
             try {
                 const activeEnv = this.getActiveEnvironment();
                 return { success: true, environment: activeEnv };
@@ -223,34 +229,6 @@ class AuthHandler {
                 return { success: false, error: errorMessage };
             }
         });
-
-        // Add new handler for auth redirect from renderer
-        handleTrusted(IpcChannels.AUTH_HANDLE_REDIRECT, async (event, params: Record<string, string>): Promise<GenericResponse> => {
-            try {
-                await this.handleAuthRedirect(params);
-                return { success: true };
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : 'Unknown error handling redirect';
-                return { success: false, error: errorMessage };
-            }
-        });
-    }
-
-    // Handle auth redirect when returning from browser
-    async handleAuthRedirect(params: Record<string, string>): Promise<void> {
-        console.log('[AUTH-HANDLER] Handling auth deep link or redirect');
-        
-        // Focus the main window - ensure it's visible and brought to front
-        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-            if (this.mainWindow.isMinimized()) {
-                this.mainWindow.restore();
-            }
-            this.mainWindow.focus();
-            this.mainWindow.moveTop(); // Ensure window is on top of others
-            
-            // Send notification to the renderer
-            this.sendToRenderer('app-returned-from-auth');
-        }
     }
 
     // A repeated request for the same resource (an environment, or discovery) joins the running sign-in;
@@ -459,7 +437,7 @@ class AuthHandler {
                 errorTemplate: errorTemplate
             };
 
-            const response = await this.pca.acquireTokenInteractive(interactiveRequest);
+            const response = await this.requirePca().acquireTokenInteractive(interactiveRequest);
 
             // A response that arrives after the abort must not change the stored state
             if (!getAbortReason()) {
@@ -497,13 +475,20 @@ class AuthHandler {
     // Never opens the browser. `refused` marks an answer where Microsoft declined this account,
     // which a sign-in may fix; network failures and outages are plain errors
     private async acquireTokenSilently(resource: string): Promise<TokenResponse> {
+        let pca: PublicClientApplication;
+        try {
+            pca = this.requirePca();
+        } catch (error) {
+            return { success: false, error: (error as Error).message };
+        }
+
         const activeAccount = await this.getActiveAccount();
         if (!activeAccount) {
             return { success: false, loginRequired: true };
         }
 
         try {
-            const response = await this.pca.acquireTokenSilent({
+            const response = await pca.acquireTokenSilent({
                 account: activeAccount,
                 scopes: [`${resource}/user_impersonation`],
                 authority: this.authority
@@ -532,7 +517,7 @@ class AuthHandler {
         const activeAccount = await this.getActiveAccount();
         if (activeAccount) {
             try {
-                await this.pca.getTokenCache().removeAccount(activeAccount);
+                await this.requirePca().getTokenCache().removeAccount(activeAccount);
                 this.removeActiveAccount();
                 this.removeActiveEnvironment();
             } catch (error) {
@@ -546,21 +531,10 @@ class AuthHandler {
         if (!environmentModel || !environmentModel.url) return;
 
         try {
-            const models = this.getEnvironmentModels();
-
             // An earlier version may have saved the same address in another spelling
-            const existingIndex = models.findIndex(env => dataverseOrigin(env.url) === environmentModel.url);
-
-            if (existingIndex >= 0) {
-                models.splice(existingIndex, 1);
-            }
-            
-            models.unshift(environmentModel);
-            
-            const MAX_ENVIRONMENTS = 6;
-            if (models.length > MAX_ENVIRONMENTS) {
-                models.splice(MAX_ENVIRONMENTS, models.length - MAX_ENVIRONMENTS);
-            }
+            const models = withRecentEnvironment(
+                this.getEnvironmentModels(), environmentModel, MAX_RECENT_ENVIRONMENTS,
+                (saved, added) => dataverseOrigin(saved.url) === added.url);
 
             this.store.set('environmentModels', models);
         } catch (error) {
@@ -705,7 +679,7 @@ class AuthHandler {
 
     // A failed connect may have signed in another account: the environment that stays active needs its own
     private async restoreActiveAccount(accountId: string | null): Promise<void> {
-        if (!accountId || this.store.get('activeAccountId', null) === accountId) return;
+        if (!accountId || !this.pca || this.store.get('activeAccountId', null) === accountId) return;
 
         const account = (await this.pca.getTokenCache().getAllAccounts()).find(cached => cached.homeAccountId === accountId);
         if (account) {

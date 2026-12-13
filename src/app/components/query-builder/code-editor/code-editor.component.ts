@@ -10,7 +10,7 @@ import { xml, xmlLanguage } from "@codemirror/lang-xml";
 import { Compartment, EditorState, Extension } from '@codemirror/state';
 import { keymap, EditorView, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine, keymap as viewKeymap } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { lintGutter } from "@codemirror/lint"
+import { forceLinting, lintGutter } from "@codemirror/lint"
 import { foldGutter, foldService } from "@codemirror/language";
 import { defaultHighlightStyle, syntaxHighlighting, indentOnInput, bracketMatching } from "@codemirror/language";
 import { closeBrackets } from "@codemirror/autocomplete";
@@ -19,6 +19,7 @@ import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
 
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
+import { SkipValidationService } from '../services/skip-validation.service';
 
 
 // Import theme configuration from dedicated file
@@ -45,12 +46,14 @@ export class CodeEditorComponent implements OnInit, OnDestroy {
   // Holds the light or dark theme so it can be swapped without recreating the editor
   private themeCompartment = new Compartment();
   private themeSubscription: Subscription;
+  private skipValidationSubscription: Subscription;
 
   constructor(
     private nodeTreeProcessor: NodeTreeService,
     private linterProviderService: LinterProviderService,
     private queryRendererService: QueryRenderService,
     private xmlParseService: XmlParseService,
+    private skipValidation: SkipValidationService,
     private themeService: ThemeService,
     @Inject(DOCUMENT) private document: Document
   ) { }
@@ -123,6 +126,9 @@ export class CodeEditorComponent implements OnInit, OnDestroy {
       });
     });
 
+    // The linter reads the switch when it runs: run it again when the switch changes
+    this.skipValidationSubscription = this.skipValidation.changes$.subscribe(() => forceLinting(this.editorView));
+
     this.xmlRequest$.subscribe(xml => {
       this.editorView.dispatch({
         changes: { from: 0, to: this.editorView.state.doc.length, insert: xml }
@@ -132,6 +138,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.themeSubscription?.unsubscribe();
+    this.skipValidationSubscription?.unsubscribe();
   }
 
   // Method to handle the Parse XML button click
@@ -139,8 +146,5 @@ export class CodeEditorComponent implements OnInit, OnDestroy {
     if (this.editorView) {
       this.xmlParseService.parseXmlManually(this.editorView);
     }
-  }
-
-  validateXml() {
   }
 }

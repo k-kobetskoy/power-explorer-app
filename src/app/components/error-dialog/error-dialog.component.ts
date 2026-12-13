@@ -8,7 +8,7 @@ import { ErrorDialogData } from 'src/app/services/error-dialog.service';
     selector: 'app-error-dialog',
     templateUrl: './error-dialog.component.html',
     styleUrls: ['./error-dialog.component.css'],
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [HlmButtonImports, HlmDialogImports]
 })
 export class ErrorDialogComponent {

@@ -1,25 +1,23 @@
 import { Inject, Injectable, NgZone } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
-import { dataverseOrigin } from '../../../../electron/dataverse-hosts';
-import { DISCOVERY_ORIGIN } from '../../../../electron/discovery';
+import { dataverseOrigin } from '../../../../shared/dataverse-hosts';
+import { DISCOVERY_ORIGIN } from '../../../../shared/discovery';
 import { AccountInfo } from '../../models/account-info';
 import { EnvironmentModel } from '../../models/environment-model';
 import { AuthProvider, LoginResult, TokenResult } from '../auth-provider';
 import { CHROME_API, ChromeApi } from './chrome-api';
+import { CLIENT_ID, INVALID_ENVIRONMENT_ERROR, REFUSAL_ERROR_CODES } from '../../../../shared/auth-policy';
 import { signInThroughWindow } from './sign-in-window';
 
 // The public client of the desktop app (electron/auth-handler.ts), with the same kind of localhost redirect
-const CLIENT_ID = '51f81489-12ee-4a9e-aaae-a2591f45987d';
 const AUTHORITY = 'https://login.microsoftonline.com/organizations/oauth2/v2.0';
 // Entra ignores the port of a localhost redirect
 const REDIRECT_URI = 'http://localhost:47615/';
 const SESSION_KEY = 'auth';
 // A token this close to its end is not handed out
 const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
-const INVALID_ENVIRONMENT_ERROR = 'This is not a supported Dataverse environment address';
 // The same split as the desktop app makes (electron/auth-handler.ts)
 const LOGIN_REQUIRED_ERROR_CODES = ['invalid_grant', 'interaction_required', 'consent_required', 'login_required'];
-const REFUSAL_ERROR_CODES = ['invalid_resource', 'invalid_client', 'unauthorized_client', 'invalid_scope', 'invalid_request', 'access_denied'];
 
 /** What survives a reload of the page. `chrome.storage.session` never reaches the disk */
 interface Session {
@@ -146,11 +144,6 @@ export class ExtensionAuthProvider extends AuthProvider {
     return (await this.readSession())?.account ?? null;
   }
 
-  /** The redirect is read inside `login`, no page of the app ever receives it */
-  async handleRedirect(): Promise<boolean> {
-    return false;
-  }
-
   private async signInTo(origin: string, signal: AbortSignal): Promise<LoginResult> {
     const verifier = randomString(48);
     const state = randomString(16);
@@ -193,7 +186,7 @@ export class ExtensionAuthProvider extends AuthProvider {
       throw new Error('Sign-in was cancelled');
     }
 
-    const account: AccountInfo = { name: readName(body.id_token) };
+    const account = readAccount(body.id_token);
     this.startNewSession();
     await this.writeSession({ refreshToken: body.refresh_token, account });
     this.remember(origin, body);
@@ -278,15 +271,25 @@ async function codeChallenge(verifier: string): Promise<string> {
   return base64Url(new Uint8Array(digest));
 }
 
-/** The display name from the ID token. For display only, so the signature is not checked */
-function readName(idToken: string | undefined): string | undefined {
+/**
+ * The account from the ID token claims. For identification only, so the signature is not checked:
+ * the token came straight from the token endpoint. `homeAccountId` has the MSAL form (`oid.tid`),
+ * as in the desktop app; without `oid` it is left out and the display name identifies the account.
+ */
+function readAccount(idToken: string | undefined): AccountInfo {
+  let claims: { name?: string; oid?: string; tid?: string } = {};
   try {
     const payload = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const bytes = Uint8Array.from(atob(payload), char => char.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes)).name;
+    claims = JSON.parse(new TextDecoder().decode(bytes)) ?? {};
   } catch {
-    return undefined;
+    // an unreadable token leaves the account without a name
   }
+  const account: AccountInfo = { name: claims.name };
+  if (claims.oid) {
+    account.homeAccountId = claims.tid ? `${claims.oid}.${claims.tid}` : claims.oid;
+  }
+  return account;
 }
 
 // Entra appends trace and correlation ids on further lines

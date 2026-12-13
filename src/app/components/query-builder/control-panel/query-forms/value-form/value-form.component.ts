@@ -19,7 +19,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
     ],
     selector: 'app-value-form',
     templateUrl: './value-form.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styles: []
 })
 export class ValueFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {

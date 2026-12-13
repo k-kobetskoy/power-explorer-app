@@ -17,7 +17,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
-import type { DiscoveredEnvironment, DiscoveryResult } from '../../../../../../electron/discovery';
+import type { DiscoveredEnvironment, DiscoveryResult } from '../../../../../../shared/discovery';
 import { matchesSearch } from './environment-search';
 
 function environmentUrlValidator(control: AbstractControl<string>): ValidationErrors | null {
@@ -33,7 +33,7 @@ export const MANUAL_ENTRY = 'manual';
 @Component({
     selector: 'app-connections-desktop',
     templateUrl: './connections-desktop.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: 'flex max-h-[min(800px,calc(100vh-2rem))] min-w-0 flex-col' },
     providers: [provideIcons({ lucideChevronDown, lucideChevronRight, lucideRefreshCw, lucideTrash2 })],
     imports: [

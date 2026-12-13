@@ -1,18 +1,16 @@
-import { INodeValidators } from './../services/attribute-services/abstract/i-node-validators';
-import { BehaviorSubject, Observable, Subject, of } from "rxjs";
+import { INodeValidator } from '../services/attribute-services/abstract/i-node-validator';
+import { BehaviorSubject, Observable, Subject } from "rxjs";
 import { NodeAttribute } from "./node-attribute";
 import { INodeData, QueryNodeData } from "./constants/query-node-data";
 import { IAttributeData } from "./constants/attribute-data";
 import { IAttributeFactory } from "../services/attribute-services/abstract/i-attribute-validators-factory";
-import { ValidationResult, VALID_RESULT } from '../services/validation.service';
-import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
+import { ValidationResult } from './validation-result';
 
 export class QueryNode {
     rootNode: QueryNode;
     defaultNodeDisplayValue: string;
     order: number;
     attributes$: BehaviorSubject<NodeAttribute[]> = new BehaviorSubject<NodeAttribute[]>([]);
-    attributesCount: number;
     expandable: boolean;
     nodeName: string; // Fetch, Entity+, Condition +, Attribute +, Filter +/-, Link, Order, Value +
     tagName: string; // fetch, entity, condition, attribute, filter, link, order, value
@@ -24,16 +22,10 @@ export class QueryNode {
     parent?: QueryNode | null; // This is the parent node not the node above. 
     visible: boolean;
     entitySetName$: BehaviorSubject<string> = new BehaviorSubject<string>(null);
-    relationship$?: BehaviorSubject<string> = new BehaviorSubject<string>(null);
-    showOnlyLookups$?: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-    tagDisplayValue$: Observable<string>;
     nodeDisplayValue$: Observable<string>;
 
-    validatiors: INodeValidators;
+    validators: INodeValidator[];
     validationResult$: Observable<ValidationResult>;
-
-    //TODO: implement this functionality later
-    hasAggregateOrGroupByAttribute: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
     private readonly attributeFactory: IAttributeFactory;
 
@@ -48,7 +40,7 @@ export class QueryNode {
     constructor(
         nodeData: INodeData,
         attributeFactory: IAttributeFactory,
-        nodeValidators: INodeValidators,
+        nodeValidators: INodeValidator[],
         rootNode: QueryNode
     ) {
         this.expandable = false;
@@ -62,12 +54,9 @@ export class QueryNode {
         this.tagName = nodeData.TagName;
         this.order = nodeData.Order;
         this.actions = nodeData.Actions;
-        this.attributesCount = nodeData.AttributesCount;
-
-        this.tagDisplayValue$ = new BehaviorSubject<string>(this.defaultNodeDisplayValue);
 
         this.attributeFactory = attributeFactory;
-        this.validatiors = nodeValidators;
+        this.validators = nodeValidators;
         this.rootNode = rootNode;
     }
 
@@ -97,20 +86,17 @@ export class QueryNode {
         }
     }
 
-    setAttribute(attributeData: IAttributeData, value: string, atributeModel: AttributeModel = null): void {
+    setAttribute(attributeData: IAttributeData, value: string): void {
         try {
             const attribute = this.findAttribute(attributeData.EditorName);
 
             if (!attribute) {
-                this.createAttributeWithValue(attributeData.EditorName, value, atributeModel);
+                this.createAttributeWithValue(attributeData.EditorName, value);
                 return;
             }
 
             if (attribute.value$.value !== value) {
                 attribute.value$.next(value);
-                if (atributeModel) {
-                    attribute.setAttributeModel(atributeModel);
-                }
                 this.notifyTreeChanged();
             }
         } catch (error) {
@@ -120,12 +106,9 @@ export class QueryNode {
 
     // The value is set before the attribute is published: forms copy it into their inputs as soon as
     // attributes$ emits, so an empty value there would wipe what the user has just entered
-    private createAttributeWithValue(attributeName: string, value: string, attributeModel: AttributeModel): void {
-        const attribute = this.attributeFactory.createAttribute(attributeName, this, false);
+    private createAttributeWithValue(attributeName: string, value: string): void {
+        const attribute = this.attributeFactory.createAttribute(attributeName, this);
         attribute.value$.next(value);
-        if (attributeModel) {
-            attribute.setAttributeModel(attributeModel);
-        }
         this.addAttribute(attribute);
     }
 
@@ -144,10 +127,6 @@ export class QueryNode {
             this.attributes$.next(attributes.filter((_, i) => i !== index));
             this.notifyTreeChanged();
         }
-    }
-
-    getOrCreateAttribute(attributeName: string): NodeAttribute | undefined {
-        return this.findAttribute(attributeName);
     }
 
     addAttribute(attribute: NodeAttribute): void {

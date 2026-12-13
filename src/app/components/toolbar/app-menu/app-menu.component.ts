@@ -1,46 +1,56 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { NgIcon } from '@ng-icons/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideInfo, lucideSettings } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
-import { ThemePreference, ThemeService } from 'src/app/services/theme.service';
-import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
-import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 import { AboutDialogComponent } from './about-dialog/about-dialog.component';
+import { SettingsDialogComponent } from './settings-dialog/settings-dialog.component';
 
 /** The application menu in the toolbar. It is available with or without a signed-in account. */
 @Component({
     imports: [CommonModule, NgIcon, HlmButtonImports, HlmDropdownMenuImports],
     selector: 'app-menu',
+    providers: [provideIcons({ lucideSettings, lucideInfo })],
     templateUrl: './app-menu.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrls: ['./app-menu.component.css']
 })
 export class AppMenuComponent {
-  cacheMetadata$ = this.cacheSettings.enabled$;
-  themePreference$ = this.themeService.preference$;
-  themeOptions: { value: ThemePreference, label: string }[] = [
-    { value: 'system', label: 'Same as system' },
-    { value: 'light', label: 'Light' },
-    { value: 'dark', label: 'Dark' }
-  ];
+  @ViewChild('menuButton', { read: ElementRef }) private menuButton: ElementRef<HTMLButtonElement>;
+  private settingsDialogOpen = false;
 
-  constructor(
-    private dialog: HlmDialogService,
-    private themeService: ThemeService,
-    private cacheSettings: MetadataCacheSettingsService,
-    private cacheStorage: CacheStorageService
-  ) { }
+  constructor(private dialog: HlmDialogService) { }
 
-  onCacheMetadataToggle() {
-    this.cacheSettings.setEnabled(!this.cacheSettings.enabled);
-    // What was loaded under the old setting is dropped, and the open lists load again under the new one
-    this.cacheStorage.reload();
+  /** Ctrl+, (Cmd+, on macOS) opens Settings; a second press does nothing while it is open. */
+  @HostListener('document:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent) {
+    if ((event.ctrlKey || event.metaKey) && event.key === ',') {
+      event.preventDefault();
+      this.openSettings(false);
+    }
   }
 
-  onThemeSelect(preference: ThemePreference) {
-    this.themeService.setPreference(preference);
+  onSettingsClick() {
+    this.openSettings(true);
+  }
+
+  private openSettings(restoreFocusToButton: boolean) {
+    if (this.settingsDialogOpen) {
+      return;
+    }
+    this.settingsDialogOpen = true;
+    const ref = this.dialog.open(SettingsDialogComponent, {
+      contentClass: 'h-[480px] max-h-[calc(100vh-2rem)] gap-0 overflow-hidden p-0 sm:max-w-[720px] motion-reduce:animate-none'
+    });
+    ref.closed$.subscribe(() => {
+      this.settingsDialogOpen = false;
+      // The menu item that opened the window is gone by now, so focus would fall back to <body>
+      if (restoreFocusToButton) {
+        this.menuButton?.nativeElement.focus();
+      }
+    });
   }
 
   onAboutClick() {

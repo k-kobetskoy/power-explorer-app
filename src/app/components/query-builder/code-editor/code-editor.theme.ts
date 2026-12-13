@@ -2,6 +2,11 @@ import { EditorView, gutter, lineNumbers } from '@codemirror/view';
 import { foldGutter } from "@codemirror/language";
 import { Extension } from '@codemirror/state';
 
+/** lucide circle-alert, drawn in black: only its shape is used, as a mask. */
+const ERROR_MARKER_ICON = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+  + '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>')}")`;
+
 /**
  * Editor chrome (background, text, gutters, selection) reads the app's theme tokens, so it
  * follows the active theme by itself. The two theme objects below only differ in what has no token:
@@ -63,11 +68,19 @@ const chromeTheme = {
     alignItems: 'center',
     justifyContent: 'center'
   },
+  // An error is a red circle with "!" (lucide circle-alert, like the marks in the tree); a warning keeps the
+  // yellow triangle of CodeMirror. The icon is a mask over a semantic color: an SVG in background-image cannot read CSS variables
   '.cm-lint-marker-error': {
-    backgroundImage: 'url("../../../../../assets/icons/warning-gutter.svg")',
-    backgroundSize: 'contain',
-    backgroundRepeat: 'no-repeat',
-    backgroundPosition: 'center',
+    backgroundImage: 'none',
+    backgroundColor: 'var(--destructive)',
+    maskImage: ERROR_MARKER_ICON,
+    maskSize: 'contain',
+    maskRepeat: 'no-repeat',
+    maskPosition: 'center',
+    webkitMaskImage: ERROR_MARKER_ICON,
+    webkitMaskSize: 'contain',
+    webkitMaskRepeat: 'no-repeat',
+    webkitMaskPosition: 'center',
     width: '15px',
     height: '15px',
     content: '""',
@@ -79,7 +92,7 @@ const chromeTheme = {
       display: 'none !important'
     }
   }
-};
+};;
 
 /**
  * Dark theme for the CodeMirror editor

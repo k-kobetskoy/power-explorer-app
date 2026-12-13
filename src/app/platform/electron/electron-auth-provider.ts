@@ -38,9 +38,4 @@ export class ElectronAuthProvider extends AuthProvider {
   async getActiveAccount(): Promise<AccountInfo | null> {
     return requireElectronApi().auth.getActiveAccount();
   }
-
-  async handleRedirect(params: Record<string, string>): Promise<boolean> {
-    const result = await requireElectronApi().auth.handleRedirect(params);
-    return result.success;
-  }
 }

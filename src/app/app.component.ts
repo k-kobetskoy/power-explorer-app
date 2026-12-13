@@ -1,4 +1,7 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
+import { RouterOutlet } from '@angular/router';
+import { HlmToasterImports } from '@spartan-ng/helm/sonner';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { DesktopAuthService } from './services/desktop-auth.service';
 import { PlatformInfo } from './platform/platform-info';
 import { Updater } from './platform/updater';
@@ -7,8 +10,8 @@ import { ThemeService } from './services/theme.service';
 @Component({
     selector: 'app-root',
     templateUrl: './app.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [RouterOutlet, HlmToasterImports, AsyncPipe]
 })
 export class AppComponent implements OnInit, OnDestroy {
 
@@ -27,6 +30,7 @@ export class AppComponent implements OnInit, OnDestroy {
     private electronAuthService: DesktopAuthService,
     private platformInfo: PlatformInfo,
     private updater: Updater,
+    private cdr: ChangeDetectorRef,
     // Injected so the saved or system theme is applied as soon as the app starts
     public readonly themeService: ThemeService,
   ) {
@@ -37,8 +41,6 @@ export class AppComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.electronAuthService.updateActiveAccount();
     this.electronAuthService.updateActiveEnvironment();
-
-    this.platformInfo.appReady();
 
     if (this.platformInfo.supportsUpdates) {
       // Check for updates
@@ -65,6 +67,8 @@ export class AppComponent implements OnInit, OnDestroy {
     this.updateAvailableUnsubscribe = this.updater.onUpdateAvailable((info) => {
       this.updateInfo = info;
       this.showUpdateNotification = true;
+      // the updater calls back from outside a template event: the view has to be told
+      this.cdr.markForCheck();
     });
     
     // Listen for errors (for logging purposes)
