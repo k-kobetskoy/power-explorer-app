@@ -60,19 +60,4 @@ export class MultiValueNodesService {
             }
         });
     }
-
-    getMultiValueString(conditionNode: QueryNode): string {
-        const valueNodes = this.getValueNodes(conditionNode);
-
-        if (!valueNodes.length) return '';
-
-        // Get text values from all value nodes and join with commas
-        const values = valueNodes.map(node => {
-            const attrs = node.attributes$.value;
-            const textAttr = attrs.find(attr => attr.editorName === 'innerText');
-            return textAttr?.value$.value || '';
-        });
-
-        return values.join(', ');
-    }
 } 

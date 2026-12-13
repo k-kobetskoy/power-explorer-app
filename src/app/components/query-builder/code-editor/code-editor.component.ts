@@ -140,7 +140,4 @@ export class CodeEditorComponent implements OnInit, OnDestroy {
       this.xmlParseService.parseXmlManually(this.editorView);
     }
   }
-
-  validateXml() {
-  }
 }
