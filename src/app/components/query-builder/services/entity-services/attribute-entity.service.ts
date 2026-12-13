@@ -88,6 +88,7 @@ export class AttributeEntityService extends BaseRequestService {
         
         // Create the API request observable
         const request$ = this.httpClient.get<AttributeResponseModel>(url).pipe(
+          this.track(),
           map(response => this.toAttributeModels(response)),
           tap(data => { 
             cachedAttributes.next(data);
@@ -147,6 +148,7 @@ export class AttributeEntityService extends BaseRequestService {
           const url = API_ENDPOINTS.joinAttributes.getResourceUrl(envUrl, entityLogicalName);
 
           this.inFlightRequests.set(cachedAttributes, this.httpClient.get<AttributeResponseModel>(url).pipe(
+            this.track(),
             map(response => this.toAttributeModels(response)),
             tap(data => cachedAttributes.next(data)),
             // Success is cached above; on error nothing is kept, so the next call sends a new request
