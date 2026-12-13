@@ -1,0 +1,245 @@
+import { AttributeTreeViewDisplayStyle } from './constants/attribute-tree-view-display-style';
+
+/**
+ * The node type registry: the one place that says which FetchXML elements the query builder knows,
+ * which attributes each of them has and how they are shown, rendered and validated.
+ *
+ * A new attribute is one entry in `attributes` of its element; a new element is one entry in NODE_TYPES.
+ * Everything else (node and attribute factories, Parse, the editor linter, rendering, the "allowed
+ * attributes" check, QueryNodeData / AttributeData) reads from here.
+ *
+ * Pure data, no imports from services: validators are named by id and resolved in
+ * services/attribute-services/validator-catalog.ts, so models and services do not import each other in a cycle.
+ */
+
+export type NodeTag = 'fetch' | 'entity' | 'attribute' | 'link-entity' | 'filter' | 'condition' | 'value' | 'order';
+
+/** A validator of one attribute value. The ids are resolved in validator-catalog.ts. */
+export type AttributeValidatorId =
+  | 'entityName'
+  | 'alias'
+  | 'attributeName'
+  | 'aggregateFunction'
+  | 'aggregateWithFetchAggregate'
+  | 'groupBy'
+  | 'dateGrouping'
+  | 'boolean'
+  | 'linkFromAttribute'
+  | 'linkToAttribute'
+  | 'linkType';
+
+/** A validator of a whole node. The ids are resolved in validator-catalog.ts. */
+export type NodeValidatorId =
+  | 'entityRequiredName'
+  | 'attributeRequiredName'
+  | 'attributeAggregateRequiredAlias';
+
+export interface AttributeType {
+  /** The XML attribute name. Case-sensitive. */
+  name: string;
+  /** Position among the attributes of a node, in the tree and in the rendered XML. Default 99. */
+  order?: number;
+  treeViewName?: string;
+  /** Default: not shown in the tree. */
+  treeViewStyle?: AttributeTreeViewDisplayStyle;
+  /** `false` means "not set" for the tree view display. */
+  ignoreFalse?: boolean;
+  /** `false`: kept on the node but never written to the FetchXML (a UI-only flag). Default true. */
+  render?: boolean;
+  /** The element text, not an XML attribute: Parse does not accept it as an attribute. */
+  text?: boolean;
+  validators?: AttributeValidatorId[];
+}
+
+export interface NodeType {
+  tag: NodeTag;
+  /** The display name; also the name of the node in the tree and the key of the form. */
+  label: string;
+  /** Position among sibling nodes. */
+  order: number;
+  /** The elements that can be added under this one, in the order of the "add" actions. */
+  children: NodeTag[];
+  validators: NodeValidatorId[];
+  /**
+   * Every attribute FetchXML allows on the element, including the ones without a form field: those are
+   * kept on the node and written to the FetchXML unchanged ("pass-through").
+   */
+  attributes: AttributeType[];
+}
+
+const none = AttributeTreeViewDisplayStyle.none;
+const onlyName = AttributeTreeViewDisplayStyle.onlyName;
+const onlyValue = AttributeTreeViewDisplayStyle.onlyValue;
+const nameWithValue = AttributeTreeViewDisplayStyle.nameWithValue;
+const alias = AttributeTreeViewDisplayStyle.alias;
+
+/**
+ * Allowed attributes: the union of the Microsoft Learn FetchXML reference and the CRM 2016 fetch.xsd
+ * (docs/research/2026-12-14-PER-83-fetchxml-attribute-allow-list.md). Attributes with only a `name` are pass-through.
+ */
+export const NODE_TYPES: Record<NodeTag, NodeType> = {
+  'fetch': {
+    tag: 'fetch',
+    label: 'Fetch',
+    order: 0,
+    children: ['entity'],
+    validators: [],
+    attributes: [
+      { name: 'top', order: 1, treeViewName: 'Top', treeViewStyle: nameWithValue, ignoreFalse: true },
+      { name: 'count', order: 2, treeViewName: 'Cnt', treeViewStyle: nameWithValue, ignoreFalse: true },
+      { name: 'returntotalrecordcount', order: 3, treeViewName: 'Trc', treeViewStyle: onlyName, ignoreFalse: true },
+      { name: 'aggregate', order: 4, treeViewName: 'Agg', treeViewStyle: onlyName, ignoreFalse: true },
+      { name: 'distinct', order: 5, treeViewName: 'Dst', treeViewStyle: onlyName, ignoreFalse: true },
+      { name: 'page', order: 6, treeViewName: 'Pg', treeViewStyle: nameWithValue, ignoreFalse: true },
+      { name: 'latematerialize', order: 7, treeViewStyle: none, ignoreFalse: true },
+      { name: 'paging-cookie', order: 8, treeViewStyle: none, ignoreFalse: true },
+      { name: 'datasource', order: 9, treeViewStyle: none, ignoreFalse: true },
+      { name: 'options', order: 10, treeViewStyle: none, ignoreFalse: true },
+      { name: 'version' },
+      { name: 'utc-offset' },
+      { name: 'mapping' },
+      { name: 'min-active-row-version' },
+      { name: 'output-format' },
+      { name: 'no-lock' },
+      { name: 'useraworderby' },
+      { name: 'aggregatelimit' },
+    ],
+  },
+  'entity': {
+    tag: 'entity',
+    label: 'Entity',
+    order: 1,
+    children: ['attribute', 'filter', 'order', 'link-entity'],
+    validators: ['entityRequiredName'],
+    attributes: [
+      { name: 'name', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['entityName'] },
+      { name: 'alias', order: 2, treeViewName: 'Alias', treeViewStyle: alias, validators: ['alias'] },
+      { name: 'enableprefiltering' },
+      { name: 'prefilterparametername' },
+    ],
+  },
+  'attribute': {
+    tag: 'attribute',
+    label: 'Attribute',
+    order: 3,
+    children: [],
+    validators: ['attributeRequiredName', 'attributeAggregateRequiredAlias'],
+    attributes: [
+      { name: 'name', order: 1, treeViewName: 'AttributeName', treeViewStyle: onlyValue, validators: ['attributeName'] },
+      { name: 'alias', order: 2, treeViewName: 'Alias', treeViewStyle: alias, validators: ['alias'] },
+      {
+        name: 'aggregate', order: 3, treeViewName: 'Agg', treeViewStyle: nameWithValue, ignoreFalse: true,
+        validators: ['aggregateFunction', 'aggregateWithFetchAggregate']
+      },
+      { name: 'groupby', order: 4, treeViewName: 'GrpBy', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean', 'groupBy'] },
+      { name: 'distinct', order: 5, treeViewName: 'Dst', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
+      { name: 'usertimezone', order: 6, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
+      { name: 'dategrouping', order: 7, treeViewStyle: none, ignoreFalse: true, validators: ['dateGrouping'] },
+      { name: 'rowaggregate' },
+      { name: 'build' },
+      { name: 'addedby' },
+    ],
+  },
+  'link-entity': {
+    tag: 'link-entity',
+    label: 'Link Entity',
+    order: 5,
+    children: ['attribute', 'filter', 'order', 'link-entity'],
+    validators: ['entityRequiredName'],
+    attributes: [
+      { name: 'name', order: 1, treeViewName: 'LinkEntity', treeViewStyle: onlyValue, validators: ['entityName'] },
+      { name: 'from', order: 2, treeViewStyle: none, validators: ['linkFromAttribute'] },
+      { name: 'to', order: 3, treeViewStyle: none, validators: ['linkToAttribute'] },
+      { name: 'link-type', order: 4, treeViewName: 'LinkType', treeViewStyle: onlyValue, ignoreFalse: true, validators: ['linkType'] },
+      { name: 'intersect', order: 5, treeViewName: 'M:M', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
+      // A UI flag of the link form, not a FetchXML attribute: kept on the node, never rendered (PER-67)
+      { name: 'fetchallentities', order: 6, treeViewStyle: none, ignoreFalse: true, render: false },
+      { name: 'visible', order: 7, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
+      { name: 'alias', order: 8, treeViewName: 'LinkAlias', treeViewStyle: alias, validators: ['alias'] },
+      { name: 'enableprefiltering' },
+      { name: 'prefilterparametername' },
+    ],
+  },
+  'filter': {
+    tag: 'filter',
+    label: 'Filter',
+    order: 6,
+    children: ['condition'],
+    validators: [],
+    attributes: [
+      { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true },
+      { name: 'isquickfindfields', order: 2, treeViewStyle: none, ignoreFalse: true },
+      { name: 'overridequickfindrecordlimitenabled', order: 3, treeViewStyle: none, ignoreFalse: true },
+      { name: 'overridequickfindrecordlimitdisabled', order: 4, treeViewStyle: none, ignoreFalse: true },
+      { name: 'hint' },
+    ],
+  },
+  'condition': {
+    tag: 'condition',
+    label: 'Condition',
+    order: 2,
+    children: ['value'],
+    validators: [],
+    attributes: [
+      { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue },
+      { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue },
+      { name: 'operator', order: 3, treeViewName: 'Operator', treeViewStyle: onlyValue },
+      { name: 'value', order: 4, treeViewName: 'Value', treeViewStyle: onlyValue },
+      { name: 'valueof', order: 5, treeViewName: 'ValueOf', treeViewStyle: onlyValue },
+      { name: 'column' },
+      { name: 'aggregate' },
+      { name: 'rowaggregate' },
+      { name: 'alias' },
+      { name: 'uiname' },
+      { name: 'uitype' },
+      { name: 'uihidden' },
+    ],
+  },
+  'value': {
+    tag: 'value',
+    label: 'Value',
+    order: 2,
+    children: [],
+    validators: [],
+    attributes: [
+      { name: 'valuenodeinnertext', order: 1, treeViewName: 'Value Content', treeViewStyle: onlyValue, text: true },
+      { name: 'uiname' },
+      { name: 'uitype' },
+    ],
+  },
+  'order': {
+    tag: 'order',
+    label: 'Order',
+    order: 2,
+    children: [],
+    validators: [],
+    attributes: [
+      { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue },
+      { name: 'alias', order: 2, treeViewName: 'OrderAlias', treeViewStyle: alias },
+      { name: 'descending', order: 3, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true },
+      { name: 'entityname' },
+    ],
+  },
+};
+
+export const NODE_TAGS = Object.keys(NODE_TYPES) as NodeTag[];
+
+export function isNodeTag(tag: string): tag is NodeTag {
+  return Object.prototype.hasOwnProperty.call(NODE_TYPES, tag);
+}
+
+/** Finds a node type by its label. "Link" (the name of the add action) is accepted for "Link Entity". */
+export function findNodeTypeByLabel(label: string): NodeType | undefined {
+  const name = label === 'Link' ? 'Link Entity' : label;
+  return NODE_TAGS.map(tag => NODE_TYPES[tag]).find(nodeType => nodeType.label === name);
+}
+
+export function findAttributeType(tag: NodeTag, attributeName: string): AttributeType | undefined {
+  return NODE_TYPES[tag]?.attributes.find(attribute => attribute.name === attributeName);
+}
+
+/** Whether `<tag attributeName="...">` is allowed in FetchXML. The element text of a value node is not an attribute. */
+export function isAllowedXmlAttribute(tag: NodeTag, attributeName: string): boolean {
+  const attribute = findAttributeType(tag, attributeName);
+  return !!attribute && !attribute.text;
+}

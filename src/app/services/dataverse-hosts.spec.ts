@@ -1,4 +1,4 @@
-import { dataverseOrigin, toEnvironmentModel } from '../../../electron/dataverse-hosts';
+import { dataverseOrigin, toEnvironmentModel } from '../../../shared/dataverse-hosts';
 import { parseEnvironmentUrl } from './environment-url';
 
 // The rule the main process enforces on what the window sends it

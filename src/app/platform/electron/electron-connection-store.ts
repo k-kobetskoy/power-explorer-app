@@ -1,6 +1,6 @@
 import { Injectable, NgZone } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
-import type { ConnectResult } from '../../../../electron/connect-environment';
+import type { ConnectResult } from '../../../../shared/connect-environment';
 import { EnvironmentModel } from '../../models/environment-model';
 import { ConnectionStore } from '../connection-store';
 import { getElectronApi, requireElectronApi } from './electron-api';

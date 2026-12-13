@@ -1,8 +1,9 @@
 import { Inject, Injectable, NgZone } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { filter } from 'rxjs/operators';
-import { ConnectResult, establishConnection, invalidUrlFailure, supersededFailure } from '../../../../electron/connect-environment';
-import { toEnvironmentModel } from '../../../../electron/dataverse-hosts';
+import { ConnectResult, establishConnection, invalidUrlFailure, supersededFailure } from '../../../../shared/connect-environment';
+import { MAX_RECENT_ENVIRONMENTS, withRecentEnvironment } from '../../../../shared/auth-policy';
+import { toEnvironmentModel } from '../../../../shared/dataverse-hosts';
 import { EnvironmentModel } from '../../models/environment-model';
 import { AuthProvider } from '../auth-provider';
 import { ConnectionStore } from '../connection-store';
@@ -11,7 +12,6 @@ import type { ExtensionAuthProvider } from './extension-auth-provider';
 
 const ENVIRONMENTS_KEY = 'environments';
 const ACTIVE_KEY = 'activeEnvironment';
-const MAX_ENVIRONMENTS = 6;
 
 /** Environments in `chrome.storage.local`. Addresses and names only, no secrets */
 @Injectable()
@@ -68,9 +68,9 @@ export class ExtensionConnectionStore extends ConnectionStore {
       return result;
     }
 
-    const others = (await this.getEnvironments()).filter(saved => saved.url !== model.url);
+    const recent = withRecentEnvironment(await this.getEnvironments(), model, MAX_RECENT_ENVIRONMENTS);
     await this.chrome.storage.local.set({
-      [ENVIRONMENTS_KEY]: [model, ...others].slice(0, MAX_ENVIRONMENTS),
+      [ENVIRONMENTS_KEY]: recent,
       [ACTIVE_KEY]: model
     });
     this.ngZone.run(() => this.activeChanged.next(model));

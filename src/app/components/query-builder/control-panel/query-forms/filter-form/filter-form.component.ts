@@ -9,7 +9,6 @@ import { AttributeData } from '../../../models/constants/attribute-data';
 
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import {FormsModule} from '@angular/forms';
-import { NodeTreeService } from 'src/app/components/query-builder/services/node-tree.service';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmLabel } from '@spartan-ng/helm/label';
@@ -44,8 +43,6 @@ export class FilterFormComponent extends BaseFormComponent implements OnDestroy,
 
   readonly filterTypeOptions = FilterStaticData.FilterTypes;
 
-  constructor(private nodeTreeService: NodeTreeService) { super(); }
-
   ngOnChanges(changes: SimpleChanges) {
     if (changes['selectedNode'] && this.selectedNode) {
       this.destroy$.next();
@@ -57,10 +54,6 @@ export class FilterFormComponent extends BaseFormComponent implements OnDestroy,
     this.setInitialValues();
 
     this.setupFormToModelBindings();
-  }
-
-  removeNode() {
-    this.nodeTreeService.removeNode(this.selectedNode);
   }
 
   setupFormToModelBindings() {
