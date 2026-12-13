@@ -1,5 +1,6 @@
 import { Component, EventEmitter, OnInit, Output, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { Observable, Subject, map, takeUntil, BehaviorSubject, shareReplay, distinctUntilChanged, tap, take } from 'rxjs';
+import { XmlExecutorService } from '../services/xml-executor.service';
 import { NodeTreeService } from '../services/node-tree.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -41,6 +42,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
 
   constructor(
     private nodeTreeProcessor: NodeTreeService,
+    private xmlExecutorService: XmlExecutorService,
     private queryRenderService: QueryRenderService
   ) { }
 

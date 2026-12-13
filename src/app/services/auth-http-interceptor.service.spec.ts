@@ -1,4 +1,4 @@
-import { HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, of } from 'rxjs';
@@ -6,7 +6,7 @@ import { EnvironmentModel } from '../models/environment-model';
 import { RequestNotSentError } from '../models/request-not-sent-error';
 import { ACTIVE_ENVIRONMENT_MODEL } from '../models/tokens';
 import { DesktopAuthService } from './desktop-auth.service';
-import { AuthHttpInterceptor } from './auth-http-interceptor.service';
+import { authHttpInterceptor } from './auth-http-interceptor.service';
 
 describe('AuthHttpInterceptor', () => {
   const environment = {
@@ -29,8 +29,7 @@ describe('AuthHttpInterceptor', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: HTTP_INTERCEPTORS, useClass: AuthHttpInterceptor, multi: true },
-        provideHttpClient(withXhr(), withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptors([authHttpInterceptor])),
         provideHttpClientTesting(),
         { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: environment$ },
         { provide: DesktopAuthService, useValue: auth }
