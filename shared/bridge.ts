@@ -1,0 +1,99 @@
+/**
+ * The bridge between the Electron main process and the renderer, declared once. Types only: the preload,
+ * the main process, the renderer and the specs all compile against this file, so a channel or a method that
+ * is changed in one place and not in another fails the build.
+ * The runtime channel names live in ipc-channels.ts.
+ */
+
+import type {
+    AccountInfo,
+    AuthResponse,
+    EnvironmentModel,
+    EnvironmentResponse,
+    EnvironmentsResponse,
+    GenericResponse,
+    TokenResponse
+} from './types';
+import type { ConnectResult } from './connect-environment';
+import type { DiscoveryResult } from './discovery';
+
+export type { AccountInfo, AuthResponse, EnvironmentModel, EnvironmentResponse, EnvironmentsResponse, GenericResponse, TokenResponse };
+export type { ConnectResult, DiscoveryResult };
+
+/** Every channel the renderer invokes and the main process handles */
+export type IpcChannel =
+    | 'login'
+    | 'getToken'
+    | 'logout'
+    | 'getActiveAccount'
+    | 'signInAccount'
+    | 'getEnvironmentModels'
+    | 'deleteEnvironmentModel'
+    | 'setActiveEnvironment'
+    | 'getActiveEnvironment'
+    | 'discoverEnvironments'
+    | 'open-external'
+    | 'check-for-updates'
+    | 'download-update'
+    | 'quit-and-install';
+
+/** Every event the main process sends to the window */
+export type RendererEvent =
+    | 'account-changed'
+    | 'environment-changed'
+    | 'sign-in-started'
+    | 'update-available'
+    | 'update-not-available'
+    | 'update-error'
+    | 'update-progress'
+    | 'update-downloaded';
+
+export interface UpdateInfo {
+    version: string;
+    releaseDate?: string;
+    releaseName?: string;
+    releaseNotes?: string;
+}
+
+export interface ProgressInfo {
+    bytesPerSecond: number;
+    percent: number;
+    transferred: number;
+    total: number;
+}
+
+export interface ElectronAuthAPI {
+    login: (environmentModel: EnvironmentModel) => Promise<AuthResponse>;
+    signIn: () => Promise<AuthResponse>;
+    getToken: (environmentModel: EnvironmentModel) => Promise<TokenResponse>;
+    logout: () => Promise<GenericResponse>;
+    getActiveAccount: () => Promise<AccountInfo | null>;
+}
+
+export interface ElectronEnvironmentAPI {
+    getModels: () => Promise<EnvironmentsResponse>;
+    deleteModel: (environmentModel: EnvironmentModel) => Promise<GenericResponse>;
+    setActive: (environmentModel: EnvironmentModel) => Promise<ConnectResult>;
+    discover: () => Promise<DiscoveryResult>;
+    getActive: () => Promise<EnvironmentResponse>;
+}
+
+export interface ElectronUpdaterAPI {
+    checkForUpdates: () => Promise<any>;
+    downloadUpdate: () => Promise<any>;
+    quitAndInstall: () => Promise<void>;
+    onUpdateAvailable: (callback: (info: UpdateInfo) => void) => () => void;
+    onUpdateNotAvailable: (callback: (info: UpdateInfo) => void) => () => void;
+    onUpdateError: (callback: (error: string) => void) => () => void;
+    onUpdateProgress: (callback: (progressObj: ProgressInfo) => void) => () => void;
+    onUpdateDownloaded: (callback: (info: UpdateInfo) => void) => () => void;
+}
+
+export interface ElectronAPI {
+    receive: (channel: RendererEvent, func: (...args: any[]) => void) => void;
+    auth: ElectronAuthAPI;
+    environment: ElectronEnvironmentAPI;
+    updater: ElectronUpdaterAPI;
+    openExternal: (url: string) => Promise<boolean>;
+    isElectron: boolean;
+}

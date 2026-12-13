@@ -1,25 +1,23 @@
 import { Inject, Injectable, NgZone } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
-import { dataverseOrigin } from '../../../../electron/dataverse-hosts';
-import { DISCOVERY_ORIGIN } from '../../../../electron/discovery';
+import { dataverseOrigin } from '../../../../shared/dataverse-hosts';
+import { DISCOVERY_ORIGIN } from '../../../../shared/discovery';
 import { AccountInfo } from '../../models/account-info';
 import { EnvironmentModel } from '../../models/environment-model';
 import { AuthProvider, LoginResult, TokenResult } from '../auth-provider';
 import { CHROME_API, ChromeApi } from './chrome-api';
+import { CLIENT_ID, INVALID_ENVIRONMENT_ERROR, REFUSAL_ERROR_CODES } from '../../../../shared/auth-policy';
 import { signInThroughWindow } from './sign-in-window';
 
 // The public client of the desktop app (electron/auth-handler.ts), with the same kind of localhost redirect
-const CLIENT_ID = '51f81489-12ee-4a9e-aaae-a2591f45987d';
 const AUTHORITY = 'https://login.microsoftonline.com/organizations/oauth2/v2.0';
 // Entra ignores the port of a localhost redirect
 const REDIRECT_URI = 'http://localhost:47615/';
 const SESSION_KEY = 'auth';
 // A token this close to its end is not handed out
 const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
-const INVALID_ENVIRONMENT_ERROR = 'This is not a supported Dataverse environment address';
 // The same split as the desktop app makes (electron/auth-handler.ts)
 const LOGIN_REQUIRED_ERROR_CODES = ['invalid_grant', 'interaction_required', 'consent_required', 'login_required'];
-const REFUSAL_ERROR_CODES = ['invalid_resource', 'invalid_client', 'unauthorized_client', 'invalid_scope', 'invalid_request', 'access_denied'];
 
 /** What survives a reload of the page. `chrome.storage.session` never reaches the disk */
 interface Session {

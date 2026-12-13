@@ -10,7 +10,7 @@ import { AuthProvider, LoginResult, TokenResult } from '../platform/auth-provide
 import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
 import { isSameEnvironment } from './environment-url';
-import { ConnectResult, connectFailure } from '../../../electron/connect-environment';
+import { ConnectResult, connectFailure } from '../../../shared/connect-environment';
 import { CacheStorageService } from './data-sorage/cache-storage.service';
 
 /** No account yet counts as the same: there is nothing loaded for it to drop. */

@@ -1,4 +1,4 @@
-import type { DiscoveryResult } from '../../../electron/discovery';
+import type { DiscoveryResult } from '../../../shared/discovery';
 
 /** The environments the signed-in account can open */
 export abstract class EnvironmentDiscovery {

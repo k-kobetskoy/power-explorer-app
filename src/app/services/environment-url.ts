@@ -1,4 +1,4 @@
-import { isDataverseHost } from '../../../electron/dataverse-hosts';
+import { isDataverseHost } from '../../../shared/dataverse-hosts';
 import { EnvironmentModel } from '../models/environment-model';
 
 export type EnvironmentUrls = Pick<EnvironmentModel, 'url' | 'apiUrl' | 'urlName'>;

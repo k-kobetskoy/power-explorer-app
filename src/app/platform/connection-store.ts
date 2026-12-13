@@ -1,5 +1,5 @@
 import { Observable } from 'rxjs';
-import type { ConnectResult } from '../../../electron/connect-environment';
+import type { ConnectResult } from '../../../shared/connect-environment';
 import { EnvironmentModel } from '../models/environment-model';
 
 /** Saved environments and the environment the app is connected to */

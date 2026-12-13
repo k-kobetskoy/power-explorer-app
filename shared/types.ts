@@ -3,11 +3,20 @@
  */
 
 // Environment model type
+// Always complete: toEnvironmentModel, discovery and the stores all produce non-empty strings
 export interface EnvironmentModel {
   url: string;
   apiUrl: string;
   friendlyName: string;
   urlName: string;
+}
+
+// The signed-in account as the main process sends it. Only the fields the renderer reads are listed.
+export interface AccountInfo {
+  name?: string;
+  /** Sent by the desktop build; the extension has the name only */
+  homeAccountId?: string;
+  username?: string;
 }
 
 // Authentication response

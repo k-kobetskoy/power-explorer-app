@@ -68,6 +68,26 @@ module.exports = defineConfig(
     },
   },
   {
+    // shared/ runs in the main process, the renderer and the extension page: no Node or Electron there,
+    // and no way back into either side
+    files: ["shared/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            "electron", "electron-store", "electron-updater", "@azure/msal-node",
+            "fs", "path", "url", "os", "http", "https", "crypto", "child_process",
+          ].map((name) => ({ name, message: "shared/ must not import Node or Electron modules." })),
+          patterns: [
+            { group: ["node:*"], message: "shared/ must not import Node modules." },
+            { group: ["**/electron", "**/electron/**", "**/src", "**/src/**"], message: "shared/ must not import from electron/ or src/." },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["**/*.html"],
     extends: [
       ...angular.configs.templateRecommended,
