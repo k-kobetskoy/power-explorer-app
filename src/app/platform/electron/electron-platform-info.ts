@@ -6,8 +6,4 @@ import { getElectronApi } from './electron-api';
 export class ElectronPlatformInfo extends PlatformInfo {
   readonly kind = 'desktop';
   readonly supportsUpdates = !!getElectronApi();
-
-  appReady(): void {
-    getElectronApi()?.send('app-ready');
-  }
 }

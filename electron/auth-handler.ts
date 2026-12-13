@@ -231,34 +231,6 @@ class AuthHandler {
                 return { success: false, error: errorMessage };
             }
         });
-
-        // Add new handler for auth redirect from renderer
-        handleTrusted(IpcChannels.AUTH_HANDLE_REDIRECT, async (event, params: Record<string, string>): Promise<GenericResponse> => {
-            try {
-                await this.handleAuthRedirect(params);
-                return { success: true };
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : 'Unknown error handling redirect';
-                return { success: false, error: errorMessage };
-            }
-        });
-    }
-
-    // Handle auth redirect when returning from browser
-    async handleAuthRedirect(params: Record<string, string>): Promise<void> {
-        console.log('[AUTH-HANDLER] Handling auth deep link or redirect');
-        
-        // Focus the main window - ensure it's visible and brought to front
-        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
-            if (this.mainWindow.isMinimized()) {
-                this.mainWindow.restore();
-            }
-            this.mainWindow.focus();
-            this.mainWindow.moveTop(); // Ensure window is on top of others
-            
-            // Send notification to the renderer
-            this.sendToRenderer('app-returned-from-auth');
-        }
     }
 
     // A repeated request for the same resource (an environment, or discovery) joins the running sign-in;

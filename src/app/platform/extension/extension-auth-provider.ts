@@ -146,11 +146,6 @@ export class ExtensionAuthProvider extends AuthProvider {
     return (await this.readSession())?.account ?? null;
   }
 
-  /** The redirect is read inside `login`, no page of the app ever receives it */
-  async handleRedirect(): Promise<boolean> {
-    return false;
-  }
-
   private async signInTo(origin: string, signal: AbortSignal): Promise<LoginResult> {
     const verifier = randomString(48);
     const state = randomString(16);

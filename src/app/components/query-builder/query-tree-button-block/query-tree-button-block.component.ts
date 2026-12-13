@@ -2,11 +2,8 @@ import { Component, EventEmitter, OnInit, Output, OnDestroy, ChangeDetectionStra
 import { Observable, Subject, map, takeUntil, BehaviorSubject, shareReplay, distinctUntilChanged, tap, take } from 'rxjs';
 import { NodeTreeService } from '../services/node-tree.service';
 import { CommonModule } from '@angular/common';
-import { FormControl } from '@angular/forms';
-import { FormGroup } from '@angular/forms';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ValidationResult } from '../services/validation.service';
-import { XmlExecutorService } from '../services/xml-executor.service';
 import { QueryRenderService } from '../services/query-render.service';
 import { QueryNode } from '../models/query-node';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -32,24 +29,18 @@ export interface XmlRequestEvent {
     ]
 })
 export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
-  protected testForm = new FormGroup({
-    testValue1: new FormControl('Untitled Query'),    
-  });
-
   @Output() executeXmlRequest = new EventEmitter<XmlRequestEvent>();
 
   // Use a BehaviorSubject for more control over the disabled state
   private validationState = new BehaviorSubject<ValidationResult>({ isValid: false, errors: ['Initial state'] });
   buttonDisabled$: Observable<ValidationResult> = this.validationState.asObservable();
   
-  errorMessages$: BehaviorSubject<string[]> = new BehaviorSubject<string[]>([]);
   private destroy$ = new Subject<void>();
 
   @Output() parse = new EventEmitter<void>();
 
   constructor(
     private nodeTreeProcessor: NodeTreeService,
-    private xmlExecutorService: XmlExecutorService,
     private queryRenderService: QueryRenderService
   ) { }
 
