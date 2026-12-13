@@ -1,3 +1,6 @@
+import { AsyncPipe } from '@angular/common';
+import { RouterOutlet } from '@angular/router';
+import { HlmToasterImports } from '@spartan-ng/helm/sonner';
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { DesktopAuthService } from './services/desktop-auth.service';
 import { PlatformInfo } from './platform/platform-info';
@@ -8,7 +11,7 @@ import { ThemeService } from './services/theme.service';
     selector: 'app-root',
     templateUrl: './app.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: false
+    imports: [RouterOutlet, HlmToasterImports, AsyncPipe]
 })
 export class AppComponent implements OnInit, OnDestroy {
 

@@ -1,4 +1,4 @@
-import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 
@@ -6,7 +6,7 @@ import { BehaviorSubject, NEVER, Observable, Subject } from 'rxjs';
 import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { DesktopAuthService } from 'src/app/services/desktop-auth.service';
-import { AuthHttpInterceptor } from 'src/app/services/auth-http-interceptor.service';
+import { authHttpInterceptor } from 'src/app/services/auth-http-interceptor.service';
 import { AuthProvider } from 'src/app/platform/auth-provider';
 import { ConnectionStore } from 'src/app/platform/connection-store';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
@@ -53,8 +53,7 @@ describe('recovery after a required sign-in', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: HTTP_INTERCEPTORS, useClass: AuthHttpInterceptor, multi: true },
-        provideHttpClient(withXhr(), withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptors([authHttpInterceptor])),
         provideHttpClientTesting(),
         { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(environment) },
         { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
