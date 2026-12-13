@@ -35,6 +35,9 @@ jobs:
       - name: Build electron
         run: npm run build:electron
 
+      - name: Build extension
+        run: npm run build:extension
+
       - name: Lint
         run: npm run lint
 

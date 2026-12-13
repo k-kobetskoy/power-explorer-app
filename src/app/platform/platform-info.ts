@@ -2,6 +2,4 @@
 export abstract class PlatformInfo {
   abstract readonly kind: 'desktop' | 'extension';
   abstract readonly supportsUpdates: boolean;
-  /** Tells the host that the UI has started */
-  abstract appReady(): void;
 }

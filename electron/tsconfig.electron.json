@@ -9,7 +9,7 @@
     "allowSyntheticDefaultImports": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "outDir": "./dist",
+    "outDir": "../dist-electron",
     "rootDir": ".",
     "sourceMap": true,
     "declaration": false,

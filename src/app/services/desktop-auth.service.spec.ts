@@ -157,6 +157,15 @@ describe('DesktopAuthService signIn', () => {
     });
   });
 
+  it('clears the metadata cache for another account with the same display name', done => {
+    const { cache, service } = setUp({ homeAccountId: 'oid-1.tid', name: 'Same Name' }, { homeAccountId: 'oid-2.tid', name: 'Same Name' });
+
+    service.signIn().subscribe(() => {
+      expect(cache.getItem('key').value).toBeNull();
+      done();
+    });
+  });
+
   it('compares the display name when the account has no other identity', done => {
     const { cache, service } = setUp({ name: 'A' }, { name: 'B' });
 

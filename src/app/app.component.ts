@@ -38,8 +38,6 @@ export class AppComponent implements OnInit, OnDestroy {
     this.electronAuthService.updateActiveAccount();
     this.electronAuthService.updateActiveEnvironment();
 
-    this.platformInfo.appReady();
-
     if (this.platformInfo.supportsUpdates) {
       // Check for updates
       this.setupAutoUpdateListeners();

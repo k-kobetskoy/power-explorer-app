@@ -6,7 +6,6 @@ import { AppComponent } from './app.component';
 import { HlmToasterImports } from '@spartan-ng/helm/sonner';
 import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 import { ValidationService } from './components/query-builder/services/validation.service';
-import { AuthCallbackComponent } from './components/auth-callback/auth-callback.component';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeftRight, lucideArrowUpDown, lucideBox, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCircleAlert, lucideCopy, lucideDot, lucideEllipsis, lucideFolderOpen, lucideFunnel, lucideLink2, lucidePanelRight, lucidePlay, lucidePlus, lucideRefreshCw, lucideSave, lucideSettings2, lucideShare2, lucideTrash2, lucideX } from '@ng-icons/lucide';
@@ -25,7 +24,6 @@ import { AccountInfo } from './models/account-info';
 @NgModule({
   declarations: [
     AppComponent,
-    AuthCallbackComponent,
   ],
   imports: [
     BrowserModule,

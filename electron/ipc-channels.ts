@@ -8,7 +8,6 @@ export const AUTH_GET_TOKEN = 'getToken';
 export const AUTH_LOGOUT = 'logout';
 // export const AUTH_SET_ENVIRONMENT_URL = 'setEnvironmentUrl'; // Removing non-implemented method
 export const AUTH_GET_ACTIVE_ACCOUNT = 'getActiveAccount';
-export const AUTH_HANDLE_REDIRECT = 'handleRedirect';
 export const AUTH_SIGN_IN = 'signInAccount';
 // Environment model channels
 export const ENV_GET_MODELS = 'getEnvironmentModels';
@@ -28,7 +27,6 @@ export type IpcChannel =
   | typeof ENV_DELETE_MODEL
   | typeof ENV_SET_ACTIVE
   | typeof ENV_GET_ACTIVE
-  | typeof AUTH_HANDLE_REDIRECT
   | typeof AUTH_SIGN_IN
   | typeof ENV_DISCOVER;
 
@@ -39,7 +37,6 @@ export default {
   AUTH_GET_ACTIVE_ACCOUNT,
   AUTH_LOGOUT,
   // AUTH_SET_ENVIRONMENT_URL, // Removing non-implemented method
-  AUTH_HANDLE_REDIRECT,
   ENV_GET_MODELS,
   ENV_DELETE_MODEL,
   ENV_SET_ACTIVE,

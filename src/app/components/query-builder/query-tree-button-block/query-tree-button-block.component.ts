@@ -2,8 +2,6 @@ import { Component, EventEmitter, OnInit, Output, OnDestroy, ChangeDetectionStra
 import { Observable, Subject, map, takeUntil, BehaviorSubject, shareReplay, distinctUntilChanged, tap, take } from 'rxjs';
 import { NodeTreeService } from '../services/node-tree.service';
 import { CommonModule } from '@angular/common';
-import { FormControl } from '@angular/forms';
-import { FormGroup } from '@angular/forms';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ValidationResult } from '../services/validation.service';
 import { XmlExecutorService } from '../services/xml-executor.service';
@@ -32,17 +30,12 @@ export interface XmlRequestEvent {
     ]
 })
 export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
-  protected testForm = new FormGroup({
-    testValue1: new FormControl('Untitled Query'),    
-  });
-
   @Output() executeXmlRequest = new EventEmitter<XmlRequestEvent>();
 
   // Use a BehaviorSubject for more control over the disabled state
   private validationState = new BehaviorSubject<ValidationResult>({ isValid: false, errors: ['Initial state'] });
   buttonDisabled$: Observable<ValidationResult> = this.validationState.asObservable();
   
-  errorMessages$: BehaviorSubject<string[]> = new BehaviorSubject<string[]>([]);
   private destroy$ = new Subject<void>();
 
   @Output() parse = new EventEmitter<void>();
@@ -83,8 +76,8 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       return;
     }
 
-    // Emit the event to notify parent component to execute the query
-    // The parent component will handle the actual execution
+    // The page switches to the results tab, then the query runs
     this.executeXmlRequest.emit({ xml, entityNode });
+    this.xmlExecutorService.execute(xml, entityNode);
   }
 }

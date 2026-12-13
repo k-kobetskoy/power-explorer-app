@@ -9,7 +9,6 @@ export interface ElectronAuthAPI {
   getToken: (environmentModel: EnvironmentModel) => Promise<TokenResponse>;
   logout: () => Promise<GenericResponse>;
   getActiveAccount: () => Promise<AccountInfo | null>;
-  handleRedirect: (params: Record<string, string>) => Promise<GenericResponse>;
 }
 
 export interface ElectronEnvironmentAPI {
@@ -49,7 +48,6 @@ export interface ElectronUpdaterAPI {
 }
 
 export interface ElectronAPI {
-  send: (channel: string, data?: any) => void;
   receive: (channel: string, func: (...args: any[]) => void) => void;
   auth: ElectronAuthAPI;
   environment: ElectronEnvironmentAPI;
