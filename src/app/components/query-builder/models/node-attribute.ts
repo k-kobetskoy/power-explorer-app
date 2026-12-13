@@ -2,34 +2,34 @@ import { BehaviorSubject, Subject, Observable } from 'rxjs';
 import { AttributeDisplayValues as AttributeDisplayValues } from './attribute-display-values';
 import { QueryNode } from './query-node';
 import { IAttributeData } from './constants/attribute-data';
-import { ValidationResult, ValidationService } from '../services/validation.service';
-import { IAttributeValidators } from '../services/attribute-services/abstract/i-attribute-validators';
+import { ValidationResult } from './validation-result';
+import { IAttributeValidator } from '../services/attribute-services/abstract/i-attribute-validator';
 import { QueryNodeData } from './constants/query-node-data';
 
 export class NodeAttribute {
     parentNode: QueryNode;
     editorName: string;
     order: number;
+    /** `false`: kept on the node but not written to the FetchXML. */
+    render: boolean;
     value$ = new BehaviorSubject<string>('');
-    validators: IAttributeValidators;
+    validators: IAttributeValidator[];
     attributeDisplayValues: AttributeDisplayValues;
     destroyed$ = new Subject<void>();
-    parserValidation: boolean;
+    /** Set by the attribute factory. */
     validationResult$: Observable<ValidationResult>;
 
     constructor(
-        private validationService: ValidationService,
         node: QueryNode,
-        validators: IAttributeValidators,
+        validators: IAttributeValidator[],
         attributeData: IAttributeData,
-        value?: string,
-        parserValidation: boolean = false
+        value?: string
     ) {
         this.parentNode = node;
         this.editorName = attributeData.EditorName;
         this.validators = validators;
         this.order = attributeData.Order;
-        this.parserValidation = parserValidation;
+        this.render = attributeData.Render ?? true;
         if (value) {
             this.value$.next(value);
         }
@@ -42,8 +42,6 @@ export class NodeAttribute {
             attributeData.TreeViewDisplayStyle,
             attributeData.IgnoreFalseValues ?? false
         );
-
-        this.validationResult$ = this.validationService.setupNodeAttributeValidation(this);
     }
 
     dispose() {

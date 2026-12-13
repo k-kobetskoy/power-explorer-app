@@ -22,10 +22,7 @@ export class MultiValueNodesService {
         // Get unique values to avoid duplicates
         const uniqueValues = [...new Set(values)];
 
-        // Create value nodes one by one with a slight delay
-        uniqueValues.forEach((val, index) => {
-            this.nodeTreeService.addValueNode(parentNode, val);
-        });
+        this.nodeTreeService.addValueNodes(parentNode, uniqueValues);
     }
 
     getValueNodes(conditionNode: QueryNode): QueryNode[] {
@@ -48,16 +45,10 @@ export class MultiValueNodesService {
     clearValueNodes(conditionNode: QueryNode): void {
         if (!conditionNode) return;
 
-        // Get value nodes in reverse order (to safely remove from end to beginning)
-        const valueNodes = this.getValueNodes(conditionNode).reverse();
-
-        // Wait for each removal to complete before starting the next one
-        valueNodes.forEach(node => {
-            try {
-                this.nodeTreeService.removeNode(node);
-            } catch (error) {
-                console.error('Error removing node:', error);
-            }
-        });
+        try {
+            this.nodeTreeService.removeNodes(this.getValueNodes(conditionNode));
+        } catch (error) {
+            console.error('Error removing nodes:', error);
+        }
     }
-} 
+}

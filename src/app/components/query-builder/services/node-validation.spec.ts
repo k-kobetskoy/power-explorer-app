@@ -7,7 +7,7 @@ import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { NodeAttribute } from '../models/node-attribute';
 import { QueryNode } from '../models/query-node';
-import { LinkAttributesFactoryService } from './attribute-services/attribute-factories/link-attributes-factory.service';
+import { AttributeFactoryService } from './attribute-services/attribute-factory.service';
 import { NodeTreeService } from './node-tree.service';
 import { ValidationResult } from './validation.service';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
@@ -171,9 +171,9 @@ describe('Node validation with environment metadata', () => {
     const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
     const result = watch(link);
     link.setAttribute(AttributeData.Link.Entity, 'contact');
-    // parserValidation = true: the attribute is created the way Parse creates it
-    link.addAttribute(TestBed.inject(LinkAttributesFactoryService)
-      .createAttribute(AttributeData.Link.Type.EditorName, link, true, 'innr'));
+    // The attribute is created the way Parse creates it
+    link.addAttribute(TestBed.inject(AttributeFactoryService)
+      .createAttribute(AttributeData.Link.Type.EditorName, link, 'innr'));
     answerMetadata();
     expect(result()).toEqual({ isValid: false, errors: ['Invalid link type.'] });
     expect(treeResult.isValid).toBeFalse();
@@ -193,8 +193,8 @@ describe('Node validation with environment metadata', () => {
     const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
     const result = watch(link);
     link.setAttribute(AttributeData.Link.Entity, 'contact');
-    link.addAttribute(TestBed.inject(LinkAttributesFactoryService)
-      .createAttribute(AttributeData.Link.Type.EditorName, link, true, 'in'));
+    link.addAttribute(TestBed.inject(AttributeFactoryService)
+      .createAttribute(AttributeData.Link.Type.EditorName, link, 'in'));
     answerMetadata();
 
     expect(result()).toEqual({ isValid: true, errors: [] });
@@ -274,6 +274,23 @@ describe('Node validation with environment metadata', () => {
     expect([...afterValid, ...afterInvalid].filter(url => url.includes('nope') || url.includes('other'))).toEqual([]);
     flush();
   }));
+
+  it('does not take an entity for valid when the list of entities cannot be loaded', fakeAsync(() => {
+    TestBed.inject(CacheStorageService).clear();
+    const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
+    link.setAttribute(AttributeData.Link.Entity, 'contact');
+    const result = watch(link);
+
+    const pending = http.match(() => true);
+    expect(pending.length).toBeGreaterThan(0);
+    pending.forEach(request => request.flush('', { status: 500, statusText: 'Server Error' }));
+
+    expect(result().isValid).toBeFalse();
+    expect(result().errors.length).toBe(1);
+    expect(result().errors[0]).toContain('Could not check:');
+    expect(treeResult.isValid).toBeFalse();
+    flush();
+  }));
 });
 
 describe('QueryNode attributes$', () => {
@@ -303,4 +320,5 @@ describe('QueryNode attributes$', () => {
     expect(emissions.map(e => e.array.length)).toEqual([0, 1, 2, 1]);
     expect(new Set(emissions.map(e => e.array)).size).toBe(4);
   });
+
 });
