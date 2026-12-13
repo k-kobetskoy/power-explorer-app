@@ -48,7 +48,7 @@
                   <tr hlmTr class="result-row" (click)="selectRow(row)" [attr.data-state]="selectedRow === row ? 'selected' : null">
                     @for (column of displayedColumns; track column) {
                       @let description = columnDescription(column);
-                      @let text = column === 'No.' || column === '__entity_url' ? '' : cellText(row[column]);
+                      @let text = column === 'No.' ? '' : cellText(row[column]);
                       <td hlmTd class="result-cell" (click)="selectCell(row, $event)"
                         [class.selected]="selectedOverflowCell === row && selectedColumn === column"
                         [class.has-formatted-value]="hasFormattedValue(row, column)"
@@ -57,19 +57,7 @@
                         [class.is-numeric]="description?.numeric"
                         [class.is-tabular]="description?.tabular || column === 'No.'"
                         [class.is-guid]="isGuidText(text)">
-                        <!-- Special rendering for entity URL links -->
-                        @if (column === '__entity_url') {
-                          @if (row[column]?.url) {
-                            <a href="javascript:void(0)"
-                              (click)="$event.preventDefault(); openExternalLink(row[column].url)" class="dynamics-link"
-                              title="Open record in Dynamics">
-                              🔗
-                            </a>
-                          }
-                          @if (!row[column]?.url) {
-                            <span class="null-value">-</span>
-                          }
-                        } @else if (column === 'No.') {
+                        @if (column === 'No.') {
                           @if (row['__rowData']?.dataverseRowLink) {
                             <a href="javascript:void(0)" title="Open record in Dynamics"
                               [attr.aria-label]="'Open record ' + row[column] + ' in Dynamics'"

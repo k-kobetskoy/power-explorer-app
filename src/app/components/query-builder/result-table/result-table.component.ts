@@ -1,5 +1,5 @@
 import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef, Inject, ElementRef, ViewChild, Output, EventEmitter } from '@angular/core';
-import {  Subscription, takeUntil, tap, Subject, BehaviorSubject } from 'rxjs';
+import { takeUntil, tap, Subject, BehaviorSubject } from 'rxjs';
 import { ExecutionState, MatTableRawData, QueryContinuation, XmlExecutorService } from '../services/xml-executor.service';
 import { DEFAULT_PAGE_SIZE_OPTIONS, FALLBACK_PAGE_SIZE, PageSizePreference, fitPageSize } from './page-size';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -9,7 +9,6 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBanknote, lucideCalendar, lucideChevronLeft, lucideChevronRight, lucideChevronsLeft, lucideChevronsRight, lucideCircleAlert, lucideHash, lucideKeyRound, lucideLink, lucideList, lucideText, lucideToggleLeft, lucideType } from '@ng-icons/lucide';
-import { QueryNode } from '../models/query-node';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ExternalLinkService } from '../../../services/external-link.service';
@@ -105,8 +104,6 @@ export class ResultTableComponent implements OnInit, OnDestroy {
 
   @ViewChild('tableScroll') private tableScroll: ElementRef<HTMLElement>;
 
-  private environmentSubscription: Subscription;
-
   // Add destroy$ Subject
   private destroy$ = new Subject<void>();
   
@@ -141,7 +138,7 @@ export class ResultTableComponent implements OnInit, OnDestroy {
       .subscribe(state => this.applyState(state));
 
     // Subscribe to environment changes
-    this.environmentSubscription = this.activeEnvironmentModel
+    this.activeEnvironmentModel
       .pipe(takeUntil(this.destroy$))
       .subscribe(env => {
         if (env && env.apiUrl) {
@@ -156,9 +153,6 @@ export class ResultTableComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    if (this.environmentSubscription) {
-      this.environmentSubscription.unsubscribe();
-    }
     // Complete the destroy$ Subject
     this.destroy$.next();
     this.destroy$.complete();
@@ -232,22 +226,13 @@ export class ResultTableComponent implements OnInit, OnDestroy {
     this.selectedColumn = null;
     this.selectedRow = null;
     this.formattedDataverseResult.next(this.resultData.rows);
-    // Get all columns from header but exclude __entity_url
     // The header is in the order of the query and includes the columns that are null in every row
-    const headerColumns = Object.keys(this.resultData.header || {}).filter(col => col !== '__entity_url');
-    
-    // Add the __entity_url column to the end if it exists in the data
-    const hasEntityUrl = this.resultData.rows?.length > 0 && 
-                        this.resultData.rows[0].attributes.has('__entity_url');
-    
+    const headerColumns = Object.keys(this.resultData.header || {});
+
     this.columnDescriptions = new Map(headerColumns.map(
       column => [column, describeColumn(this.resultData.header[column]?.type, column)] as [string, ColumnDescription]));
 
-    if (hasEntityUrl) {
-      this.displayedColumns = ['No.', ...headerColumns, '__entity_url'];
-    } else {
-      this.displayedColumns = ['No.', ...headerColumns];
-    }
+    this.displayedColumns = ['No.', ...headerColumns];
 
     if (!keepPage && this.pageSizePreference.userPageSize) {
       this.setPageSize(this.pageSizePreference.userPageSize);
@@ -360,9 +345,6 @@ export class ResultTableComponent implements OnInit, OnDestroy {
   getColumnDisplayName(columnName: string): string {
     if (columnName === ROW_NUMBER_COLUMN) return '#';
 
-    // Always show "View in Dynamics" for the entity URL column in both views
-    if (columnName === '__entity_url') return 'View in Dynamics';
-
     if (!this.resultData || !this.resultData.header) {
       return columnName;
     }
@@ -423,12 +405,6 @@ export class ResultTableComponent implements OnInit, OnDestroy {
     }
 
     try {
-      // Check if rows have the expected structure
-      if (this.resultData.rows.length > 0) {
-        const firstRow = this.resultData.rows[0];
-       
-      }
-
       // Convert RowData to data source format
       this.dataSource = this.resultData.rows.map((rowData, index) => {
         // Create object with row number
@@ -439,15 +415,8 @@ export class ResultTableComponent implements OnInit, OnDestroy {
         
         // Add all header columns
         for (const columnName of Object.keys(this.resultData.header)) {
-          // Check if attributes is a Map and has the column
-          if (rowData.attributes && rowData.attributes instanceof Map && rowData.attributes.has(columnName)) {
+          if (rowData.attributes?.has(columnName)) {
             newItem[columnName] = rowData.attributes.get(columnName);
-          } else if (rowData.attributes && !(rowData.attributes instanceof Map) && rowData.attributes[columnName]) {
-            // If attributes is not a Map but an object, handle it differently
-            newItem[columnName] = {
-              attributeLogicalName: columnName,
-              attributeRawValue: rowData.attributes[columnName]
-            };
           } else {
             // Create empty cell for missing columns
             newItem[columnName] = {
@@ -457,15 +426,6 @@ export class ResultTableComponent implements OnInit, OnDestroy {
           }
         }
         
-        // Add dataverse link if available
-        if (rowData.dataverseRowLink) {
-          newItem['__entity_url'] = {
-            url: rowData.dataverseRowLink,
-            text: '🔗'
-          };
-        }
-        
-              
         return newItem;
       });
       
@@ -523,10 +483,6 @@ export class ResultTableComponent implements OnInit, OnDestroy {
     
     this.paginatedData = this.dataSource.slice(startIndex, endIndex);
     this.cdr.markForCheck();
-  }
-
-  executeWithData(xml: string, entityNode: QueryNode) {
-    this.xmlExecutor.execute(xml, entityNode);
   }
 
   togglePanel() {
