@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { NgIcon } from '@ng-icons/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideInfo, lucideSettings } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
@@ -11,6 +12,7 @@ import { SettingsDialogComponent } from './settings-dialog/settings-dialog.compo
 @Component({
     imports: [CommonModule, NgIcon, HlmButtonImports, HlmDropdownMenuImports],
     selector: 'app-menu',
+    providers: [provideIcons({ lucideSettings, lucideInfo })],
     templateUrl: './app-menu.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrls: ['./app-menu.component.css']
