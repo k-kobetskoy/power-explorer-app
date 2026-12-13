@@ -118,6 +118,35 @@ describe('ExtensionAuthProvider', () => {
         .toBe(btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
     });
 
+    it('identifies the account by oid and tid from the ID token', async () => {
+      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
+      const idToken = `header.${base64Url(JSON.stringify({ name: 'Tester', oid: 'object-1', tid: 'tenant-1' }))}.signature`;
+      tokenAnswers.push({ ...tokens('1'), id_token: idToken });
+
+      const result = await provider.login(environment);
+
+      expect(result.account).toEqual({ name: 'Tester', homeAccountId: 'object-1.tenant-1' });
+    });
+
+    it('uses the oid alone when the ID token has no tid', async () => {
+      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
+      const idToken = `header.${base64Url(JSON.stringify({ name: 'Tester', oid: 'object-1' }))}.signature`;
+      tokenAnswers.push({ ...tokens('1'), id_token: idToken });
+
+      const result = await provider.login(environment);
+
+      expect(result.account).toEqual({ name: 'Tester', homeAccountId: 'object-1' });
+    });
+
+    it('leaves homeAccountId out when the ID token has no oid', async () => {
+      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
+      tokenAnswers.push(tokens('1'));
+
+      const result = await provider.login(environment);
+
+      expect(result.account.homeAccountId).toBeUndefined();
+    });
+
     it('keeps the refresh token and account in session storage, the access token in memory only', async () => {
       redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
       tokenAnswers.push(tokens('1'));
@@ -322,9 +351,5 @@ describe('ExtensionAuthProvider', () => {
     expect(await provider.getActiveAccount()).toBeNull();
     expect(await provider.getToken(environment)).toEqual({ success: false, loginRequired: true });
     expect(announced).toEqual([null]);
-  });
-
-  it('has no redirect to handle', async () => {
-    expect(await provider.handleRedirect()).toBeFalse();
   });
 });

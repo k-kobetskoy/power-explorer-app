@@ -22,26 +22,49 @@
     <!-- Right panel -->
     <as-split-area class="right-panel">
 
-      <div class="code-editor-toolbar">
-        <app-toggle-button
-          [leftOptionLabel]="'Xml'"
-          [rightOptionLabel]="'Result'"
-          [selectedIndex]="selectedTabIndex"
-          (selectionChange)="switchToTab($event)">
-        </app-toggle-button>
-        @if (selectedTabIndex === 1) {
-          <div class="switch-wrapper">
+      <div class="view-tabs" [brnTabs]="selectedTabIndex === 0 ? 'xml' : 'result'"
+        (brnTabsChange)="switchToTab($event === 'xml' ? 0 : 1)">
+        <div class="code-editor-toolbar">
+          <div class="view-switch">
+            <div brnTabsList aria-label="View" class="view-tab-list">
+              <button brnTabsTrigger="xml" type="button" class="view-tab">Xml</button>
+              <button brnTabsTrigger="result" type="button" class="view-tab">Result</button>
+            </div>
+            @if (selectedTabIndex === 1) {
+              <!-- Formatted values belongs to Result: it is attached to the selected tab -->
+              <button brnToggle type="button" class="view-option" aria-label="Formatted values"
+                [state]="viewOptions.showFormattedValues ? 'on' : 'off'"
+                (stateChange)="resultTable.setShowFormattedValues($event === 'on')">
+                <ng-icon [name]="viewOptions.showFormattedValues ? 'lucideSquareCheck' : 'lucideSquare'" size="16" aria-hidden="true" />
+                <span class="view-option-label" aria-hidden="true">
+                  <span class="label-long">Formatted values</span><span class="label-short">Formatted</span>
+                </span>
+              </button>
+            }
           </div>
-        }
-      </div>
-
-
-      <div class="tab-content">
-        <div [style.display]="selectedTabIndex === 0 ? 'block' : 'none'" class="fetch-xml-content">
-          <app-code-editor #codeEditor></app-code-editor>
+          @if (selectedTabIndex === 1) {
+            <button brnToggle type="button" class="raw-toggle" aria-label="Raw JSON" title="Raw JSON"
+              [state]="viewOptions.rawPanelOpen ? 'on' : 'off'"
+              (stateChange)="resultTable.setRawPanelOpen($event === 'on')">
+              <ng-icon class="raw-toggle-icon" name="lucideBraces" size="16" aria-hidden="true" />
+              <span class="raw-toggle-label" aria-hidden="true">Raw JSON</span>
+              @if (viewOptions.rawPanelOpen) {
+                <ng-icon class="raw-toggle-close" name="lucideX" size="14" aria-hidden="true" />
+              }
+            </button>
+          }
         </div>
-        <div [style.display]="selectedTabIndex === 1 ? 'block' : 'none'" class="fetch-result-content">
-          <app-result-table #resultTable></app-result-table>
+
+        <!-- Both panels stay in the DOM: the editor keeps its state and the table its page -->
+        <div class="tab-content">
+          <div brnTabsContent="xml" tabindex="-1" class="fetch-xml-content">
+            <div class="editor-frame">
+              <app-code-editor #codeEditor></app-code-editor>
+            </div>
+          </div>
+          <div brnTabsContent="result" tabindex="-1" class="fetch-result-content">
+            <app-result-table #resultTable (viewOptionsChange)="viewOptions = $event"></app-result-table>
+          </div>
         </div>
       </div>
       <app-query-tree-button-block (executeXmlRequest)="handleExecuteXmlRequest($event)" (parse)="codeEditor.parseXml()"></app-query-tree-button-block>
