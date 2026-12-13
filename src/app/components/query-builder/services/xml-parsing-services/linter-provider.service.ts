@@ -1,57 +1,45 @@
 import { Injectable } from '@angular/core';
-import { syntaxTree } from "@codemirror/language"
-import { Extension } from '@codemirror/state';
+import { EditorState, Extension } from '@codemirror/state';
 import { linter, Diagnostic } from "@codemirror/lint"
-import { XmlValidationService } from './xml-validation.service';
+import { SkipValidationService } from '../skip-validation.service';
+import { readFetchXml } from './fetch-xml-reader';
+
+/** The editor shows a syntax tree that is not finished only for as long as it takes; the linter does not wait for long. */
+const LINT_SYNTAX_TREE_TIMEOUT_MS = 500;
+
+/**
+ * What the editor linter shows for the text: what the reader found, as editor diagnostics. With
+ * `skipValidation` an unknown attribute is a warning, because Parse lets it through.
+ */
+export function lintFetchXml(state: EditorState, skipValidation: boolean): Diagnostic[] {
+  const { diagnostics } = readFetchXml(state, {
+    unknownAttributes: skipValidation ? 'warning' : 'error',
+    timeoutMs: LINT_SYNTAX_TREE_TIMEOUT_MS
+  });
+  const docLength = state.doc.length;
+
+  return diagnostics
+    .filter(diagnostic => !diagnostic.global)
+    .map((diagnostic): Diagnostic => ({
+      from: diagnostic.from,
+      // A problem with no width (a missing closing tag) is still marked
+      to: Math.max(diagnostic.to, Math.min(diagnostic.from + 1, docLength)),
+      severity: diagnostic.severity,
+      message: diagnostic.message
+    }));
+}
 
 @Injectable({ providedIn: 'root' })
 
 export class LinterProviderService {
 
-  constructor(private tagsValidator: XmlValidationService) { }
+  constructor(private skipValidation: SkipValidationService) { }
 
+  /**
+   * The editor linter: what Parse reads from the text, shown in the text. It is the same reader, so the
+   * editor and Parse never disagree.
+   */
   getLinter(): Extension {
-    return linter(view => {
-
-      let xmlValidationErrors: Diagnostic[] = [];
-
-      let tagsValidationStack: { mandatoryNodes: string[], from: number, to: number }[] = [];
-      let sequenceValidationStack: string[] = [];
-
-      syntaxTree(view.state).cursor().iterate(iteratingNode => {
-        // Always validate the XML syntax
-        this.tagsValidator.validateTagNode(iteratingNode, tagsValidationStack, xmlValidationErrors, sequenceValidationStack, view)
-      });
-
-      if (xmlValidationErrors.length > 0) {
-        // Filter out unwanted text errors that are inside value tags
-        const filteredErrors = xmlValidationErrors.filter(error => {
-          if (error.message === 'Unwanted text') {
-            // Get text before and after the error position
-            const contextBefore = view.state.sliceDoc(
-              Math.max(0, error.from - 30), 
-              error.from
-            );
-            const contextAfter = view.state.sliceDoc(
-              error.to, 
-              Math.min(view.state.doc.length, error.to + 30)
-            );
-            
-            // Check if this text is inside value tags
-            const isInValueTag = 
-              contextBefore.toLowerCase().includes('<value') && 
-              contextAfter.toLowerCase().includes('</value');
-              
-            // If it's in a value tag, filter out the error
-            return !isInValueTag;
-          }
-          return true;
-        });
-        
-        return filteredErrors;
-      }
-
-      return [];
-    });
+    return linter(view => lintFetchXml(view.state, this.skipValidation.value));
   }
 }

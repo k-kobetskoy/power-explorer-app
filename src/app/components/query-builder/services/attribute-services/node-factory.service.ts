@@ -1,93 +1,50 @@
-import { ConditionAttributesFactoryService } from './attribute-factories/condition-attributes-factory.service';
 import { Injectable } from '@angular/core';
-import { RootAttributesFactoryService } from './attribute-factories/root-attributes-factory.service';
-import { EntityAttributesFacoryService } from './attribute-factories/entity-attributes-facory.service';
-import { IAttributeFactory } from './abstract/i-attribute-validators-factory';
-import { AttributeAttributesFactoryService } from './attribute-factories/attribute-attributes-factory.service';
-import { FilterAttributesFactoryService } from './attribute-factories/filter-attributes-factory.service';
-import { LinkAttributesFactoryService } from './attribute-factories/link-attributes-factory.service';
-import { OrderAttributesFactoryService } from './attribute-factories/order-attributes-factory.service';
-import { ValueAttributesFactoryService } from './attribute-factories/value-attributes-factory.service';
-import { INodeData, QueryNodeData } from '../../models/constants/query-node-data';
-import { DefaultAttributesFactoryService } from './attribute-factories/default-attributes-factory.service';
 import { QueryNode } from '../../models/query-node';
+import { NodeAttribute } from '../../models/node-attribute';
+import { INodeData, QueryNodeData } from '../../models/constants/query-node-data';
+import { NODE_TYPES, findNodeTypeByLabel } from '../../models/node-types';
+import { AttributeNames } from '../../models/constants/attribute-names';
 import { ValidationService } from '../../services/validation.service';
 import { Observable, switchMap, of, combineLatest, map, takeUntil, distinctUntilChanged, startWith, catchError } from 'rxjs';
-import { AttributeNames } from '../../models/constants/attribute-names';
 import { EntityEntityService } from '../entity-services/entity-entity.service';
-import { INodeValidators } from './abstract/i-node-validators';
-import { EntityNodeRequiredNameValidatorService } from './validators/nodes/entity-node-required-name-validator.service';
-import { INodeValidator } from './abstract/i-node-validator';
-import { NodeNameValidatorService } from './validators/nodes/one-time-validatiors/node-name-validator.service';
-import { INodeOneTimeValidator } from './abstract/i-node-one-time-validator';
-import { AttributeNodeAggregateRequiredAliasValidatorService } from './validators/nodes/attribute-node-aggregate-required-alias-validator.service';
-import { AttributeNodeRequiredNameValidatorService } from './validators/nodes/attribute-node-required-name-validator.service';
+import { AttributeFactoryService } from './attribute-factory.service';
+import { ValidatorCatalogService } from './validator-catalog.service';
 
+/** Creates nodes and their attributes from the node type registry (models/node-types.ts). */
 @Injectable({ providedIn: 'root' })
-
 export class NodeFactoryService {
 
   constructor(
-    private rootFactory: RootAttributesFactoryService,
-    private entityFactory: EntityAttributesFacoryService,
-    private conditionFactory: ConditionAttributesFactoryService,
-    private attributeFactory: AttributeAttributesFactoryService,
-    private filterFactory: FilterAttributesFactoryService,
-    private linkFactory: LinkAttributesFactoryService,
-    private orderFactory: OrderAttributesFactoryService,
-    private valueFactory: ValueAttributesFactoryService,
-    private defaultFactory: DefaultAttributesFactoryService,
+    private attributeFactory: AttributeFactoryService,
+    private validatorCatalog: ValidatorCatalogService,
     private validationService: ValidationService,
-    private entityNodeNameValidator: EntityNodeRequiredNameValidatorService,
-    private nodeNameValidator: NodeNameValidatorService,
-    private attributeNodeAggregateRequiredAliasValidator: AttributeNodeAggregateRequiredAliasValidatorService,
-    private attributeNodeRequiredNameValidator: AttributeNodeRequiredNameValidatorService,
     private entityService: EntityEntityService,
   ) { }
 
-  getAttributesFactory(nodeName: string): IAttributeFactory {
-
-    switch (nodeName) {
-      case QueryNodeData.Condition.NodeName:
-        return this.conditionFactory
-      case QueryNodeData.Attribute.NodeName:
-        return this.attributeFactory
-      case QueryNodeData.Filter.NodeName:
-        return this.filterFactory
-      case QueryNodeData.Entity.NodeName:
-        return this.entityFactory
-      case QueryNodeData.Link.NodeName:
-        return this.linkFactory
-      case QueryNodeData.Order.NodeName:
-        return this.orderFactory
-      case QueryNodeData.Fetch.NodeName:
-        return this.rootFactory
-      case QueryNodeData.Value.NodeName:
-        return this.valueFactory
-      default:
-        console.warn(`No specific factory found for node name: ${nodeName}, using default factory`);
-        return this.defaultFactory
-    }
-  }
-
-  createNode(nodeName: string, oneTimeParserValidation: boolean = false, rootNode: QueryNode): QueryNode {
+  createNode(nodeName: string, rootNode: QueryNode): QueryNode {
     const nodeData: INodeData = QueryNodeData.getNodeData(nodeName);
+    const nodeType = findNodeTypeByLabel(nodeName);
 
-    const attributeFactory = this.getAttributesFactory(nodeName);
-
-    const nodeValidators = this.getNodeValidators(nodeName, oneTimeParserValidation);
-
-    const node = new QueryNode(nodeData, attributeFactory, nodeValidators, rootNode);
+    const node = new QueryNode(
+      nodeData,
+      this.attributeFactory,
+      this.validatorCatalog.getNodeValidators(nodeType?.validators),
+      rootNode
+    );
 
     node.nodeDisplayValue$ = this.createNodeDisplayValueObservable(node);
 
     node.validationResult$ = this.validationService.setupNodeValidation(node);
 
-    if (node.nodeName === QueryNodeData.Entity.NodeName || node.nodeName === QueryNodeData.Link.NodeName) {
+    if (nodeType && (nodeType.tag === NODE_TYPES.entity.tag || nodeType.tag === NODE_TYPES['link-entity'].tag)) {
       this.trackEntitySetName(node);
     }
 
     return node;
+  }
+
+  createAttribute(node: QueryNode, attributeName: string, value?: string): NodeAttribute {
+    return this.attributeFactory.createAttribute(attributeName, node, value);
   }
 
   /**
@@ -153,43 +110,4 @@ export class NodeFactoryService {
       takeUntil(node.destroyed$)
     );
   }
-
-  private getNodeValidators(nodeName: string, oneTimeParserValidation: boolean): INodeValidators {
-
-  let oneTimeValidators: INodeOneTimeValidator[] = [];
-  let validators: INodeValidator[] = [];
-
-  if (oneTimeParserValidation) {
-    oneTimeValidators = this.getOneTimeValidators(nodeName);
-  }
-
-  validators = this.getValidators(nodeName);
-
-  return {
-    oneTimeValidators: oneTimeValidators,
-    validators: validators
-  };
-}
-
-  private getOneTimeValidators(nodeName: string): INodeOneTimeValidator[] {
-  if (QueryNodeData.NodesNames.includes(nodeName)) {
-    return [this.nodeNameValidator];
-  }
-
-  return [];
-}
-
-  private getValidators(nodeName: string): INodeValidator[] {
-  switch (nodeName) {
-    case QueryNodeData.Entity.NodeName:
-      return [this.entityNodeNameValidator];
-    case QueryNodeData.Attribute.NodeName:
-      return [this.attributeNodeRequiredNameValidator, this.attributeNodeAggregateRequiredAliasValidator];
-    case QueryNodeData.Link.NodeName:
-      // Same rule as for the entity node: <link-entity> needs a name
-      return [this.entityNodeNameValidator];
-    default:
-      return [];
-  }
-}
 }
