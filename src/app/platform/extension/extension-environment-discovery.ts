@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { DISCOVERY_ORIGIN, DiscoveryResult, discoverEnvironments } from '../../../../electron/discovery';
+import { DISCOVERY_ORIGIN, DiscoveryResult, discoverEnvironments } from '../../../../shared/discovery';
 import { EnvironmentModel } from '../../models/environment-model';
 import { AuthProvider } from '../auth-provider';
 import { EnvironmentDiscovery } from '../environment-discovery';

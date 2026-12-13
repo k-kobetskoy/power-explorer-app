@@ -10,7 +10,6 @@ import { QueryNode } from '../../../models/query-node';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { FormsModule } from '@angular/forms';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
@@ -45,9 +44,6 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
 })
 
 export class EntityFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
-    dublicateNode() {
-        throw new Error('Method not implemented.');
-    }
     private destroy$ = new Subject<void>();
     @Input() selectedNode: QueryNode;
     entityForm: FormGroup;
@@ -62,7 +58,6 @@ export class EntityFormComponent extends BaseFormComponent implements OnDestroy,
     constructor(
         private entityService: EntityEntityService,
         private fb: FormBuilder,
-        private nodeTreeProcessorService: NodeTreeService,
         @Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironmentModel: BehaviorSubject<EnvironmentModel>,
         @Inject(ACTIVE_ACCOUNT_MODEL) private activeAccount: BehaviorSubject<AccountInfo>
     ) {
@@ -86,10 +81,6 @@ export class EntityFormComponent extends BaseFormComponent implements OnDestroy,
             this.destroy$.next();
             this.initializeForm();
         }
-    }
-
-    removeNode() {
-        this.nodeTreeProcessorService.removeNode(this.selectedNode);
     }
 
     private initializeForm() {

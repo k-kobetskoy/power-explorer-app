@@ -5,9 +5,6 @@
       "src/*": [
         "./src/*"
       ],
-      "electron/types": [
-        "./electron/types"
-      ],
       "@spartan-ng/helm/button": [
         "./src/app/ui/button/src/index.ts"
       ],

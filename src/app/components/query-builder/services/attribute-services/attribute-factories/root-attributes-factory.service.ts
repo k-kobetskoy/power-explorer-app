@@ -1,4 +1,3 @@
-import { AttributeValidators } from '../../../models/attribute-validators';
 import { Injectable } from '@angular/core';
 import { IAttributeValidator } from '../abstract/i-attribute-validator';
 import { IAttributeFactory } from '../abstract/i-attribute-validators-factory';

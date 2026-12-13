@@ -127,7 +127,7 @@ describe('ResultTableComponent', () => {
 
     emit({ status: 'rows', result: { ...result, header } });
 
-    expect(fixture.componentInstance.displayedColumns).toEqual(['No.', 'name', 'createdon', 'accountid']);
+    expect(fixture.componentInstance.displayedColumns()).toEqual(['No.', 'name', 'createdon', 'accountid']);
   }));
 
   const manyRows = (count: number): MatTableRawData => ({
@@ -142,14 +142,16 @@ describe('ResultTableComponent', () => {
     host.style.width = '900px';
 
     emit({ status: 'rows', result: manyRows(200), executionId: 1 });
+    // The page size is fitted after the first render; the app refreshes the view by itself, the fixture does not
+    fixture.detectChanges();
 
     const component = fixture.componentInstance;
     const scroll = host.querySelector<HTMLElement>('.table-scroll-container');
     const rowHeight = host.querySelector('tr.result-row').getBoundingClientRect().height;
 
-    expect(component.pageSize).toBeGreaterThan(10);
-    expect(component.pageSizeOptions).toContain(component.pageSize);
-    expect(host.querySelectorAll('tr.result-row').length).toBe(component.pageSize);
+    expect(component.pageSize()).toBeGreaterThan(10);
+    expect(component.pageSizeOptions()).toContain(component.pageSize());
+    expect(host.querySelectorAll('tr.result-row').length).toBe(component.pageSize());
     expect(scroll.scrollHeight).toBeLessThanOrEqual(scroll.clientHeight);
     // no room is left for another row
     expect(scroll.clientHeight - scroll.scrollHeight).toBeLessThan(rowHeight);
@@ -162,7 +164,7 @@ describe('ResultTableComponent', () => {
 
     emit({ status: 'rows', result: manyRows(200), executionId: 2 });
 
-    expect(fixture.componentInstance.pageSize).toBe(100);
+    expect(fixture.componentInstance.pageSize()).toBe(100);
   }));
 
   it('moves to the next page from the footer', fakeAsync(() => {
@@ -173,8 +175,8 @@ describe('ResultTableComponent', () => {
     fixture.detectChanges();
     flush();
 
-    expect(component.pageIndex).toBe(1);
-    expect(component.paginatedData[0]['No.']).toBe(component.pageSize + 1);
+    expect(component.pageIndex()).toBe(1);
+    expect(component.paginatedData()[0].number).toBe(component.pageSize() + 1);
   }));
 
   it('keeps the first row of the page in view when the page size changes', fakeAsync(() => {
@@ -185,8 +187,8 @@ describe('ResultTableComponent', () => {
     component.onPageSizeChange(50);
 
     // the first row of the old page, number 76, is on page 2 of 50 rows (index 1)
-    expect(component.pageSize).toBe(50);
-    expect(component.pageIndex).toBe(1);
+    expect(component.pageSize()).toBe(50);
+    expect(component.pageIndex()).toBe(1);
   }));
 
   it('keeps the current page when rows are appended', fakeAsync(() => {
@@ -196,14 +198,14 @@ describe('ResultTableComponent', () => {
     expect(text()).toContain('60 rows loaded, more are available');
 
     const component = fixture.componentInstance;
-    component.onPageChange({ pageIndex: 1, pageSize: component.pageSize, length: 60 });
+    component.onPageChange({ pageIndex: 1, pageSize: component.pageSize(), length: 60 });
     emit({ status: 'rows', result: first, executionId: 1, continuation, isLoadingMore: true });
-    expect(component.pageIndex).toBe(1);
+    expect(component.pageIndex()).toBe(1);
 
     emit({ status: 'rows', result: manyRows(120), executionId: 1 });
 
-    expect(component.pageIndex).toBe(1);
-    expect(component.totalRows).toBe(120);
+    expect(component.pageIndex()).toBe(1);
+    expect(component.totalRows()).toBe(120);
     expect(text()).not.toContain('more are available');
   }));
 
@@ -218,7 +220,7 @@ describe('ResultTableComponent', () => {
     fixture.detectChanges();
     rowElements()[0].querySelectorAll('td')[1].click();
     fixture.detectChanges();
-    const selected = component.selectedRow;
+    const selected = component.selectedRow();
     const before = rowElements();
     expect(nameCell()).toBe('One');
 
@@ -227,9 +229,9 @@ describe('ResultTableComponent', () => {
     flush();
 
     expect(nameCell()).toBe('1');
-    expect(component.pageIndex).toBe(1);
-    expect(component.selectedRow).toBe(selected);
-    expect(component.selectedOverflowCell).toBeNull();
+    expect(component.pageIndex()).toBe(1);
+    expect(component.selectedRow()).toBe(selected);
+    expect(component.selectedOverflowCell()).toBeNull();
     expect(before[0].getAttribute('data-state')).toBe('selected');
     rowElements().forEach((element, index) => expect(element).toBe(before[index]));
   }));
@@ -284,15 +286,15 @@ describe('ResultTableComponent', () => {
       fixture.detectChanges();
 
       button('last-page').click();
-      expect(component.pageIndex).toBe(2);
+      expect(component.pageIndex()).toBe(2);
       fixture.detectChanges();
       button('first-page').click();
-      expect(component.pageIndex).toBe(0);
+      expect(component.pageIndex()).toBe(0);
       fixture.detectChanges();
       button('next-page').click();
       fixture.detectChanges();
       button('previous-page').click();
-      expect(component.pageIndex).toBe(0);
+      expect(component.pageIndex()).toBe(0);
     }));
 
     it('counts the rows, and offers more only while the result is incomplete', fakeAsync(() => {
@@ -322,7 +324,7 @@ describe('ResultTableComponent', () => {
 
     const cell = (column: string) => {
       const host = fixture.nativeElement as HTMLElement;
-      const index = fixture.componentInstance.displayedColumns.indexOf(column);
+      const index = fixture.componentInstance.displayedColumns().indexOf(column);
       return host.querySelectorAll('tr.result-row td')[index] as HTMLElement;
     };
 

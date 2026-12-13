@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import type { DiscoveryResult } from '../../../../electron/discovery';
+import type { DiscoveryResult } from '../../../../shared/discovery';
 import { EnvironmentDiscovery } from '../environment-discovery';
 import { requireElectronApi } from './electron-api';
 

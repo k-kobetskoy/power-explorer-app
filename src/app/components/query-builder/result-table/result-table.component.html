@@ -1,37 +1,37 @@
 <div class="result-view">
   <!-- Loading indicator -->
-  @if (isLoading) {
+  @if (isLoading()) {
     <hlm-progress aria-label="Loading"><hlm-progress-indicator /></hlm-progress>
   }
 
   <!-- Error message -->
-  @if (hasError) {
+  @if (hasError()) {
     <div class="error-message" role="alert">
       <ng-icon name="lucideCircleAlert" size="16" aria-hidden="true" />
-      <p>{{errorMessage || 'An error occurred while executing the query'}}</p>
+      <p>{{errorMessage() || 'An error occurred while executing the query'}}</p>
     </div>
   }
 
   <as-split direction="horizontal" class="results-container" [gutterSize]="8" [useTransition]="true" unit="pixel">
     <as-split-area>
-      @if (dataSource && dataSource.length > 0) {
+      @if (dataSource().length > 0) {
         <div class="table-frame">
           <div hlmTableContainer class="table-scroll-container" #tableScroll>
             <table hlmTable class="full-size-table">
               <thead hlmTHead>
                 <tr hlmTr class="result-header-row">
-                  @for (column of displayedColumns; track column) {
-                    @let description = columnDescription(column);
+                  @for (header of headers(); track header.column.key) {
+                    @let description = header.column.description;
                     <th hlmTh class="result-header-cell" [class.is-numeric]="description?.numeric"
-                      [class.has-caption]="headerType === 'caption'">
-                      <div class="header-content" [hlmTooltip]="headerTooltip(column)" [tooltipDisabled]="!headerTooltip(column)"
+                      [class.has-caption]="headerType() === 'caption'">
+                      <div class="header-content" [hlmTooltip]="header.tooltip" [tooltipDisabled]="!header.tooltip"
                         [showDelay]="300">
-                        @if (headerType === 'icon' && description?.icon) {
+                        @if (headerType() === 'icon' && description?.icon) {
                           <ng-icon class="header-icon" [name]="description.icon" size="14" aria-hidden="true" />
                         }
                         <span class="header-label">
-                          <span class="header-name">{{getColumnDisplayName(column)}}</span>
-                          @if (headerType === 'caption') {
+                          <span class="header-name">{{header.name}}</span>
+                          @if (headerType() === 'caption') {
                             <span class="header-caption" aria-hidden="true">{{description?.typeLabel || '&nbsp;'}}</span>
                           }
                         </span>
@@ -44,50 +44,36 @@
                 </tr>
               </thead>
               <tbody hlmTBody>
-                @for (row of paginatedData; track row['No.']) {
-                  <tr hlmTr class="result-row" (click)="selectRow(row)" [attr.data-state]="selectedRow === row ? 'selected' : null">
-                    @for (column of displayedColumns; track column) {
-                      @let description = columnDescription(column);
-                      @let text = column === 'No.' || column === '__entity_url' ? '' : cellText(row[column]);
+                @for (row of paginatedData(); track row.number) {
+                  <tr hlmTr class="result-row" (click)="selectRow(row)" [attr.data-state]="selectedRow() === row ? 'selected' : null">
+                    @for (header of headers(); track header.column.key) {
+                      @let column = header.column.key;
+                      @let description = header.column.description;
+                      @let cell = row.cells[column];
+                      @let view = cell ? (showFormattedValues() ? cell.formatted : cell.raw) : null;
                       <td hlmTd class="result-cell" (click)="selectCell(row, $event)"
-                        [class.selected]="selectedOverflowCell === row && selectedColumn === column"
-                        [class.has-formatted-value]="hasFormattedValue(row, column)"
-                        [class.empty-cell]="!row[column] || (column !== 'No.' && row[column]?.attributeRawValue === '')"
-                        [class.row-number-cell]="column === 'No.'"
+                        [class.selected]="selectedOverflowCell() === row && selectedColumn() === column"
+                        [class.has-formatted-value]="cell?.hasFormattedValue"
+                        [class.empty-cell]="cell?.empty"
+                        [class.row-number-cell]="column === rowNumberColumn"
                         [class.is-numeric]="description?.numeric"
-                        [class.is-tabular]="description?.tabular || column === 'No.'"
-                        [class.is-guid]="isGuidText(text)">
-                        <!-- Special rendering for entity URL links -->
-                        @if (column === '__entity_url') {
-                          @if (row[column]?.url) {
-                            <a href="javascript:void(0)"
-                              (click)="$event.preventDefault(); openExternalLink(row[column].url)" class="dynamics-link"
-                              title="Open record in Dynamics">
-                              🔗
-                            </a>
-                          }
-                          @if (!row[column]?.url) {
-                            <span class="null-value">-</span>
-                          }
-                        } @else if (column === 'No.') {
-                          @if (row['__rowData']?.dataverseRowLink) {
+                        [class.is-tabular]="description?.tabular || column === rowNumberColumn"
+                        [class.is-guid]="view?.isGuid">
+                        @if (column === rowNumberColumn) {
+                          @if (row.rowData.dataverseRowLink) {
                             <a href="javascript:void(0)" title="Open record in Dynamics"
-                              [attr.aria-label]="'Open record ' + row[column] + ' in Dynamics'"
-                              (click)="$event.preventDefault(); openExternalLink(row['__rowData'].dataverseRowLink)"
-                              class="row-number-link">{{row[column]}}</a>
+                              [attr.aria-label]="'Open record ' + row.number + ' in Dynamics'"
+                              (click)="$event.preventDefault(); openExternalLink(row.rowData.dataverseRowLink)"
+                              class="row-number-link">{{row.number}}</a>
                           } @else {
-                            {{row[column]}}
+                            {{row.number}}
                           }
-                        } @else if (row[column]) {
+                        } @else if (cell.link) {
                           <!-- Lookup fields link to the record -->
-                          @if (row[column].link) {
-                            <a href="javascript:void(0)" (click)="$event.preventDefault(); openExternalLink(row[column].link)"
-                              class="dynamics-link">{{text}}</a>
-                          } @else {
-                            <span>{{text}}</span>
-                          }
+                          <a href="javascript:void(0)" (click)="$event.preventDefault(); openExternalLink(cell.link)"
+                            class="dynamics-link">{{view.text}}</a>
                         } @else {
-                          <span class="null-value">-</span>
+                          <span>{{view.text}}</span>
                         }
                       </td>
                     }
@@ -97,16 +83,16 @@
             </table>
           </div>
         </div>
-      } @else if (displayedColumns && displayedColumns.length && !isLoading && !hasError) {
+      } @else if (placeholder() && !isLoading() && !hasError()) {
         <div class="table-frame">
           <div class="no-data-message">
-            <p>{{displayedColumns[0]}}</p>
+            <p>{{placeholder()}}</p>
           </div>
         </div>
       }
     </as-split-area>
 
-    @if (!closedPanel) {
+    @if (!closedPanel()) {
       <as-split-area [minSize]="50" [size]="300">
         <div class="raw-frame">
           <app-raw-result-panel class="raw-result-panel" [dataSource]="dataSourceSubject"></app-raw-result-panel>
@@ -115,46 +101,46 @@
     }
   </as-split>
 
-  @if (dataSource && dataSource.length > 0) {
+  @if (dataSource().length > 0) {
     <div class="table-footer">
       <div class="footer-rows">
         <!-- Shown while the result is incomplete -->
-        @if (continuation) {
-          <span>{{totalRows}} rows loaded, more are available</span>
-          @if (canLoadMore) {
+        @if (continuation()) {
+          <span>{{totalRows()}} rows loaded, more are available</span>
+          @if (canLoadMore()) {
             <button hlmBtn variant="outline" size="sm" type="button" class="load-more"
-              [disabled]="isLoadingMore" (click)="loadMore()">{{isLoadingMore ? 'Loading…' : 'Load more'}}</button>
+              [disabled]="isLoadingMore()" (click)="loadMore()">{{isLoadingMore() ? 'Loading…' : 'Load more'}}</button>
           } @else {
             <span>Environment changed: run the query again to load the rest</span>
           }
         } @else {
-          <span>{{totalRows}} rows</span>
+          <span>{{totalRows()}} rows</span>
         }
       </div>
       <div class="footer-pager">
         <label class="footer-rows-per-page" for="rows-per-page">Rows per page</label>
-        <hlm-select [value]="pageSize" (valueChange)="onPageSizeChange($event)">
+        <hlm-select [value]="pageSize()" (valueChange)="onPageSizeChange($event)">
           <hlm-select-trigger buttonId="rows-per-page" size="sm" class="page-size-select">
             <hlm-select-value />
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
             <hlm-select-group>
-              @for (size of pageSizeOptions; track size) {
+              @for (size of pageSizeOptions(); track size) {
                 <hlm-select-item [value]="size">{{size}}</hlm-select-item>
               }
             </hlm-select-group>
           </hlm-select-content>
         </hlm-select>
-        <span class="footer-page-label">Page {{pageIndex + 1}} of {{pageCount}}</span>
+        <span class="footer-page-label">Page {{pageIndex() + 1}} of {{pageCount()}}</span>
         <div class="footer-buttons">
           <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="First page" class="first-page"
-            [disabled]="pageIndex === 0" (click)="goToPage(0)"><ng-icon name="lucideChevronsLeft" /></button>
+            [disabled]="pageIndex() === 0" (click)="goToPage(0)"><ng-icon name="lucideChevronsLeft" /></button>
           <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Previous page" class="previous-page"
-            [disabled]="pageIndex === 0" (click)="goToPage(pageIndex - 1)"><ng-icon name="lucideChevronLeft" /></button>
+            [disabled]="pageIndex() === 0" (click)="goToPage(pageIndex() - 1)"><ng-icon name="lucideChevronLeft" /></button>
           <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Next page" class="next-page"
-            [disabled]="pageIndex >= pageCount - 1" (click)="goToPage(pageIndex + 1)"><ng-icon name="lucideChevronRight" /></button>
+            [disabled]="pageIndex() >= pageCount() - 1" (click)="goToPage(pageIndex() + 1)"><ng-icon name="lucideChevronRight" /></button>
           <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Last page" class="last-page"
-            [disabled]="pageIndex >= pageCount - 1" (click)="goToPage(pageCount - 1)"><ng-icon name="lucideChevronsRight" /></button>
+            [disabled]="pageIndex() >= pageCount() - 1" (click)="goToPage(pageCount() - 1)"><ng-icon name="lucideChevronsRight" /></button>
         </div>
       </div>
     </div>
