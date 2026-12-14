@@ -12,6 +12,7 @@ import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { map } from 'rxjs/operators';
 import { ThemePreference, ThemeService } from 'src/app/services/theme.service';
 import { DefaultTopService, MAX_TOP, MIN_TOP, isValidTop } from 'src/app/services/default-top.service';
+import { DuplicateAttributesMode, DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { ResultValueFormat, ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
@@ -45,6 +46,7 @@ export class SettingsDialogComponent {
   private readonly cacheStorage = inject(CacheStorageService);
   private readonly defaultTopService = inject(DefaultTopService);
   private readonly valueFormatService = inject(ResultValueFormatService);
+  private readonly duplicateAttributesService = inject(DuplicateAttributesService);
 
   readonly sections = SETTINGS_SECTIONS;
   section = SETTINGS_SECTIONS[0].id;
@@ -52,6 +54,11 @@ export class SettingsDialogComponent {
   themePreference$ = this.themeService.preference$;
   cacheMetadata$ = this.cacheSettings.enabled$;
   valueFormat$ = this.valueFormatService.format$;
+  duplicateMode$ = this.duplicateAttributesService.mode$;
+  duplicateOptions: { value: DuplicateAttributesMode, label: string }[] = [
+    { value: 'mark', label: 'Mark' },
+    { value: 'hide', label: 'Hide' }
+  ];
   readonly minTop = MIN_TOP;
   readonly maxTop = MAX_TOP;
   /** The Default top field shows an error instead of saving a value outside the range */
@@ -101,6 +108,12 @@ export class SettingsDialogComponent {
   onValueFormatChange(value: unknown) {
     if (value === 'formatted' || value === 'raw') {
       this.valueFormatService.setFormat(value);
+    }
+  }
+
+  onDuplicateModeChange(value: unknown) {
+    if (value === 'mark' || value === 'hide') {
+      this.duplicateAttributesService.setMode(value);
     }
   }
 }
