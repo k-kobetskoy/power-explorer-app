@@ -1,0 +1,195 @@
+import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { xml } from '@codemirror/lang-xml';
+import { NodeTreeService } from './node-tree.service';
+import { QueryNode } from '../models/query-node';
+import { QueryNodeData } from '../models/constants/query-node-data';
+import { AttributeData } from '../models/constants/attribute-data';
+import { XmlParseService } from './xml-parsing-services/xml-parse.service';
+import { DuplicateAttributesService, DUPLICATE_ATTRIBUTES_STORAGE_KEY } from 'src/app/services/duplicate-attributes.service';
+import { filterByName } from '../control-panel/query-forms/helpers/suggestions';
+import { QueryWarnings, findQueryWarnings } from './query-warnings';
+import { provideQueryBuilderTesting } from './query-builder-test-providers';
+
+describe('query warnings', () => {
+  let nodeTreeService: NodeTreeService;
+  let parseService: XmlParseService;
+  let view: EditorView;
+
+  beforeEach(() => {
+    localStorage.removeItem(DUPLICATE_ATTRIBUTES_STORAGE_KEY);
+    TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
+    nodeTreeService = TestBed.inject(NodeTreeService);
+    parseService = TestBed.inject(XmlParseService);
+  });
+
+  afterEach(() => {
+    view?.destroy();
+    localStorage.removeItem(DUPLICATE_ATTRIBUTES_STORAGE_KEY);
+  });
+
+  const root = () => nodeTreeService.getNodeTree().value.root;
+
+  function parse(text: string): QueryNode {
+    view?.destroy();
+    view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
+    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    return root();
+  }
+
+  const nodes = (tag: string) => {
+    const result: QueryNode[] = [];
+    for (let node = root().next; node; node = node.next) {
+      if (node.tagName === tag) result.push(node);
+    }
+    return result;
+  };
+
+  const warned = (warnings: QueryWarnings, tag: string) => nodes(tag).map(node => warnings.has(node));
+
+  it('flags every attribute of a group, ignoring case and spaces', fakeAsync(() => {
+    const warnings = findQueryWarnings(parse(`
+      <fetch><entity name="account">
+        <attribute name="Name" /><attribute name=" name " /><attribute name="city" />
+      </entity></fetch>`));
+    expect(warned(warnings, 'attribute')).toEqual([true, true, false]);
+    flush();
+  }));
+
+  it('treats an empty alias like a missing one', fakeAsync(() => {
+    const warnings = findQueryWarnings(parse(`
+      <fetch><entity name="account"><attribute name="name" /><attribute name="name" alias="" /></entity></fetch>`));
+    expect(warned(warnings, 'attribute')).toEqual([true, true]);
+    flush();
+  }));
+
+  it('does not flag the same name under different aliases', fakeAsync(() => {
+    const warnings = findQueryWarnings(parse(`
+      <fetch aggregate="true"><entity name="account">
+        <attribute name="revenue" alias="a" aggregate="sum" /><attribute name="revenue" alias="b" aggregate="avg" />
+      </entity></fetch>`));
+    expect(warnings.size).toBe(0);
+    flush();
+  }));
+
+  it('does not flag the same name under an entity and under a link-entity', fakeAsync(() => {
+    const warnings = findQueryWarnings(parse(`
+      <fetch><entity name="account"><attribute name="name" />
+        <link-entity name="contact" from="parentcustomerid" to="accountid"><attribute name="name" /></link-entity>
+      </entity></fetch>`));
+    expect(warnings.size).toBe(0);
+    flush();
+  }));
+
+  it('flags an order column used twice, ascending and descending alike', fakeAsync(() => {
+    const warnings = findQueryWarnings(parse(`
+      <fetch><entity name="account"><order attribute="name" /><order attribute="name" descending="true" /><order attribute="city" /></entity></fetch>`));
+    expect(warned(warnings, 'order')).toEqual([true, true, false]);
+    expect(warnings.get(nodes('order')[0])[0]).toContain('already used in another order');
+    flush();
+  }));
+
+  it('skips nodes without a name', fakeAsync(() => {
+    const warnings = findQueryWarnings(parse(`
+      <fetch><entity name="account"><attribute /><attribute /><order /><order /></entity></fetch>`));
+    expect(warnings.size).toBe(0);
+    flush();
+  }));
+
+  describe('warnings$', () => {
+    let latest: QueryWarnings;
+
+    beforeEach(() => nodeTreeService.warnings$.subscribe(w => latest = w));
+
+    it('follows edits, removal and Parse', fakeAsync(() => {
+      const entity = root().next;
+      const first = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+      const second = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+      first.setAttribute(AttributeData.Attribute.Name, 'name');
+      second.setAttribute(AttributeData.Attribute.Name, 'city');
+      expect(latest.size).toBe(0);
+
+      second.setAttribute(AttributeData.Attribute.Name, 'name');
+      expect(latest.has(first) && latest.has(second)).toBeTrue();
+
+      nodeTreeService.removeNode(second);
+      expect(latest.size).toBe(0);
+
+      parse('<fetch><entity name="account"><attribute name="a" /><attribute name="a" /></entity></fetch>');
+      expect(latest.size).toBe(2);
+      flush();
+    }));
+
+    it('does not touch validation: a duplicate keeps the query valid', fakeAsync(() => {
+      let valid: boolean;
+      nodeTreeService.validationResult$.subscribe(r => valid = r.isValid);
+      parse('<fetch><entity name="account"><attribute name="a" /><attribute name="a" /></entity></fetch>');
+      tick(50);
+      expect(latest.size).toBe(2);
+      expect(valid).toBeTrue();
+      flush();
+    }));
+  });
+
+  describe('hidden suggestions', () => {
+    let hidden: ReadonlySet<string>;
+
+    const watch = (node: QueryNode) => nodeTreeService.hiddenSuggestions$(node).subscribe(h => hidden = h);
+
+    const setup = (text: string) => {
+      parse(text);
+      return nodes('attribute');
+    };
+
+    const xmlWithTwo = '<fetch><entity name="account"><attribute name="name" /><attribute name="city" /></entity></fetch>';
+
+    it('hides nothing in Mark mode', fakeAsync(() => {
+      watch(setup(xmlWithTwo)[0]);
+      expect(hidden.size).toBe(0);
+      flush();
+    }));
+
+    it('hides what the neighbours use, but not the own name, in Hide mode', fakeAsync(() => {
+      TestBed.inject(DuplicateAttributesService).setMode('hide');
+      const [name] = setup(xmlWithTwo);
+      watch(name);
+      expect([...hidden]).toEqual(['city']);
+      flush();
+    }));
+
+    it('follows the setting and the tree', fakeAsync(() => {
+      const service = TestBed.inject(DuplicateAttributesService);
+      const [name, city] = setup(xmlWithTwo);
+      watch(name);
+      service.setMode('hide');
+      expect([...hidden]).toEqual(['city']);
+      city.setAttribute(AttributeData.Attribute.Name, 'phone');
+      expect([...hidden]).toEqual(['phone']);
+      flush();
+    }));
+
+    it('hides nothing for attributes of an aggregate query', fakeAsync(() => {
+      TestBed.inject(DuplicateAttributesService).setMode('hide');
+      watch(setup('<fetch aggregate="true"><entity name="account"><attribute name="name" /><attribute name="city" /></entity></fetch>')[0]);
+      expect(hidden.size).toBe(0);
+      flush();
+    }));
+
+    it('hides order columns taken by other orders', fakeAsync(() => {
+      TestBed.inject(DuplicateAttributesService).setMode('hide');
+      parse('<fetch><entity name="account"><order attribute="name" /><order attribute="city" /></entity></fetch>');
+      watch(nodes('order')[1]);
+      expect([...hidden]).toEqual(['name']);
+      flush();
+    }));
+
+    it('filterByName drops hidden items before the limit', () => {
+      const items = Array.from({ length: 60 }, (_, i) => ({ logicalName: `a${i}`, displayName: `A ${i}` }));
+      const result = filterByName(items, '', new Set(['a0', 'a1']));
+      expect(result.length).toBe(50);
+      expect(result.map(i => i.logicalName)).not.toContain('a0');
+      expect(result[0].logicalName).toBe('a2');
+    });
+  });
+});

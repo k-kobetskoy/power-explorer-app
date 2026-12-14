@@ -1,0 +1,508 @@
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { xml } from '@codemirror/lang-xml';
+import { Subject, of } from 'rxjs';
+import { take } from 'rxjs/operators';
+import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
+import { RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
+import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
+import { QueryNodeData } from '../../../models/constants/query-node-data';
+import { QueryNode } from '../../../models/query-node';
+import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
+import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
+import { LinkEntityService } from '../../../services/entity-services/link-entity.service';
+import { NodeTreeService } from '../../../services/node-tree.service';
+import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
+import { renderFetchXml } from '../../../services/query-render.service';
+import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
+import { ControlPanelComponent } from '../../control-panel.component';
+import { AttributeFormComponent } from '../attribute-form/attribute-form.component';
+import { LinkEntityFormComponent } from './link-entity-form.component';
+import { JoinCard, defaultMode, describeJoin, findMatch, relationOptions } from './link-join';
+
+describe('Link entity form', () => {
+  let fixture: ComponentFixture<ControlPanelComponent>;
+  let nodeTree: NodeTreeService;
+  let entity: QueryNode;
+  let getJoinAttributes: jasmine.Spy;
+
+  const column = (logicalName: string): AttributeModel => ({ logicalName, displayName: '', attributeType: 'String' });
+  const columns: { [entity: string]: AttributeModel[] } = {
+    account: [column('name'), column('accountid'), column('primarycontactid')],
+    contact: [column('fullname'), column('contactid'), column('parentcustomerid')],
+    systemuser: [column('systemuserid')],
+  };
+
+  const relation = (type: RelationshipType, schema: string, referencing: string, referencingAttribute: string,
+    referenced: string, referencedAttribute: string): RelationshipModel => ({
+    SchemaName: schema, RelationshipType: type,
+    ReferencingEntityName: referencing, ReferencingAttribute: referencingAttribute,
+    ReferencedEntityName: referenced, ReferencedAttribute: referencedAttribute,
+    ReferencingEntityNavigationPropertyName: '', ReferencedEntityNavigationPropertyName: '',
+  });
+  // Two relationships between account and contact, one of each kind, as Dataverse has them
+  const contactsOfAccount = relation(RelationshipType.OneToMany, 'contact_customer_accounts', 'contact', 'parentcustomerid', 'account', 'accountid');
+  const primaryContact = relation(RelationshipType.ManyToOne, 'account_primary_contact', 'account', 'primarycontactid', 'contact', 'contactid');
+  const createdBy = relation(RelationshipType.ManyToOne, 'account_createdby', 'account', 'createdby', 'systemuser', 'systemuserid');
+  const linkEntities = {
+    OneToManyRelationships: [contactsOfAccount],
+    ManyToOneRelationships: [primaryContact, createdBy],
+  };
+  const options = relationOptions(linkEntities);
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ControlPanelComponent],
+      providers: [...provideQueryBuilderTesting()]
+    });
+    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+      { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
+      { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' },
+      { logicalName: 'systemuser', displayName: 'User', entitySetName: 'systemusers' },
+    ]));
+    const attributeService = TestBed.inject(AttributeEntityService);
+    spyOn(attributeService, 'getAttributes').and.callFake((name: string) => of(columns[name] ?? []));
+    getJoinAttributes = spyOn(attributeService, 'getJoinAttributes').and.callFake((name: string) => of(columns[name] ?? []));
+    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of(linkEntities));
+
+    nodeTree = TestBed.inject(NodeTreeService);
+    entity = nodeTree.getNodeTree().value.root.next;
+    entity.setAttribute(AttributeData.Entity.Name, 'account');
+    fixture = TestBed.createComponent(ControlPanelComponent);
+  });
+
+  function settle(): void {
+    fixture.detectChanges();
+    tick(100);
+    fixture.detectChanges();
+  }
+
+  function select(node: QueryNode): LinkEntityFormComponent {
+    nodeTree.selectedNode$ = node;
+    settle();
+    return form();
+  }
+
+  function form(): LinkEntityFormComponent {
+    return fixture.debugElement.query(By.directive(LinkEntityFormComponent))?.componentInstance;
+  }
+
+  function finish(): void {
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }
+
+  function addLink(values: { [name: string]: string } = {}): QueryNode {
+    const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
+    const attributes: { [name: string]: IAttributeData } = {
+      name: AttributeData.Link.Entity, from: AttributeData.Link.From, to: AttributeData.Link.To,
+      alias: AttributeData.Link.Alias, 'link-type': AttributeData.Link.Type, intersect: AttributeData.Link.Intersect
+    };
+    for (const [name, text] of Object.entries(values)) {
+      link.setAttribute(attributes[name], text);
+    }
+    return link;
+  }
+
+  const xmlText = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
+  const card = (link: LinkEntityFormComponent) => {
+    let latest: JoinCard;
+    link.card$.pipe(take(1)).subscribe(result => latest = result);
+    return latest;
+  };
+  const mode = (link: LinkEntityFormComponent) => link.mode$.value;
+
+  describe('clearing the entity (B1)', () => {
+    it('clears from and to in the node and the fields, and keeps the rest', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', alias: 'c', 'link-type': 'outer', intersect: 'true' });
+      const child = nodeTree.addNode(QueryNodeData.Attribute.NodeName, link);
+      child.setAttribute(AttributeData.Attribute.Name, 'fullname');
+      const linkForm = select(link);
+
+      linkForm.clearEntity();
+      settle();
+
+      expect(xmlText()).toContain('<link-entity link-type="outer" intersect="true" alias="c">');
+      expect(xmlText()).toContain('<attribute name="fullname" />');
+      expect(xmlText()).not.toMatch(/from=|to=|name="contact"/);
+      expect(linkForm.fromAttributeFormControl.value).toBeFalsy();
+      expect(linkForm.toAttributeFormControl.value).toBeFalsy();
+      expect(linkForm.aliasFormControl.value).toBe('c');
+      expect(card(linkForm).text).toContain('Entity cleared, so From and To were cleared too.');
+      finish();
+    }));
+
+    it('clears them when the text is deleted, without waiting for Enter or blur', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' });
+      const linkForm = select(link);
+
+      linkForm.entityNameFormControl.setValue('');
+      settle();
+
+      expect(value(link, 'name')).toBe('');
+      expect(value(link, 'from')).toBe('');
+      expect(value(link, 'to')).toBe('');
+      finish();
+    }));
+
+    it('says nothing about clearing when there was nothing to clear', fakeAsync(() => {
+      const link = addLink({ name: 'contact' });
+      const linkForm = select(link);
+
+      linkForm.clearEntity();
+
+      expect(card(linkForm).text).not.toContain('cleared');
+      finish();
+    }));
+  });
+
+  describe('changing the entity (B2, B10)', () => {
+    it('clears from and to when another name is committed, and not while it is typed', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' });
+      const linkForm = select(link);
+      getJoinAttributes.calls.reset();
+
+      for (const text of ['s', 'sy', 'sys', 'syst']) {
+        linkForm.entityNameFormControl.setValue(text);
+      }
+      settle();
+
+      expect(value(link, 'name')).toBe('contact');
+      expect(value(link, 'from')).toBe('parentcustomerid');
+      expect(getJoinAttributes).not.toHaveBeenCalled();
+
+      linkForm.entityNameFormControl.setValue('systemuser');
+      linkForm.onEntityBlur();
+      settle();
+
+      expect(value(link, 'name')).toBe('systemuser');
+      expect(value(link, 'from')).toBe('');
+      expect(value(link, 'to')).toBe('');
+      const looked = getJoinAttributes.calls.allArgs().map(args => args[0]);
+      expect(looked).toContain('systemuser');
+      expect(looked).not.toContain('syst');
+      expect(card(linkForm).text).toBe('Entity changed, so From and To were cleared.');
+      finish();
+    }));
+
+    it('picking an entity under All entities does the same', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' });
+      const linkForm = select(link);
+
+      linkForm.pickEntity('systemuser');
+
+      expect(value(link, 'name')).toBe('systemuser');
+      expect(value(link, 'from')).toBe('');
+      finish();
+    }));
+
+    it('does not look up the columns of a name that is not valid', fakeAsync(() => {
+      const link = addLink();
+      const linkForm = select(link);
+      getJoinAttributes.calls.reset();
+      // Empty name: nothing to load
+      linkForm.filteredFromAttributes$.subscribe();
+      settle();
+
+      expect(getJoinAttributes).not.toHaveBeenCalledWith('');
+      finish();
+    }));
+  });
+
+  describe('picking a relationship (B7, B11)', () => {
+    it('writes name, from and to together, and says so', fakeAsync(() => {
+      const link = addLink();
+      const linkForm = select(link);
+
+      linkForm.pickRelation(options.manyToOne[0]);
+      settle();
+
+      expect(xmlText()).toContain('<link-entity name="contact" from="contactid" to="primarycontactid" />');
+      expect(card(linkForm).text).toBe('account_primary_contact · N:1 · filled From and To');
+      finish();
+    }));
+
+    it('does not apply a relationship because the typed text equals its entity', fakeAsync(() => {
+      const link = addLink();
+      const linkForm = select(link);
+
+      linkForm.entityNameFormControl.setValue('contact');
+      linkForm.onEntityBlur();
+      settle();
+
+      expect(value(link, 'name')).toBe('contact');
+      expect(value(link, 'from') ?? '').toBe('');
+      expect(value(link, 'to') ?? '').toBe('');
+      finish();
+    }));
+
+    it('checks only the relationship that matches name, from and to', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' });
+      const linkForm = select(link);
+
+      expect(linkForm.isChosen(options.oneToMany[0])).toBeTrue();
+      expect(linkForm.isChosen(options.manyToOne[0])).toBeFalse();
+      finish();
+    }));
+  });
+
+  describe('the list mode (B5, B6)', () => {
+    it('is only form state: switching clears nothing and writes nothing to the XML', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', alias: 'c' });
+      const linkForm = select(link);
+      const before = xmlText();
+
+      linkForm.onModeChange('all');
+      linkForm.onModeChange('relationships');
+      settle();
+
+      expect(xmlText()).toBe(before);
+      expect(xmlText()).not.toContain('fetchallentities');
+      expect(linkForm.fromAttributeFormControl.value).toBe('parentcustomerid');
+      finish();
+    }));
+
+    it('opens on Relationships when the relationship matches, on All entities when it does not', fakeAsync(() => {
+      const matching = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' });
+      const custom = addLink({ name: 'contact', from: 'contactid', to: 'accountid' });
+      const empty = addLink();
+
+      expect(mode(select(matching))).toBe('relationships');
+      expect(mode(select(custom))).toBe('all');
+      expect(mode(select(empty))).toBe('relationships');
+      finish();
+    }));
+
+    it('opens on All entities while the parent has no valid entity, and follows it once it has', fakeAsync(() => {
+      entity.setAttribute(AttributeData.Entity.Name, '');
+      const link = addLink();
+      const linkForm = select(link);
+      expect(mode(linkForm)).toBe('all');
+
+      entity.setAttribute(AttributeData.Entity.Name, 'account');
+      settle();
+
+      expect(mode(linkForm)).toBe('relationships');
+      finish();
+    }));
+
+    it('stays where the user put it', fakeAsync(() => {
+      entity.setAttribute(AttributeData.Entity.Name, '');
+      const linkForm = select(addLink());
+      linkForm.onModeChange('relationships');
+
+      entity.setAttribute(AttributeData.Entity.Name, 'account');
+      settle();
+      linkForm.onModeChange('all');
+      entity.setAttribute(AttributeData.Entity.Name, 'contact');
+      settle();
+
+      expect(mode(linkForm)).toBe('all');
+      finish();
+    }));
+
+    it('does not keep fetchallentities of a parsed query on the node or in the XML', fakeAsync(() => {
+      const parser = TestBed.inject(XmlParseService);
+      const view = new EditorView({ state: EditorState.create({ extensions: [xml()], doc:
+        '<fetch><entity name="account"><link-entity name="contact" from="parentcustomerid" to="accountid" fetchallentities="true" /></entity></fetch>' }) });
+      parser.parseXmlManually(view);
+      tick(50);
+
+      expect(nodeTree.xmlRequest$.value).not.toContain('fetchallentities');
+      view.destroy();
+      finish();
+    }));
+  });
+
+  describe('lists under the link (B3)', () => {
+    it('keeps the columns of a link whose name is valid when another attribute has an error', fakeAsync(() => {
+      const link = addLink({ name: 'contact', alias: '1bad' });
+      const child = nodeTree.addNode(QueryNodeData.Attribute.NodeName, link);
+      select(child);
+      const attributeForm: AttributeFormComponent = fixture.debugElement.query(By.directive(AttributeFormComponent)).componentInstance;
+
+      let names: string[] = [];
+      attributeForm.filteredAttributes$.subscribe(list => names = list.map(item => item.logicalName));
+      tick(100);
+
+      expect(names).toEqual(columns['contact'].map(item => item.logicalName));
+      finish();
+    }));
+  });
+
+  describe('what the form shows while it works', () => {
+    const element = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
+    // The key manager of the list reads keyCode
+    const keyCodes: { [name: string]: number } = { ArrowDown: 40, Enter: 13 };
+    const key = (target: HTMLElement, name: string) =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: name, keyCode: keyCodes[name], bubbles: true, cancelable: true }));
+
+    it('says that the relationships are loading before they arrive', fakeAsync(() => {
+      const linkService = TestBed.inject(LinkEntityService);
+      (linkService.getLinkEntities as jasmine.Spy).and.returnValue(new Subject());
+      linkService.getLinkEntitiesIsLoading$.next(true);
+      const linkForm = select(addLink());
+
+      expect(card(linkForm).text).toBe('Loading relationships of account…');
+      expect(card(linkForm).spinner).toBeTrue();
+      expect(element('#link-join-status').textContent).toContain('Loading relationships of account…');
+      linkService.getLinkEntitiesIsLoading$.next(false);
+      finish();
+    }));
+
+    it('shows the error of Entity after blur or Enter, not while the text is typed or cleared', fakeAsync(() => {
+      const linkForm = select(addLink({ name: 'contact' }));
+
+      linkForm.clearEntity();
+      settle();
+      expect(element('#link-entity-error')).toBeNull();
+
+      linkForm.entityNameFormControl.setValue('x');
+      linkForm.entityNameFormControl.setValue('');
+      settle();
+      expect(element('#link-entity-error')).toBeNull();
+
+      linkForm.onEntityBlur();
+      settle();
+      expect(element('#link-entity-error')?.textContent).toContain('Entity name is required');
+      finish();
+    }));
+
+    it('puts the focus back into the field after its clear button', fakeAsync(() => {
+      select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', alias: 'c' }));
+      const clicks: [string, string][] = [
+        ['Clear entity', 'link-entity-name'], ['Clear From', 'link-from-attribute'], ['Clear To', 'link-to-attribute'], ['Clear alias', 'link-alias']
+      ];
+
+      for (const [label, id] of clicks) {
+        // The entity is cleared last: clearing it also clears From and To
+        if (label === 'Clear entity') {
+          continue;
+        }
+        element(`button[aria-label="${label}"]`).click();
+        settle();
+        expect(document.activeElement?.id).withContext(label).toBe(id);
+      }
+      element('button[aria-label="Clear entity"]').click();
+      settle();
+      expect(document.activeElement?.id).toBe('link-entity-name');
+      finish();
+    }));
+
+    it('keeps from and to when only the case of the entity name changes', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' });
+      const linkForm = select(link);
+
+      linkForm.entityNameFormControl.setValue('Contact');
+      linkForm.onEntityBlur();
+
+      expect(value(link, 'name')).toBe('contact');
+      expect(value(link, 'from')).toBe('parentcustomerid');
+      expect(linkForm.entityNameFormControl.value).toBe('contact');
+      finish();
+    }));
+
+    describe('with the keyboard', () => {
+      function openList(): HTMLInputElement {
+        const input = element('#link-entity-name') as HTMLInputElement;
+        input.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        settle();
+        return input;
+      }
+
+      it('applies the highlighted relationship on Enter', fakeAsync(() => {
+        const link = addLink();
+        select(link);
+        const input = openList();
+        expect(document.querySelectorAll('hlm-autocomplete-item').length).toBe(3);
+
+        key(input, 'ArrowDown');   // contact_customer_accounts
+        key(input, 'ArrowDown');   // account_primary_contact
+        settle();
+        expect(document.querySelector('hlm-autocomplete-item[data-highlighted]')?.textContent).toContain('account_primary_contact');
+        key(input, 'Enter');
+        settle();
+
+        expect(value(link, 'name')).toBe('contact');
+        expect(value(link, 'from')).toBe('contactid');
+        expect(value(link, 'to')).toBe('primarycontactid');
+        finish();
+      }));
+
+      it('takes the typed name on Enter without a highlighted option and fills nothing else', fakeAsync(() => {
+        const link = addLink();
+        select(link);
+        const input = openList();
+
+        input.value = 'contact';
+        input.dispatchEvent(new Event('input'));
+        settle();
+        key(input, 'Enter');
+        settle();
+
+        expect(value(link, 'name')).toBe('contact');
+        expect(value(link, 'from') ?? '').toBe('');
+        expect(value(link, 'to') ?? '').toBe('');
+        finish();
+      }));
+    });
+  });
+
+  describe('the card and the join line', () => {
+    const base = { mode: 'relationships' as const, parentName: 'account', parentIsValid: true, loading: false,
+      name: '', from: '', to: '', options: [...options.oneToMany, ...options.manyToOne], note: null };
+
+    it('tells apart no relationship, other columns and a match', () => {
+      expect(describeJoin({ ...base, name: 'team', from: 'x', to: 'y' }).text).toContain('No relationship between team and account.');
+      expect(describeJoin({ ...base, name: 'contact', from: 'x', to: 'y' }).text).toBe('No relationship of contact uses these columns.');
+      const match = describeJoin({ ...base, name: 'contact', from: 'parentcustomerid', to: 'accountid' });
+      expect(match.text).toBe('contact_customer_accounts · 1:N');
+      expect(match.join).toEqual({ left: { entity: 'contact', column: 'parentcustomerid' }, right: { entity: 'account', column: 'accountid' } });
+    });
+
+    it('explains an empty form per mode and a parent without an entity', () => {
+      expect(describeJoin(base).text).toBe('Pick a relationship to fill From and To.');
+      expect(describeJoin({ ...base, mode: 'all' }).text).toBe('Pick an entity, then set From and To yourself.');
+      expect(describeJoin({ ...base, parentIsValid: false }).text)
+        .toBe('The parent has no valid entity yet, so there are no relationships. Set the parent first, or switch to All entities.');
+      expect(describeJoin({ ...base, parentIsValid: false, mode: 'all', name: 'contact' }).text)
+        .toBe('The parent has no valid entity yet, so To has no columns to offer. Set the parent first.');
+      // What was done to From and To is more important than the parent
+      expect(describeJoin({ ...base, parentIsValid: false, note: 'cleared' }).text).toContain('Entity cleared');
+      // The join line names the parent as the label of To does
+      expect(describeJoin({ ...base, parentIsValid: false, parentName: 'nosuchentity', name: 'contact' }).join.right.entity).toBe('nosuchentity');
+      expect(describeJoin({ ...base, parentIsValid: false, parentName: '', name: 'contact' }).join.right.entity).toBe('parent');
+      expect(describeJoin({ ...base, loading: true }).spinner).toBeTrue();
+    });
+
+    it('chooses the default mode and the match by name, from and to', () => {
+      const match = findMatch(base.options, 'contact', 'contactid', 'primarycontactid');
+      expect(match?.relation.SchemaName).toBe('account_primary_contact');
+      expect(defaultMode(true, 'contact', match)).toBe('relationships');
+      expect(defaultMode(true, 'contact', null)).toBe('all');
+      expect(defaultMode(false, '', null)).toBe('all');
+    });
+  });
+
+  it('keeps a query built in the form through the editor', fakeAsync(() => {
+    const link = addLink();
+    const linkForm = select(link);
+    linkForm.pickRelation(options.oneToMany[0]);
+    link.setAttribute(AttributeData.Link.Alias, 'c');
+    settle();
+    const built = xmlText();
+    expect(built).toContain('<link-entity name="contact" from="parentcustomerid" to="accountid" alias="c" />');
+
+    const view = new EditorView({ state: EditorState.create({ extensions: [xml()], doc: built }) });
+    TestBed.inject(XmlParseService).parseXmlManually(view);
+    tick(50);
+
+    expect(nodeTree.xmlRequest$.value).toBe(built);
+    view.destroy();
+    finish();
+  }));
+});

@@ -11,6 +11,7 @@ import { ConnectionsComponent } from '../toolbar/connections/connections.compone
 import { SettingsComponent } from '../toolbar/settings/settings.component';
 import { AppMenuComponent } from '../toolbar/app-menu/app-menu.component';
 import { BrnTabsImports } from '@spartan-ng/brain/tabs';
+import { ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { BrnToggle } from '@spartan-ng/brain/toggle';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBraces, lucideSquare, lucideSquareCheck, lucideX } from '@ng-icons/lucide';
@@ -44,13 +45,14 @@ export class QueryBuilder implements OnInit {
   selectedTabIndex = 0;
 
   /** What the result table says its view options are; the strip above it shows them and changes them through the table */
-  viewOptions: ResultViewOptions = { showFormattedValues: true, rawPanelOpen: false };
+  viewOptions: ResultViewOptions = { showFormattedValues: this.valueFormatService.format === 'formatted', rawPanelOpen: false };
 
   @ViewChild('resultTable') resultTable: ResultTableComponent;
   @ViewChild('codeEditor') codeEditor: CodeEditorComponent;
 
   constructor(
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private valueFormatService: ResultValueFormatService
   ) { }
 
   ngOnInit() {

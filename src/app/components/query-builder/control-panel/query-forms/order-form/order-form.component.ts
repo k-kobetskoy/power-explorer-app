@@ -4,6 +4,7 @@ import { FormControl, FormsModule, ReactiveFormsModule    } from '@angular/forms
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
+import { NodeTreeService } from '../../../services/node-tree.service';
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { CommonModule } from '@angular/common';
@@ -52,7 +53,7 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
 
   @Input() selectedNode: QueryNode;
 
-  constructor(private attributeService: AttributeEntityService) {
+  constructor(private attributeService: AttributeEntityService, private nodeTreeService: NodeTreeService) {
     super();
     this.isLoadingAttributes$ = this.attributeService.getAttributesIsLoading$;
   }
@@ -106,7 +107,7 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
       loading$: this.isLoadingAttributes$
     });
 
-    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$), this.destroy$);
+    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode)), this.destroy$);
   }
 
   ngOnDestroy() {
