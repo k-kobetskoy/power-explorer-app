@@ -26,7 +26,7 @@ export class FromAttributeLinkEntityServerValidatorService implements IAttribute
         if (!entityNameAttribute) {
           return of({
             isValid: false,
-            errors: ['Please setup a parent entity']
+            errors: ['Link entity name is required']
           });
         }
         return entityNameAttribute.validationResult$.pipe(
@@ -34,7 +34,7 @@ export class FromAttributeLinkEntityServerValidatorService implements IAttribute
             if (!validationResult.isValid) {
               return of({
                 isValid: false,
-                errors: ['Please setup a valid parent entity']
+                errors: ['Link entity name is not valid']
               });
             }
 
@@ -50,16 +50,11 @@ export class FromAttributeLinkEntityServerValidatorService implements IAttribute
                     if (!this.attributeService.hasActiveEnvironment) {
                       return VALID_RESULT;
                     }
-                    if (!attributes || attributes.length === 0) {
-                      return {
-                        isValid: false,
-                        errors: ['Please setup a valid parent entity']
-                      };
-                    }
-                    const attribute = attributes.find(attr => attr.logicalName.toLowerCase() === attributeValue.toLowerCase());
-                    return attribute ? VALID_RESULT : {
+                    const entityName = entityNameAttribute.value$.value;
+                    const column = (attributes ?? []).find(attr => attr.logicalName.toLowerCase() === attributeValue.toLowerCase());
+                    return column ? VALID_RESULT : {
                       isValid: false,
-                      errors: ['Please setup a valid parent entity']
+                      errors: [`${attributeValue} is not a column of ${entityName}.`]
                     };
                   })
                 );

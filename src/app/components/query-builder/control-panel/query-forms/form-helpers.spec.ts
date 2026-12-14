@@ -184,11 +184,11 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
 
     let oneToMany: number;
     let manyToOne: number;
-    form.filteredLinkEntities$.subscribe(result => {
-      oneToMany = result.OneToManyRelationships.length;
-      manyToOne = result.ManyToOneRelationships.length;
+    form.filteredRelations$.subscribe(result => {
+      oneToMany = result.oneToMany.length;
+      manyToOne = result.manyToOne.length;
     });
-    form.linkEntityFormControl.setValue('');
+    form.entityNameFormControl.setValue('');
     tick(100);
 
     expect(manyToOne).toBe(3);

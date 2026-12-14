@@ -9,7 +9,7 @@ const ALLOWED: Record<NodeTag, string[]> = {
     'min-active-row-version', 'output-format', 'returntotalrecordcount', 'no-lock', 'latematerialize', 'useraworderby', 'datasource', 'options'],
   'entity': ['name', 'alias', 'enableprefiltering', 'prefilterparametername'],
   'attribute': ['name', 'alias', 'aggregate', 'groupby', 'dategrouping', 'usertimezone', 'distinct', 'rowaggregate', 'build', 'addedby'],
-  'link-entity': ['name', 'from', 'to', 'alias', 'link-type', 'intersect', 'visible', 'enableprefiltering', 'prefilterparametername', 'fetchallentities'],
+  'link-entity': ['name', 'from', 'to', 'alias', 'link-type', 'intersect', 'visible', 'enableprefiltering', 'prefilterparametername'],
   'filter': ['type', 'hint', 'isquickfindfields', 'overridequickfindrecordlimitenabled', 'overridequickfindrecordlimitdisabled'],
   'condition': ['attribute', 'column', 'entityname', 'operator', 'value', 'valueof', 'aggregate', 'rowaggregate', 'alias', 'uiname', 'uitype', 'uihidden'],
   'value': ['uiname', 'uitype'],
@@ -45,8 +45,7 @@ describe('node type registry', () => {
     expect(isAllowedXmlAttribute('value', 'valuenodeinnertext')).toBeFalse();
   });
 
-  it('keeps the UI flag fetchallentities on the node and out of the FetchXML', () => {
-    expect(AttributeData.Link.FetchAllEntities.Render).toBeFalse();
+  it('renders the attributes of the registry', () => {
     expect(AttributeData.Link.Entity.Render).toBeTrue();
   });
 

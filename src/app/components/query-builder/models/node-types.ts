@@ -152,8 +152,6 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
       { name: 'to', order: 3, treeViewStyle: none, validators: ['linkToAttribute'] },
       { name: 'link-type', order: 4, treeViewName: 'LinkType', treeViewStyle: onlyValue, ignoreFalse: true, validators: ['linkType'] },
       { name: 'intersect', order: 5, treeViewName: 'M:M', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
-      // A UI flag of the link form, not a FetchXML attribute: kept on the node, never rendered (PER-67)
-      { name: 'fetchallentities', order: 6, treeViewStyle: none, ignoreFalse: true, render: false },
       { name: 'visible', order: 7, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
       { name: 'alias', order: 8, treeViewName: 'LinkAlias', treeViewStyle: alias, validators: ['alias'] },
       { name: 'enableprefiltering' },
