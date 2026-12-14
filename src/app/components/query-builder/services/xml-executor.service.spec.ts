@@ -72,6 +72,39 @@ describe('XmlExecutorService execution pipeline', () => {
     expect(states.map(s => s.status)).toEqual(['idle', 'loading', 'loading', 'empty']);
   });
 
+  it('cancels the first request when the environment changes and returns the panel to idle, without a dialog', () => {
+    service.execute(XML, entityNode);
+    const request = executeRequest();
+
+    session.setEnvironment(environment('second'));
+
+    expect(request.cancelled).toBeTrue();
+    expect(lastState()).toEqual({ status: 'idle' });
+    expect(dialog.open).not.toHaveBeenCalled();
+  });
+
+  it('cancels an execution whose first page is being processed when the environment changes', async () => {
+    service.execute(XML, entityNode);
+    executeRequest().flush({ value: [{ name: 'Contoso', accountid: '1' }] });
+
+    // the attribute metadata for the columns is still on its way
+    session.setEnvironment(environment('second'));
+    await flushMetadata();
+
+    expect(lastState()).toEqual({ status: 'idle' });
+  });
+
+  it('keeps a result that is shown when the environment changes', async () => {
+    service.execute(XML, entityNode);
+    executeRequest().flush({ value: [{ name: 'Contoso', accountid: '1' }] });
+    await flushMetadata();
+    expect(lastState().status).toBe('rows');
+
+    session.setEnvironment(environment('second'));
+
+    expect(lastState().status).toBe('rows');
+  });
+
   const contact = (attributes: PlannedAttribute[]): PlannedEntity =>
     ({ entityName: 'contact', alias: 'c', attributes, allAttributes: !attributes.length });
   const joinDefinedAttributes: ColumnPlan = { aggregate: false, entities: [...definedAttributes.entities, contact([nameAttribute])] };

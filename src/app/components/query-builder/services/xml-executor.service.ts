@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, Subject, of, defer, switchMap, catchError, BehaviorSubject, map, startWith, take, throwIfEmpty, filter, merge, forkJoin } from 'rxjs';
+import { Observable, Subject, of, defer, switchMap, catchError, BehaviorSubject, map, startWith, take, takeUntil, tap, throwIfEmpty, filter, merge, forkJoin } from 'rxjs';
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { NodeTreeService } from './node-tree.service';
@@ -140,8 +140,30 @@ export class XmlExecutorService {
     this.executionRequests$.next({ kind: 'loadMore', rows: state });
   }
 
-  /** Emits 'loading' and then one final state. Never errors, so the pipeline stays alive. */
+  /**
+   * Emits 'loading' and then one final state. Never errors, so the pipeline stays alive. A change of
+   * the environment while the first page is requested or processed cancels the execution and returns
+   * the panel to the empty state: the answer would belong to an environment the user has left.
+   */
   private runExecution(xml: string, entityNode: QueryNode): Observable<ExecutionState> {
+    // Both are subscribed together, so they compare with the environment the execution started in
+    const environmentChanged$ = defer(() => {
+      const startedIn = this.session.environment?.url;
+      return this.session.environment$.pipe(filter(environment => environment?.url !== startedIn));
+    });
+    const finished$ = new Subject<void>();
+
+    return merge(
+      this.executeFirstPage(xml, entityNode).pipe(
+        tap({ complete: () => finished$.next() }),
+        takeUntil(environmentChanged$)
+      ),
+      // Only while the execution runs: a result that is shown stays when the environment changes
+      environmentChanged$.pipe(take(1), map((): ExecutionState => ({ status: 'idle' })), takeUntil(finished$))
+    );
+  }
+
+  private executeFirstPage(xml: string, entityNode: QueryNode): Observable<ExecutionState> {
     const executionId = ++this.lastExecutionId;
 
     return defer(() => {
