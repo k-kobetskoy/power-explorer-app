@@ -3,6 +3,8 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { THEME_STORAGE_KEY, ThemeService } from 'src/app/services/theme.service';
 import { METADATA_CACHE_STORAGE_KEY, MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
+import { DEFAULT_TOP_STORAGE_KEY, DefaultTopService } from 'src/app/services/default-top.service';
+import { RESULT_VALUE_FORMAT_STORAGE_KEY, ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { SettingsDialogComponent } from './settings-dialog.component';
 
 describe('SettingsDialogComponent', () => {
@@ -12,6 +14,8 @@ describe('SettingsDialogComponent', () => {
   const reset = () => {
     localStorage.removeItem(THEME_STORAGE_KEY);
     localStorage.removeItem(METADATA_CACHE_STORAGE_KEY);
+    localStorage.removeItem(DEFAULT_TOP_STORAGE_KEY);
+    localStorage.removeItem(RESULT_VALUE_FORMAT_STORAGE_KEY);
     document.documentElement.classList.remove('dark');
     document.documentElement.style.colorScheme = '';
   };
@@ -72,5 +76,59 @@ describe('SettingsDialogComponent', () => {
 
     expect(TestBed.inject(MetadataCacheSettingsService).enabled).toBeFalse();
     expect(cacheStorage.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists the new sections between Appearance and Metadata', () => {
+    const labels = fixture.componentInstance.sections.map(s => s.label);
+    expect(labels).toEqual(['Appearance', 'Query builder', 'Result table', 'Metadata']);
+    expect(button('Query builder')).toBeTruthy();
+    expect(button('Result table')).toBeTruthy();
+  });
+
+  describe('Default top', () => {
+    const field = () => fixture.nativeElement.querySelector('#set-top') as HTMLInputElement;
+    const type = (text: string) => {
+      field().value = text;
+      field().dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      button('Query builder').click();
+      fixture.detectChanges();
+    });
+
+    it('shows the current value', () => {
+      expect(field().value).toBe('10');
+    });
+
+    it('saves a number in range', () => {
+      type('300');
+      expect(TestBed.inject(DefaultTopService).top).toBe(300);
+      expect(field().getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('saves an empty field as no top', () => {
+      type('');
+      expect(TestBed.inject(DefaultTopService).top).toBeNull();
+    });
+
+    it('does not save a value out of range or not whole, and flags the field', () => {
+      for (const bad of ['0', '5001', '2.5']) {
+        type(bad);
+        expect(TestBed.inject(DefaultTopService).top).withContext(bad).toBe(10);
+        expect(field().getAttribute('aria-invalid')).withContext(bad).toBe('true');
+      }
+    });
+  });
+
+  it('sets the default values from the Result table toggle', () => {
+    button('Result table').click();
+    fixture.detectChanges();
+    button('Raw').click();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(ResultValueFormatService).format).toBe('raw');
+    expect(button('Raw').getAttribute('aria-pressed')).toBe('true');
   });
 });

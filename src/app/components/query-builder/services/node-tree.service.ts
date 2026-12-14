@@ -9,6 +9,7 @@ import { NodeFactoryService } from './attribute-services/node-factory.service';
 import { VALID_RESULT, ValidationResult, ValidationService } from './validation.service';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { tap, shareReplay } from 'rxjs/operators';
+import { DefaultTopService } from 'src/app/services/default-top.service';
 import { ColumnPlan, buildColumnPlan } from './result-table/column-plan';
 @Injectable({ providedIn: 'root' })
 export class NodeTreeService {
@@ -46,7 +47,8 @@ export class NodeTreeService {
 
   constructor(
     private nodeFactory: NodeFactoryService,
-    private validationService: ValidationService
+    private validationService: ValidationService,
+    private defaultTopService: DefaultTopService
   ) {
     this.initializeNodeTree();
 
@@ -89,7 +91,10 @@ export class NodeTreeService {
 
     this._selectedNode$.next(rootNode);
 
-    rootNode.addAttribute(this.nodeFactory.createAttribute(rootNode, AttributeNames.rootTop, '10'));
+    const defaultTop = this.defaultTopService.top;
+    if (defaultTop !== null) {
+      rootNode.addAttribute(this.nodeFactory.createAttribute(rootNode, AttributeNames.rootTop, String(defaultTop)));
+    }
 
     this.addNode(QueryNodeData.Entity.NodeName);
   }
