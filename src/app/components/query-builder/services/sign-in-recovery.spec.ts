@@ -12,6 +12,8 @@ import { ConnectionStore } from 'src/app/platform/connection-store';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { AttributeData } from '../models/constants/attribute-data';
+import { AttributeEntityService } from './entity-services/attribute-entity.service';
+import { LinkEntityService } from './entity-services/link-entity.service';
 import { BooleanEntityService } from './entity-services/boolean-entity.service';
 import { EntityEntityService } from './entity-services/entity-entity.service';
 import { PicklistEntityService } from './entity-services/picklist-entity.service';
@@ -110,7 +112,16 @@ describe('recovery after a required sign-in', () => {
       TrueOption: { Value: 1, Label: { UserLocalizedLabel: { Label: 'Yes' } } },
       FalseOption: { Value: 0, Label: { UserLocalizedLabel: { Label: 'No' } } }
     }],
-    ['status codes', () => TestBed.inject(StatusEntityService).getStateOrStatusCodeValues('account', 'statecode'), { Options: [] }]
+    ['status codes', () => TestBed.inject(StatusEntityService).getStateOrStatusCodeValues('account', 'statecode'), { Options: [] }],
+    ['attributes', () => TestBed.inject(AttributeEntityService).getAttributes('account'), {
+      value: [{ LogicalName: 'name', DisplayName: {}, AttributeType: 'String' }]
+    }],
+    ['join attributes', () => TestBed.inject(AttributeEntityService).getJoinAttributes('account'), {
+      value: [{ LogicalName: 'accountid', DisplayName: {}, AttributeType: 'Uniqueidentifier' }]
+    }],
+    ['link entities', () => TestBed.inject(LinkEntityService).getLinkEntities('account'), {
+      OneToManyRelationships: [], ManyToOneRelationships: []
+    }]
   ];
 
   optionRequests.forEach(([name, request, response]) => {
