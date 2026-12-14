@@ -18,6 +18,7 @@ import { EnvironmentModel } from 'src/app/models/environment-model';
 import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { RawResultPanelComponent } from '../../raw-result-panel/raw-result-panel.component';
 import { AngularSplitModule } from 'angular-split';
+import { ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { ResultHeaderType, ResultHeaderTypeService } from 'src/app/services/result-header-type.service';
 
 /** A move to another page or page size; the page index counts from 0. */
@@ -133,6 +134,7 @@ export class ResultTableComponent implements OnInit, OnDestroy {
     private externalLinkService: ExternalLinkService,
     private pageSizePreference: PageSizePreference,
     private headerTypeService: ResultHeaderTypeService,
+    private valueFormatService: ResultValueFormatService,
     private injector: Injector,
     @Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironmentModel: BehaviorSubject<EnvironmentModel>
   ) {
@@ -140,6 +142,11 @@ export class ResultTableComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    // Emits the starting mode at once, then follows the setting
+    this.valueFormatService.format$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(format => this.setShowFormattedValues(format === 'formatted'));
+
     this.headerTypeService.type$
       .pipe(takeUntil(this.destroy$))
       .subscribe(type => this.headerType.set(type));
