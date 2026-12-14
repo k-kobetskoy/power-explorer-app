@@ -4,6 +4,7 @@ import { THEME_STORAGE_KEY, ThemeService } from 'src/app/services/theme.service'
 import { METADATA_CACHE_STORAGE_KEY, MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 import { DEFAULT_TOP_STORAGE_KEY, DefaultTopService } from 'src/app/services/default-top.service';
+import { DUPLICATE_ATTRIBUTES_STORAGE_KEY, DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { RESULT_VALUE_FORMAT_STORAGE_KEY, ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { SettingsDialogComponent } from './settings-dialog.component';
 
@@ -15,6 +16,7 @@ describe('SettingsDialogComponent', () => {
     localStorage.removeItem(THEME_STORAGE_KEY);
     localStorage.removeItem(METADATA_CACHE_STORAGE_KEY);
     localStorage.removeItem(DEFAULT_TOP_STORAGE_KEY);
+    localStorage.removeItem(DUPLICATE_ATTRIBUTES_STORAGE_KEY);
     localStorage.removeItem(RESULT_VALUE_FORMAT_STORAGE_KEY);
     document.documentElement.classList.remove('dark');
     document.documentElement.style.colorScheme = '';
@@ -120,6 +122,18 @@ describe('SettingsDialogComponent', () => {
         expect(field().getAttribute('aria-invalid')).withContext(bad).toBe('true');
       }
     });
+  });
+
+  it('sets the duplicate attributes mode from the Query builder toggle', () => {
+    button('Query builder').click();
+    fixture.detectChanges();
+    expect(button('Mark').getAttribute('aria-pressed')).toBe('true');
+
+    button('Hide').click();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(DuplicateAttributesService).mode).toBe('hide');
+    expect(button('Hide').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('sets the default values from the Result table toggle', () => {

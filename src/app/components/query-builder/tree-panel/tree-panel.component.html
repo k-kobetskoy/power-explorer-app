@@ -33,11 +33,18 @@
      The hidden actions keep their space (opacity), so nothing moves when the row is hovered -->
 <ng-template #nodeIcons let-node>
   @let item = asNode(node);
+  @let warnings = (warnings$|async)?.get(item);
   @if (!(item.validationResult$|async)?.isValid) {
     <span class="error-icon" role="img" aria-label="error"
       [hlmTooltip]="((item.validationResult$|async)?.errors || []).join('
 ')" [showDelay]="400" position="bottom">
       <ng-icon name="lucideCircleAlert" size="14" />
+    </span>
+  } @else if (warnings?.length) {
+    <span class="warning-icon" role="img" aria-label="warning"
+      [hlmTooltip]="warnings.join('
+')" [showDelay]="400" position="bottom">
+      <ng-icon name="lucideTriangleAlert" size="14" />
     </span>
   }
   @if (item.parent) {
