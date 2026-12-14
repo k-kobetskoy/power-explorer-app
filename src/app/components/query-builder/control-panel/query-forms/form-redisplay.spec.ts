@@ -116,7 +116,7 @@ describe('Query forms: a node selected again shows its values', () => {
     const node = add(QueryNodeData.Link.NodeName, [[AttributeData.Link.Entity, 'contact'], [AttributeData.Link.From, 'contactid'],
       [AttributeData.Link.To, 'primarycontactid'], [AttributeData.Link.Type, 'outer'], [AttributeData.Link.Alias, 'c']]);
     expectFields(node, {
-      'link-entity-relation': 'contact', 'link-from-attribute': 'contactid', 'link-to-attribute': 'primarycontactid',
+      'link-entity-name': 'contact', 'link-from-attribute': 'contactid', 'link-to-attribute': 'primarycontactid',
       'link-type': 'outer', 'link-alias': 'c'
     });
   }));

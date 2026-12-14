@@ -1,39 +1,57 @@
-import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ViewChild, ViewEncapsulation } from '@angular/core';
-import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
+import { Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ViewEncapsulation } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Observable, Subject, combineLatest, defer, BehaviorSubject } from 'rxjs';
-import { map, startWith, takeUntil, filter, take } from 'rxjs/operators';
+import { Observable, Subject, combineLatest, defer, BehaviorSubject, of } from 'rxjs';
+import { map, startWith, takeUntil, switchMap, distinctUntilChanged } from 'rxjs/operators';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
-import { LinkTypeOptions } from '../../../models/constants/ui/link-type-options';
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
 import { LinkEntityService } from '../../../services/entity-services/link-entity.service';
-import { LinkEntityResponseModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
+import { LinkEntityResponseModel } from 'src/app/models/incoming/link/link-entity-response-model';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
-import { MetadataSource, entityMetadata$, parentEntityMetadata$ } from '../helpers/entity-metadata';
+import { MetadataSource, entityNameIsValid$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
 import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { NgIcon } from '@ng-icons/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideInfo, lucideLink2, lucideRotateCcw, lucideUnlink2 } from '@ng-icons/lucide';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
-import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
+import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
+import { EntityListMode, JoinCard, JoinNote, RelationOption, defaultMode, describeJoin, findMatch, relationOptions } from './link-join';
+
+/** A link type and what it does, for the Link type list. `value` is what goes into the XML. */
+interface LinkTypeOption {
+  value: string;
+  label: string;
+  description: string;
+}
+
+interface LinkTypeGroup {
+  label: string | null;
+  options: LinkTypeOption[];
+}
+
+/** The relationships a search shows: at most SUGGESTION_LIMIT, both kinds together. */
+export interface FilteredRelations {
+  oneToMany: RelationOption[];
+  manyToOne: RelationOption[];
+}
 
 @Component({
     imports: [
         AutocompleteFieldDirective,
-    HlmTooltip,
         HlmLabel,
         HlmCheckbox,
         NgIcon,
@@ -41,6 +59,8 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
         HlmInputGroupImports,
         HlmSelectImports,
         HlmAutocompleteImports,
+        HlmAccordionImports,
+        HlmToggleGroupImports,
         HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
@@ -48,50 +68,93 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
         FormsModule,
         NodeActionsComponent
     ],
+    providers: [provideIcons({ lucideInfo, lucideLink2, lucideRotateCcw, lucideUnlink2 })],
     selector: 'app-link-entity-form',
     templateUrl: './link-entity-form.component.html',
-    styleUrls: ['./link-entity-form.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None
 })
 export class LinkEntityFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
   @Input() selectedNode: QueryNode;
-  @ViewChild('linkEntityAutocomplete', { read: BrnAutocompleteSearch }) linkEntityAutocomplete?: BrnAutocompleteSearch<RelationshipModel>;
 
   private destroy$ = new Subject<void>();
 
-  readonly linkTypes = LinkTypeOptions;
+  // The linkTypes of the XML, grouped for the list; the descriptions follow Microsoft's link-entity reference
+  readonly linkTypes: LinkTypeGroup[] = [
+    { label: null, options: [
+      { value: '', label: 'Default', description: 'inner, not written to the XML' },
+      { value: 'inner', label: 'inner', description: 'Only rows that match in both' },
+      { value: 'outer', label: 'outer', description: 'Also parent rows without a match' },
+    ] },
+    { label: 'Faster inner, one row per parent', options: [
+      { value: 'exists', label: 'exists', description: 'EXISTS in the where clause' },
+      { value: 'in', label: 'in', description: 'IN in the where clause' },
+      { value: 'matchfirstrowusingcrossapply', label: 'matchfirstrowusingcrossapply', description: 'First matching row is enough' },
+    ] },
+    { label: 'Meant for a link inside a filter', options: [
+      { value: 'any', label: 'any', description: 'Parent rows with any match' },
+      { value: 'not any', label: 'not any', description: 'Parent rows with no match' },
+      { value: 'all', label: 'all', description: 'Matches exist, none pass this link\'s filters' },
+      { value: 'not all', label: 'not all', description: 'Same as any, despite the name' },
+    ] },
+  ];
 
+  /** The text of the Entity field. The node follows it when the user commits it (Enter, blur, a pick, a clear). */
   entityNameFormControl = new FormControl<string | null>('');
-  linkEntityFormControl = new FormControl<string | RelationshipModel | null>('');
   fromAttributeFormControl = new FormControl<string | null>('');
   toAttributeFormControl = new FormControl<string | null>('');
   linkTypeFormControl = new FormControl<string | null>('');
   aliasFormControl = new FormControl<string | null>('');
   intersectFormControl = new FormControl<boolean>(false);
   visibleFormControl = new FormControl<boolean>(false);
-  fetchAllEntitiesFormControl = new FormControl<boolean>(false);
+
+  /** Which list the Entity field offers. Form state only: never written to the node or the XML. */
+  mode$ = new BehaviorSubject<EntityListMode>('all');
+  private modeChosen = false;
+  /** What the form last did to From and To; shown by the card until the user edits them. */
+  private note$ = new BehaviorSubject<JoinNote>(null);
+  /** Opens the Advanced block when a node arrives with Intersect or Visible on. */
+  advancedOpened = false;
 
   // Observables for autocomplete
-  filteredEntities$: Observable<EntityModel[]>; // New entity to link to 
+  filteredEntities$: Observable<EntityModel[]>; // Any entity to link to
   filteredFromAttributes$: Observable<AttributeModel[]>; // From attribute of the new entity
   filteredToAttributes$: Observable<AttributeModel[]>; // To attribute of the parent entity
-  filteredLinkEntities$: Observable<LinkEntityResponseModel>;
+  filteredRelations$: Observable<FilteredRelations>;
 
   linkEntities$: Observable<LinkEntityResponseModel>;
-  fetchAllEntities$: Observable<boolean>;
+  card$: Observable<JoinCard>;
+  parentName$: Observable<string>;
+  parentIsValid$: Observable<boolean>;
+  entityName$: Observable<string>;
+  entityError$: Observable<string>;
+  fromError$: Observable<string>;
+  toError$: Observable<string>;
+  aliasError$: Observable<string>;
+  typeError$: Observable<string>;
 
   isLoadingLinkEntities$ : BehaviorSubject<boolean>;
   isLoadingEntities$ : BehaviorSubject<boolean>;
 
+  private latestOptions: RelationOption[] = [];
+
+  /** The text of an option in the Entity field: the entity of a relationship, or the entity itself. */
+  readonly itemToString = (value: string | RelationOption | null): string =>
+    typeof value === 'string' ? value : value?.entity ?? '';
+
   constructor(
     private entityService: EntityEntityService,
     private linkEntityService: LinkEntityService,
-    private attributeService: AttributeEntityService) { super();
+    private attributeService: AttributeEntityService,
+    host: ElementRef<HTMLElement>) { super();
       this.isLoadingLinkEntities$ = this.linkEntityService.getLinkEntitiesIsLoading$;
       this.isLoadingEntities$ = this.entityService.getEntitiesIsLoading$;
+      // Capture phase: the autocomplete selects the highlighted option on Enter, then closes and forgets it
+      this.hostElement = host.nativeElement;
+      this.hostElement.addEventListener('keydown', this.onEnterBeforeAutocomplete, true);
     }
-  
+
+  private hostElement: HTMLElement;
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes['selectedNode'] && this.selectedNode) {
@@ -102,179 +165,89 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
 
   private initializeForm() {
     this.setupInitialValues();
+    this.note$.next(null);
 
-    this.setupLinkEntitiesObservable();
-
-    // After setupLinkEntitiesObservable, which may switch the checkbox on
-    this.fetchAllEntities$ = this.fetchAllEntitiesFormControl.valueChanges.pipe(
-      startWith(this.fetchAllEntitiesFormControl.value),
-      takeUntil(this.destroy$)
-    );
-
-    this.subscribeOnLinkEntityFormControlValidityState();
-    this.subscribeOnFetchAllEntitiesFormControlChanges();
-
+    this.setupRelationships();
     this.setupEntityAutocomplete();
-    this.setupLinkEntityAutocomplete();
     this.setupFromAttributeAutocomplete();
     this.setupToAttributeAutocomplete();
+    this.setupCard();
+    this.setupErrors();
 
     this.setupBindings();
   }
 
-  subscribeOnFetchAllEntitiesFormControlChanges() {
-    this.fetchAllEntitiesFormControl.valueChanges.pipe(
-      takeUntil(this.destroy$)
-    ).subscribe(fetchAll => {
-      if (this.fetchAllEntitiesFormControl.dirty) {
-        this.updateAttribute(AttributeData.Link.FetchAllEntities, this.selectedNode, fetchAll.toString());
-        
-        this.clearAllAttributes();
-      }
-    });
-  }
-  clearAllAttributes() {
-    // Clear all form values
-    this.entityNameFormControl.setValue(null, { emitEvent: true });
-    this.linkEntityFormControl.setValue(null, { emitEvent: true });
-    this.fromAttributeFormControl.setValue(null, { emitEvent: true });
-    this.toAttributeFormControl.setValue(null, { emitEvent: true });
-    this.linkTypeFormControl.setValue(null, { emitEvent: true });
-    this.aliasFormControl.setValue(null, { emitEvent: true });
-    
-    // Mark controls as dirty to ensure changes get propagated
-    this.entityNameFormControl.markAsDirty();
-    this.linkEntityFormControl.markAsDirty();
-    this.fromAttributeFormControl.markAsDirty();
-    this.toAttributeFormControl.markAsDirty();
-    this.linkTypeFormControl.markAsDirty();
-    this.aliasFormControl.markAsDirty();
-  }
+  // ---- Mode ----
 
-  subscribeOnLinkEntityFormControlValidityState() {
-    this.linkEntityFormControl.valueChanges.pipe(
-      filter(() => this.linkEntityFormControl.dirty),
-      takeUntil(this.destroy$)
-    ).subscribe(value => {
-      if (value && typeof value === 'object') {
-        this.handleFullRelationObject(value);
-      }
-    });
-  }
-
-  setupLinkEntitiesObservable() {
-    const parentEntity = this.selectedNode.getParentEntity();
-
-    // The mode is chosen once, when the form gets its node; the list keeps following the parent
-    let isParentValid = false;
-    parentEntity?.validationResult$.pipe(take(1)).subscribe(result => {
-      isParentValid = result.isValid;
-    });
-
-    if (!isParentValid && !this.fetchAllEntitiesFormControl.value) {
-      this.fetchAllEntitiesFormControl.setValue(true, { emitEvent: true });
+  onModeChange(value: EntityListMode | EntityListMode[]) {
+    // A single-choice group: the value is one mode
+    const mode = Array.isArray(value) ? value[0] : value;
+    if (mode && mode !== this.mode$.value) {
+      this.modeChosen = true;
+      this.mode$.next(mode);
     }
+  }
+
+  /** Until the user switches the mode, it follows the parent and the relationships as they arrive. */
+  private followDefaultMode() {
+    this.modeChosen = false;
+    this.mode$.next('all');
+
+    combineLatest([this.parentIsValid$, this.latestOptions$]).pipe(
+      takeUntil(this.destroy$)
+    ).subscribe(([parentIsValid, options]) => {
+      if (!this.modeChosen) {
+        const match = findMatch(options, this.currentName(), this.currentValue(AttributeData.Link.From), this.currentValue(AttributeData.Link.To));
+        this.mode$.next(defaultMode(parentIsValid, this.currentName(), match));
+      }
+    });
+  }
+
+  private latestOptions$: Observable<RelationOption[]>;
+
+  private parentValidity$(): Observable<boolean> {
+    return entityNameIsValid$(this.selectedNode.getParentEntity());
+  }
+
+  // ---- Relationships ----
+
+  private setupRelationships() {
+    const parentEntity = this.selectedNode.getParentEntity();
 
     this.linkEntities$ = parentEntityMetadata$<LinkEntityResponseModel>(parentEntity, {
       load: entityName => this.linkEntityService.getLinkEntities(entityName, true),
       empty: { OneToManyRelationships: [], ManyToOneRelationships: [] },
       loading$: this.isLoadingLinkEntities$
     }).pipe(takeUntil(this.destroy$));
-  }
 
-  private setupLinkEntityAutocomplete() {
-    this.filteredLinkEntities$ = warm$(combineLatest([
+    this.latestOptions$ = this.linkEntities$.pipe(
+      map(linkEntities => {
+        const { oneToMany, manyToOne } = relationOptions(linkEntities);
+        this.latestOptions = [...oneToMany, ...manyToOne];
+        return this.latestOptions;
+      })
+    );
+
+    this.parentName$ = parentEntity ? parentEntity.attributes$.pipe(
+      map(attributes => attributes.find(attribute => attribute.editorName === AttributeData.Entity.Name.EditorName)),
+      distinctUntilChanged(),
+      switchMap(attribute => attribute ? attribute.value$ : of('')),
+      distinctUntilChanged(),
+      takeUntil(this.destroy$)
+    ) : of('');
+
+    this.filteredRelations$ = warm$(combineLatest([
       // Deferred: the list is opened lazily, so every subscriber starts from the text the control holds then
-      defer(() => this.linkEntityFormControl.valueChanges.pipe(startWith(this.linkEntityFormControl.value || ''))),
+      defer(() => this.entityNameFormControl.valueChanges.pipe(startWith(this.entityNameFormControl.value || ''))),
       this.linkEntities$,
     ]).pipe(
-      map(([searchTerm, linkEntities]) => this.filterRelationships(searchTerm, linkEntities))
+      map(([searchTerm, linkEntities]) => this.filterRelations(searchTerm, linkEntities))
     ), this.destroy$);
-  }
 
-  private setupBindings() {
-    bindControlToAttribute(this.entityNameFormControl, this.selectedNode, AttributeData.Link.Entity, this.destroy$, {
-      canWrite: () => this.entityNameFormControl.dirty || this.hasEntityName()
-    });
+    this.parentIsValid$ = this.parentValidity$().pipe(takeUntil(this.destroy$));
+    this.entityName$ = this.attributeValue$(AttributeData.Link.Entity);
 
-    // Written one way only: the control holds a relationship, the node only the name of its entity
-    this.linkEntityFormControl.valueChanges.pipe(
-      filter(() => this.linkEntityFormControl.dirty || this.hasEntityName()),
-      takeUntil(this.destroy$)
-    ).subscribe(value => {
-      this.updateAttribute(AttributeData.Link.Entity, this.selectedNode, this.displayEntityName(value));
-    });
-
-    bindControlToAttribute(this.fromAttributeFormControl, this.selectedNode, AttributeData.Link.From, this.destroy$);
-    bindControlToAttribute(this.toAttributeFormControl, this.selectedNode, AttributeData.Link.To, this.destroy$);
-    bindControlToAttribute(this.linkTypeFormControl, this.selectedNode, AttributeData.Link.Type, this.destroy$);
-    bindControlToAttribute(this.aliasFormControl, this.selectedNode, AttributeData.Link.Alias, this.destroy$);
-
-    this.bindCheckbox(this.intersectFormControl, AttributeData.Link.Intersect);
-    this.bindCheckbox(this.visibleFormControl, AttributeData.Link.Visible);
-  }
-
-  private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
-    bindControlToAttribute<boolean>(control, this.selectedNode, attributeData, this.destroy$, {
-      fromModel: value => value === 'true',
-      toModel: value => value.toString(),
-      canWrite: () => control.dirty
-    });
-  }
-
-  private hasEntityName(): boolean {
-    return !!this.getAttribute(AttributeData.Link.Entity, this.selectedNode);
-  }
-
-  private setupInitialValues() {
-    const fetchAllEntities = this.getAttribute(AttributeData.Link.FetchAllEntities, this.selectedNode);
-    this.fetchAllEntitiesFormControl.reset(fetchAllEntities?.value$.value === 'true', { emitEvent: false });
-
-    // reset, not setValue: the controls must not stay dirty after the previous node
-    this.entityNameFormControl.reset(null, { emitEvent: false });
-    this.linkEntityFormControl.reset(null, { emitEvent: false });
-    this.fromAttributeFormControl.reset(null, { emitEvent: false });
-    this.toAttributeFormControl.reset(null, { emitEvent: false });
-    this.linkTypeFormControl.reset(null, { emitEvent: false });
-    this.aliasFormControl.reset(null, { emitEvent: false });
-    this.intersectFormControl.reset(false, { emitEvent: false });
-    this.visibleFormControl.reset(false, { emitEvent: false });
-
-    const entityName = this.getAttribute(AttributeData.Link.Entity, this.selectedNode);
-    if (entityName && entityName.value$.value) {
-      this.entityNameFormControl.setValue(entityName.value$.value, { emitEvent: false });
-      this.linkEntityFormControl.setValue(entityName.value$.value, { emitEvent: false });
-    }
-
-    const fromAttribute = this.getAttribute(AttributeData.Link.From, this.selectedNode);
-    if (fromAttribute && fromAttribute.value$.value) {
-      this.fromAttributeFormControl.setValue(fromAttribute.value$.value, { emitEvent: false });
-    }
-
-    const toAttribute = this.getAttribute(AttributeData.Link.To, this.selectedNode);
-    if (toAttribute && toAttribute.value$.value) {
-      this.toAttributeFormControl.setValue(toAttribute.value$.value, { emitEvent: false });
-    }
-
-    const linkType = this.getAttribute(AttributeData.Link.Type, this.selectedNode);
-    if (linkType && linkType.value$.value) {
-      this.linkTypeFormControl.setValue(linkType.value$.value, { emitEvent: false });
-    }
-
-    const alias = this.getAttribute(AttributeData.Link.Alias, this.selectedNode);
-    if (alias && alias.value$.value) {
-      this.aliasFormControl.setValue(alias.value$.value, { emitEvent: false });
-    }
-
-    const intersect = this.getAttribute(AttributeData.Link.Intersect, this.selectedNode);
-    if (intersect && intersect.value$.value) {
-      this.intersectFormControl.setValue(intersect.value$.value === 'true', { emitEvent: false });
-    }
-
-    const visible = this.getAttribute(AttributeData.Link.Visible, this.selectedNode);
-    if (visible && visible.value$.value) {
-      this.visibleFormControl.setValue(visible.value$.value === 'true', { emitEvent: false });
-    }
+    this.followDefaultMode();
   }
 
   private setupEntityAutocomplete() {
@@ -282,7 +255,8 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   }
 
   private setupFromAttributeAutocomplete() {
-    const attributes$ = entityMetadata$(this.selectedNode, this.joinAttributes());
+    // Only for a valid name: a name being typed is not looked up
+    const attributes$ = validEntityMetadata$(this.selectedNode, this.joinAttributes());
 
     this.filteredFromAttributes$ = warm$(suggestions$(this.fromAttributeFormControl, attributes$), this.destroy$);
   }
@@ -301,81 +275,224 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     };
   }
 
-  // The matching relationships, at most SUGGESTION_LIMIT for both groups together
-  private filterRelationships(search: string | RelationshipModel, linkEntities: LinkEntityResponseModel): LinkEntityResponseModel {
-    // A chosen relationship is not a search text
-    const text = typeof search === 'string' ? search.toLowerCase() : '';
+  // The matching relationships, at most SUGGESTION_LIMIT for both kinds together
+  private filterRelations(search: string, linkEntities: LinkEntityResponseModel): FilteredRelations {
+    const text = (search ?? '').toLowerCase();
+    const { oneToMany, manyToOne } = relationOptions(linkEntities);
+    const matches = (option: RelationOption) => [option.entity, option.relation.SchemaName, option.from, option.to]
+      .some(part => part.toLowerCase().includes(text));
 
-    const oneToMany = linkEntities.OneToManyRelationships.filter(relation =>
-      relation.ReferencingEntityName.toLowerCase().includes(text) ||
-      relation.SchemaName.toLowerCase().includes(text));
+    const oneToManyMatches = oneToMany.filter(matches);
+    const manyToOneMatches = manyToOne.filter(matches);
 
-    const manyToOne = linkEntities.ManyToOneRelationships.filter(relation =>
-      relation.ReferencedEntityName.toLowerCase().includes(text) ||
-      relation.SchemaName.toLowerCase().includes(text));
-
-    // Each group gets half of the limit, plus what the other one leaves free
-    const oneToManyCount = Math.min(oneToMany.length, Math.max(SUGGESTION_LIMIT / 2, SUGGESTION_LIMIT - manyToOne.length));
+    // Each kind gets half of the limit, plus what the other one leaves free
+    const oneToManyCount = Math.min(oneToManyMatches.length, Math.max(SUGGESTION_LIMIT / 2, SUGGESTION_LIMIT - manyToOneMatches.length));
 
     return {
-      OneToManyRelationships: oneToMany.slice(0, oneToManyCount),
-      ManyToOneRelationships: manyToOne.slice(0, SUGGESTION_LIMIT - oneToManyCount)
+      oneToMany: oneToManyMatches.slice(0, oneToManyCount),
+      manyToOne: manyToOneMatches.slice(0, SUGGESTION_LIMIT - oneToManyCount)
     };
   }
 
-  displayEntityName(relation: RelationshipModel | string | null): string {
-    if (!relation) {
-      return '';
-    }
-
-    if (typeof relation === 'string') {
-      return relation;
-    }
-
-    if (relation.RelationshipType === RelationshipType.OneToMany) {
-      return relation.ReferencingEntityName;
-    } else if (relation.RelationshipType === RelationshipType.ManyToOne) {
-      return relation.ReferencedEntityName;
-    }
-
-    return '';
+  /** The check mark of the Entity list belongs to the relationship the node holds, not to every one with that entity. */
+  isChosen(option: RelationOption): boolean {
+    return findMatch([option], this.currentName(), this.currentValue(AttributeData.Link.From), this.currentValue(AttributeData.Link.To)) !== null;
   }
 
-  // The autocomplete holds the name of the entity as text; the relationship behind the chosen option
-  // fills the from and to attributes, as it did when the control held the whole relationship
-  onLinkEntityValueChange(text: string) {
-    const relation = this.linkEntityAutocomplete?.keyManager.activeItem?.value();
-    if (relation && typeof relation === 'object' && text === this.displayEntityName(relation)) {
-      this.handleFullRelationObject(relation);
-    }
+  // ---- The card ----
+
+  private setupCard() {
+    const name$ = this.attributeValue$(AttributeData.Link.Entity);
+    const from$ = this.attributeValue$(AttributeData.Link.From);
+    const to$ = this.attributeValue$(AttributeData.Link.To);
+
+    this.card$ = combineLatest([
+      this.mode$, this.parentName$, this.parentIsValid$, this.isLoadingLinkEntities$, name$, from$, to$, this.latestOptions$, this.note$
+    ]).pipe(
+      map(([mode, parentName, parentIsValid, loading, name, from, to, options, note]) =>
+        describeJoin({ mode, parentName, parentIsValid, loading, name, from, to, options, note })),
+      takeUntil(this.destroy$)
+    );
   }
 
-  private handleFullRelationObject(relation: RelationshipModel): void {
-    if (relation.SchemaName) {
+  private setupErrors() {
+    this.entityError$ = this.attributeError$(AttributeData.Link.Entity);
+    this.fromError$ = this.attributeError$(AttributeData.Link.From);
+    this.toError$ = this.attributeError$(AttributeData.Link.To);
+    this.aliasError$ = this.attributeError$(AttributeData.Link.Alias);
+    this.typeError$ = this.attributeError$(AttributeData.Link.Type);
+  }
 
-      if (relation.RelationshipType === RelationshipType.OneToMany) {
-        if (relation.ReferencingAttribute) {
-          this.fromAttributeFormControl.setValue(relation.ReferencingAttribute);
-        }
+  /** The first error of one attribute of the node; empty while it is valid or missing. */
+  private attributeError$(attributeData: IAttributeData): Observable<string> {
+    return this.selectedNode.attributes$.pipe(
+      map(attributes => attributes.find(attribute => attribute.editorName === attributeData.EditorName)),
+      distinctUntilChanged(),
+      switchMap(attribute => attribute ? attribute.validationResult$.pipe(map(result => result.errors?.[0] ?? '')) : of('')),
+      takeUntil(this.destroy$)
+    );
+  }
 
-        if (relation.ReferencedAttribute) {
-          this.toAttributeFormControl.setValue(relation.ReferencedAttribute);
-        }
+  private attributeValue$(attributeData: IAttributeData): Observable<string> {
+    return this.selectedNode.attributes$.pipe(
+      map(attributes => attributes.find(attribute => attribute.editorName === attributeData.EditorName)),
+      distinctUntilChanged(),
+      switchMap(attribute => attribute ? attribute.value$ : of('')),
+      map(value => value ?? ''),
+      takeUntil(this.destroy$)
+    );
+  }
 
-      } else if (relation.RelationshipType === RelationshipType.ManyToOne) {
+  // ---- Committing the entity ----
 
-        if (relation.ReferencedAttribute) {
-          this.fromAttributeFormControl.setValue(relation.ReferencedAttribute);
-        }
+  private currentValue(attributeData: IAttributeData): string {
+    return this.getAttribute(attributeData, this.selectedNode)?.value$.value ?? '';
+  }
 
-        if (relation.ReferencingAttribute) {
-          this.toAttributeFormControl.setValue(relation.ReferencingAttribute);
-        }
+  private currentName(): string {
+    return this.currentValue(AttributeData.Link.Entity);
+  }
+
+  /**
+   * The text of the Entity field becomes the entity of the link. From and To belonged to the entity before,
+   * so they are cleared; a relationship pick (pickRelation) fills them instead.
+   */
+  commitEntityName(text: string | null) {
+    const name = (text ?? '').trim();
+    if (name === this.currentName()) {
+      return;
+    }
+
+    this.updateAttribute(AttributeData.Link.Entity, this.selectedNode, name);
+    const cleared = this.clearJoinColumns();
+    this.note$.next(cleared ? (name ? 'changed' : 'cleared') : null);
+  }
+
+  /** Takes the text of the field as the entity when the field is left. */
+  onEntityBlur() {
+    this.entityNameFormControl.markAsTouched();
+    this.commitEntityName(this.entityNameFormControl.value);
+  }
+
+  /** The clear button, and the text being deleted: nothing left to wait for. */
+  clearEntity() {
+    this.entityNameFormControl.setValue('');
+    this.commitEntityName('');
+  }
+
+  pickEntity(entity: string) {
+    this.entityNameFormControl.setValue(entity);
+    this.commitEntityName(entity);
+  }
+
+  /** A real pick of a relationship: its entity, from and to are written together. */
+  pickRelation(option: RelationOption) {
+    this.entityNameFormControl.setValue(option.entity);
+    this.updateAttribute(AttributeData.Link.Entity, this.selectedNode, option.entity);
+    this.updateAttribute(AttributeData.Link.From, this.selectedNode, option.from);
+    this.updateAttribute(AttributeData.Link.To, this.selectedNode, option.to);
+    this.note$.next('filled');
+  }
+
+  private clearJoinColumns(): boolean {
+    let cleared = false;
+    for (const column of [AttributeData.Link.From, AttributeData.Link.To]) {
+      if (this.currentValue(column)) {
+        this.updateAttribute(column, this.selectedNode, '');
+        cleared = true;
       }
     }
+    return cleared;
+  }
+
+  // There is no event of a pick in the autocomplete: typing and picking both change its value. Enter is read
+  // before the autocomplete handles it, from the option it is about to select; a click goes through the option.
+  private onEnterBeforeAutocomplete = (event: KeyboardEvent) => {
+    const input = event.target;
+    if (event.key !== 'Enter' || !(input instanceof HTMLInputElement) || input.id !== 'link-entity-name') {
+      return;
+    }
+
+    const listId = input.getAttribute('aria-controls');
+    const highlighted = listId ? document.getElementById(listId)?.querySelector<HTMLElement>('[data-highlighted][data-link-option]') : null;
+    const key = highlighted?.getAttribute('data-link-option');
+
+    if (!key) {
+      this.commitEntityName(this.entityNameFormControl.value);
+    } else if (key.startsWith('entity:')) {
+      this.commitEntityName(key.substring('entity:'.length));
+    } else {
+      const option = this.latestOptions.find(candidate => this.optionKey(candidate) === key);
+      if (option) {
+        this.pickRelation(option);
+      }
+    }
+  };
+
+  optionKey(option: RelationOption): string {
+    return `${option.kind}:${option.relation.SchemaName}`;
+  }
+
+  // ---- Bindings and initial values ----
+
+  private setupBindings() {
+    // The node follows the field only when it is committed; here the field follows the node
+    bindControlToAttribute(this.entityNameFormControl, this.selectedNode, AttributeData.Link.Entity, this.destroy$, {
+      canWrite: () => false
+    });
+
+    // Emptying the field clears the entity at once (a typed name is applied on Enter or blur)
+    this.entityNameFormControl.valueChanges.pipe(
+      takeUntil(this.destroy$)
+    ).subscribe(value => {
+      if (!value && this.currentName()) {
+        this.commitEntityName('');
+      }
+    });
+
+    bindControlToAttribute(this.fromAttributeFormControl, this.selectedNode, AttributeData.Link.From, this.destroy$);
+    bindControlToAttribute(this.toAttributeFormControl, this.selectedNode, AttributeData.Link.To, this.destroy$);
+    bindControlToAttribute(this.linkTypeFormControl, this.selectedNode, AttributeData.Link.Type, this.destroy$);
+    bindControlToAttribute(this.aliasFormControl, this.selectedNode, AttributeData.Link.Alias, this.destroy$);
+
+    // An edit of From or To is the user's own: what the card said about the last change is out of date
+    for (const control of [this.fromAttributeFormControl, this.toAttributeFormControl]) {
+      control.valueChanges.pipe(takeUntil(this.destroy$)).subscribe(() => this.note$.next(null));
+    }
+
+    this.bindCheckbox(this.intersectFormControl, AttributeData.Link.Intersect);
+    this.bindCheckbox(this.visibleFormControl, AttributeData.Link.Visible);
+  }
+
+  private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
+    bindControlToAttribute<boolean>(control, this.selectedNode, attributeData, this.destroy$, {
+      fromModel: value => value === 'true',
+      toModel: value => value.toString(),
+      canWrite: () => control.dirty
+    });
+  }
+
+  advancedSummary(): string {
+    const on = [this.intersectFormControl.value && 'Intersect', this.visibleFormControl.value && 'Visible'].filter(Boolean);
+    return on.length ? `${on.join(', ')} on` : 'Intersect, Visible';
+  }
+
+  private setupInitialValues() {
+    // reset, not setValue: the controls must not stay dirty or touched after the previous node
+    const text = (attributeData: IAttributeData) => this.currentValue(attributeData) || null;
+    this.entityNameFormControl.reset(text(AttributeData.Link.Entity), { emitEvent: false });
+    this.fromAttributeFormControl.reset(text(AttributeData.Link.From), { emitEvent: false });
+    this.toAttributeFormControl.reset(text(AttributeData.Link.To), { emitEvent: false });
+    this.linkTypeFormControl.reset(text(AttributeData.Link.Type), { emitEvent: false });
+    this.aliasFormControl.reset(text(AttributeData.Link.Alias), { emitEvent: false });
+    this.intersectFormControl.reset(this.currentValue(AttributeData.Link.Intersect) === 'true', { emitEvent: false });
+    this.visibleFormControl.reset(this.currentValue(AttributeData.Link.Visible) === 'true', { emitEvent: false });
+
+    this.advancedOpened = this.intersectFormControl.value || this.visibleFormControl.value;
   }
 
   ngOnDestroy() {
+    this.hostElement?.removeEventListener('keydown', this.onEnterBeforeAutocomplete, true);
     this.destroy$.next();
     this.destroy$.complete();
   }

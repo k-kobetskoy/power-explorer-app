@@ -284,8 +284,8 @@ describe('Query forms when the selected node changes', () => {
       select(link);
       expect(latest('filteredToAttributes$')).toEqual(names(columns['account']));
 
-      find(LinkEntityFormComponent).entityNameFormControl.markAsDirty();
       find(LinkEntityFormComponent).entityNameFormControl.setValue('contact');
+      find(LinkEntityFormComponent).commitEntityName('contact');
       settle();
 
       expect(latest('filteredFromAttributes$')).toEqual(names(columns['contact']));
@@ -307,8 +307,8 @@ describe('Query forms when the selected node changes', () => {
       expect(form.aliasFormControl.value).toBeNull();
       expect(xml()).toBe(before);
 
-      // What the clear button does: no user typing, so the control is pristine
-      form.entityNameFormControl.patchValue('');
+      // What the clear button does
+      form.clearEntity();
       expect(value(second, 'name')).toBe('');
       finish();
     }));
@@ -321,11 +321,11 @@ describe('Query forms when the selected node changes', () => {
       let first: unknown;
       let second: unknown;
       const subscriptions = [
-        form.filteredLinkEntities$.subscribe(result => first = result),
-        form.filteredLinkEntities$.subscribe(result => second = result),
+        form.filteredRelations$.subscribe(result => first = result),
+        form.filteredRelations$.subscribe(result => second = result),
       ];
       // A search term makes the filter build a new object on every run of the pipeline
-      form.linkEntityFormControl.setValue('acc');
+      form.entityNameFormControl.setValue('acc');
 
       expect(second).toBe(first);
       subscriptions.forEach(subscription => subscription.unsubscribe());

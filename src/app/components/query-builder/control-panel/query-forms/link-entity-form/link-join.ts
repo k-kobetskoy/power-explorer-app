@@ -1,0 +1,112 @@
+import { LinkEntityResponseModel, RelationshipModel } from 'src/app/models/incoming/link/link-entity-response-model';
+
+/** Which list the Entity field offers. Form state only, never written to the node or the XML. */
+export type EntityListMode = 'relationships' | 'all';
+
+/** What the form last did to From and To, until the user edits them or another node is selected. */
+export type JoinNote = 'filled' | 'cleared' | 'changed' | null;
+
+/** A relationship of the parent entity, as the link-entity attributes it would fill. */
+export interface RelationOption {
+  relation: RelationshipModel;
+  kind: '1:N' | 'N:1';
+  /** The entity on the linked side: the `name` of the link-entity. */
+  entity: string;
+  /** Column of the linked entity. */
+  from: string;
+  /** Column of the parent entity. */
+  to: string;
+}
+
+export function relationOptions(relationships: LinkEntityResponseModel): { oneToMany: RelationOption[]; manyToOne: RelationOption[] } {
+  return {
+    oneToMany: (relationships?.OneToManyRelationships ?? []).map(relation => ({
+      relation, kind: '1:N' as const,
+      entity: relation.ReferencingEntityName, from: relation.ReferencingAttribute ?? '', to: relation.ReferencedAttribute ?? ''
+    })),
+    manyToOne: (relationships?.ManyToOneRelationships ?? []).map(relation => ({
+      relation, kind: 'N:1' as const,
+      entity: relation.ReferencedEntityName, from: relation.ReferencedAttribute ?? '', to: relation.ReferencingAttribute ?? ''
+    }))
+  };
+}
+
+const same = (a: string, b: string) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
+
+/** The relationship that gives exactly this name, from and to; null when there is none. */
+export function findMatch(options: RelationOption[], name: string, from: string, to: string): RelationOption | null {
+  return name ? options.find(option => same(option.entity, name) && same(option.from, from) && same(option.to, to)) ?? null : null;
+}
+
+/** The list a form opens on, from the state of its node. */
+export function defaultMode(parentIsValid: boolean, name: string, match: RelationOption | null): EntityListMode {
+  if (name) {
+    return match ? 'relationships' : 'all';
+  }
+
+  return parentIsValid ? 'relationships' : 'all';
+}
+
+export interface JoinCardInput {
+  mode: EntityListMode;
+  parentName: string;
+  parentIsValid: boolean;
+  loading: boolean;
+  name: string;
+  from: string;
+  to: string;
+  options: RelationOption[];
+  note: JoinNote;
+}
+
+export interface JoinCard {
+  icon: string;
+  text: string;
+  /** `{entity}.{from} = {parent}.{to}`; absent while the link has no entity. */
+  join: { left: { entity: string; column: string }; right: { entity: string; column: string } } | null;
+  spinner: boolean;
+}
+
+/** What the card under the Entity field says about the state of the join. */
+export function describeJoin(input: JoinCardInput): JoinCard {
+  const { name, from, to, note } = input;
+  const parent = input.parentIsValid && input.parentName ? input.parentName : 'parent';
+  const join = name ? {
+    left: { entity: name, column: from },
+    right: { entity: parent, column: to }
+  } : null;
+  const card = (icon: string, text: string, spinner = false): JoinCard => ({ icon, text, join, spinner });
+
+  if (note === 'cleared') {
+    return card('lucideRotateCcw', 'Entity cleared, so From and To were cleared too. Alias, link type and the nodes under this link are kept.');
+  }
+
+  if (note === 'changed') {
+    return card('lucideRotateCcw', 'Entity changed, so From and To were cleared.');
+  }
+
+  if (!input.parentIsValid) {
+    return card('lucideInfo', 'The parent has no valid entity yet, so there are no relationships. Set the parent first, or pick an entity under All entities.');
+  }
+
+  if (input.loading) {
+    return card(null, `Loading relationships of ${input.parentName}…`, true);
+  }
+
+  if (!name) {
+    return card('lucideInfo', input.mode === 'relationships'
+      ? 'Pick a relationship to fill From and To.'
+      : 'Pick an entity, then set From and To yourself.');
+  }
+
+  const match = findMatch(input.options, name, from, to);
+  if (match) {
+    return card('lucideLink2', `${match.relation.SchemaName} · ${match.kind}${note === 'filled' ? ' · filled From and To' : ''}`);
+  }
+
+  if (!input.options.some(option => same(option.entity, name))) {
+    return card('lucideUnlink2', `No relationship between ${name} and ${input.parentName}. Set From and To yourself.`);
+  }
+
+  return card('lucideUnlink2', `No relationship of ${name} uses these columns.`);
+}
