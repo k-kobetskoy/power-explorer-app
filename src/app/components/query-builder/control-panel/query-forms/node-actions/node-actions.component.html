@@ -1,10 +1,10 @@
 <div class="node-actions-container">
   @if (selectedNode.tagName != 'entity') {
-    <button hlmBtn variant="ghost" size="icon-xs" type="button" (click)="addSiblingNode()" [attr.aria-label]="'Add another ' + selectedNode.nodeName.toLowerCase()" [hlmTooltip]="'Add another ' + selectedNode.nodeName.toLowerCase()" [showDelay]="300">
+    <button hlmBtn variant="ghost" size="icon-xs" type="button" class="text-muted-foreground" (click)="addSiblingNode()" [attr.aria-label]="'Add another ' + selectedNode.nodeName.toLowerCase()" [hlmTooltip]="'Add another ' + selectedNode.nodeName.toLowerCase()" [showDelay]="300">
       <ng-icon name="lucideCopy" class="text-[14px]" />
     </button>
   }
-  <button hlmBtn variant="ghost" size="icon-xs" type="button" (click)="removeNode()" aria-label="Delete node" hlmTooltip="Delete node" [showDelay]="300">
+  <button hlmBtn variant="ghost" size="icon-xs" type="button" class="text-muted-foreground" (click)="removeNode()" aria-label="Delete node" hlmTooltip="Delete node" [showDelay]="300">
     <ng-icon name="lucideTrash2" class="text-[14px]" />
   </button>
 </div>
