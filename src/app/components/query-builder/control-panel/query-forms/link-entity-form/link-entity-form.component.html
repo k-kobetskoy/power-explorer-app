@@ -49,7 +49,7 @@
               </hlm-toggle-group>
             </div>
 
-            <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [itemToString]="itemToString" (focusout)="onEntityBlur()">
+            <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
               <hlm-autocomplete-input inputId="link-entity-name" [showSearch]="false"
                 [placeholder]="mode === 'relationships' ? 'Search relationships' : 'Search entities'"
                 [forceInvalid]="!!showEntityError" [aria-invalid]="showEntityError ? true : undefined"

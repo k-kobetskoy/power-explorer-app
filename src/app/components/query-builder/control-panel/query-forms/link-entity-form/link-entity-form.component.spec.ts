@@ -406,6 +406,56 @@ describe('Link entity form', () => {
       finish();
     }));
 
+    describe('the error of Entity with real focus events', () => {
+      const input = () => element('#link-entity-name') as HTMLInputElement;
+      const clearButton = () => element('button[aria-label="Clear entity"]');
+
+      it('does not come back after a click on the clear button', fakeAsync(() => {
+        select(addLink({ name: 'contact' }));
+
+        // A mouse click moves the focus to the button first, then clicks it
+        input().focus();
+        clearButton().focus();
+        clearButton().click();
+        settle();
+
+        expect(document.activeElement?.id).toBe('link-entity-name');
+        expect(element('#link-entity-error')).toBeNull();
+        finish();
+      }));
+
+      it('does not come back after the clear button is used with the keyboard', fakeAsync(() => {
+        select(addLink({ name: 'contact' }));
+
+        // Tab to the button; Enter on a focused button is a click
+        input().focus();
+        clearButton().focus();
+        settle();
+        expect(document.activeElement).toBe(clearButton());
+        clearButton().click();
+        settle();
+
+        expect(document.activeElement?.id).toBe('link-entity-name');
+        expect(element('#link-entity-error')).toBeNull();
+        finish();
+      }));
+
+      it('shows the error when the empty field is left for another element', fakeAsync(() => {
+        select(addLink({ name: 'contact' }));
+        input().focus();
+        clearButton().focus();
+        clearButton().click();
+        settle();
+        expect(element('#link-entity-error')).toBeNull();
+
+        (element('#link-from-attribute') as HTMLInputElement).focus();
+        settle();
+
+        expect(element('#link-entity-error')?.textContent).toContain('Entity name is required');
+        finish();
+      }));
+    });
+
     describe('with the keyboard', () => {
       function openList(): HTMLInputElement {
         const input = element('#link-entity-name') as HTMLInputElement;

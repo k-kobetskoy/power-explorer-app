@@ -378,7 +378,13 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   }
 
   /** Takes the text of the field as the entity when the field is left. */
-  onEntityBlur() {
+  onEntityBlur(event?: FocusEvent) {
+    // The clear button is part of the field: focus moving between it and the input is not leaving the field
+    const field = event?.currentTarget as HTMLElement | null;
+    if (field?.contains(event.relatedTarget as Node | null)) {
+      return;
+    }
+
     this.entityErrorArmed = true;
     this.entityNameFormControl.markAsTouched();
     this.commitEntityName(this.entityNameFormControl.value);
