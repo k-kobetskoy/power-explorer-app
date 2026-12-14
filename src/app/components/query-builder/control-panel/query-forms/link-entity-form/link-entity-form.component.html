@@ -148,7 +148,9 @@
               <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl">
                 <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Column" [showSearch]="false"
                   [forceInvalid]="!!showFromError" [aria-invalid]="showFromError ? true : undefined" [attr.aria-describedby]="showFromError ? 'link-from-error' : null">
-                  @if (fromAttributeFormControl.value) {
+                  @if (isLoadingFromAttributes$ | async) {
+                    <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                  } @else if (fromAttributeFormControl.value) {
                     <hlm-input-group-addon align="inline-end">
                       <button hlmInputGroupButton size="icon-xs" aria-label="Clear From" (click)="clearField(fromAttributeFormControl, 'link-from-attribute')">
                         <ng-icon name="lucideX" />
@@ -179,7 +181,9 @@
               <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl">
                 <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Column" [showSearch]="false"
                   [forceInvalid]="!!showToError" [aria-invalid]="showToError ? true : undefined" [attr.aria-describedby]="showToError ? 'link-to-error' : null">
-                  @if (toAttributeFormControl.value) {
+                  @if (isLoadingToAttributes$ | async) {
+                    <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                  } @else if (toAttributeFormControl.value) {
                     <hlm-input-group-addon align="inline-end">
                       <button hlmInputGroupButton size="icon-xs" aria-label="Clear To" (click)="clearField(toAttributeFormControl, 'link-to-attribute')">
                         <ng-icon name="lucideX" />

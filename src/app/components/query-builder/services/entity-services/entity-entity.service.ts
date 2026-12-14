@@ -1,91 +1,49 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, map, tap, switchMap, of, shareReplay, distinctUntilChanged, BehaviorSubject, finalize } from 'rxjs';
+import { Observable, Subject, distinctUntilChanged, map } from 'rxjs';
 import { EntityDefinitionsResponseModel } from 'src/app/models/incoming/environment/entity-definitions-response-model';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { CacheKeys } from 'src/app/config/cache-keys';
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
-import { BaseRequestService } from 'src/app/components/query-builder/services/entity-services/abstract/base-request.service'
+import { MetadataLoader } from './abstract/metadata-loader';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
+import { SessionStore } from 'src/app/services/session-store';
+import { userLabel } from './abstract/label';
 
 @Injectable({ providedIn: 'root' })
-export class EntityEntityService extends BaseRequestService {
+export class EntityEntityService {
+  private readonly loader = inject(MetadataLoader);
 
-  constructor() { 
-    super(); 
-    this.session.environment$.pipe(
+  /** Emits when a list that failed to load is worth asking for again. */
+  readonly changes$ = this.loader.changes$;
+  private readonly errorDialogService = inject(ErrorDialogService);
+
+  // The environment whose silence the user already knows about
+  private reportedEnvUrl: string | null = null;
+
+  constructor() {
+    inject(SessionStore).environment$.pipe(
       map(environment => environment?.url),
       distinctUntilChanged()
     ).subscribe(() => this.reportedEnvUrl = null);
   }
 
-  getEntitiesIsLoading$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-
-  // Requests in flight per cache entry, shared by concurrent subscribers on a cold cache. Keyed by the
-  // entry, not its name: after the cache is cleared a new request is sent and a late response to the old
-  // one does not get into the cache
-  private inFlightRequests = new WeakMap<BehaviorSubject<EntityModel[]>, Observable<EntityModel[]>>();
-
-  private errorDialogService = inject(ErrorDialogService);
-
-  // The environment whose silence the user already knows about
-  private reportedEnvUrl: string | null = null;
-
-  getEntities(isLoading: boolean = false): Observable<EntityModel[]> {
-    if (isLoading) {
-      this.getEntitiesIsLoading$.next(true);
-    }
-    
-    return this.activeEnvironmentUrl$.pipe(
-      switchMap(envUrl => {
-        if (!envUrl) {
-          isLoading ? this.getEntitiesIsLoading$.next(false) : null;
-          return of([]);
-        }
-
-        const key = `${this.prepareEnvUrl(envUrl)}_${CacheKeys.Entities}`;
-        const entities$ = this.cacheService.getItem<EntityModel[]>(key);
-
-        if (entities$.value) {
-          isLoading ? this.getEntitiesIsLoading$.next(false) : null;
-          return entities$.asObservable();
-        }
-
-        isLoading ? this.getEntitiesIsLoading$.next(true) : null;
-        return this.getInFlightRequest(entities$, envUrl).pipe(
-          this.waitForSignIn(this.getEntitiesIsLoading$),
-          tap(() => isLoading ? this.getEntitiesIsLoading$.next(false) : null)
-        );
-      })
-    );
+  /** Without an environment the metadata streams are empty, which says nothing about a name being wrong. */
+  get hasActiveEnvironment(): boolean {
+    return this.loader.hasActiveEnvironment;
   }
 
-  private getInFlightRequest(cached$: BehaviorSubject<EntityModel[]>, envUrl: string): Observable<EntityModel[]> {
-    if (!this.inFlightRequests.has(cached$)) {
-      const url = API_ENDPOINTS.entities.getResourceUrl(envUrl as string);
-
-      this.inFlightRequests.set(cached$, this.httpClient.get<EntityDefinitionsResponseModel>(url).pipe(
-        this.track(),
-        map(({ value }) => value.map(({
-          LogicalName: logicalName,
-          DisplayName: { UserLocalizedLabel } = {},
-          EntitySetName: entitySetName
-        }) => ({
-          logicalName,
-          displayName: UserLocalizedLabel ? UserLocalizedLabel.Label : '',
-          entitySetName
-        }))),
-        tap({
-          next: data => cached$.next(data),
-          error: error => this.reportNoResponse(error, envUrl)
-        }),
-        // Success is cached above; on error nothing is kept, so the next call sends a new request
-        finalize(() => this.inFlightRequests.delete(cached$)),
-        shareReplay({ bufferSize: 1, refCount: false })
-      ));
-    }
-
-    return this.inFlightRequests.get(cached$);
+  /** `loading` is the spinner of this call, see `MetadataRequest.loading`. */
+  getEntities(loading?: Subject<boolean>): Observable<EntityModel[]> {
+    return this.loader.load<EntityDefinitionsResponseModel, EntityModel[]>({
+      kind: CacheKeys.Entities,
+      url: envUrl => API_ENDPOINTS.entities.getResourceUrl(envUrl),
+      map: ({ value }) => value.map(({ LogicalName: logicalName, DisplayName, EntitySetName: entitySetName }): EntityModel =>
+        ({ logicalName, displayName: userLabel(DisplayName), entitySetName })),
+      empty: [],
+      loading,
+      onError: (error, envUrl) => this.reportNoResponse(error, envUrl)
+    });
   }
 
   // Nothing works without the entity list, and the forms only show it empty. Status 0 means the page

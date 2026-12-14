@@ -20,16 +20,12 @@ describe('Query forms: lists of suggestions', () => {
   let entityService: EntityEntityService;
   let entity: QueryNode;
 
-  /** The list is read from the cache, as the service does it: the flag is raised by the call and lowered when the list arrives. */
+  /** The list is read from the cache, as the loader does it: the spinner of the call is raised by the request and lowered when the list arrives. */
   function fromCache() {
-    spyOn(entityService, 'getEntities').and.callFake((isLoading = false) => {
-      if (isLoading) {
-        entityService.getEntitiesIsLoading$.next(true);
-      }
+    spyOn(entityService, 'getEntities').and.callFake(loading => {
       return new Observable<EntityModel[]>(subscriber => {
-        if (isLoading) {
-          entityService.getEntitiesIsLoading$.next(false);
-        }
+        loading?.next(true);
+        loading?.next(false);
         subscriber.next(entities);
       });
     });
@@ -37,11 +33,9 @@ describe('Query forms: lists of suggestions', () => {
 
   /** A request that has not been answered yet */
   function pending() {
-    spyOn(entityService, 'getEntities').and.callFake((isLoading = false) => {
+    spyOn(entityService, 'getEntities').and.callFake(loading => {
       return new Observable<EntityModel[]>(subscriber => {
-        if (isLoading) {
-          entityService.getEntitiesIsLoading$.next(true);
-        }
+        loading?.next(true);
         return NEVER.subscribe(subscriber);
       });
     });

@@ -5,6 +5,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http
 import { NodeTreeService } from './node-tree.service';
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
 import { QueryNode } from '../models/query-node';
+import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
 import { ColumnPlan } from './result-table/column-plan';
 import { EntityMetadata, RowData, entitiesNeedingMetadata, shapeResult } from './result-table/shape-result';
@@ -290,6 +291,10 @@ export class XmlExecutorService {
     return forkJoin(entitiesNeedingMetadata(columnPlan).map(entityName =>
       this.attributeEntityService.getAttributes(entityName).pipe(
         take(1),
+        catchError(error => {
+          console.error(`Error loading the attributes of entity ${entityName}:`, error);
+          return of([] as AttributeModel[]);
+        }),
         map(attributes => [entityName, new Map(attributes.map(attribute => [attribute.logicalName, attribute]))] as const)
       ))
     ).pipe(map(entries => new Map(entries)));

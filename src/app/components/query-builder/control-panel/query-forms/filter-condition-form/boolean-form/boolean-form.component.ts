@@ -38,7 +38,7 @@ export class BooleanFormComponent extends OperatorValueBaseFormComponent {
   readonly sameOptionValue = sameOptionValue;
 
   booleanOptions$: Observable<BooleanModel>;
-  isLoading$ : BehaviorSubject<boolean>;
+  readonly isLoading$ = new BehaviorSubject<boolean>(false);
 
   readonly filterOperators = FilterStaticData.FilterBooleanOperators;
 
@@ -49,15 +49,15 @@ export class BooleanFormComponent extends OperatorValueBaseFormComponent {
 
   protected override initializeForm() {
     super.initializeForm();
-    this.isLoading$ = this.booleanService.getBooleanValuesIsLoading$;
     this.setupBooleanOptions();
   }
 
   private setupBooleanOptions() {
     this.booleanOptions$ = parentEntityMetadata$<BooleanModel>(this.selectedNode.getParentEntity(), {
-      load: entityName => this.booleanService.getBooleanValues(entityName, this.attributeValue, true),
+      load: (entityName, loading) => this.booleanService.getBooleanValues(entityName, this.attributeValue, loading),
       empty: null,
-      loading$: this.isLoading$
+      loading$: this.isLoading$,
+      retryOn$: this.booleanService.changes$
     }).pipe(takeUntil(this.destroy$));
   }
 }
