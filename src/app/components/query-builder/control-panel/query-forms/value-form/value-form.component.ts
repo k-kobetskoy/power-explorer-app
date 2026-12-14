@@ -6,7 +6,7 @@ import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
 import { BaseFormComponent } from '../base-form.component';
 
-import { NodeActionsComponent } from '../node-actions/node-actions.component';
+import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 
@@ -15,7 +15,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
         HlmLabel,
         HlmInputGroupImports,
         ReactiveFormsModule,
-        NodeActionsComponent
+        QuickActionsComponent
     ],
     selector: 'app-value-form',
     templateUrl: './value-form.component.html',

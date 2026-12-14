@@ -13,13 +13,6 @@
 
   <div class="form-scrollable-content">
     <div class="form-container">
-      <div class="form-header">
-        <span class="form-header-text">Node Properties</span>
-        <div class="form-header-actions">
-          <app-node-actions [selectedNode]="selectedNode"></app-node-actions>
-        </div>
-
-      </div>
       <div class="form-body">
         @let mode = mode$ | async;
         @let entityError = entityError$ | async;

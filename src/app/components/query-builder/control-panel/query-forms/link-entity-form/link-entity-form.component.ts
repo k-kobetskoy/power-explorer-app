@@ -13,7 +13,6 @@ import { LinkEntityService } from '../../../services/entity-services/link-entity
 import { LinkEntityResponseModel } from 'src/app/models/incoming/link/link-entity-response-model';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { MetadataSource, entityNameIsValid$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
 import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
@@ -65,8 +64,7 @@ export interface FilteredRelations {
         CommonModule,
         ReactiveFormsModule,
         QuickActionsComponent,
-        FormsModule,
-        NodeActionsComponent
+        FormsModule
     ],
     providers: [provideIcons({ lucideInfo, lucideLink2, lucideRotateCcw, lucideUnlink2 })],
     selector: 'app-link-entity-form',
