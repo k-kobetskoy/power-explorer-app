@@ -31,6 +31,9 @@
         @let entityName = entityName$ | async;
         @let parentIsValid = parentIsValid$ | async;
         @let showEntityError = entityError && (entityNameFormControl.value || entityNameFormControl.touched);
+        <!-- An empty From or To is not rendered, so its error would only repeat the one of the entity -->
+        @let showFromError = fromError && fromAttributeFormControl.value;
+        @let showToError = toError && toAttributeFormControl.value;
 
         <div class="flex flex-col gap-[14px]">
           <!-- Entity -->
@@ -144,7 +147,7 @@
               <label hlmLabel class="min-w-0" for="link-from-attribute">From <span class="truncate font-normal text-muted-foreground">{{ entityName || 'linked entity' }}</span></label>
               <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl">
                 <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Column" [showSearch]="false"
-                  [forceInvalid]="!!fromError" [aria-invalid]="fromError ? true : undefined" aria-describedby="link-from-error">
+                  [forceInvalid]="!!showFromError" [aria-invalid]="showFromError ? true : undefined" aria-describedby="link-from-error">
                   @if (fromAttributeFormControl.value) {
                     <hlm-input-group-addon align="inline-end">
                       <button hlmInputGroupButton size="icon-xs" aria-label="Clear From" (click)="fromAttributeFormControl.patchValue('')">
@@ -166,7 +169,7 @@
                   </div>
                 </hlm-autocomplete-content>
               </hlm-autocomplete-search>
-              @if (fromError) {
+              @if (showFromError) {
                 <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: fromError, id: 'link-from-error' }" />
               }
             </div>
@@ -175,7 +178,7 @@
               <label hlmLabel class="min-w-0" for="link-to-attribute">To <span class="truncate font-normal text-muted-foreground">{{ parentName || 'parent' }}</span></label>
               <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl">
                 <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Column" [showSearch]="false"
-                  [forceInvalid]="!!toError" [aria-invalid]="toError ? true : undefined" aria-describedby="link-to-error">
+                  [forceInvalid]="!!showToError" [aria-invalid]="showToError ? true : undefined" aria-describedby="link-to-error">
                   @if (toAttributeFormControl.value) {
                     <hlm-input-group-addon align="inline-end">
                       <button hlmInputGroupButton size="icon-xs" aria-label="Clear To" (click)="toAttributeFormControl.patchValue('')">
@@ -197,7 +200,7 @@
                   </div>
                 </hlm-autocomplete-content>
               </hlm-autocomplete-search>
-              @if (toError) {
+              @if (showToError) {
                 <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: toError, id: 'link-to-error' }" />
               }
             </div>
