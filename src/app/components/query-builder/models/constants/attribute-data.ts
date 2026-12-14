@@ -74,7 +74,6 @@ export class LinkAttributeData {
     static readonly From = view('link-entity', 'from');
     static readonly To = view('link-entity', 'to');
     static readonly Visible = view('link-entity', 'visible');
-    static readonly FetchAllEntities = view('link-entity', 'fetchallentities');
 }
 
 export class OrderAttributeData {
