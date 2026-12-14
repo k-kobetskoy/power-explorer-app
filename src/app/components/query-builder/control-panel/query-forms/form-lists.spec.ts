@@ -1,7 +1,8 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { BehaviorSubject, NEVER, Observable } from 'rxjs';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNode } from '../../models/query-node';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
@@ -52,8 +53,7 @@ describe('Query forms: lists of suggestions', () => {
       providers: [
         ...provideQueryBuilderTesting(),
         // Signed in to an environment: only then the entity form follows the loading flag
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject({ url: 'https://org.example.com', apiUrl: 'https://org.example.com/api', friendlyName: 'Org', urlName: 'org' }) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject({ username: 'user' }) },
+        { provide: SessionStore, useValue: sessionOf({ url: 'https://org.example.com', apiUrl: 'https://org.example.com/api', friendlyName: 'Org', urlName: 'org' }, { username: 'user' }) },
       ]
     });
     entityService = TestBed.inject(EntityEntityService);

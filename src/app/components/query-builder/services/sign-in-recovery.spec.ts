@@ -1,11 +1,12 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 
 import { BehaviorSubject, NEVER, Observable, Subject } from 'rxjs';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
-import { DesktopAuthService } from 'src/app/services/desktop-auth.service';
+import { SessionService } from 'src/app/services/session.service';
 import { authHttpInterceptor } from 'src/app/services/auth-http-interceptor.service';
 import { AuthProvider } from 'src/app/platform/auth-provider';
 import { ConnectionStore } from 'src/app/platform/connection-store';
@@ -57,15 +58,14 @@ describe('recovery after a required sign-in', () => {
       providers: [
         provideHttpClient(withXhr(), withInterceptors([authHttpInterceptor])),
         provideHttpClientTesting(),
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(environment) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+        { provide: SessionStore, useValue: sessionOf(environment) },
         { provide: AuthProvider, useValue: { ...auth, activeAccountChanged$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: dialog },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showSuccess', 'showError']) },
       ]
     });
-    TestBed.inject(DesktopAuthService);
+    TestBed.inject(SessionService);
     http = TestBed.inject(HttpTestingController);
   });
 

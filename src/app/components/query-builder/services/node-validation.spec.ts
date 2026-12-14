@@ -1,8 +1,9 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { NodeAttribute } from '../models/node-attribute';
@@ -68,8 +69,7 @@ describe('Node validation with environment metadata', () => {
       providers: [
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject({ url: envUrl, apiUrl: envUrl, friendlyName: 'Test', urlName: 'test' }) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+        { provide: SessionStore, useValue: sessionOf({ url: envUrl, apiUrl: envUrl, friendlyName: 'Test', urlName: 'test' }) },
       ]
     });
     nodeTree = TestBed.inject(NodeTreeService);
@@ -94,7 +94,7 @@ describe('Node validation with environment metadata', () => {
     expect(treeResult.isValid).toBeTrue();
 
     TestBed.inject(CacheStorageService).clear();
-    TestBed.inject(ACTIVE_ENVIRONMENT_MODEL).next(null);
+    TestBed.inject(SessionStore).setEnvironment(null);
 
     expect(results.map(result => result().errors)).toEqual([[], [], []]);
     expect(treeResult.isValid).toBeTrue();
@@ -301,8 +301,7 @@ describe('QueryNode attributes$', () => {
       providers: [
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(null) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+        { provide: SessionStore, useValue: sessionOf(null) },
       ]
     });
     entity = TestBed.inject(NodeTreeService).getNodeTree().value.root.next;

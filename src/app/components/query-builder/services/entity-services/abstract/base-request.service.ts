@@ -1,9 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, EMPTY, MonoTypeOperatorFunction, Observable, catchError, combineLatest, defer, finalize, map, shareReplay, throwError } from 'rxjs';
-import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
+import { BehaviorSubject, EMPTY, MonoTypeOperatorFunction, Observable, catchError, combineLatest, defer, finalize, map, shareReplay, startWith, throwError } from 'rxjs';
+import { SessionStore } from 'src/app/services/session-store';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
-import { EnvironmentModel } from 'src/app/models/environment-model';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
 
 @Injectable()
@@ -13,15 +12,17 @@ export abstract class BaseRequestService {
 
     protected httpClient: HttpClient = inject(HttpClient);
     protected cacheService: CacheStorageService = inject(CacheStorageService);
-    protected activeEnvironmentUrlSubject$: BehaviorSubject<EnvironmentModel> = inject(ACTIVE_ENVIRONMENT_MODEL);
+    protected session: SessionStore = inject(SessionStore);
 
     constructor() {        
         // null when there is no active environment: the metadata streams must let go of the data of the
         // previous one. Emits again on reload, so the streams that are open ask for their data again
-        // (the cache is empty by then) without the environment being published a second time
+        // (the cache is empty by then) without the environment being published a second time. A completed
+        // sign-in does the same for the requests that were waiting for it
         this.activeEnvironmentUrl$ = combineLatest([
-            this.activeEnvironmentUrlSubject$.pipe(map(env => env?.url ?? null)),
-            this.cacheService.version$
+            this.session.environment$.pipe(map(env => env?.url ?? null)),
+            this.cacheService.version$,
+            this.session.signInCompleted$.pipe(startWith(undefined))
         ]).pipe(
             map(([envUrl]) => envUrl)
         );
@@ -55,13 +56,12 @@ export abstract class BaseRequestService {
 
     /** Without an environment the metadata streams are empty, which says nothing about a name being wrong. */
     get hasActiveEnvironment(): boolean {
-        return !!this.activeEnvironmentUrlSubject$.value;
+        return !!this.session.environment;
     }
 
     /**
      * For a request made inside a stream that follows the environment: when it was not sent because
-     * a sign-in is required, the stream stays alive and sends it again once the sign-in publishes
-     * the environment. Other errors pass through.
+     * a sign-in is required, the stream stays alive and sends it again once the sign-in completes. Other errors pass through.
      */
     protected waitForSignIn<T>(isLoading$: BehaviorSubject<boolean>): MonoTypeOperatorFunction<T> {
         return catchError(error => {

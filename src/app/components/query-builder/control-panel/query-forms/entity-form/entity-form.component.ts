@@ -1,8 +1,8 @@
-import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, Inject } from '@angular/core';
+import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
-import { Observable, Subject, combineLatest, BehaviorSubject } from 'rxjs';
+import { Observable, Subject, combineLatest } from 'rxjs';
 import { debounceTime, distinctUntilChanged, filter, map, startWith, takeUntil, tap } from 'rxjs/operators';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { AttributeData } from '../../../models/constants/attribute-data';
@@ -12,9 +12,7 @@ import { QuickActionsComponent } from '../quick-actions/quick-actions.component'
 import { FormsModule } from '@angular/forms';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { suggestions$, warm$ } from '../helpers/suggestions';
-import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
-import { EnvironmentModel } from 'src/app/models/environment-model';
-import { AccountInfo } from 'src/app/models/account-info';
+import { SessionStore } from 'src/app/services/session-store';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
@@ -58,14 +56,13 @@ export class EntityFormComponent extends BaseFormComponent implements OnDestroy,
     constructor(
         private entityService: EntityEntityService,
         private fb: FormBuilder,
-        @Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironmentModel: BehaviorSubject<EnvironmentModel>,
-        @Inject(ACTIVE_ACCOUNT_MODEL) private activeAccount: BehaviorSubject<AccountInfo>
+        private session: SessionStore
     ) {
         super();
     }
 
     initializeIsLoading() {
-       combineLatest([this.activeEnvironmentModel, this.activeAccount]).pipe(
+       combineLatest([this.session.environment$, this.session.account$]).pipe(
         takeUntil(this.destroy$),
         filter(([environment, account]) => environment !== null && environment !== undefined && account !== null && account !== undefined),
         startWith(false)     

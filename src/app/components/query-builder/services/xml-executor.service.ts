@@ -1,16 +1,14 @@
-import { Inject, Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Observable, Subject, of, defer, switchMap, catchError, BehaviorSubject, map, startWith, take, throwIfEmpty, filter, merge, forkJoin } from 'rxjs';
-import { BaseRequestService } from './entity-services/abstract/base-request.service';
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
-import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { NodeTreeService } from './node-tree.service';
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
 import { QueryNode } from '../models/query-node';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
 import { ColumnPlan } from './result-table/column-plan';
 import { EntityMetadata, RowData, entitiesNeedingMetadata, shapeResult } from './result-table/shape-result';
-import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
-import { EnvironmentModel } from 'src/app/models/environment-model';
+import { SessionStore } from 'src/app/services/session-store';
 import { MAX_REQUEST_URL_LENGTH, getPageableQueryPage, readPagingCookie, sanitizeForTransmission, withFirstPage, withPage } from './fetch-xml-request';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
 
@@ -94,7 +92,8 @@ interface DataverseExecuteXmlResponse {
 }
 
 @Injectable({ providedIn: 'root' })
-export class XmlExecutorService extends BaseRequestService {
+export class XmlExecutorService {
+  private readonly httpClient = inject(HttpClient);
   private rawDataverseResultSubject = new BehaviorSubject<DataverseExecuteXmlResponse>(null);
 
   private readonly executionRequests$ = new Subject<ExecutionRequest>();
@@ -106,9 +105,8 @@ export class XmlExecutorService extends BaseRequestService {
     private attributeEntityService: AttributeEntityService,
     private nodeTreeService: NodeTreeService,
     private errorDialogService: ErrorDialogService,
-    @Inject(ACTIVE_ENVIRONMENT_MODEL) private _activeEnvironmentModel: BehaviorSubject<EnvironmentModel>
+    private session: SessionStore
   ) {
-    super();
     // switchMap: a new execution cancels whatever the previous one still has in flight
     this.executionRequests$
       .pipe(switchMap(request => request.kind === 'execute'
@@ -134,7 +132,7 @@ export class XmlExecutorService extends BaseRequestService {
     const state = this.executionState.value;
 
     if (state.status !== 'rows' || !state.continuation || state.isLoadingMore
-      || this._activeEnvironmentModel.value?.url !== state.continuation.environmentUrl) {
+      || this.session.environment?.url !== state.continuation.environmentUrl) {
       return;
     }
 
@@ -147,7 +145,7 @@ export class XmlExecutorService extends BaseRequestService {
 
     return defer(() => {
       // Read once: a later environment change must not re-send this query
-      const environmentUrl = this._activeEnvironmentModel.value?.url;
+      const environmentUrl = this.session.environment?.url;
 
       // First of all checks: without an environment the entity set name is unknown too. Not an error
       // to report in a dialog, the result panel says what to do
@@ -217,7 +215,7 @@ export class XmlExecutorService extends BaseRequestService {
       })
     );
 
-    const environmentChanged$ = this._activeEnvironmentModel.pipe(
+    const environmentChanged$ = this.session.environment$.pipe(
       filter(environment => environment?.url !== continuation.environmentUrl),
       map((): ExecutionState => previous)
     );

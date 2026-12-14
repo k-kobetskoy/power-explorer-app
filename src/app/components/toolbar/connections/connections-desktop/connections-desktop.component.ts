@@ -1,15 +1,15 @@
-import { Component, DestroyRef, OnInit, Inject, ChangeDetectionStrategy, Signal, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, ChangeDetectionStrategy, Signal, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { AbstractControl, FormControl, ReactiveFormsModule, FormGroup, ValidationErrors, Validators } from '@angular/forms';
-import { BehaviorSubject } from 'rxjs';
+import { Observable } from 'rxjs';
 import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronDown, lucideChevronRight, lucideRefreshCw, lucideTrash2 } from '@ng-icons/lucide';
 import { EnvironmentModel } from 'src/app/models/environment-model';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
+import { SessionStore } from 'src/app/services/session-store';
 import { AccountInfo } from 'src/app/models/account-info';
-import { DesktopAuthService } from 'src/app/services/desktop-auth.service';
+import { SessionService } from 'src/app/services/session.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { isSameEnvironment, parseEnvironmentUrl } from 'src/app/services/environment-url';
 import { EnvironmentDiscovery } from 'src/app/platform/environment-discovery';
@@ -56,12 +56,14 @@ export class ConnectionsDesktopComponent implements OnInit {
 
   constructor(private dialogRef: BrnDialogRef,
     private notificationService: NotificationService,
-    private authService: DesktopAuthService,
+    private authService: SessionService,
     private environmentDiscovery: EnvironmentDiscovery,
-    @Inject(ACTIVE_ACCOUNT_MODEL) public activeAccount: BehaviorSubject<AccountInfo>,
-    @Inject(ACTIVE_ENVIRONMENT_MODEL) activeEnvironmentModel: BehaviorSubject<EnvironmentModel>) {
-    this.activeEnvironment = toSignal(activeEnvironmentModel);
+    session: SessionStore) {
+    this.activeAccount = session.account$;
+    this.activeEnvironment = toSignal(session.environment$);
   }
+
+  readonly activeAccount: Observable<AccountInfo | null>;
 
   private readonly activeEnvironment: Signal<EnvironmentModel>;
 

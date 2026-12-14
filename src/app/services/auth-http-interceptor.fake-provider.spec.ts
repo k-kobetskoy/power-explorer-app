@@ -1,16 +1,17 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, NEVER } from 'rxjs';
 import { EnvironmentModel } from '../models/environment-model';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from '../models/tokens';
 import { AuthProvider, TokenResult } from '../platform/auth-provider';
 import { ConnectionStore } from '../platform/connection-store';
 import { authHttpInterceptor } from './auth-http-interceptor.service';
 import { ErrorDialogService } from './error-dialog.service';
 import { NotificationService } from './notification.service';
 
-// The interceptor and DesktopAuthService run against a fake platform: no window.electron anywhere
+// The interceptor and SessionService run against a fake platform: no window.electron anywhere
 describe('AuthHttpInterceptor with a fake AuthProvider', () => {
   const environment = {
     url: 'https://org.crm.dynamics.com',
@@ -31,8 +32,7 @@ describe('AuthHttpInterceptor with a fake AuthProvider', () => {
       providers: [
         provideHttpClient(withXhr(), withInterceptors([authHttpInterceptor])),
         provideHttpClientTesting(),
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject<EnvironmentModel>(environment) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+        { provide: SessionStore, useValue: sessionOf(environment) },
         { provide: AuthProvider, useValue: { getToken, activeAccountChanged$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: jasmine.createSpyObj('ErrorDialogService', ['showError']) },

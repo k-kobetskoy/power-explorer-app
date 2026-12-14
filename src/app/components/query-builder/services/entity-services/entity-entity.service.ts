@@ -13,7 +13,7 @@ export class EntityEntityService extends BaseRequestService {
 
   constructor() { 
     super(); 
-    this.activeEnvironmentUrlSubject$.pipe(
+    this.session.environment$.pipe(
       map(environment => environment?.url),
       distinctUntilChanged()
     ).subscribe(() => this.reportedEnvUrl = null);

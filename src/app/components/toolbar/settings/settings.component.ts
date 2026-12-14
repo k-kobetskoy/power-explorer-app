@@ -1,11 +1,11 @@
-import { Component, Inject, OnDestroy, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
-import { DesktopAuthService } from '../../../services/desktop-auth.service';
+import { SessionService } from '../../../services/session.service';
+import { SessionStore } from '../../../services/session-store';
 import { take, takeUntil } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
-import { ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
+import { Observable, Subject } from 'rxjs';
 import { AccountInfo } from 'src/app/models/account-info';
-import { BehaviorSubject, Subject } from 'rxjs';
 
 @Component({
     imports: [HlmDropdownMenuImports, CommonModule],
@@ -19,10 +19,14 @@ export class SettingsComponent implements OnInit, OnDestroy {
   backgroundColor: string = 'var(--muted)';
 
   constructor(
-    @Inject(ACTIVE_ACCOUNT_MODEL) public activeAccount: BehaviorSubject<AccountInfo>,
-    private electronAuthService: DesktopAuthService,
+    session: SessionStore,
+    private electronAuthService: SessionService,
     private cdr: ChangeDetectorRef
-  ) { }
+  ) {
+    this.activeAccount = session.account$;
+  }
+
+  readonly activeAccount: Observable<AccountInfo | null>;
 
   destroyed$ = new Subject<void>();
 
