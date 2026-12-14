@@ -1,0 +1,55 @@
+import { Injectable, Injector, Type } from '@angular/core';
+import { AttributeValidatorId, NodeValidatorId } from '../../models/node-types';
+import { IAttributeValidator } from './abstract/i-attribute-validator';
+import { INodeValidator } from './abstract/i-node-validator';
+import { AttributeNameWithParentEntityServerValidatorService } from './validators/attributes/attribute-name-with-parent-entity-server-validator.service';
+import { AttributeAliasValueValidatorService } from './validators/attributes/attribute-alias-value-validator.service';
+import { AttributeAggregateConditionFetchAggregateValidatorService } from './validators/attributes/attribute-aggregate-condition-fetch-aggregate-validator.service';
+import { AttributeAggregateGroupByValidatorService } from './validators/attributes/attribute-aggregate-groupby-validator.service';
+import { EntityNameServerValidatorService } from './validators/attributes/entity-name-server-validator.service';
+import { FromAttributeLinkEntityServerValidatorService } from './validators/attributes/from-attribute-link-entity-server-validator.service';
+import { ToAttributeLinkEntityServerValidatorService } from './validators/attributes/to-attribute-link-entity-server-validator.service';
+import { LinkTypeValidatorService } from './validators/attributes/link-type-validator.service';
+import { AttributeAggregateFunctionNameValidatorService } from './validators/attributes/parser/attribute-aggregate-function-name-validator.service';
+import { AttributeDateGroupingNameValidatorService } from './validators/attributes/parser/attribute-dategrouping-name-validator.service';
+import { TypeBooleanValidatorService } from './validators/attributes/parser/type-boolean-validator.service';
+import { AttributeNodeAggregateRequiredAliasValidatorService } from './validators/nodes/attribute-node-aggregate-required-alias-validator.service';
+import { AttributeNodeRequiredNameValidatorService } from './validators/nodes/attribute-node-required-name-validator.service';
+import { EntityNodeRequiredNameValidatorService } from './validators/nodes/entity-node-required-name-validator.service';
+
+// The registry (models/node-types.ts) names validators by id; this is where an id becomes a class.
+// A new validator is an id there and a line here; the compiler checks that none is missing.
+
+const ATTRIBUTE_VALIDATORS: Record<AttributeValidatorId, Type<IAttributeValidator>> = {
+  entityName: EntityNameServerValidatorService,
+  alias: AttributeAliasValueValidatorService,
+  attributeName: AttributeNameWithParentEntityServerValidatorService,
+  aggregateFunction: AttributeAggregateFunctionNameValidatorService,
+  aggregateWithFetchAggregate: AttributeAggregateConditionFetchAggregateValidatorService,
+  groupBy: AttributeAggregateGroupByValidatorService,
+  dateGrouping: AttributeDateGroupingNameValidatorService,
+  boolean: TypeBooleanValidatorService,
+  linkFromAttribute: FromAttributeLinkEntityServerValidatorService,
+  linkToAttribute: ToAttributeLinkEntityServerValidatorService,
+  linkType: LinkTypeValidatorService,
+};
+
+const NODE_VALIDATORS: Record<NodeValidatorId, Type<INodeValidator>> = {
+  entityRequiredName: EntityNodeRequiredNameValidatorService,
+  attributeRequiredName: AttributeNodeRequiredNameValidatorService,
+  attributeAggregateRequiredAlias: AttributeNodeAggregateRequiredAliasValidatorService,
+};
+
+@Injectable({ providedIn: 'root' })
+export class ValidatorCatalogService {
+
+  constructor(private injector: Injector) { }
+
+  getAttributeValidators(ids: AttributeValidatorId[] = []): IAttributeValidator[] {
+    return ids.map(id => this.injector.get(ATTRIBUTE_VALIDATORS[id]));
+  }
+
+  getNodeValidators(ids: NodeValidatorId[] = []): INodeValidator[] {
+    return ids.map(id => this.injector.get(NODE_VALIDATORS[id]));
+  }
+}

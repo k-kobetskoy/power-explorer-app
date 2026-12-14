@@ -11,6 +11,7 @@ import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
 import { ValidationResult } from '../validation.service';
 import { XmlExecutorService } from '../xml-executor.service';
+import { SkipValidationService } from '../skip-validation.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { QueryTreeButtonBlockComponent } from '../../query-tree-button-block/query-tree-button-block.component';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
@@ -194,10 +195,11 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
       flush();
     }));
 
-    it('keeps an unknown attribute of a known tag as it is', fakeAsync(() => {
+    it('refuses an unknown attribute of a known tag and leaves the query as it was', fakeAsync(() => {
       const result = parse('<fetch>\n  <entity name="account" custom="x" />\n</fetch>');
-      expect(result.success).toBeTrue();
-      expect(attributesOf(nodes()[1])).toEqual({ name: 'account', custom: 'x' });
+      expect(result.success).toBeFalse();
+      expect(result.errors).toEqual(['Line 2: unknown attribute custom on <entity>.']);
+      expect(nodes().length).toBe(2);
       flush();
     }));
   });
@@ -309,8 +311,7 @@ describe('Execute availability after Parse', () => {
   afterEach(() => view?.destroy());
 
   function createButtonBlock(): QueryTreeButtonBlockComponent {
-    const component = new QueryTreeButtonBlockComponent(
-      nodeTreeService, TestBed.inject(XmlExecutorService), renderService);
+    const component = new QueryTreeButtonBlockComponent(nodeTreeService, TestBed.inject(XmlExecutorService), renderService, TestBed.inject(SkipValidationService));
     component.ngOnInit();
     component.buttonDisabled$.subscribe(result => latest = result);
     return component;

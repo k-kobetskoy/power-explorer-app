@@ -9,6 +9,7 @@ import { NodeFactoryService } from './attribute-services/node-factory.service';
 import { VALID_RESULT, ValidationResult, ValidationService } from './validation.service';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { tap, shareReplay } from 'rxjs/operators';
+import { DefaultTopService } from 'src/app/services/default-top.service';
 import { ColumnPlan, buildColumnPlan } from './result-table/column-plan';
 @Injectable({ providedIn: 'root' })
 export class NodeTreeService {
@@ -46,7 +47,8 @@ export class NodeTreeService {
 
   constructor(
     private nodeFactory: NodeFactoryService,
-    private validationService: ValidationService
+    private validationService: ValidationService,
+    private defaultTopService: DefaultTopService
   ) {
     this.initializeNodeTree();
 
@@ -80,7 +82,7 @@ export class NodeTreeService {
 
     const nodeTree = new QueryNodeTree();
 
-    const rootNode = this.nodeFactory.createNode(QueryNodeData.Fetch.NodeName, false, null);
+    const rootNode = this.nodeFactory.createNode(QueryNodeData.Fetch.NodeName, null);
 
     nodeTree.root = rootNode;
     rootNode.onTreeChanged = () => this._treeChanged$.next();
@@ -89,9 +91,10 @@ export class NodeTreeService {
 
     this._selectedNode$.next(rootNode);
 
-    const attributeFactory = this.nodeFactory.getAttributesFactory(rootNode.nodeName);
-
-    rootNode.addAttribute(attributeFactory.createAttribute(AttributeNames.rootTop, rootNode, false, '10'));
+    const defaultTop = this.defaultTopService.top;
+    if (defaultTop !== null) {
+      rootNode.addAttribute(this.nodeFactory.createAttribute(rootNode, AttributeNames.rootTop, String(defaultTop)));
+    }
 
     this.addNode(QueryNodeData.Entity.NodeName);
   }
@@ -104,7 +107,7 @@ export class NodeTreeService {
 
     let parentNode = parent || this._selectedNode$.value;
 
-    let newNode = this.nodeFactory.createNode(newNodeName, false, this._nodeTree$.value.root);
+    let newNode = this.nodeFactory.createNode(newNodeName, this._nodeTree$.value.root);
 
     let nodeAbove = this.getNodeAbove(newNode.order, parentNode);
     let bottomNode = nodeAbove.next;
@@ -142,34 +145,40 @@ export class NodeTreeService {
   }
 
   addValueNode(parentConditionNode: QueryNode, value: string = ''): QueryNode {
-    const valueNode = this.nodeFactory.createNode(QueryNodeData.Value.NodeName, false, this._nodeTree$.value.root);
+    return this.addValueNodes(parentConditionNode, [value])[0];
+  }
 
-    let nodeAbove = this.getNodeAbove(valueNode.order, parentConditionNode);
-    let bottomNode = nodeAbove.next;
-
-    nodeAbove.next = valueNode;
-    valueNode.next = bottomNode;
-
-    valueNode.level = parentConditionNode.level + 1;
-    valueNode.parent = parentConditionNode;
-
-    if (value) {
-      const attributeFactory = this.nodeFactory.getAttributesFactory(QueryNodeData.Value.NodeName);
-      const textAttribute = attributeFactory.createAttribute(
-        ValueAttributeData.InnerText.EditorName,
-        valueNode,
-        false,
-        value
-      );
-      valueNode.addAttribute(textAttribute);
+  /** Adds a value node per value under the condition. One emission for the whole batch. */
+  addValueNodes(parentConditionNode: QueryNode, values: string[]): QueryNode[] {
+    if (values.length === 0) {
+      return [];
     }
+
+    const valueNodes = values.map(value => {
+      const valueNode = this.nodeFactory.createNode(QueryNodeData.Value.NodeName, this._nodeTree$.value.root);
+
+      let nodeAbove = this.getNodeAbove(valueNode.order, parentConditionNode);
+      let bottomNode = nodeAbove.next;
+
+      nodeAbove.next = valueNode;
+      valueNode.next = bottomNode;
+
+      valueNode.level = parentConditionNode.level + 1;
+      valueNode.parent = parentConditionNode;
+
+      if (value) {
+        valueNode.addAttribute(this.nodeFactory.createAttribute(valueNode, ValueAttributeData.InnerText.EditorName, value));
+      }
+
+      return valueNode;
+    });
 
     this.expandNode(parentConditionNode);
 
     this._nodeTree$.next(this._nodeTree$.value);
     this._treeChanged$.next();
 
-    return valueNode;
+    return valueNodes;
   }
 
   getNodeAbove(newNodeOrder: number, parentNode: QueryNode): QueryNode {
@@ -199,38 +208,62 @@ export class NodeTreeService {
   }
 
   removeNode(node: QueryNode) {
-    if (!node.parent) {
-      throw new Error('Node has no parent.');
+    this.removeNodes([node]);
+  }
+
+  /** Removes the nodes with their subtrees. One emission for the whole batch. */
+  removeNodes(nodes: QueryNode[]) {
+    // A node under another node of the batch goes with that one
+    const toRemove = nodes.filter(node => !nodes.some(other => other !== node && this.isAncestor(other, node)));
+
+    for (const node of toRemove) {
+      if (!node.parent) {
+        throw new Error('Node has no parent.');
+      }
+
+      const previousNode = this.getPreviousNode(node);
+      const nextNode = this.getNextNodeWithTheSameLevel(node);
+
+      if (!previousNode) {
+        throw new Error('Previous node not found.');
+      }
+
+      const removesSelection = this.isSelectedOrItsAncestor(node);
+
+      this.cleanupNodeAndChildren(node);
+
+      previousNode.next = nextNode;
+
+      if (nextNode) {
+        previousNode.expandable = previousNode.level < previousNode.next.level;
+      } else {
+        previousNode.expandable = false;
+      }
+
+      // Removing another node (from the tree) leaves the user on the node they are editing
+      if (removesSelection) {
+        this._selectedNode$.next(previousNode);
+      }
     }
 
-    const previousNode = this.getPreviousNode(node);
-    const nextNode = this.getNextNodeWithTheSameLevel(node);
-
-    if (!previousNode) {
-      throw new Error('Previous node not found.');
-    }
-
-    const removesSelection = this.isSelectedOrItsAncestor(node);
-
-    this.cleanupNodeAndChildren(node);
-
-    previousNode.next = nextNode;
-
-    if (nextNode) {
-      previousNode.expandable = previousNode.level < previousNode.next.level;
-    } else {
-      previousNode.expandable = false;
-    }
-
-    // Removing another node (from the tree) leaves the user on the node they are editing
-    if (removesSelection) {
-      this._selectedNode$.next(previousNode);
+    if (toRemove.length === 0) {
+      return;
     }
 
     // Explicitly emit from nodeTree$ to ensure validation is updated after node removal
     this._nodeTree$.next(this._nodeTree$.value);
 
     this._treeChanged$.next();
+  }
+
+  private isAncestor(ancestor: QueryNode, node: QueryNode): boolean {
+    for (let current = node.parent; current; current = current.parent) {
+      if (current === ancestor) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   private isSelectedOrItsAncestor(node: QueryNode): boolean {

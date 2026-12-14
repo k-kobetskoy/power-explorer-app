@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { IAttributeValidator } from '../../abstract/i-attribute-validator';
-import { distinctUntilChanged, map, NEVER, Observable, shareReplay, switchMap, takeUntil, tap } from 'rxjs';
-import { VALID_RESULT, ValidationResult } from '../../../validation.service';
+import { catchError, distinctUntilChanged, map, NEVER, Observable, of, shareReplay, switchMap, takeUntil } from 'rxjs';
+import { VALID_RESULT, ValidationResult, couldNotCheck } from '../../../../models/validation-result';
 import { NodeAttribute } from '../../../../models/node-attribute';
 import { EntityEntityService } from '../../../entity-services/entity-entity.service';
 
@@ -38,6 +38,8 @@ export class EntityNameServerValidatorService implements IAttributeValidator {
           })
         );
       }),
+      // A failed request of the entity list is not a verdict on the name: the entity is not valid until it can be checked
+      catchError(error => of(couldNotCheck(error))),
       takeUntil(attribute?.destroyed$ || NEVER),
       //We need shareReplay because this validation is also called to check if the attribute name is valid. !Not sure about that.
       shareReplay({

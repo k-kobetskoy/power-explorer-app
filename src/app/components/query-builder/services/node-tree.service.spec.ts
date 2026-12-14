@@ -3,7 +3,9 @@ import { NodeTreeService } from './node-tree.service';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNode } from '../models/query-node';
-import { DefaultAttributesFactoryService } from './attribute-services/attribute-factories/default-attributes-factory.service';
+import { AttributeFactoryService } from './attribute-services/attribute-factory.service';
+import { DefaultTopService } from 'src/app/services/default-top.service';
+import { AttributeNames } from '../models/constants/attribute-names';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 
 describe('NodeTreeService', () => {
@@ -12,6 +14,36 @@ describe('NodeTreeService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     nodeTreeService = TestBed.inject(NodeTreeService);
+  });
+
+  describe('initial top', () => {
+    afterEach(() => localStorage.removeItem('power-explorer.default-top'));
+
+    // The tree is built when the service is created, so the setting has to be in place before that
+    const freshService = () => {
+      const top = TestBed.inject(DefaultTopService).top;
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
+      expect(TestBed.inject(DefaultTopService).top).toBe(top);
+      return TestBed.inject(NodeTreeService);
+    };
+    const topOf = () => nodeTreeService.getNodeTree().value.root.attributes$.value.find(a => a.editorName === AttributeNames.rootTop)?.value$.value;
+
+    it('is 10 by default', () => {
+      expect(topOf()).toBe('10');
+    });
+
+    it('uses the default top setting', () => {
+      TestBed.inject(DefaultTopService).setTop(250);
+      nodeTreeService = freshService();
+      expect(topOf()).toBe('250');
+    });
+
+    it('has no top when the setting is empty', () => {
+      TestBed.inject(DefaultTopService).setTop(null);
+      nodeTreeService = freshService();
+      expect(topOf()).toBeUndefined();
+    });
   });
 
   it('removing a node disposes its whole subtree, not only the first chain of children', fakeAsync(() => {
@@ -95,13 +127,84 @@ describe('NodeTreeService', () => {
     flush();
   }));
 
-  it('creates attributes of unknown tags without validators instead of failing', () => {
+  it('creates attributes the registry does not know without validators instead of failing', () => {
     const node = nodeTreeService.getNodeTree().value.root;
-    const attribute = TestBed.inject(DefaultAttributesFactoryService).createAttribute('custom', node, true, 'x');
+    const attribute = TestBed.inject(AttributeFactoryService).createAttribute('custom', node, 'x');
 
     expect(attribute.value$.value).toBe('x');
     let valid: boolean;
     attribute.validationResult$.subscribe(result => valid = result.isValid);
     expect(valid).toBeTrue();
+  });
+
+  describe('batches', () => {
+    function condition(): QueryNode {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+      return filter.next;
+    }
+
+    function countEmissions(): { count: () => number, stop: () => void } {
+      let count = 0;
+      const subscription = nodeTreeService.getNodeTree().subscribe(() => count++);
+      count = 0;
+      return { count: () => count, stop: () => subscription.unsubscribe() };
+    }
+
+    it('adds several value nodes with one nodeTree$ emission, in order, under the condition', fakeAsync(() => {
+      const parent = condition();
+      const emissions = countEmissions();
+
+      const valueNodes = nodeTreeService.addValueNodes(parent, ['a', 'b', 'c']);
+
+      expect(emissions.count()).toBe(1);
+      expect(valueNodes.map(node => node.findAttribute('valuenodeinnertext').value$.value)).toEqual(['a', 'b', 'c']);
+      expect([...nodeTreeService.getNodeTree().value].filter(node => node.tagName === 'value')).toEqual(valueNodes);
+      expect(valueNodes.every(node => node.parent === parent && node.level === parent.level + 1)).toBeTrue();
+      emissions.stop();
+      flush();
+    }));
+
+    it('adds nothing, and does not emit, for an empty batch', fakeAsync(() => {
+      const parent = condition();
+      const emissions = countEmissions();
+
+      expect(nodeTreeService.addValueNodes(parent, [])).toEqual([]);
+      expect(emissions.count()).toBe(0);
+      emissions.stop();
+      flush();
+    }));
+
+    it('removes several nodes with one nodeTree$ emission and disposes them', fakeAsync(() => {
+      const parent = condition();
+      const valueNodes = nodeTreeService.addValueNodes(parent, ['a', 'b', 'c']);
+      const disposed: boolean[] = [];
+      valueNodes.forEach(node => node.destroyed$.subscribe({ complete: () => disposed.push(true) }));
+      const emissions = countEmissions();
+
+      nodeTreeService.removeNodes(valueNodes);
+
+      expect(emissions.count()).toBe(1);
+      expect(disposed.length).toBe(3);
+      expect([...nodeTreeService.getNodeTree().value].some(node => node.tagName === 'value')).toBeFalse();
+      expect(parent.next).toBeNull();
+      expect(parent.expandable).toBeFalse();
+      emissions.stop();
+      flush();
+    }));
+
+    it('removes a node that is under another node of the batch together with that node', fakeAsync(() => {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+      const inner = filter.next;
+      const emissions = countEmissions();
+
+      nodeTreeService.removeNodes([inner, filter]);
+
+      expect(emissions.count()).toBe(1);
+      expect(entity.next).toBeNull();
+      emissions.stop();
+      flush();
+    }));
   });
 });

@@ -6,11 +6,15 @@ import { CodeEditorComponent } from './code-editor/code-editor.component';
 import { QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-button-block/query-tree-button-block.component';
 import { TreePanelComponent } from './tree-panel/tree-panel.component';
 import { ControlPanelComponent } from './control-panel/control-panel.component';
-import { ResultTableComponent } from './result-table/result-table.component';
+import { ResultTableComponent, ResultViewOptions } from './result-table/result-table.component';
 import { ConnectionsComponent } from '../toolbar/connections/connections.component';
 import { SettingsComponent } from '../toolbar/settings/settings.component';
 import { AppMenuComponent } from '../toolbar/app-menu/app-menu.component';
-import { ToggleButtonComponent } from '../toggle-button/toggle-button.component';
+import { BrnTabsImports } from '@spartan-ng/brain/tabs';
+import { ResultValueFormatService } from 'src/app/services/result-value-format.service';
+import { BrnToggle } from '@spartan-ng/brain/toggle';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideBraces, lucideSquare, lucideSquareCheck, lucideX } from '@ng-icons/lucide';
 
 export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
 
@@ -31,17 +35,24 @@ export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
         ConnectionsComponent,
         AppMenuComponent,
         SettingsComponent,
-        ToggleButtonComponent
-    ]
+        BrnTabsImports,
+        BrnToggle,
+        NgIcon
+    ],
+    providers: [provideIcons({ lucideBraces, lucideSquare, lucideSquareCheck, lucideX })]
 })
 export class QueryBuilder implements OnInit {
   selectedTabIndex = 0;
+
+  /** What the result table says its view options are; the strip above it shows them and changes them through the table */
+  viewOptions: ResultViewOptions = { showFormattedValues: this.valueFormatService.format === 'formatted', rawPanelOpen: false };
 
   @ViewChild('resultTable') resultTable: ResultTableComponent;
   @ViewChild('codeEditor') codeEditor: CodeEditorComponent;
 
   constructor(
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private valueFormatService: ResultValueFormatService
   ) { }
 
   ngOnInit() {
@@ -70,15 +81,6 @@ export class QueryBuilder implements OnInit {
       this.selectedTabIndex = 1;
       this.cdr.markForCheck();
     }
-    
-    // Now make sure the result table executes the query
-    // Need to use setTimeout to ensure ViewChild is initialized
-    setTimeout(() => {
-      if (this.resultTable) {
-        this.resultTable.executeWithData(event.xml, event.entityNode);
-      } else {
-        console.error('ResultTable component not found');
-      }
-    }, 0);
+    // The button block runs the query itself
   }
 }

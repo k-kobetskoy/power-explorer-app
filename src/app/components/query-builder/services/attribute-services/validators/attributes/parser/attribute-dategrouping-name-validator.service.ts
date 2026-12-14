@@ -9,7 +9,7 @@ import { map, Observable } from 'rxjs';
 /**
  *  Validates that the date grouping name is valid. Attribute node.
  *  Validation applied on date grouping attribute of attribute node.
- *  Parser Validation Only
+
  */
 export class AttributeDateGroupingNameValidatorService implements IAttributeValidator {
 
@@ -19,7 +19,8 @@ export class AttributeDateGroupingNameValidatorService implements IAttributeVali
 
     return attribute.value$.pipe(
       map(value => {
-        const isValid = AttributeData.DateGroupingNames.includes(value.trim());
+        // An empty value is the same as no attribute: it is not rendered
+        const isValid = !(value ?? '').trim() || AttributeData.DateGroupingNames.includes(value.trim());
         return {
           isValid,
           errors: isValid ? [] : [`'${value}' is not a valid date grouping name`]

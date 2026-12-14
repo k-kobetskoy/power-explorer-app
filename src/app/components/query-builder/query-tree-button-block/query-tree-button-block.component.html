@@ -1,8 +1,13 @@
 <div class="button-container">
-    <button hlmBtn type="button" class="execute-button" [disabled]="!(buttonDisabled$ | async)?.isValid" (click)="execute()">
+    <button hlmBtn type="button" class="execute-button" [disabled]="!(canExecute$ | async)" (click)="execute()">
       <ng-icon name="lucidePlay" />
       Execute
     </button>
+
+    <div class="flex items-center gap-2" hlmTooltip="Execute and Parse ignore validation errors; Dataverse checks the query">
+      <hlm-checkbox inputId="skip-validation-checkbox" [formControl]="skipValidationControl" />
+      <label hlmLabel for="skip-validation-checkbox">Skip validation</label>
+    </div>
 
     <button hlmBtn variant="secondary" type="button" class="parse-button" (click)="parseRequest()">
       <ng-icon name="lucideArrowLeftRight" />

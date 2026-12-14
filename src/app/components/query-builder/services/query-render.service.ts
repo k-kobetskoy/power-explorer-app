@@ -47,8 +47,8 @@ export function renderFetchXml(root: QueryNode): string {
 
 function renderAttributes(node: QueryNode): string {
   return node.attributes$.value
-    // The inner text of a value node is rendered as element text, not as an attribute
-    .filter(attr => !(node.tagName === 'value' && attr.editorName === ValueAttributeData.InnerText.EditorName))
+    // The inner text of a value node is rendered as element text, not as an attribute; some attributes are never rendered
+    .filter(attr => attr.render && !(node.tagName === 'value' && attr.editorName === ValueAttributeData.InnerText.EditorName))
     .map(attr => attr.attributeDisplayValues.getEditorViewDisplayValueFor(attr.value$.value))
     .filter(value => value !== '')
     .join(' ');

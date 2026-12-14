@@ -7,7 +7,7 @@ import { ValidationResult } from '../../../../validation.service';
 @Injectable({ providedIn: 'root' })
 
 /**
- * check if attribute's value is a boolean (Parser Validation Only)
+ * check if attribute's value is a boolean
  *   
  * */ 
 

@@ -29,7 +29,6 @@ export const AttributeNames = {
     linkAlias: 'alias',
     linkIntersect: 'intersect',
     linkVisible: 'visible',
-    linkShowOnlyLoolups: 'showonlylookups',
 
     rootTop: 'top',
     rootDistinct: 'distinct',

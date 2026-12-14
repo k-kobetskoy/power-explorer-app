@@ -1,0 +1,90 @@
+<div class="flex h-full min-h-0 flex-col">
+  <header class="flex h-14 shrink-0 items-center border-b ps-5 pe-14">
+    <h2 hlmDialogTitle class="text-base">Settings</h2>
+  </header>
+
+  <div hlmTabs orientation="vertical" [tab]="section" (tabActivated)="section = $event" class="min-h-0 flex-1 gap-0">
+    <div class="w-48 shrink-0 border-e p-2 max-md:w-14">
+      <div hlmTabsList variant="line" aria-label="Settings sections" class="w-full items-stretch justify-start gap-0.5 p-0">
+        @for (s of sections; track s.id) {
+          <button [hlmTabsTrigger]="s.id" [hlmTooltip]="s.label" position="right" [showDelay]="300"
+            [tooltipDisabled]="tooltipsDisabled$ | async"
+            class="h-8 flex-none justify-start gap-2 px-2 after:hidden hover:bg-muted group-data-[variant=line]/tabs-list:data-active:bg-muted dark:group-data-[variant=line]/tabs-list:data-active:bg-muted data-active:text-foreground max-md:justify-center">
+            <ng-icon [name]="s.icon" />
+            <span class="truncate max-md:sr-only">{{ s.label }}</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    <section hlmTabsContent="appearance" class="min-h-0 overflow-y-auto px-6 pt-4 pb-6 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+      <h3 class="text-sm font-semibold">Appearance</h3>
+      <div class="divide-y">
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <div id="set-theme-title" class="text-sm font-medium">Theme</div>
+            <p id="set-theme-desc" class="text-muted-foreground mt-0.5 text-sm">Light or dark colours. System follows your operating system.</p>
+          </div>
+          <hlm-toggle-group size="sm" [nullable]="false" [value]="themePreference$ | async" (valueChange)="onThemeChange($event)"
+            aria-labelledby="set-theme-title" aria-describedby="set-theme-desc" class="bg-muted gap-0.5 rounded-lg p-[3px]">
+            @for (option of themeOptions; track option.value) {
+              <button hlmToggleGroupItem [value]="option.value"
+                class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+                {{ option.label }}
+              </button>
+            }
+          </hlm-toggle-group>
+        </div>
+      </div>
+    </section>
+
+    <section hlmTabsContent="query-builder" class="min-h-0 overflow-y-auto px-6 pt-4 pb-6 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+      <h3 class="text-sm font-semibold">Query builder</h3>
+      <div class="divide-y">
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <label for="set-top" class="text-sm font-medium">Default top</label>
+            <p id="set-top-desc" class="text-muted-foreground mt-0.5 text-sm">Number of records a new query returns. Leave empty for no limit.</p>
+          </div>
+          <input hlmInput #topInput id="set-top" type="number" inputmode="numeric" step="1" [min]="minTop" [max]="maxTop"
+            [value]="topDisplay" [attr.aria-invalid]="topInvalid ? 'true' : null" aria-describedby="set-top-desc"
+            (change)="onTopCommit(topInput)" (blur)="onTopCommit(topInput)" class="h-8 w-24 shrink-0" />
+        </div>
+      </div>
+    </section>
+
+    <section hlmTabsContent="result-table" class="min-h-0 overflow-y-auto px-6 pt-4 pb-6 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+      <h3 class="text-sm font-semibold">Result table</h3>
+      <div class="divide-y">
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <div id="set-values-title" class="text-sm font-medium">Default values</div>
+            <p id="set-values-desc" class="text-muted-foreground mt-0.5 text-sm">Show formatted values or raw values when the table opens. The toggle above the table changes only the current session.</p>
+          </div>
+          <hlm-toggle-group size="sm" [nullable]="false" [value]="valueFormat$ | async" (valueChange)="onValueFormatChange($event)"
+            aria-labelledby="set-values-title" aria-describedby="set-values-desc" class="bg-muted gap-0.5 rounded-lg p-[3px]">
+            @for (option of valueFormatOptions; track option.value) {
+              <button hlmToggleGroupItem [value]="option.value"
+                class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+                {{ option.label }}
+              </button>
+            }
+          </hlm-toggle-group>
+        </div>
+      </div>
+    </section>
+
+    <section hlmTabsContent="metadata" class="min-h-0 overflow-y-auto px-6 pt-4 pb-6 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+      <h3 class="text-sm font-semibold">Metadata</h3>
+      <div class="divide-y">
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <label for="set-cache" class="text-sm font-medium">Cache metadata</label>
+            <p id="set-cache-desc" class="text-muted-foreground mt-0.5 text-sm">Keep loaded tables, columns, relationships and option sets in memory. Turn off to read them from the environment every time.</p>
+          </div>
+          <hlm-switch inputId="set-cache" [checked]="cacheMetadata$ | async" (checkedChange)="onCacheMetadataChange($event)" aria-describedby="set-cache-desc" />
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

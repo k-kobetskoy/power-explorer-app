@@ -13,7 +13,7 @@ import { HlmTooltip } from '@spartan-ng/helm/tooltip';
         HlmButtonImports,
     ],
     templateUrl: './node-actions.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrls: ['./node-actions.component.css']
 })
 export class NodeActionsComponent {

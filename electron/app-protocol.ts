@@ -6,11 +6,15 @@ import { net, protocol } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
-import { DATAVERSE_HOST_SUFFIXES } from './dataverse-hosts';
+import { DATAVERSE_HOST_SUFFIXES } from '../shared/dataverse-hosts';
+import { parseAppRequestPath } from '../shared/app-request-path';
+import { APP_HOST, APP_SCHEME } from '../shared/trusted-sender';
 
-// Distinct from the `powerexplorer` deep link scheme
-export const APP_SCHEME = 'pe-app';
-export const APP_HOST = 'bundle';
+export { APP_HOST, APP_SCHEME };
+
+// The deep link scheme the OS routes back to the app after a sign-in
+export const APP_PROTOCOL = 'powerexplorer';
+
 export const APP_ENTRY_URL = `${APP_SCHEME}://${APP_HOST}/`;
 
 // Applies to the built app only: the dev server sends its own responses
@@ -54,10 +58,10 @@ export function serveAppScheme(buildDir: string): void {
 function resolveAppFile(buildDir: string, requestUrl: string): string | null {
     let file: string;
     try {
-        const url = new URL(requestUrl);
-        if (url.host !== APP_HOST) return null;
-        // Decoding can bring back separators and "..", so the check below comes after it
-        file = path.join(buildDir, decodeURIComponent(url.pathname));
+        const requestPath = parseAppRequestPath(requestUrl);
+        if (requestPath === null) return null;
+        // Joining is checked once more below, as a second barrier
+        file = path.join(buildDir, requestPath);
     } catch {
         return null;
     }

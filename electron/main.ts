@@ -3,16 +3,17 @@ import { autoUpdater, AppUpdater } from 'electron-updater';
 import * as path from 'path';
 import * as url from 'url';
 import * as fs from 'fs';
-import { APP_ENTRY_URL, registerAppScheme, serveAppScheme } from './app-protocol';
+import { APP_ENTRY_URL, APP_PROTOCOL, registerAppScheme, serveAppScheme } from './app-protocol';
+import IpcChannels from '../shared/ipc-channels';
+import type { RendererEvent } from '../shared/bridge';
 import AuthHandler from './auth-handler';
 import { openExternalLink } from './external-links';
-import { handleTrusted, isAppPage, onTrusted, trustAppPage } from './trusted-ipc';
+import { handleTrusted, isAppPage, trustAppPage } from './trusted-ipc';
 import { registerWindowShortcuts } from './window-shortcuts';
 
 
 // Get application info from package.json
 const APP_NAME = "Power Explorer";
-const APP_PROTOCOL = 'powerexplorer';
 
 // The dev server URL is honoured only when running unpackaged
 const devServerUrl = app.isPackaged ? undefined : process.env.ELECTRON_START_URL;
@@ -24,6 +25,10 @@ autoUpdater.autoDownload = true;
 app.name = APP_NAME;
 
 let mainWindow: BrowserWindow | null = null;
+
+function sendUpdateEvent(channel: RendererEvent, ...args: unknown[]): void {
+  mainWindow?.webContents.send(channel, ...args);
+}
 let authHandler: AuthHandler | null = null;
 let updateDownloaded = false;
 
@@ -142,16 +147,13 @@ if (!gotTheLock) {
       const origin = parsedUrl.hostname;
       
       if (origin === 'auth') {
-        // Forward to auth handler if available
-        if (authHandler && mainWindow) {
-          // Send the deep link to the auth handler
-          authHandler.handleAuthRedirect({});
-          
-          // Focus the main window
+        // Bring the window to the front after the browser sign-in page returns here
+        if (mainWindow && !mainWindow.isDestroyed()) {
           if (mainWindow.isMinimized()) {
             mainWindow.restore();
           }
           mainWindow.focus();
+          mainWindow.moveTop();
         }
       }
     } catch (error) {
@@ -190,7 +192,7 @@ if (!gotTheLock) {
     
     // Set up custom protocol before creating window
     if (!devServerUrl) {
-      const distPath = path.join(__dirname, '..', 'dist', 'power-explorer');
+      const distPath = path.join(__dirname, '..', '..', 'dist', 'power-explorer');
       if (!fs.existsSync(path.join(distPath, 'index.html'))) {
         dialog.showErrorBox(
           'Build Folder Not Found',
@@ -218,19 +220,19 @@ if (!gotTheLock) {
     // Setup auto-update event listeners. The renderer starts the first check once it listens
     autoUpdater.on('update-available', (info) => {
       if (mainWindow) {
-        mainWindow.webContents.send('update-available', info);
+        sendUpdateEvent('update-available', info);
       }
     });
 
     autoUpdater.on('update-not-available', (info) => {
       if (mainWindow) {
-        mainWindow.webContents.send('update-not-available', info);
+        sendUpdateEvent('update-not-available', info);
       }
     });
 
     autoUpdater.on('error', (err) => {
       if (mainWindow) {
-        mainWindow.webContents.send('update-error', err.message);
+        sendUpdateEvent('update-error', err.message);
       }
     });
 
@@ -238,14 +240,14 @@ if (!gotTheLock) {
     // But keeping them in case you want to add progress indicators later
     autoUpdater.on('download-progress', (progressObj) => {
       if (mainWindow) {
-        mainWindow.webContents.send('update-progress', progressObj);
+        sendUpdateEvent('update-progress', progressObj);
       }
     });
 
     autoUpdater.on('update-downloaded', (info) => {
       updateDownloaded = true;
       if (mainWindow) {
-        mainWindow.webContents.send('update-downloaded', info);
+        sendUpdateEvent('update-downloaded', info);
       }
     });
   });
@@ -262,12 +264,8 @@ if (!gotTheLock) {
     }
   });
 
-  // Handle IPC messages from renderer process
-  onTrusted('app-ready', (event) => {
-  });
-
   // Add IPC handler for opening external links
-  handleTrusted('open-external', async (_, url: string) => {
+  handleTrusted(IpcChannels.OPEN_EXTERNAL, async (_, url: string) => {
     return openExternalLink(url);
   });
 
@@ -284,7 +282,7 @@ if (!gotTheLock) {
   });
 
   // Add IPC handlers for autoupdater
-  handleTrusted('check-for-updates', async () => {
+  handleTrusted(IpcChannels.UPDATE_CHECK, async () => {
     try {
       return await checkForUpdates();
     } catch (error) {
@@ -293,7 +291,7 @@ if (!gotTheLock) {
     }
   });
 
-  handleTrusted('download-update', async () => {
+  handleTrusted(IpcChannels.UPDATE_DOWNLOAD, async () => {
     try {
       return await autoUpdater.downloadUpdate();
     } catch (error) {
@@ -302,7 +300,7 @@ if (!gotTheLock) {
     }
   });
 
-  handleTrusted('quit-and-install', () => {
+  handleTrusted(IpcChannels.UPDATE_QUIT_INSTALL, () => {
     if (!updateDownloaded) {
       console.warn('[MAIN] No downloaded update to install');
       return;

@@ -10,7 +10,7 @@ import { AuthProvider, LoginResult, TokenResult } from '../platform/auth-provide
 import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
 import { isSameEnvironment } from './environment-url';
-import { ConnectResult, connectFailure } from '../../../electron/connect-environment';
+import { ConnectResult, connectFailure } from '../../../shared/connect-environment';
 import { CacheStorageService } from './data-sorage/cache-storage.service';
 
 /** No account yet counts as the same: there is nothing loaded for it to drop. */
@@ -69,19 +69,6 @@ export class DesktopAuthService {
       }
       this.activeEnvironmentModel.next(environment);
     }
-  }
-
-  /**
-   * Handle auth redirect params
-   * @param params URL parameters from the redirect
-   */
-  handleAuthRedirect(params: Record<string, string>): Observable<boolean> {
-    return from(this.authProvider.handleRedirect(params)).pipe(
-      catchError(error => {
-        console.error('[ELECTRON-AUTH] Error handling redirect:', error);
-        return of(false);
-      })
-    );
   }
 
   /** A failure is returned, not announced: the caller shows it next to what the user picked */

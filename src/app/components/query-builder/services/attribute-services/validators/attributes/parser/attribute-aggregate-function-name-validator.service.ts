@@ -9,7 +9,7 @@ import { map, Observable } from 'rxjs';
 /**
  *  Validates that the aggregate function name is valid. Attribute node.
  *  Validation applied on aggregate attribute of attribute node.
- *  Parser Validation Only
+
  */
 export class AttributeAggregateFunctionNameValidatorService implements IAttributeValidator {
 
@@ -19,7 +19,8 @@ export class AttributeAggregateFunctionNameValidatorService implements IAttribut
 
     return attribute.value$.pipe(
       map(value => {
-        const isValid = AttributeData.AggregateFuncNames.includes(value.trim());
+        // An empty value is the same as no attribute: it is not rendered
+        const isValid = !(value ?? '').trim() || AttributeData.AggregateFuncNames.includes(value.trim());
         return {
           isValid,
           errors: isValid ? [] : [`'${value}' is not a valid aggregate function name`]
