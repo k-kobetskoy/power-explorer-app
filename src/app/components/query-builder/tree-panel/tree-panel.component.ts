@@ -5,8 +5,10 @@ import { Observable } from 'rxjs';
 import { QueryNodeTree } from 'src/app/components/query-builder/models/query-node-tree';
 import { NodeTreeService } from '../services/node-tree.service';
 import { QueryNode } from '../models/query-node';
+import { QueryWarnings } from '../services/query-warnings';
 import { CommonModule } from '@angular/common';
-import { NgIcon } from '@ng-icons/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideTriangleAlert } from '@ng-icons/lucide';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 // Lucide icon names, registered in app.module.ts
 const NODE_ICONS: Record<string, string> = {
@@ -24,6 +26,7 @@ const NODE_ICONS: Record<string, string> = {
     styleUrls: ['./tree-panel.component.css'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    providers: [provideIcons({ lucideTriangleAlert })],
     imports: [
     HlmTooltip,
         NgIcon,
@@ -34,6 +37,7 @@ export class TreePanelComponent implements OnInit {
 
 dataSource$: Observable<QueryNodeTree>
 selectedNode$: Observable<QueryNode>
+warnings$: Observable<QueryWarnings>
 
 constructor(
   private nodeTreeProcessor: NodeTreeService) { }
@@ -41,6 +45,7 @@ constructor(
 ngOnInit() {
   this.dataSource$ = this.nodeTreeProcessor.getNodeTree()
   this.selectedNode$ = this.nodeTreeProcessor.selectedNode$
+  this.warnings$ = this.nodeTreeProcessor.warnings$
 }
 
 selectNode(node: QueryNode) {

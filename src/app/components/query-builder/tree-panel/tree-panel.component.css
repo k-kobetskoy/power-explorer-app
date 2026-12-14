@@ -150,7 +150,8 @@ app-tree-panel .node-action:focus-visible {
   outline-offset: -2px;
 }
 
-app-tree-panel .error-icon {
+app-tree-panel .error-icon,
+app-tree-panel .warning-icon {
   display: flex;
   flex: none;
   margin-left: 4px;
@@ -159,6 +160,10 @@ app-tree-panel .error-icon {
   width: 20px;
   height: 20px;
   color: var(--destructive);
+}
+
+app-tree-panel .warning-icon {
+  color: var(--warning);
 }
 
 @media (prefers-reduced-motion: no-preference) {

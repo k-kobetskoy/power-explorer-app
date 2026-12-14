@@ -103,7 +103,7 @@ export class AttributeFormComponent extends BaseFormComponent implements OnDestr
     });
 
     this.filteredAttributes$ = warm$(
-      suggestions$(this.attributeForm.get(this.nameInputName), attributes$).pipe(debounceTime(50)),
+      suggestions$(this.attributeForm.get(this.nameInputName), attributes$, this.nodeTreeProcessorService.hiddenSuggestions$(this.selectedNode)).pipe(debounceTime(50)),
       this.destroy$
     );
   }

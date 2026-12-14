@@ -1,6 +1,8 @@
 import { AbstractControl } from '@angular/forms';
-import { Observable, combineLatest, defer } from 'rxjs';
+import { Observable, combineLatest, defer, of } from 'rxjs';
 import { map, shareReplay, startWith, takeUntil } from 'rxjs/operators';
+
+const EMPTY: ReadonlySet<string> = new Set<string>();
 
 /** The most options an autocomplete list shows. */
 export const SUGGESTION_LIMIT = 50;
@@ -10,11 +12,15 @@ interface NamedModel {
   displayName: string;
 }
 
-/** First SUGGESTION_LIMIT entities or attributes whose logical or display name contains the search text. */
-export function filterByName<T extends NamedModel>(items: T[], search: string): T[] {
+/**
+ * First SUGGESTION_LIMIT entities or attributes whose logical or display name contains the search text.
+ * `hidden` (lower case logical names) is applied before the limit, so hidden items never use up its places.
+ */
+export function filterByName<T extends NamedModel>(items: T[], search: string, hidden: ReadonlySet<string> = EMPTY): T[] {
   const text = (search ?? '').toLowerCase();
 
   return items
+    .filter(item => !hidden.has(item.logicalName.toLowerCase()))
     .filter(item =>
       item.logicalName.toLowerCase().includes(text) ||
       item.displayName.toLowerCase().includes(text))
@@ -25,12 +31,17 @@ export function filterByName<T extends NamedModel>(items: T[], search: string): 
  * Suggestions for an autocomplete input: follows both the typed text and the list.
  * The list opens lazily, so every subscriber starts from the text the control holds at that moment.
  */
-export function suggestions$<T extends NamedModel>(control: AbstractControl, items$: Observable<T[]>): Observable<T[]> {
+export function suggestions$<T extends NamedModel>(
+  control: AbstractControl,
+  items$: Observable<T[]>,
+  hidden$: Observable<ReadonlySet<string>> = of(EMPTY)
+): Observable<T[]> {
   return combineLatest([
     defer(() => control.valueChanges.pipe(startWith(control.value))),
-    items$
+    items$,
+    hidden$
   ]).pipe(
-    map(([search, items]) => filterByName(items, search))
+    map(([search, items, hidden]) => filterByName(items, search, hidden))
   );
 }
 
