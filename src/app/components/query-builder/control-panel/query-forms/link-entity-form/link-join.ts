@@ -70,7 +70,8 @@ export interface JoinCard {
 /** What the card under the Entity field says about the state of the join. */
 export function describeJoin(input: JoinCardInput): JoinCard {
   const { name, from, to, note } = input;
-  const parent = input.parentIsValid && input.parentName ? input.parentName : 'parent';
+  // The same name as the label of To
+  const parent = input.parentName || 'parent';
   const join = name ? {
     left: { entity: name, column: from },
     right: { entity: parent, column: to }
@@ -86,7 +87,9 @@ export function describeJoin(input: JoinCardInput): JoinCard {
   }
 
   if (!input.parentIsValid) {
-    return card('lucideInfo', 'The parent has no valid entity yet, so there are no relationships. Set the parent first, or pick an entity under All entities.');
+    return card('lucideInfo', input.mode === 'relationships'
+      ? 'The parent has no valid entity yet, so there are no relationships. Set the parent first, or switch to All entities.'
+      : 'The parent has no valid entity yet, so To has no columns to offer. Set the parent first.');
   }
 
   if (input.loading) {

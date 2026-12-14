@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ViewEncapsulation } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Observable, Subject, combineLatest, defer, BehaviorSubject, of } from 'rxjs';
@@ -138,6 +138,9 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
 
   private latestOptions: RelationOption[] = [];
 
+  /** The error of Entity is shown only once the user has finished with the field (blur or Enter), not while typing. */
+  entityErrorArmed = false;
+
   /** The text of an option in the Entity field: the entity of a relationship, or the entity itself. */
   readonly itemToString = (value: string | RelationOption | null): string =>
     typeof value === 'string' ? value : value?.entity ?? '';
@@ -146,7 +149,8 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     private entityService: EntityEntityService,
     private linkEntityService: LinkEntityService,
     private attributeService: AttributeEntityService,
-    host: ElementRef<HTMLElement>) { super();
+    host: ElementRef<HTMLElement>,
+    private cdr: ChangeDetectorRef) { super();
       this.isLoadingLinkEntities$ = this.linkEntityService.getLinkEntitiesIsLoading$;
       this.isLoadingEntities$ = this.entityService.getEntitiesIsLoading$;
       // Capture phase: the autocomplete selects the highlighted option on Enter, then closes and forgets it
@@ -166,6 +170,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   private initializeForm() {
     this.setupInitialValues();
     this.note$.next(null);
+    this.entityErrorArmed = false;
 
     this.setupRelationships();
     this.setupEntityAutocomplete();
@@ -307,7 +312,9 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     const to$ = this.attributeValue$(AttributeData.Link.To);
 
     this.card$ = combineLatest([
-      this.mode$, this.parentName$, this.parentIsValid$, this.isLoadingLinkEntities$, name$, from$, to$, this.latestOptions$, this.note$
+      this.mode$, this.parentName$, this.parentIsValid$, this.isLoadingLinkEntities$, name$, from$, to$,
+      // Before the relationships arrive the card already says that they are loading
+      this.latestOptions$.pipe(startWith([] as RelationOption[])), this.note$
     ]).pipe(
       map(([mode, parentName, parentIsValid, loading, name, from, to, options, note]) =>
         describeJoin({ mode, parentName, parentIsValid, loading, name, from, to, options, note })),
@@ -359,7 +366,9 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
    */
   commitEntityName(text: string | null) {
     const name = (text ?? '').trim();
-    if (name === this.currentName()) {
+    if (name.toLowerCase() === this.currentName().toLowerCase()) {
+      // Only the case differs: the entity is the same, so From and To stay; the field shows the entity again
+      this.entityNameFormControl.setValue(this.currentName(), { emitEvent: false });
       return;
     }
 
@@ -370,6 +379,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
 
   /** Takes the text of the field as the entity when the field is left. */
   onEntityBlur() {
+    this.entityErrorArmed = true;
     this.entityNameFormControl.markAsTouched();
     this.commitEntityName(this.entityNameFormControl.value);
   }
@@ -378,6 +388,17 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   clearEntity() {
     this.entityNameFormControl.setValue('');
     this.commitEntityName('');
+    this.focusField('link-entity-name');
+  }
+
+  /** The clear buttons of the fields: the button leaves with the value, so the focus goes back to the field. */
+  clearField(control: FormControl<string | null>, inputId: string) {
+    control.setValue('');
+    this.focusField(inputId);
+  }
+
+  private focusField(inputId: string) {
+    this.hostElement.querySelector<HTMLInputElement>('#' + inputId)?.focus();
   }
 
   pickEntity(entity: string) {
@@ -416,6 +437,8 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     const listId = input.getAttribute('aria-controls');
     const highlighted = listId ? document.getElementById(listId)?.querySelector<HTMLElement>('[data-highlighted][data-link-option]') : null;
     const key = highlighted?.getAttribute('data-link-option');
+    this.entityErrorArmed = true;
+    this.cdr.markForCheck();
 
     if (!key) {
       this.commitEntityName(this.entityNameFormControl.value);
@@ -445,6 +468,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     this.entityNameFormControl.valueChanges.pipe(
       takeUntil(this.destroy$)
     ).subscribe(value => {
+      this.entityErrorArmed = false;
       if (!value && this.currentName()) {
         this.commitEntityName('');
       }

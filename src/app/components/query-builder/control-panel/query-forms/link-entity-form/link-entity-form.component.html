@@ -30,7 +30,7 @@
         @let parentName = parentName$ | async;
         @let entityName = entityName$ | async;
         @let parentIsValid = parentIsValid$ | async;
-        @let showEntityError = entityError && (entityNameFormControl.value || entityNameFormControl.touched);
+        @let showEntityError = entityError && entityErrorArmed && (entityNameFormControl.value || entityNameFormControl.touched);
         <!-- An empty From or To is not rendered, so its error would only repeat the one of the entity -->
         @let showFromError = fromError && fromAttributeFormControl.value;
         @let showToError = toError && toAttributeFormControl.value;
@@ -53,7 +53,7 @@
               <hlm-autocomplete-input inputId="link-entity-name" [showSearch]="false"
                 [placeholder]="mode === 'relationships' ? 'Search relationships' : 'Search entities'"
                 [forceInvalid]="!!showEntityError" [aria-invalid]="showEntityError ? true : undefined"
-                aria-describedby="link-join-status link-entity-error">
+                [attr.aria-describedby]="showEntityError ? 'link-join-status link-entity-error' : 'link-join-status'">
                 @if (mode === 'relationships' ? (isLoadingLinkEntities$ | async) : (isLoadingEntities$ | async)) {
                   <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                 } @else if (entityNameFormControl.value) {
@@ -121,24 +121,24 @@
             }
 
             <!-- What the join does, and what the form just did to From and To -->
-            <div id="link-join-status" aria-live="polite" class="flex flex-col gap-1 rounded-md bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground">
-              @let card = card$ | async;
-              @if (card) {
+            @let card = card$ | async;
+            @if (card) {
+              <div id="link-join-status" aria-live="polite" class="flex flex-col gap-1 rounded-md bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground">
                 <div class="flex items-start gap-1.5">
                   @if (card.spinner) {
                     <hlm-spinner class="mt-px size-3.5 shrink-0" />
                   } @else {
                     <ng-icon [name]="card.icon" class="mt-px shrink-0 text-sm" aria-hidden="true" />
                   }
-                  <span>{{ card.text }}</span>
+                  <span class="min-w-0 [overflow-wrap:anywhere]">{{ card.text }}</span>
                 </div>
                 @if (card.join) {
                   <div class="pl-5 font-mono text-foreground [overflow-wrap:anywhere]">
                     <span class="whitespace-nowrap">{{ card.join.left.entity }}<span class="text-muted-foreground">.</span>@if (card.join.left.column) {{{ card.join.left.column }}} @else {<span class="text-muted-foreground">…</span>}</span><span class="text-muted-foreground"> = </span><span class="whitespace-nowrap">{{ card.join.right.entity }}<span class="text-muted-foreground">.</span>@if (card.join.right.column) {{{ card.join.right.column }}} @else {<span class="text-muted-foreground">…</span>}</span>
                   </div>
                 }
-              }
-            </div>
+              </div>
+            }
           </div>
 
           <!-- From / To -->
@@ -147,10 +147,10 @@
               <label hlmLabel class="min-w-0" for="link-from-attribute">From <span class="truncate font-normal text-muted-foreground">{{ entityName || 'linked entity' }}</span></label>
               <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl">
                 <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Column" [showSearch]="false"
-                  [forceInvalid]="!!showFromError" [aria-invalid]="showFromError ? true : undefined" aria-describedby="link-from-error">
+                  [forceInvalid]="!!showFromError" [aria-invalid]="showFromError ? true : undefined" [attr.aria-describedby]="showFromError ? 'link-from-error' : null">
                   @if (fromAttributeFormControl.value) {
                     <hlm-input-group-addon align="inline-end">
-                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear From" (click)="fromAttributeFormControl.patchValue('')">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear From" (click)="clearField(fromAttributeFormControl, 'link-from-attribute')">
                         <ng-icon name="lucideX" />
                       </button>
                     </hlm-input-group-addon>
@@ -178,10 +178,10 @@
               <label hlmLabel class="min-w-0" for="link-to-attribute">To <span class="truncate font-normal text-muted-foreground">{{ parentName || 'parent' }}</span></label>
               <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl">
                 <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Column" [showSearch]="false"
-                  [forceInvalid]="!!showToError" [aria-invalid]="showToError ? true : undefined" aria-describedby="link-to-error">
+                  [forceInvalid]="!!showToError" [aria-invalid]="showToError ? true : undefined" [attr.aria-describedby]="showToError ? 'link-to-error' : null">
                   @if (toAttributeFormControl.value) {
                     <hlm-input-group-addon align="inline-end">
-                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear To" (click)="toAttributeFormControl.patchValue('')">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear To" (click)="clearField(toAttributeFormControl, 'link-to-attribute')">
                         <ng-icon name="lucideX" />
                       </button>
                     </hlm-input-group-addon>
@@ -211,7 +211,7 @@
             <div class="flex flex-col gap-1.5">
               <label hlmLabel for="link-type">Link type</label>
               <hlm-select [formControl]="linkTypeFormControl">
-                <hlm-select-trigger buttonId="link-type" class="w-full" [attr.aria-invalid]="typeError ? true : null" aria-describedby="link-type-error">
+                <hlm-select-trigger buttonId="link-type" class="w-full" [attr.aria-invalid]="typeError ? true : null" [attr.aria-describedby]="typeError ? 'link-type-error' : null">
                   <hlm-select-value placeholder="Default (inner)" />
                 </hlm-select-trigger>
                 <hlm-select-content *hlmSelectPortal class="w-60">
@@ -244,10 +244,10 @@
               <label hlmLabel for="link-alias">Alias</label>
               <hlm-input-group [class]="aliasError ? 'border-destructive ring-3 ring-destructive/20 dark:ring-destructive/40' : ''">
                 <input hlmInputGroupInput id="link-alias" type="text" [formControl]="aliasFormControl" placeholder="Enter an alias"
-                  [attr.aria-invalid]="aliasError ? true : null" aria-describedby="link-alias-error" />
+                  [attr.aria-invalid]="aliasError ? true : null" [attr.aria-describedby]="aliasError ? 'link-alias-error' : null" />
                 @if (aliasFormControl.value) {
                   <hlm-input-group-addon align="inline-end">
-                    <button hlmInputGroupButton size="icon-xs" aria-label="Clear alias" (click)="aliasFormControl.patchValue('')">
+                    <button hlmInputGroupButton size="icon-xs" aria-label="Clear alias" (click)="clearField(aliasFormControl, 'link-alias')">
                       <ng-icon name="lucideX" />
                     </button>
                   </hlm-input-group-addon>
@@ -265,7 +265,7 @@
               <hlm-accordion-trigger triggerClass="h-8 items-center py-0 hover:no-underline motion-reduce:transition-none">
                 Advanced <span class="ms-2 font-normal text-muted-foreground">{{ advancedSummary() }}</span>
               </hlm-accordion-trigger>
-              <hlm-accordion-content>
+              <hlm-accordion-content class="motion-reduce:transition-none">
                 <div class="flex flex-col gap-2.5 pl-[22px]">
                   <div class="flex items-start gap-2">
                     <hlm-checkbox inputId="intersect-checkbox" class="mt-0.5" [formControl]="intersectFormControl" aria-describedby="intersect-desc" />
