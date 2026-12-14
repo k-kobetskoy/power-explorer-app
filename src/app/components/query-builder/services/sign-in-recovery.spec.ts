@@ -130,6 +130,9 @@ describe('recovery after a required sign-in', () => {
       request().subscribe(value => received = value);
       tick();
 
+      // a failed request is no answer: the stream waits instead of giving an empty list
+      expect(received).toBeUndefined();
+
       signIn();
       http.expectOne(() => true).flush(response);
 
