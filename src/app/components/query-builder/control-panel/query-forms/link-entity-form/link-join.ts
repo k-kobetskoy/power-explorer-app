@@ -38,10 +38,20 @@ export function findMatch(options: RelationOption[], name: string, from: string,
   return name ? options.find(option => same(option.entity, name) && same(option.from, from) && same(option.to, to)) ?? null : null;
 }
 
-/** The list a form opens on, from the state of its node. */
-export function defaultMode(parentIsValid: boolean, name: string, match: RelationOption | null): EntityListMode {
+/**
+ * The remembered relationship, when it is still one to go back to: the entity is the one of the link and
+ * the parent still offers it (another parent entity does not).
+ */
+export function offeredRelation(options: RelationOption[], remembered: RelationOption | null, name: string): RelationOption | null {
+  const offered = remembered && same(remembered.entity, name) && options.some(option => option.kind === remembered.kind
+    && option.relation.SchemaName === remembered.relation.SchemaName && same(option.entity, remembered.entity));
+  return offered ? remembered : null;
+}
+
+/** The list a form opens on, from the state of its node. A broken relationship that can be restored keeps Relationships. */
+export function defaultMode(parentIsValid: boolean, name: string, match: RelationOption | null, remembered: RelationOption | null = null): EntityListMode {
   if (name) {
-    return match ? 'relationships' : 'all';
+    return match || remembered ? 'relationships' : 'all';
   }
 
   return parentIsValid ? 'relationships' : 'all';
@@ -115,10 +125,8 @@ export function describeJoin(input: JoinCardInput): JoinCard {
 
   // The user picked a relationship of this entity and then changed From or To. A relationship the parent
   // no longer has (another parent entity) is not one to go back to.
-  const remembered = input.remembered;
-  const stillOffered = remembered && input.options.some(option => option.kind === remembered.kind
-    && option.relation.SchemaName === remembered.relation.SchemaName && same(option.entity, remembered.entity));
-  if (stillOffered && same(remembered.entity, name)) {
+  const remembered = offeredRelation(input.options, input.remembered, name);
+  if (remembered) {
     const schemaName = remembered.relation.SchemaName;
     return {
       ...card('lucideTriangleAlert', `From and To no longer match ${schemaName}.`),

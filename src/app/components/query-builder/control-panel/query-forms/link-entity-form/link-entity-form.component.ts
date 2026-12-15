@@ -32,7 +32,7 @@ import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 import { linkJoinWarnings$ } from '../helpers/join-type-warnings';
 import { LinkRelationMemory } from './link-relation-memory';
-import { EntityListMode, JoinCard, JoinNote, RelationOption, defaultMode, describeJoin, findMatch, relationOptions } from './link-join';
+import { EntityListMode, JoinCard, JoinNote, RelationOption, defaultMode, describeJoin, findMatch, offeredRelation, relationOptions } from './link-join';
 
 /** A link type and what it does, for the Link type list. `value` is what goes into the XML. */
 interface LinkTypeOption {
@@ -212,7 +212,8 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     ).subscribe(([parentIsValid, options]) => {
       if (!this.modeChosen) {
         const match = findMatch(options, this.currentName(), this.currentValue(AttributeData.Link.From), this.currentValue(AttributeData.Link.To));
-        this.mode$.next(defaultMode(parentIsValid, this.currentName(), match));
+        const remembered = offeredRelation(options, this.relationMemory.get(this.selectedNode), this.currentName());
+        this.mode$.next(defaultMode(parentIsValid, this.currentName(), match, remembered));
       }
     });
   }
@@ -360,9 +361,9 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     );
   }
 
-  /** The ids of the messages that belong to an input, for aria-describedby; null when there are none. */
-  describedBy(...ids: (string | false | null | undefined)[]): string | null {
-    return ids.filter(Boolean).join(' ') || null;
+  /** The ids of the messages that belong to an input, for aria-describedby; empty when there are none. */
+  describedBy(...ids: (string | false | null | undefined | number)[]): string {
+    return ids.filter(Boolean).join(' ');
   }
 
   private setupErrors() {

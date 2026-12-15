@@ -20,7 +20,7 @@ import { XmlParseService } from '../../../services/xml-parsing-services/xml-pars
 import { ControlPanelComponent } from '../../control-panel.component';
 import { AttributeFormComponent } from '../attribute-form/attribute-form.component';
 import { LinkEntityFormComponent } from './link-entity-form.component';
-import { JoinCard, defaultMode, describeJoin, findMatch, relationOptions } from './link-join';
+import { JoinCard, defaultMode, describeJoin, findMatch, offeredRelation, relationOptions } from './link-join';
 
 describe('Link entity form', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
@@ -582,6 +582,15 @@ describe('Link entity form', () => {
         .toBe('contact_customer_accounts · 1:N · restored From and To');
     });
 
+    it('opens on Relationships when the relationship the node left can be restored', () => {
+      const remembered = options.oneToMany[0];
+      expect(defaultMode(true, 'contact', null, remembered)).toBe('relationships');
+      expect(defaultMode(true, 'contact', null, null)).toBe('all');
+      expect(offeredRelation(base.options, remembered, 'contact')).toBe(remembered);
+      expect(offeredRelation(options.manyToOne, remembered, 'contact')).toBeNull();
+      expect(offeredRelation(base.options, remembered, 'systemuser')).toBeNull();
+    });
+
     it('chooses the default mode and the match by name, from and to', () => {
       const match = findMatch(base.options, 'contact', 'contactid', 'primarycontactid');
       expect(match?.relation.SchemaName).toBe('account_primary_contact');
@@ -700,12 +709,34 @@ describe('Link entity form', () => {
         "'contactid' (Uniqueidentifier) and 'name' (String) have different types, so the join may fail or run slowly"
       ]);
       expect(fixture.nativeElement.querySelector('#link-join-warning')?.textContent).toContain('have different types');
-      // Like the ids of the errors, they are set on the host of the input: the helm autocomplete has no input for them
-      const [, fromHost, toHost] = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('hlm-autocomplete-input'));
-      expect(fromHost.getAttribute('aria-describedby')).toBe('link-join-warning');
-      expect(toHost.getAttribute('aria-describedby')).toBe('link-join-warning');
+      const input = (id: string) => fixture.nativeElement.querySelector('#' + id) as HTMLInputElement;
+      expect(input('link-from-attribute').getAttribute('aria-describedby')).toBe('link-join-warning');
+      expect(input('link-to-attribute').getAttribute('aria-describedby')).toBe('link-join-warning');
+      // Not on the host: one source only
+      expect(fixture.nativeElement.querySelector('hlm-autocomplete-input[aria-describedby]')).toBeNull();
       // A warning is not an error: nothing is marked invalid
       expect(fixture.nativeElement.querySelector('#link-to-attribute').getAttribute('aria-invalid')).toBeNull();
+      finish();
+    }));
+
+    it('describes To by its error, and by nothing when there is neither', fakeAsync(() => {
+      typed({ contactid: 'Uniqueidentifier', accountid: 'Uniqueidentifier' });
+      // With an environment the validators check the column against the list
+      spyOnProperty(TestBed.inject(AttributeEntityService), 'hasActiveEnvironment').and.returnValue(true);
+      const linkForm = select(addLink({ name: 'contact', from: 'contactid', to: 'accountid' }));
+      const to = () => fixture.nativeElement.querySelector('#link-to-attribute') as HTMLInputElement;
+      expect(to().hasAttribute('aria-describedby')).toBeFalse();
+
+      linkForm.toAttributeFormControl.setValue('nosuchcolumn');
+      settle();
+
+      expect(fixture.nativeElement.querySelector('#link-to-error')).not.toBeNull();
+      expect(to().getAttribute('aria-describedby')).toBe('link-to-error');
+      expect(fixture.nativeElement.querySelector('#link-join-warning')).toBeNull();
+
+      linkForm.toAttributeFormControl.setValue('accountid');
+      settle();
+      expect(to().hasAttribute('aria-describedby')).toBeFalse();
       finish();
     }));
 

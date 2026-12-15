@@ -7,7 +7,7 @@
   <ng-template #fieldError let-message let-id="id">
     <p [id]="id" class="flex items-start gap-1 text-xs text-destructive">
       <ng-icon name="lucideCircleAlert" class="mt-px shrink-0 text-sm" aria-hidden="true" />
-      <span>{{ message }}</span>
+      <span class="min-w-0 [overflow-wrap:anywhere]">{{ message }}</span>
     </p>
   </ng-template>
 
@@ -43,11 +43,11 @@
             </div>
 
             <app-float-field label="Entity" for="link-entity-name">
-              <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
+              <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [appAutocompleteDescribedBy]="describedBy('link-join-status', showEntityError && 'link-entity-error')" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
                 <hlm-autocomplete-input inputId="link-entity-name" [showSearch]="false"
                   [placeholder]="mode === 'relationships' ? 'Search relationships' : 'Search entities'"
                   [forceInvalid]="!!showEntityError" [aria-invalid]="showEntityError ? true : undefined"
-                  [attr.aria-describedby]="showEntityError ? 'link-join-status link-entity-error' : 'link-join-status'">
+                 >
                   @if (mode === 'relationships' ? (isLoadingLinkEntities$ | async) : (isLoadingEntities$ | async)) {
                     <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                   } @else if (entityNameFormControl.value) {
@@ -146,9 +146,9 @@
           <div class="grid grid-cols-2 items-start gap-x-4">
             <div class="flex flex-col gap-1.5">
               <app-float-field label="From" [sub]="entityName || 'linked entity'" for="link-from-attribute">
-                <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl">
+                <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl" [appAutocompleteDescribedBy]="describedBy(showFromError && 'link-from-error', typeWarnings?.length && 'link-join-warning')">
                   <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Column" [showSearch]="false"
-                    [forceInvalid]="!!showFromError" [aria-invalid]="showFromError ? true : undefined" [attr.aria-describedby]="describedBy(showFromError && 'link-from-error', typeWarnings?.length && 'link-join-warning')">
+                    [forceInvalid]="!!showFromError" [aria-invalid]="showFromError ? true : undefined">
                     @if (isLoadingFromAttributes$ | async) {
                       <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                     } @else if (fromAttributeFormControl.value) {
@@ -180,9 +180,9 @@
 
             <div class="flex flex-col gap-1.5">
               <app-float-field label="To" [sub]="parentName || 'parent'" for="link-to-attribute">
-                <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl">
+                <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl" [appAutocompleteDescribedBy]="describedBy(showToError && 'link-to-error', typeWarnings?.length && 'link-join-warning')">
                   <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Column" [showSearch]="false"
-                    [forceInvalid]="!!showToError" [aria-invalid]="showToError ? true : undefined" [attr.aria-describedby]="describedBy(showToError && 'link-to-error', typeWarnings?.length && 'link-join-warning')">
+                    [forceInvalid]="!!showToError" [aria-invalid]="showToError ? true : undefined">
                     @if (isLoadingToAttributes$ | async) {
                       <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                     } @else if (toAttributeFormControl.value) {
@@ -218,7 +218,7 @@
                 @for (message of typeWarnings; track message) {
                   <p class="flex items-start gap-1 text-xs text-warning">
                     <ng-icon name="lucideTriangleAlert" class="mt-px shrink-0 text-sm" aria-hidden="true" />
-                    <span>{{ message }}</span>
+                    <span class="min-w-0 [overflow-wrap:anywhere]">{{ message }}</span>
                   </p>
                 }
               </div>
