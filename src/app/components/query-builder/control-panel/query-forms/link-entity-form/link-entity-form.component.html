@@ -32,8 +32,8 @@
           <!-- Entity -->
           <div class="flex flex-col gap-1.5">
             <div class="flex items-center justify-end gap-2">
-              <hlm-toggle-group size="sm" [nullable]="false" [value]="mode" (valueChange)="onModeChange($event)"
-                aria-label="Entity list" class="bg-muted gap-0.5 rounded-lg p-[3px]">
+              <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="mode" (valueChange)="onModeChange($event)"
+                aria-label="Entity list" class="bg-muted rounded-lg p-[3px]">
                 <button hlmToggleGroupItem value="relationships"
                   class="h-6 rounded-md border border-transparent px-2 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">Relationships</button>
                 <button hlmToggleGroupItem value="all"

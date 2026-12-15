@@ -161,6 +161,10 @@
     background-color: var(--muted);
   }
 
+  ::-webkit-scrollbar-corner {
+    background-color: var(--muted);
+  }
+
   ::-webkit-scrollbar-thumb {
     background: var(--muted-foreground);
   }

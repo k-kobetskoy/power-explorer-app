@@ -25,8 +25,8 @@
             <div id="set-theme-title" class="text-sm font-medium">Theme</div>
             <p id="set-theme-desc" class="text-muted-foreground mt-0.5 text-sm">Light or dark colours. System follows your operating system.</p>
           </div>
-          <hlm-toggle-group size="sm" [nullable]="false" [value]="themePreference$ | async" (valueChange)="onThemeChange($event)"
-            aria-labelledby="set-theme-title" aria-describedby="set-theme-desc" class="bg-muted gap-0.5 rounded-lg p-[3px]">
+          <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="themePreference$ | async" (valueChange)="onThemeChange($event)"
+            aria-labelledby="set-theme-title" aria-describedby="set-theme-desc" class="bg-muted rounded-lg p-[3px]">
             @for (option of themeOptions; track option.value) {
               <button hlmToggleGroupItem [value]="option.value"
                 class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
@@ -55,8 +55,8 @@
             <div id="set-dup-title" class="text-sm font-medium">Duplicate attributes</div>
             <p id="set-dup-desc" class="text-muted-foreground mt-0.5 text-sm">What to do when the same attribute or sort column is picked twice in one entity. Mark flags the duplicates in the tree. Hide also removes taken names from the lists; duplicates that still appear, for example from pasted XML, are flagged too.</p>
           </div>
-          <hlm-toggle-group size="sm" [nullable]="false" [value]="duplicateMode$ | async" (valueChange)="onDuplicateModeChange($event)"
-            aria-labelledby="set-dup-title" aria-describedby="set-dup-desc" class="bg-muted gap-0.5 rounded-lg p-[3px]">
+          <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="duplicateMode$ | async" (valueChange)="onDuplicateModeChange($event)"
+            aria-labelledby="set-dup-title" aria-describedby="set-dup-desc" class="bg-muted rounded-lg p-[3px]">
             @for (option of duplicateOptions; track option.value) {
               <button hlmToggleGroupItem [value]="option.value"
                 class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
@@ -76,8 +76,8 @@
             <div id="set-values-title" class="text-sm font-medium">Default values</div>
             <p id="set-values-desc" class="text-muted-foreground mt-0.5 text-sm">Show formatted values or raw values when the table opens. The toggle above the table changes only the current session.</p>
           </div>
-          <hlm-toggle-group size="sm" [nullable]="false" [value]="valueFormat$ | async" (valueChange)="onValueFormatChange($event)"
-            aria-labelledby="set-values-title" aria-describedby="set-values-desc" class="bg-muted gap-0.5 rounded-lg p-[3px]">
+          <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="valueFormat$ | async" (valueChange)="onValueFormatChange($event)"
+            aria-labelledby="set-values-title" aria-describedby="set-values-desc" class="bg-muted rounded-lg p-[3px]">
             @for (option of valueFormatOptions; track option.value) {
               <button hlmToggleGroupItem [value]="option.value"
                 class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">

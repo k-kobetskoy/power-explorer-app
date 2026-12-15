@@ -17,6 +17,11 @@
   --result-header-h: 44px;
 }
 
+/* Without the footer the frames keep the side inset at the bottom too */
+.result-view:not(:has(> .table-footer)) {
+  padding-bottom: 12px;
+}
+
 /* The split lays its areas out as a grid itself: no display here */
 .results-container {
   flex: 1 1 auto;
