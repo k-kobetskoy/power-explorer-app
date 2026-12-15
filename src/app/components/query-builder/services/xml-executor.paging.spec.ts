@@ -1,10 +1,10 @@
+import { SessionStore } from 'src/app/services/session-store';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { BehaviorSubject, throwError } from 'rxjs';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
-import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { QueryNode } from '../models/query-node';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
@@ -29,7 +29,7 @@ describe('XmlExecutorService paging and request limits', () => {
 
   let service: XmlExecutorService;
   let http: HttpTestingController;
-  let environment$: BehaviorSubject<EnvironmentModel>;
+  let session: SessionStore;
   let dialog: jasmine.SpyObj<HlmDialogService>;
   let states: ExecutionState[];
   let columnPlan: jasmine.Spy<() => ColumnPlan>;
@@ -67,8 +67,8 @@ describe('XmlExecutorService paging and request limits', () => {
     columnPlan = spyOn(nodeTree, 'getColumnPlan').and.returnValue(
       { aggregate: false, entities: [{ entityName: 'account', alias: null, attributes: [], allAttributes: true }] });
 
-    environment$ = TestBed.inject(ACTIVE_ENVIRONMENT_MODEL);
-    environment$.next(environment('first'));
+    session = TestBed.inject(SessionStore);
+    session.setEnvironment(environment('first'));
     service = TestBed.inject(XmlExecutorService);
     http = TestBed.inject(HttpTestingController);
 
@@ -223,7 +223,7 @@ describe('XmlExecutorService paging and request limits', () => {
     service.loadMore();
     const nextPage = executeRequest();
 
-    environment$.next(environment('second'));
+    session.setEnvironment(environment('second'));
 
     expect(nextPage.cancelled).toBeTrue();
     expect(rowsState().isLoadingMore).toBeFalse();
@@ -232,7 +232,7 @@ describe('XmlExecutorService paging and request limits', () => {
     service.loadMore();
     http.expectNone(() => true);
 
-    environment$.next(environment('first'));
+    session.setEnvironment(environment('first'));
     service.loadMore();
     expect(executeRequest().request.url).toContain('https://first.example.com/');
   });

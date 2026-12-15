@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, NEVER, Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
+import { SessionStore } from './session-store';
+import { sessionOf } from './session-store.testing';
 import { EnvironmentModel } from '../models/environment-model';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from '../models/tokens';
-import { DesktopAuthService } from './desktop-auth.service';
+import { SessionService } from './session.service';
 import { AuthProvider } from '../platform/auth-provider';
 import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
@@ -10,18 +11,18 @@ import { NotificationService } from './notification.service';
 import { AccountInfo } from '../models/account-info';
 import { CacheStorageService } from './data-sorage/cache-storage.service';
 
-describe('DesktopAuthService sign-in prompt', () => {
+describe('SessionService sign-in prompt', () => {
   const environment = { url: 'https://org.crm.dynamics.com', friendlyName: 'Test' } as EnvironmentModel;
 
-  let environment$: BehaviorSubject<EnvironmentModel>;
+  let session: SessionStore;
   let closed$: Subject<boolean>;
   let dialog: jasmine.SpyObj<ErrorDialogService>;
   let login: jasmine.Spy;
   let finishLogin: (result: { success: boolean }) => void;
-  let service: DesktopAuthService;
+  let service: SessionService;
 
   beforeEach(() => {
-    environment$ = new BehaviorSubject<EnvironmentModel>(environment);
+    session = sessionOf(environment);
     dialog = jasmine.createSpyObj<ErrorDialogService>('ErrorDialogService', ['showError']);
     dialog.showError.and.callFake(() => {
       closed$ = new Subject<boolean>();
@@ -31,15 +32,14 @@ describe('DesktopAuthService sign-in prompt', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: environment$ },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+        { provide: SessionStore, useValue: session },
         { provide: AuthProvider, useValue: { login, activeAccountChanged$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: dialog },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showSuccess', 'showError', 'showInfo']) }
       ]
     });
-    service = TestBed.inject(DesktopAuthService);
+    service = TestBed.inject(SessionService);
   });
 
   const answer = (accepted: boolean) => {
@@ -77,11 +77,11 @@ describe('DesktopAuthService sign-in prompt', () => {
 
     expect(dialog.showError).toHaveBeenCalledTimes(2);
     // a failed sign-in keeps the environment
-    expect(environment$.value).toBe(environment);
+    expect(session.environment).toBe(environment);
   });
 });
 
-describe('DesktopAuthService logout', () => {
+describe('SessionService logout', () => {
   const environment = { url: 'https://org.crm.dynamics.com', friendlyName: 'Test' } as EnvironmentModel;
 
   [
@@ -89,11 +89,10 @@ describe('DesktopAuthService logout', () => {
     ['fails', () => Promise.reject(new Error('boom'))]
   ].forEach(([outcome, logout]: [string, () => Promise<void>]) => {
     it(`clears the metadata cache and the environment when the platform logout ${outcome}`, done => {
-      const environment$ = new BehaviorSubject<EnvironmentModel>(environment);
+      const session = sessionOf(environment);
       TestBed.configureTestingModule({
         providers: [
-          { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: environment$ },
-          { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+          { provide: SessionStore, useValue: session },
           { provide: AuthProvider, useValue: { logout, activeAccountChanged$: NEVER } },
           { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
           { provide: ErrorDialogService, useValue: {} },
@@ -104,26 +103,25 @@ describe('DesktopAuthService logout', () => {
       cache.setItem(['account'], 'key');
       const held$ = cache.getItem<string[]>('key');
 
-      TestBed.inject(DesktopAuthService).logout().subscribe(() => {
+      TestBed.inject(SessionService).logout().subscribe(() => {
         expect(cache.getItem('key').value).toBeNull();
         // whoever holds the old entry is not sent null
         expect(held$.value).toEqual(['account']);
-        expect(environment$.value).toBeNull();
+        expect(session.environment).toBeNull();
         done();
       });
     });
   });
 });
 
-describe('DesktopAuthService signIn', () => {
+describe('SessionService signIn', () => {
   const environment = { url: 'https://org.crm.dynamics.com', friendlyName: 'Test' } as EnvironmentModel;
 
   function setUp(previous: AccountInfo, signedIn: AccountInfo) {
-    const environment$ = new BehaviorSubject<EnvironmentModel>(environment);
+    const session = sessionOf(environment, previous);
     TestBed.configureTestingModule({
       providers: [
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: environment$ },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(previous) },
+        { provide: SessionStore, useValue: session },
         { provide: AuthProvider, useValue: { signIn: () => Promise.resolve({ success: true, account: signedIn }), activeAccountChanged$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: {} },
@@ -132,18 +130,28 @@ describe('DesktopAuthService signIn', () => {
     });
     const cache = TestBed.inject(CacheStorageService);
     cache.setItem(['account'], 'key');
-    return { cache, environment$, service: TestBed.inject(DesktopAuthService) };
+    return { cache, session, service: TestBed.inject(SessionService) };
   }
 
-  it('clears the metadata cache and republishes the environment when another account signs in', done => {
-    const { cache, environment$, service } = setUp({ homeAccountId: 'one', name: 'A' }, { homeAccountId: 'two', name: 'A' });
-    const published: EnvironmentModel[] = [];
-    environment$.subscribe(value => published.push(value));
+  it('clears the metadata cache when another account signs in', done => {
+    const { cache, service } = setUp({ homeAccountId: 'one', name: 'A' }, { homeAccountId: 'two', name: 'A' });
 
     service.signIn().subscribe(() => {
       expect(cache.getItem('key').value).toBeNull();
-      // the streams ask for the metadata again
-      expect(published.length).toBe(2);
+      done();
+    });
+  });
+
+  it('announces the completed sign-in without publishing the environment again', done => {
+    const { session, service } = setUp({ homeAccountId: 'one', name: 'A' }, { homeAccountId: 'one', name: 'A' });
+    const published: EnvironmentModel[] = [];
+    let announced = 0;
+    session.environment$.subscribe(value => published.push(value));
+    session.signInCompleted$.subscribe(() => announced++);
+
+    service.signIn().subscribe(() => {
+      expect(announced).toBe(1);
+      expect(published.length).toBe(1);
       done();
     });
   });

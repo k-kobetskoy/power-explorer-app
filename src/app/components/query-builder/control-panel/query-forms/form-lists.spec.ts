@@ -1,7 +1,8 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { BehaviorSubject, NEVER, Observable } from 'rxjs';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNode } from '../../models/query-node';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
@@ -19,16 +20,12 @@ describe('Query forms: lists of suggestions', () => {
   let entityService: EntityEntityService;
   let entity: QueryNode;
 
-  /** The list is read from the cache, as the service does it: the flag is raised by the call and lowered when the list arrives. */
+  /** The list is read from the cache, as the loader does it: the spinner of the call is raised by the request and lowered when the list arrives. */
   function fromCache() {
-    spyOn(entityService, 'getEntities').and.callFake((isLoading = false) => {
-      if (isLoading) {
-        entityService.getEntitiesIsLoading$.next(true);
-      }
+    spyOn(entityService, 'getEntities').and.callFake(loading => {
       return new Observable<EntityModel[]>(subscriber => {
-        if (isLoading) {
-          entityService.getEntitiesIsLoading$.next(false);
-        }
+        loading?.next(true);
+        loading?.next(false);
         subscriber.next(entities);
       });
     });
@@ -36,11 +33,9 @@ describe('Query forms: lists of suggestions', () => {
 
   /** A request that has not been answered yet */
   function pending() {
-    spyOn(entityService, 'getEntities').and.callFake((isLoading = false) => {
+    spyOn(entityService, 'getEntities').and.callFake(loading => {
       return new Observable<EntityModel[]>(subscriber => {
-        if (isLoading) {
-          entityService.getEntitiesIsLoading$.next(true);
-        }
+        loading?.next(true);
         return NEVER.subscribe(subscriber);
       });
     });
@@ -52,8 +47,7 @@ describe('Query forms: lists of suggestions', () => {
       providers: [
         ...provideQueryBuilderTesting(),
         // Signed in to an environment: only then the entity form follows the loading flag
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject({ url: 'https://org.example.com', apiUrl: 'https://org.example.com/api', friendlyName: 'Org', urlName: 'org' }) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject({ username: 'user' }) },
+        { provide: SessionStore, useValue: sessionOf({ url: 'https://org.example.com', apiUrl: 'https://org.example.com/api', friendlyName: 'Org', urlName: 'org' }, { username: 'user' }) },
       ]
     });
     entityService = TestBed.inject(EntityEntityService);

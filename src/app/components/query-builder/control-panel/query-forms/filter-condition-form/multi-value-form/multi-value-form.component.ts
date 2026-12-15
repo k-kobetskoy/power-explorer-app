@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 
 import { ChangeDetectionStrategy, Component, Input, OnChanges } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -6,12 +7,11 @@ import { MultiValueNodesService } from '../../../../services/multi-value-nodes.s
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { HlmLabel } from '@spartan-ng/helm/label';
 
 /** Input for the values of In, Between and the like; each value becomes a value node of the condition. */
 @Component({
     imports: [
-        HlmLabel,
+        FloatFieldComponent,
         NgIcon,
         HlmInputGroupImports,
         HlmButtonImports,

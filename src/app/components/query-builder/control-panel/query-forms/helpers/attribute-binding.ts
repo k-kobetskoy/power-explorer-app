@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { AbstractControl } from '@angular/forms';
 import { Observable, of } from 'rxjs';
 import { debounceTime, distinctUntilChanged, filter, map, switchMap, takeUntil } from 'rxjs/operators';
@@ -12,6 +13,8 @@ export interface AttributeBindingOptions<T> {
   canWrite?: (value: T) => boolean;
   /** Delay of the writes to the node, in milliseconds. */
   debounce?: number;
+  /** Marked after the control follows the node, as no value event tells the view. */
+  changeDetector?: ChangeDetectorRef;
 }
 
 /**
@@ -42,6 +45,7 @@ export function bindControlToAttribute<T = string>(
     const value = fromModel(state ? state.value : null);
     if (value !== control.value) {
       control.setValue(value, { emitEvent: false });
+      options.changeDetector?.markForCheck();
     }
   });
 
