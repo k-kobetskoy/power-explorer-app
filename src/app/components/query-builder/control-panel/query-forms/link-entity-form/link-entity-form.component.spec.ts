@@ -565,6 +565,14 @@ describe('Link entity form', () => {
       expect(describeJoin({ ...base, name: 'systemuser', from: 'x', to: 'y', remembered }).tone).toBe('muted');
     });
 
+    it('stays calm when the parent no longer has the remembered relationship', () => {
+      const remembered = options.oneToMany[0];
+      const card = describeJoin({ ...base, options: options.manyToOne, name: 'contact', from: 'parentcustomerid', to: 'name', remembered });
+      expect(card.tone).toBe('muted');
+      expect(card.restore).toBeNull();
+      expect(card.text).toBe('No relationship of contact uses these columns.');
+    });
+
     it('prefers a match over the remembered relationship, and says when it was restored', () => {
       const remembered = options.oneToMany[0];
       const other = describeJoin({ ...base, name: 'contact', from: 'contactid', to: 'primarycontactid', remembered });

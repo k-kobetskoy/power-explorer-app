@@ -113,9 +113,12 @@ export function describeJoin(input: JoinCardInput): JoinCard {
     return card('lucideLink2', `${match.relation.SchemaName} · ${match.kind}${note === 'filled' ? ' · filled From and To' : note === 'restored' ? ' · restored From and To' : ''}`);
   }
 
-  // The user picked a relationship of this entity and then changed From or To
+  // The user picked a relationship of this entity and then changed From or To. A relationship the parent
+  // no longer has (another parent entity) is not one to go back to.
   const remembered = input.remembered;
-  if (remembered && same(remembered.entity, name)) {
+  const stillOffered = remembered && input.options.some(option => option.kind === remembered.kind
+    && option.relation.SchemaName === remembered.relation.SchemaName && same(option.entity, remembered.entity));
+  if (stillOffered && same(remembered.entity, name)) {
     const schemaName = remembered.relation.SchemaName;
     return {
       ...card('lucideTriangleAlert', `From and To no longer match ${schemaName}.`),
