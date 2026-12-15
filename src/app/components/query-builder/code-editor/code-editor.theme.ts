@@ -52,39 +52,39 @@ const filledMarker = (shape: string, mark: string, fill: string, markColor: stri
 const chromeTheme = {
   '&': {
     backgroundColor: 'var(--background)',
-    color: 'var(--foreground)',
+    color: 'var(--editor-foreground)',
     height: '100%'
   },
   '.cm-content': {
-    caretColor: 'var(--foreground)',
+    caretColor: 'var(--editor-foreground)',
     fontFamily: 'JetBrains Mono, monospace',
     fontSize: '13px',
     lineHeight: '1.5'
   },
   '.cm-cursor': {
-    borderLeftColor: 'var(--foreground)',
+    borderLeftColor: 'var(--editor-foreground)',
     borderLeftWidth: '2px'
   },
   '.cm-activeLine': {
-    backgroundColor: 'color-mix(in oklab, var(--foreground) 6%, transparent) !important'
+    backgroundColor: 'color-mix(in oklab, var(--editor-foreground) 6%, transparent) !important'
   },
   '.cm-gutters': {
     backgroundColor: 'var(--card)',
-    color: 'var(--muted-foreground)',
+    color: 'var(--editor-muted-foreground)',
     border: 'none'
   },
   '.cm-foldGutter': {
-    color: 'var(--muted-foreground)'
+    color: 'var(--editor-muted-foreground)'
   },
   '.cm-lineNumbers': {
-    color: 'var(--muted-foreground)',
+    color: 'var(--editor-muted-foreground)',
     fontSize: '13px',
     paddingTop: '2px',
     fontFamily: 'JetBrains Mono, monospace',
   },
   '.cm-activeLineGutter': {
     backgroundColor: 'var(--card)',
-    color: 'var(--foreground)'
+    color: 'var(--editor-foreground)'
   },
   '.cm-selectionMatch': {
     backgroundColor: 'color-mix(in oklab, var(--ring) 40%, transparent) !important'
@@ -94,7 +94,7 @@ const chromeTheme = {
   },
   '.cm-matchingBracket, .cm-nonmatchingBracket': {
     backgroundColor: 'color-mix(in oklab, var(--ring) 40%, transparent) !important',
-    color: 'var(--foreground)'
+    color: 'var(--editor-foreground)'
   },
   // Custom lint marker styling
   '.cm-lint-marker': {

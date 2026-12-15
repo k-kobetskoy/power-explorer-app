@@ -38,7 +38,9 @@
   --brand: #7be183;
   --brand-foreground: #425442;
   --brand-hover: color-mix(in oklab, var(--brand) 86%, white);
-  --brand-border: color-mix(in oklab, var(--brand) 50%, var(--brand-foreground));
+  --brand-border: #7bd081;
+  --editor-foreground: oklch(0.145 0 0);
+  --editor-muted-foreground: oklch(0.556 0 0);
   --background: oklch(0.985 0.001 106.4);
   --foreground: oklch(0.32 0.008 56);
   --card: oklch(1 0 0);
@@ -88,7 +90,9 @@
   --scrollbar-thumb: oklch(1 0 0 / 18%);
   --scrollbar-thumb-hover: oklch(1 0 0 / 32%);
   --brand-foreground: #223320;
-  --brand-border: transparent;
+  --brand-border: #5aac60;
+  --editor-foreground: oklch(0.985 0 0);
+  --editor-muted-foreground: oklch(0.708 0 0);
   --font-weight-normal: 360;
   --font-weight-medium: 460;
   --font-weight-semibold: 560;
