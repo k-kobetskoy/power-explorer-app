@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule    } from '@angular/forms';
@@ -23,6 +24,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
 
 @Component({
     imports: [
+        FloatFieldComponent,
         AutocompleteFieldDirective,
         HlmLabel,
         HlmCheckbox,
@@ -72,7 +74,7 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
   }
 
   private setupBindings() {
-    bindControlToAttribute(this.attributeFormControl, this.selectedNode, AttributeData.Order.Attribute, this.destroy$);
+    bindControlToAttribute(this.attributeFormControl, this.selectedNode, AttributeData.Order.Attribute, this.destroy$, { changeDetector: this.formCdr });
 
     bindControlToAttribute<boolean>(this.descendingFormControl, this.selectedNode, AttributeData.Order.Desc, this.destroy$, {
       fromModel: value => value === 'true',

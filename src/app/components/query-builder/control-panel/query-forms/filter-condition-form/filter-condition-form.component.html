@@ -12,32 +12,33 @@
         <div class="form-flex">
 
           <div class="flex flex-col gap-1.5 input-full-width">
-            <label hlmLabel for="condition-attribute">Attribute</label>
-            <hlm-autocomplete-search appAutocompleteField #attributeAutocomplete [formControl]="attributeFormControl" (valueChange)="onAttributeValueChange($event)">
-              <hlm-autocomplete-input inputId="condition-attribute" placeholder="" [showSearch]="false" (change)="commitAttribute(attributeFormControl.value)">
-                @if ((isLoadingAttributes$ | async)) {
-                  <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
-                } @else if (attributeFormControl.value) {
-                  <hlm-input-group-addon align="inline-end">
-                    <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeFormControl.patchValue('')">
-                    <ng-icon name="lucideX" />
-                  </button>
-                  </hlm-input-group-addon>
-                }
-              </hlm-autocomplete-input>
-              <hlm-autocomplete-content *hlmAutocompletePortal>
-                <div hlmAutocompleteList>
-                  @for (option of filteredAttributes$ | async; track option) {
-                    <hlm-autocomplete-item [value]="option.logicalName">
-                      <div class="option-content">
-                        <span class="logical-name">{{option.logicalName}}</span>
-                        <span class="display-name">{{option.displayName}}</span>
-                      </div>
-                    </hlm-autocomplete-item>
+            <app-float-field label="Attribute" for="condition-attribute">
+              <hlm-autocomplete-search appAutocompleteField #attributeAutocomplete [formControl]="attributeFormControl" (valueChange)="onAttributeValueChange($event)">
+                <hlm-autocomplete-input inputId="condition-attribute" placeholder="" [showSearch]="false" (change)="commitAttribute(attributeFormControl.value)">
+                  @if ((isLoadingAttributes$ | async)) {
+                    <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                  } @else if (attributeFormControl.value) {
+                    <hlm-input-group-addon align="inline-end">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeFormControl.patchValue('')">
+                      <ng-icon name="lucideX" />
+                    </button>
+                    </hlm-input-group-addon>
                   }
-                </div>
-              </hlm-autocomplete-content>
-            </hlm-autocomplete-search>
+                </hlm-autocomplete-input>
+                <hlm-autocomplete-content *hlmAutocompletePortal>
+                  <div hlmAutocompleteList>
+                    @for (option of filteredAttributes$ | async; track option) {
+                      <hlm-autocomplete-item [value]="option.logicalName">
+                        <div class="option-content">
+                          <span class="logical-name">{{option.logicalName}}</span>
+                          <span class="display-name">{{option.displayName}}</span>
+                        </div>
+                      </hlm-autocomplete-item>
+                    }
+                  </div>
+                </hlm-autocomplete-content>
+              </hlm-autocomplete-search>
+            </app-float-field>
           </div>
 
             @if (selectedAttribute$ | async; as attribute) {

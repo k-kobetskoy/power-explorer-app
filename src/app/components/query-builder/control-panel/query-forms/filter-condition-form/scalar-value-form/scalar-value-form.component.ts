@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -10,7 +11,6 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { HlmLabel } from '@spartan-ng/helm/label';
 import { OptionLabelPipe } from '../../helpers/option-label.pipe';
 
 export type ScalarFilterType = typeof FilterOperatorTypes.NUMBER | typeof FilterOperatorTypes.ID | typeof FilterOperatorTypes.DATE_TIME;
@@ -30,8 +30,8 @@ const SCALAR_FILTERS = {
 /** Operator and a value typed into one input: number, id and date-time attributes. */
 @Component({
     imports: [
+        FloatFieldComponent,
         OptionLabelPipe,
-        HlmLabel,
         NgIcon,
         HlmInputGroupImports,
         HlmSelectImports,

@@ -55,12 +55,14 @@ export class OperatorValueBaseFormComponent extends BaseFormComponent implements
 
     private setupBindings() {
         bindControlToAttribute(this.operatorFormControl, this.selectedNode, AttributeData.Condition.Operator, this.destroy$, {
-            canWrite: value => value !== undefined
+            canWrite: value => value !== undefined,
+            changeDetector: this.formCdr
         });
 
         // Values of multi-value operators are value nodes, written by the multi-value input
         bindControlToAttribute(this.valueFormControl, this.selectedNode, AttributeData.Condition.Value, this.destroy$, {
-            canWrite: value => value !== undefined && !this.isMultiValueOperator(this.operatorFormControl.value)
+            canWrite: value => value !== undefined && !this.isMultiValueOperator(this.operatorFormControl.value),
+            changeDetector: this.formCdr
         });
 
         // Subscribed after the binding above: the node already has the new operator

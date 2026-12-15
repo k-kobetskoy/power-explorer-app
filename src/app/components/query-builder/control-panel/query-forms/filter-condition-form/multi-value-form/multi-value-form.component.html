@@ -1,14 +1,15 @@
 <div class="flex flex-col gap-1.5 ">
-  <label hlmLabel for="multi-values">Values</label>
-  <hlm-input-group>
-    <input hlmInputGroupInput id="multi-values" type="text" [formControl]="multiValueControl" placeholder="Enter comma-separated values" (blur)="onMultiValueBlur()" (keydown.enter)="onMultiValueEnter($event)" />
-    @if (multiValueControl.value) {
-        <hlm-input-group-addon align="inline-end">
-          <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="multiValueControl.patchValue('')">
-          <ng-icon name="lucideX" />
-        </button>
-        </hlm-input-group-addon>
-      }
-  </hlm-input-group>
+  <app-float-field label="Values" for="multi-values">
+    <hlm-input-group>
+      <input hlmInputGroupInput id="multi-values" type="text" [formControl]="multiValueControl" placeholder="Enter comma-separated values" (blur)="onMultiValueBlur()" (keydown.enter)="onMultiValueEnter($event)" />
+      @if (multiValueControl.value) {
+          <hlm-input-group-addon align="inline-end">
+            <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="multiValueControl.patchValue('')">
+            <ng-icon name="lucideX" />
+          </button>
+          </hlm-input-group-addon>
+        }
+    </hlm-input-group>
+  </app-float-field>
   <p class="text-muted-foreground text-xs">Enter multiple values separated by commas. Press Enter or tab when done.</p>
 </div>
