@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, OnDestroy, ViewChild, ElementRef, ChangeDetectionStrategy, ViewEncapsulation, DOCUMENT } from '@angular/core';
+import { Component, Input, OnDestroy, ViewChild, ElementRef, ChangeDetectionStrategy, ViewEncapsulation, DOCUMENT, AfterViewInit } from '@angular/core';
 
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine } from '@codemirror/view';
 import { Compartment, EditorState, Extension } from '@codemirror/state';
@@ -22,7 +22,7 @@ import { ThemeService } from 'src/app/services/theme.service';
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class RawResultPanelComponent implements OnInit, OnDestroy {
+export class RawResultPanelComponent implements AfterViewInit, OnDestroy {
   @ViewChild('myeditor') myEditor: ElementRef;
   editorView: EditorView;
   
@@ -34,8 +34,6 @@ export class RawResultPanelComponent implements OnInit, OnDestroy {
   private themeSubscription: Subscription;
   
   constructor(private themeService: ThemeService) {}
-
-  ngOnInit() {}
 
   ngAfterViewInit(): void {
     this.initializeCodeMirror();
@@ -88,7 +86,7 @@ export class RawResultPanelComponent implements OnInit, OnDestroy {
       ])
     ];
 
-    let editorExtensions: Extension = [
+    const editorExtensions: Extension = [
       customSetup,
       json(),
       this.themeCompartment.of(powerExplorerThemeFor('dark')),
@@ -98,7 +96,7 @@ export class RawResultPanelComponent implements OnInit, OnDestroy {
     // Get initial value from BehaviorSubject if available
     const initialData = this.dataSource?.getValue();
     
-    let initialState = EditorState.create({
+    const initialState = EditorState.create({
       doc: initialData ? JSON.stringify(initialData, null, 2) : '', 
       extensions: editorExtensions
     });
