@@ -1,8 +1,8 @@
+import { SessionStore } from 'src/app/services/session-store';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { BehaviorSubject } from 'rxjs';
-import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { QueryNode } from '../models/query-node';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
@@ -19,7 +19,7 @@ describe('XmlExecutorService execution pipeline', () => {
 
   let service: XmlExecutorService;
   let http: HttpTestingController;
-  let environment$: BehaviorSubject<EnvironmentModel>;
+  let session: SessionStore;
   let dialog: jasmine.SpyObj<HlmDialogService>;
   let columnPlan: jasmine.Spy<() => ColumnPlan>;
   let states: ExecutionState[];
@@ -48,8 +48,8 @@ describe('XmlExecutorService execution pipeline', () => {
     const nodeTree = TestBed.inject(NodeTreeService);
     columnPlan = spyOn(nodeTree, 'getColumnPlan').and.returnValue(allAttributes);
 
-    environment$ = TestBed.inject(ACTIVE_ENVIRONMENT_MODEL);
-    environment$.next(environment('first'));
+    session = TestBed.inject(SessionStore);
+    session.setEnvironment(environment('first'));
     service = TestBed.inject(XmlExecutorService);
     http = TestBed.inject(HttpTestingController);
 
@@ -70,6 +70,39 @@ describe('XmlExecutorService execution pipeline', () => {
 
     second.flush({ value: [] });
     expect(states.map(s => s.status)).toEqual(['idle', 'loading', 'loading', 'empty']);
+  });
+
+  it('cancels the first request when the environment changes and returns the panel to idle, without a dialog', () => {
+    service.execute(XML, entityNode);
+    const request = executeRequest();
+
+    session.setEnvironment(environment('second'));
+
+    expect(request.cancelled).toBeTrue();
+    expect(lastState()).toEqual({ status: 'idle' });
+    expect(dialog.open).not.toHaveBeenCalled();
+  });
+
+  it('cancels an execution whose first page is being processed when the environment changes', async () => {
+    service.execute(XML, entityNode);
+    executeRequest().flush({ value: [{ name: 'Contoso', accountid: '1' }] });
+
+    // the attribute metadata for the columns is still on its way
+    session.setEnvironment(environment('second'));
+    await flushMetadata();
+
+    expect(lastState()).toEqual({ status: 'idle' });
+  });
+
+  it('keeps a result that is shown when the environment changes', async () => {
+    service.execute(XML, entityNode);
+    executeRequest().flush({ value: [{ name: 'Contoso', accountid: '1' }] });
+    await flushMetadata();
+    expect(lastState().status).toBe('rows');
+
+    session.setEnvironment(environment('second'));
+
+    expect(lastState().status).toBe('rows');
   });
 
   const contact = (attributes: PlannedAttribute[]): PlannedEntity =>
@@ -93,7 +126,7 @@ describe('XmlExecutorService execution pipeline', () => {
       await flushMetadata();
       expect(lastState().status).toBe('rows');
 
-      environment$.next(environment('second'));
+      session.setEnvironment(environment('second'));
 
       expect(http.match(() => true).length).toBe(0);
     });
@@ -123,7 +156,7 @@ describe('XmlExecutorService execution pipeline', () => {
   });
 
   it('asks to connect, without a request or a dialog, when no environment is active', () => {
-    environment$.next(null);
+    session.setEnvironment(null);
     // as after a logout: the entity set name is not known either
     const unresolved = { entitySetName$: new BehaviorSubject<string>(null) } as unknown as QueryNode;
 

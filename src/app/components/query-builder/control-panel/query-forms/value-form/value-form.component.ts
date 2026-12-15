@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Subject } from 'rxjs';
@@ -8,11 +9,10 @@ import { BaseFormComponent } from '../base-form.component';
 
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { HlmLabel } from '@spartan-ng/helm/label';
 
 @Component({
     imports: [
-        HlmLabel,
+        FloatFieldComponent,
         HlmInputGroupImports,
         ReactiveFormsModule,
         QuickActionsComponent
@@ -64,9 +64,11 @@ export class ValueFormComponent extends BaseFormComponent implements OnDestroy, 
         if (!value) {
           if (this.valueFormControl.value) {
             this.valueFormControl.setValue(null, { emitEvent: false });
+            this.formCdr.markForCheck();
           }
         } else if (value.value$.value !== this.valueFormControl.value) {
           this.valueFormControl.setValue(value.value$.value, { emitEvent: false });
+          this.formCdr.markForCheck();
         }
       });
   }

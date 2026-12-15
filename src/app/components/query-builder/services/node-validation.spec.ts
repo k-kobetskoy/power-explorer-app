@@ -1,8 +1,9 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { NodeAttribute } from '../models/node-attribute';
@@ -68,8 +69,7 @@ describe('Node validation with environment metadata', () => {
       providers: [
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject({ url: envUrl, apiUrl: envUrl, friendlyName: 'Test', urlName: 'test' }) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+        { provide: SessionStore, useValue: sessionOf({ url: envUrl, apiUrl: envUrl, friendlyName: 'Test', urlName: 'test' }) },
       ]
     });
     nodeTree = TestBed.inject(NodeTreeService);
@@ -94,7 +94,7 @@ describe('Node validation with environment metadata', () => {
     expect(treeResult.isValid).toBeTrue();
 
     TestBed.inject(CacheStorageService).clear();
-    TestBed.inject(ACTIVE_ENVIRONMENT_MODEL).next(null);
+    TestBed.inject(SessionStore).setEnvironment(null);
 
     expect(results.map(result => result().errors)).toEqual([[], [], []]);
     expect(treeResult.isValid).toBeTrue();
@@ -293,6 +293,68 @@ describe('Node validation with environment metadata', () => {
   }));
 });
 
+describe('Node validation when the attributes cannot be loaded', () => {
+  const envUrl = 'https://test.example.invalid';
+  let nodeTree: NodeTreeService;
+  let http: HttpTestingController;
+  let entity: QueryNode;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        { provide: SessionStore, useValue: sessionOf({ url: envUrl, apiUrl: envUrl, friendlyName: 'Test', urlName: 'test' }) },
+      ]
+    });
+    nodeTree = TestBed.inject(NodeTreeService);
+    http = TestBed.inject(HttpTestingController);
+    entity = nodeTree.getNodeTree().value.root.next;
+    entity.setAttribute(AttributeData.Entity.Name, 'account');
+    http.match(request => !request.url.includes('/Attributes'))
+      .forEach(request => request.flush({ value: [{ LogicalName: 'account', DisplayName: {}, EntitySetName: 'accounts' }, { LogicalName: 'contact', DisplayName: {}, EntitySetName: 'contacts' }] }));
+  });
+
+  const failAttributes = () => http.match(request => request.url.includes('/Attributes'))
+    .forEach(request => request.flush('', { status: 500, statusText: 'Server Error' }));
+  const answerEntities = () => http.match(request => !request.url.includes('/Attributes'))
+    .forEach(request => request.flush({ value: [{ LogicalName: 'account', DisplayName: {}, EntitySetName: 'accounts' }, { LogicalName: 'contact', DisplayName: {}, EntitySetName: 'contacts' }] }));
+
+  function watch(node: QueryNode): () => ValidationResult {
+    let last: ValidationResult;
+    node.validationResult$.subscribe(result => last = result);
+    return () => last;
+  }
+
+  it('says it could not check an attribute name, not that the entity name is wrong', fakeAsync(() => {
+    const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+    attribute.setAttribute(AttributeData.Attribute.Name, 'name');
+    const result = watch(attribute);
+    answerEntities();
+    failAttributes();
+
+    expect(result().isValid).toBeFalse();
+    expect(result().errors[0]).toContain('Could not check:');
+    expect(result().errors.join()).not.toContain('verify the entity name');
+    flush();
+  }));
+
+  it('says it could not check From and To, not that the column is missing', fakeAsync(() => {
+    const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
+    link.setAttribute(AttributeData.Link.Entity, 'contact');
+    link.setAttribute(AttributeData.Link.From, 'contactid');
+    link.setAttribute(AttributeData.Link.To, 'primarycontactid');
+    const result = watch(link);
+    answerEntities();
+    failAttributes();
+
+    expect(result().isValid).toBeFalse();
+    expect(result().errors.length).toBe(2);
+    expect(result().errors.every(error => error.startsWith('Could not check:'))).toBeTrue();
+    flush();
+  }));
+});
+
 describe('QueryNode attributes$', () => {
   let entity: QueryNode;
 
@@ -301,8 +363,7 @@ describe('QueryNode attributes$', () => {
       providers: [
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(null) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+        { provide: SessionStore, useValue: sessionOf(null) },
       ]
     });
     entity = TestBed.inject(NodeTreeService).getNodeTree().value.root.next;

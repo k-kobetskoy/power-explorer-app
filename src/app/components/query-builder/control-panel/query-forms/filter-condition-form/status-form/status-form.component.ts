@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { StatusEntityService } from 'src/app/components/query-builder/services/entity-services/status-entity.service';
@@ -13,13 +14,12 @@ import { parentEntityMetadata$ } from '../../helpers/entity-metadata';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { HlmLabel } from '@spartan-ng/helm/label';
 import { OptionLabelPipe, sameOptionValue } from '../../helpers/option-label.pipe';
 
 @Component({
     imports: [
+        FloatFieldComponent,
         OptionLabelPipe,
-        HlmLabel,
         NgIcon,
         HlmButtonImports,
         HlmSelectImports,
@@ -52,9 +52,9 @@ export class StatusFormComponent extends OperatorValueBaseFormComponent {
 
   private setupStatusOptions() {
     this.statusOptions$ = parentEntityMetadata$<StateModel[]>(this.selectedNode.getParentEntity(), {
-      load: entityName => this.statusService.getStateOrStatusCodeValues(entityName, this.attributeValue, true),
+      load: entityName => this.statusService.getStateOrStatusCodeValues(entityName, this.attributeValue),
       empty: [],
-      loading$: this.statusService.getStateOrStatusCodeValuesIsLoading$
+      retryOn$: this.statusService.changes$
     }).pipe(takeUntil(this.destroy$));
   }
 }

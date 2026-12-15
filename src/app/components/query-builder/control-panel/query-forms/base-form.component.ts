@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
 import { IAttributeData } from '../../models/constants/attribute-data';
 import { NodeAttribute } from '../../models/node-attribute';
 import { QueryNode } from '../../models/query-node';
@@ -8,6 +8,9 @@ import { QueryNode } from '../../models/query-node';
     standalone: false
 })
 export class BaseFormComponent {
+
+    /** Lets a form that follows its node without events (OnPush) show the new values. */
+    protected readonly formCdr = inject(ChangeDetectorRef);
     
     protected getAttribute(attributeData: IAttributeData, selectedNode: QueryNode): NodeAttribute | undefined {
         return selectedNode?.findAttribute(attributeData.EditorName);

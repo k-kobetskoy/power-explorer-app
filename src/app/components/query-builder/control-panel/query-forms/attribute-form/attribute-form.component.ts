@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ChangeDetectorRef } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, Subject, debounceTime, BehaviorSubject } from 'rxjs';
@@ -17,14 +18,13 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 
 @Component({
     imports: [
+        FloatFieldComponent,
         AutocompleteFieldDirective,
-        HlmLabel,
         NgIcon,
         HlmSpinner,
         HlmInputGroupImports,
@@ -50,7 +50,7 @@ export class AttributeFormComponent extends BaseFormComponent implements OnDestr
   filteredAttributes$: Observable<AttributeModel[]>;
 
   // Add loading indicator state
-  isLoadingAttributes$ : BehaviorSubject<boolean>;
+  readonly isLoadingAttributes$ = new BehaviorSubject<boolean>(false);
   private nameAttributeData = AttributeData.Attribute.Name;
   private aliasAttributeData = AttributeData.Attribute.Alias;
 
@@ -63,7 +63,6 @@ export class AttributeFormComponent extends BaseFormComponent implements OnDestr
     private nodeTreeProcessorService: NodeTreeService,
   ) {
     super();
-    this.isLoadingAttributes$ = this.attributeService.getAttributesIsLoading$;
   }
 
   ngOnChanges(changes: SimpleChanges) {
@@ -89,15 +88,16 @@ export class AttributeFormComponent extends BaseFormComponent implements OnDestr
     [this.nameAttributeData, this.aliasAttributeData].forEach(attributeData => {
       const control = this.attributeForm.get(attributeData.EditorName);
 
-      bindControlToAttribute(control, this.selectedNode, attributeData, this.destroy$, { debounce: 50 });
+      bindControlToAttribute(control, this.selectedNode, attributeData, this.destroy$, { debounce: 50, changeDetector: this.formCdr });
     });
   }
 
   private setupAttributeAutocomplete() {
     const attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode.getParentEntity(), {
-      load: entityName => this.attributeService.getAttributes(entityName, true),
+      load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
-      loading$: this.isLoadingAttributes$
+      loading$: this.isLoadingAttributes$,
+      retryOn$: this.attributeService.changes$
     });
 
     this.filteredAttributes$ = warm$(

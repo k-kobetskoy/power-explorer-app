@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule    } from '@angular/forms';
@@ -23,6 +24,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
 
 @Component({
     imports: [
+        FloatFieldComponent,
         AutocompleteFieldDirective,
         HlmLabel,
         HlmCheckbox,
@@ -43,7 +45,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
 })
 export class OrderFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
   private destroy$ = new Subject<void>();
-  isLoadingAttributes$ : BehaviorSubject<boolean>;
+  readonly isLoadingAttributes$ = new BehaviorSubject<boolean>(false);
   filteredAttributes$: Observable<AttributeModel[]>;
 
   attributeFormControl = new FormControl('');
@@ -53,7 +55,6 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
 
   constructor(private attributeService: AttributeEntityService, private nodeTreeService: NodeTreeService) {
     super();
-    this.isLoadingAttributes$ = this.attributeService.getAttributesIsLoading$;
   }
 
   ngOnChanges(changes: SimpleChanges) {
@@ -72,7 +73,7 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
   }
 
   private setupBindings() {
-    bindControlToAttribute(this.attributeFormControl, this.selectedNode, AttributeData.Order.Attribute, this.destroy$);
+    bindControlToAttribute(this.attributeFormControl, this.selectedNode, AttributeData.Order.Attribute, this.destroy$, { changeDetector: this.formCdr });
 
     bindControlToAttribute<boolean>(this.descendingFormControl, this.selectedNode, AttributeData.Order.Desc, this.destroy$, {
       fromModel: value => value === 'true',
@@ -100,9 +101,10 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
 
   private setupAttributeAutocomplete() {
     const attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode.getParentEntity(), {
-      load: entityName => this.attributeService.getAttributes(entityName, true),
+      load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
-      loading$: this.isLoadingAttributes$
+      loading$: this.isLoadingAttributes$,
+      retryOn$: this.attributeService.changes$
     });
 
     this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode)), this.destroy$);

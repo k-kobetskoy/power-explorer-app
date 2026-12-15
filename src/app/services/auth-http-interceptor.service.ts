@@ -2,8 +2,8 @@ import { inject } from '@angular/core';
 import { HttpInterceptorFn } from '@angular/common/http';
 import { throwError } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
-import { DesktopAuthService } from './desktop-auth.service';
-import { ACTIVE_ENVIRONMENT_MODEL } from '../models/tokens';
+import { SessionService } from './session.service';
+import { SessionStore } from './session-store';
 import { RequestNotSentError } from '../models/request-not-sent-error';
 import { isEnvironmentOrigin } from './environment-url';
 
@@ -18,8 +18,8 @@ function parseUrl(url: string): URL | null {
 }
 
 export const authHttpInterceptor: HttpInterceptorFn = (req, next) => {
-  const activeEnvironmentModel = inject(ACTIVE_ENVIRONMENT_MODEL);
-  const authService = inject(DesktopAuthService);
+  const session = inject(SessionStore);
+  const authService = inject(SessionService);
   const url = parseUrl(req.url);
 
   // Skip non-secure endpoints or non-API endpoints
@@ -28,7 +28,7 @@ export const authHttpInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   // The token goes to the active environment only
-  const environment = activeEnvironmentModel.value;
+  const environment = session.environment;
   if (!environment || !isEnvironmentOrigin(url.origin, environment)) {
     return throwError(() => new RequestNotSentError('The request does not target the active environment'));
   }

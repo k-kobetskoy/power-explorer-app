@@ -1,15 +1,16 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject, NEVER, Subject } from 'rxjs';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { EntityEntityService } from 'src/app/components/query-builder/services/entity-services/entity-entity.service';
 import { BooleanEntityService } from 'src/app/components/query-builder/services/entity-services/boolean-entity.service';
 import { CacheStorageService } from './data-sorage/cache-storage.service';
 import { METADATA_CACHE_STORAGE_KEY, MetadataCacheSettingsService } from './metadata-cache-settings.service';
-import { DesktopAuthService } from './desktop-auth.service';
+import { SessionService } from './session.service';
 import { AuthProvider } from '../platform/auth-provider';
 import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
@@ -27,16 +28,15 @@ const isEntities = (url: string) => url.includes('/EntityDefinitions') && !url.i
 
 describe('metadata cache', () => {
   let http: HttpTestingController;
-  let environment$: BehaviorSubject<EnvironmentModel>;
+  let session: SessionStore;
 
   function setUp(extra: any[] = []) {
-    environment$ = new BehaviorSubject<EnvironmentModel>(environment('one'));
+    session = sessionOf(environment('one'));
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: environment$ },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+        { provide: SessionStore, useValue: session },
         { provide: ErrorDialogService, useValue: { showError: () => { } } },
         ...extra
       ]
@@ -88,7 +88,7 @@ describe('metadata cache', () => {
     it('does not publish the environment again', () => {
       setUp();
       const published: EnvironmentModel[] = [];
-      environment$.subscribe(value => published.push(value));
+      session.environment$.subscribe(value => published.push(value));
       TestBed.inject(CacheStorageService).reload();
       expect(published.length).toBe(1);
     });
@@ -168,7 +168,7 @@ describe('metadata cache', () => {
         { provide: ConnectionStore, useValue: { activeChanged$ } },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showInfo']) }
       ]);
-      TestBed.inject(DesktopAuthService);
+      TestBed.inject(SessionService);
       const cache = TestBed.inject(CacheStorageService);
       cache.setItem(['kept'], 'key');
       return cache;

@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { Component, ChangeDetectionStrategy, OnDestroy, OnChanges, SimpleChanges, Input } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -15,6 +16,7 @@ import { OptionLabelPipe } from '../helpers/option-label.pipe';
 
 @Component({
     imports: [
+        FloatFieldComponent,
         OptionLabelPipe,
         HlmLabel,
         HlmAccordionImports,

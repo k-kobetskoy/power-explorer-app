@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectionStrategy, Inject, ElementRef, ViewChild, Output, EventEmitter, Injector, afterNextRender, computed, signal, Signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectionStrategy, ElementRef, ViewChild, Output, EventEmitter, Injector, afterNextRender, computed, signal, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map, takeUntil, Subject, BehaviorSubject } from 'rxjs';
 import { ExecutionState, MatTableRawData, QueryContinuation, XmlExecutorService } from '../services/xml-executor.service';
@@ -14,8 +14,7 @@ import { lucideBanknote, lucideCalendar, lucideChevronLeft, lucideChevronRight, 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ExternalLinkService } from '../../../services/external-link.service';
-import { EnvironmentModel } from 'src/app/models/environment-model';
-import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
+import { SessionStore } from 'src/app/services/session-store';
 import { RawResultPanelComponent } from '../../raw-result-panel/raw-result-panel.component';
 import { AngularSplitModule } from 'angular-split';
 import { ResultValueFormatService } from 'src/app/services/result-value-format.service';
@@ -136,9 +135,9 @@ export class ResultTableComponent implements OnInit, OnDestroy {
     private headerTypeService: ResultHeaderTypeService,
     private valueFormatService: ResultValueFormatService,
     private injector: Injector,
-    @Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironmentModel: BehaviorSubject<EnvironmentModel>
+    session: SessionStore
   ) {
-    this.environmentUrl = toSignal(this.activeEnvironmentModel.pipe(map(environment => environment?.url)));
+    this.environmentUrl = toSignal(session.environment$.pipe(map(environment => environment?.url)));
   }
 
   ngOnInit() {
