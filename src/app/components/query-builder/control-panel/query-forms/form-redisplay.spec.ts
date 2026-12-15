@@ -31,7 +31,7 @@ describe('Query forms: a node selected again shows its values', () => {
       ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
     const attributeService = TestBed.inject(AttributeEntityService);
     const columns = of([column('name', 'String'), column('statecode', 'State'), column('prioritycode', 'Picklist'),
-      column('donotemail', 'Boolean'), column('primarycontactid', 'Lookup'), column('contactid', 'Uniqueidentifier')]);
+      column('donotemail', 'Boolean'), column('primarycontactid', 'Lookup'), column('contactid', 'Uniqueidentifier'), column('createdon', 'DateTime')]);
     spyOn(attributeService, 'getAttributes').and.returnValue(columns);
     spyOn(attributeService, 'getJoinAttributes').and.returnValue(columns);
     spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
@@ -135,6 +135,33 @@ describe('Query forms: a node selected again shows its values', () => {
 
   it('condition with a boolean value', fakeAsync(() => {
     expectFields(condition('donotemail', 'eq', '1'), { 'condition-attribute': 'donotemail', 'boolean-operator': 'Equal', 'boolean-value': 'Yes (1)' });
+  }));
+
+  it('condition with a date value from XML: the input shows it and the node keeps it', fakeAsync(() => {
+    for (const [value, shownValue] of [['2026-01-01', '2026-01-01T00:00'], ['2026-01-01T10:30:00Z', '2026-01-01T10:30'],
+      ['2026-01-01T10:30:00+02:00', '2026-01-01T10:30'], ['2026-01-01T10:30:15', '2026-01-01T10:30:15']]) {
+      const node = condition('createdon', 'eq', value);
+      select(node);
+      expect(shown('scalar-value')).withContext(value).toBe(shownValue);
+      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).withContext(value).toBe(value);
+      nodeTree.removeNode(node);
+    }
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('condition with a date value: a pick in the input is written to the node', fakeAsync(() => {
+    const node = condition('createdon', 'eq', '2026-01-01');
+    select(node);
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#scalar-value');
+    input.value = '2026-02-03T04:05';
+    input.dispatchEvent(new Event('input'));
+    settle();
+    expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).toBe('2026-02-03T04:05');
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
   }));
 
   it('condition with a lookup value', fakeAsync(() => {

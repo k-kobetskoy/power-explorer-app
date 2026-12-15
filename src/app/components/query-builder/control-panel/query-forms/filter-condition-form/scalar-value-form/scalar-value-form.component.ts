@@ -9,6 +9,7 @@ import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.co
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { DateTimeLocalValueAccessor } from './date-time-local-value';
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
 
 export type ScalarFilterType = typeof FilterOperatorTypes.NUMBER | typeof FilterOperatorTypes.ID | typeof FilterOperatorTypes.DATE_TIME;
@@ -35,7 +36,8 @@ const SCALAR_FILTERS = {
         HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MultiValueFormComponent
+        MultiValueFormComponent,
+        DateTimeLocalValueAccessor
     ],
     selector: 'app-scalar-value-form',
     templateUrl: './scalar-value-form.component.html',
