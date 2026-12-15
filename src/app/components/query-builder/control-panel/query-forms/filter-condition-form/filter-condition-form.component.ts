@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { ChangeDetectorRef, Component, DestroyRef, Input, OnInit, ChangeDetectionStrategy, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, Input, OnInit, ChangeDetectionStrategy, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -51,6 +51,11 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FilterConditionFormComponent implements OnInit {
+  private attributeEntityService = inject(AttributeEntityService);
+  private multiValueNodesService = inject(MultiValueNodesService);
+  private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
+
   @ViewChild('attributeAutocomplete', { read: BrnAutocompleteSearch }) attributeAutocomplete?: BrnAutocompleteSearch<string>;
 
   private readonly conditionAttribute = AttributeData.Condition.Attribute;
@@ -70,12 +75,6 @@ export class FilterConditionFormComponent implements OnInit {
   FilterOperatorTypes = FilterOperatorTypes;
 
   attributeFormControl = new FormControl('');
-
-  constructor(
-    private attributeEntityService: AttributeEntityService,
-    private multiValueNodesService: MultiValueNodesService,
-    private destroyRef: DestroyRef,
-    private cdr: ChangeDetectorRef) { }
 
   ngOnInit() {
     this.committedAttribute = this.selectedNode.findAttribute(this.conditionAttribute.EditorName)?.value$.value ?? '';

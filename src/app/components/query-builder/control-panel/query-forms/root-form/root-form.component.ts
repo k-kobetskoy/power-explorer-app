@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, OnInit, Input } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, OnInit, Input, inject } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
@@ -31,9 +31,10 @@ import { bindControlToAttribute } from '../helpers/attribute-binding';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class RootFormComponent implements OnInit {
-  readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'archive', label: 'Archive' }];
+  private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
 
-    constructor(private destroyRef: DestroyRef, private cdr: ChangeDetectorRef) { }
+  readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'archive', label: 'Archive' }];
 
     @Input() selectedNode: QueryNode;
 

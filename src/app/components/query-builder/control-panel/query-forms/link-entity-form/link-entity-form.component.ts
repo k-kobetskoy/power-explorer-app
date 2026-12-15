@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, OnDestroy, ChangeDetectionStrategy, Input, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, OnDestroy, ChangeDetectionStrategy, Input, ViewEncapsulation, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Observable, combineLatest, defer, BehaviorSubject, of } from 'rxjs';
@@ -75,6 +75,12 @@ export interface FilteredRelations {
     encapsulation: ViewEncapsulation.None
 })
 export class LinkEntityFormComponent implements OnInit, OnDestroy {
+  private entityService = inject(EntityEntityService);
+  private linkEntityService = inject(LinkEntityService);
+  private attributeService = inject(AttributeEntityService);
+  private cdr = inject(ChangeDetectorRef);
+  private destroyRef = inject(DestroyRef);
+
   @Input() selectedNode: QueryNode;
 
   // The linkTypes of the XML, grouped for the list; the descriptions follow Microsoft's link-entity reference
@@ -146,13 +152,9 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   readonly itemToString = (value: string | RelationOption | null): string =>
     typeof value === 'string' ? value : value?.entity ?? '';
 
-  constructor(
-    private entityService: EntityEntityService,
-    private linkEntityService: LinkEntityService,
-    private attributeService: AttributeEntityService,
-    host: ElementRef<HTMLElement>,
-    private cdr: ChangeDetectorRef,
-    private destroyRef: DestroyRef) {
+  constructor() {
+      const host = inject<ElementRef<HTMLElement>>(ElementRef);
+
       // Capture phase: the autocomplete selects the highlighted option on Enter, then closes and forgets it
       this.hostElement = host.nativeElement;
       this.hostElement.addEventListener('keydown', this.onEnterBeforeAutocomplete, true);

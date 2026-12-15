@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, startWith } from 'rxjs';
 import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
@@ -33,10 +33,6 @@ import { OperatorSelectComponent } from '../../shared/operator-select.component'
 export class StringFormComponent extends OperatorValueBaseFormComponent {
   showWildcardInfo$ = new BehaviorSubject<boolean>(false);
   readonly filterOperators = FilterStaticData.FilterStringOperators;
-
-  constructor(multiValueNodesSvc: MultiValueNodesService, destroyRef: DestroyRef, cdr: ChangeDetectorRef) {
-    super(multiValueNodesSvc, destroyRef, cdr);
-  }
 
   protected override initializeForm() {
     super.initializeForm();

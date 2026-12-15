@@ -1,4 +1,4 @@
-import { Input, OnInit, Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef } from '@angular/core';
+import { Input, OnInit, Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { BehaviorSubject } from 'rxjs';
@@ -18,6 +18,10 @@ import { bindControlToAttribute } from './helpers/attribute-binding';
     standalone: false
 })
 export class OperatorValueBaseFormComponent implements OnInit {
+    protected multiValueNodesService = inject(MultiValueNodesService);
+    protected destroyRef = inject(DestroyRef);
+    protected cdr = inject(ChangeDetectorRef);
+
     operatorFormControl = new FormControl('');
     valueFormControl = new FormControl('');
 
@@ -28,11 +32,6 @@ export class OperatorValueBaseFormComponent implements OnInit {
 
     // List of operators that require multi-value handling
     protected multiValueOperators = ['in', 'not-in', 'between', 'not-between'];
-
-    constructor(
-        protected multiValueNodesService: MultiValueNodesService,
-        protected destroyRef: DestroyRef,
-        protected cdr: ChangeDetectorRef) { }
 
     ngOnInit() {
         this.initializeForm();

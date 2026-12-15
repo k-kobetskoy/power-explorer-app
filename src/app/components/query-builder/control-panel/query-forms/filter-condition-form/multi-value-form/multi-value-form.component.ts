@@ -1,6 +1,6 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { QueryNode } from '../../../../models/query-node';
 import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
@@ -23,11 +23,11 @@ import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MultiValueFormComponent {
+    private multiValueNodesService = inject(MultiValueNodesService);
+
     @Input() selectedNode: QueryNode;
 
     multiValueControl = new FormControl('');
-
-    constructor(private multiValueNodesService: MultiValueNodesService) { }
 
     onMultiValueBlur(): void {
         this.processMultiValues();

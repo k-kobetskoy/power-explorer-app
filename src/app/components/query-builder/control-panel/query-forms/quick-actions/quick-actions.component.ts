@@ -23,13 +23,13 @@ import { NodeActionsComponent } from '../node-actions/node-actions.component';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class QuickActionsComponent implements OnInit {
+  private nodeTreeProcessor = inject(NodeTreeService);
+
 
   @Input() selectedNode: QueryNode
 
   private changeDetector = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
-
-  constructor(private nodeTreeProcessor: NodeTreeService) { }
 
   // The actions of the root depend on the tree: its entity can be removed while the root stays selected
   ngOnInit() {

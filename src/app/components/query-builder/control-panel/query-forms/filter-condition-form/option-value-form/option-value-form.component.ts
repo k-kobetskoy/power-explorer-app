@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -66,20 +66,16 @@ export type OptionSource = 'picklist' | 'status' | 'boolean';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
+  private picklistService = inject(PicklistEntityService);
+  private statusService = inject(StatusEntityService);
+  private booleanService = inject(BooleanEntityService);
+
   readonly sameOptionValue = sameOptionValue;
 
   @Input({ required: true }) source: OptionSource;
 
   options$: Observable<SelectOption[]>;
   readonly isLoading$ = new BehaviorSubject<boolean>(false);
-
-  constructor(
-    private picklistService: PicklistEntityService,
-    private statusService: StatusEntityService,
-    private booleanService: BooleanEntityService,
-    multiValueNodesSvc: MultiValueNodesService, destroyRef: DestroyRef, cdr: ChangeDetectorRef) {
-    super(multiValueNodesSvc, destroyRef, cdr);
-  }
 
   get filterOperators() {
     return this.source === 'boolean' ? FilterStaticData.FilterBooleanOperators : FilterStaticData.FilterPickListOperators;

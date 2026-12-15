@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, Input } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, Input, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { BehaviorSubject, Observable } from 'rxjs';
@@ -40,6 +40,11 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
 })
 
 export class EntityFormComponent implements OnInit {
+    private entityService = inject(EntityEntityService);
+    private fb = inject(FormBuilder);
+    private destroyRef = inject(DestroyRef);
+    private cdr = inject(ChangeDetectorRef);
+
     @Input() selectedNode: QueryNode;
     entityForm: FormGroup;
     filteredEntities$: Observable<EntityModel[]>;
@@ -49,13 +54,6 @@ export class EntityFormComponent implements OnInit {
     private nameAttributeData = AttributeData.Entity.Name;
 
     private nameInputName = this.nameAttributeData.EditorName;
-
-    constructor(
-        private entityService: EntityEntityService,
-        private fb: FormBuilder,
-        private destroyRef: DestroyRef,
-        private cdr: ChangeDetectorRef
-    ) { }
 
     ngOnInit() {
         this.entityForm = this.fb.group({

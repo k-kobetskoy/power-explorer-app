@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, Input } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, Input, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, debounceTime, BehaviorSubject } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
@@ -41,6 +41,12 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
 })
 
 export class AttributeFormComponent implements OnInit {
+  private attributeService = inject(AttributeEntityService);
+  private fb = inject(FormBuilder);
+  private nodeTreeProcessorService = inject(NodeTreeService);
+  private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
+
   @Input() selectedNode: QueryNode;
 
   attributeForm: FormGroup;
@@ -53,14 +59,6 @@ export class AttributeFormComponent implements OnInit {
 
   private nameInputName = this.nameAttributeData.EditorName;
   private aliasInputName = this.aliasAttributeData.EditorName;
-
-  constructor(
-    private attributeService: AttributeEntityService,
-    private fb: FormBuilder,
-    private nodeTreeProcessorService: NodeTreeService,
-    private destroyRef: DestroyRef,
-    private cdr: ChangeDetectorRef
-  ) { }
 
   ngOnInit() {
     this.initializeForm();

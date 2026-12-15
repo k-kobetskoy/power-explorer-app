@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, Input } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, Input, inject } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { QueryNode } from '../../../models/query-node';
@@ -30,6 +30,9 @@ import { bindControlToAttribute } from '../helpers/attribute-binding';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FilterFormComponent implements OnInit {
+  private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
+
   @Input() selectedNode: QueryNode;
 
   filterTypeFormControl = new FormControl('');
@@ -38,8 +41,6 @@ export class FilterFormComponent implements OnInit {
   overrideQuickFindRecordLimitDisabledFormControl = new FormControl(false);
 
   readonly filterTypeOptions = FilterStaticData.FilterTypes;
-
-  constructor(private destroyRef: DestroyRef, private cdr: ChangeDetectorRef) { }
 
   ngOnInit() {
     bindControlToAttribute(this.filterTypeFormControl, this.selectedNode, AttributeData.Filter.Type, this.destroyRef, { changeDetector: this.cdr });

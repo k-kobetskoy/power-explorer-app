@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, Input, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule    } from '@angular/forms';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
@@ -43,6 +43,11 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OrderFormComponent implements OnInit {
+  private attributeService = inject(AttributeEntityService);
+  private nodeTreeService = inject(NodeTreeService);
+  private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
+
   readonly isLoadingAttributes$ = new BehaviorSubject<boolean>(false);
   filteredAttributes$: Observable<AttributeModel[]>;
 
@@ -50,13 +55,6 @@ export class OrderFormComponent implements OnInit {
   descendingFormControl = new FormControl(false);
 
   @Input() selectedNode: QueryNode;
-
-  constructor(
-    private attributeService: AttributeEntityService,
-    private nodeTreeService: NodeTreeService,
-    private destroyRef: DestroyRef,
-    private cdr: ChangeDetectorRef
-  ) { }
 
   ngOnInit() {
     this.setupBindings();

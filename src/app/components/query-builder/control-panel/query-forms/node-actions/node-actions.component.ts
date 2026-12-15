@@ -1,4 +1,4 @@
-import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy, inject } from '@angular/core';
 
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { QueryNode } from '../../../models/query-node';
@@ -17,11 +17,9 @@ import { HlmTooltip } from '@spartan-ng/helm/tooltip';
     styleUrls: ['./node-actions.component.css']
 })
 export class NodeActionsComponent {
-  @Input() selectedNode: QueryNode;
+  private nodeTreeProcessorService = inject(NodeTreeService);
 
-  constructor(
-    private nodeTreeProcessorService: NodeTreeService
-  ) {}
+  @Input() selectedNode: QueryNode;
 
   // Adds an empty node of the same type, not a copy
   addSiblingNode() {
