@@ -118,6 +118,20 @@ describe('XmlParseService', () => {
         '  </entity>',
         '</fetch>',
       ],
+      'date grouping with usertimezone false': [
+        '<fetch aggregate="true">',
+        '  <entity name="account">',
+        '    <attribute name="createdon" alias="m" groupby="true" usertimezone="false" dategrouping="month" />',
+        '  </entity>',
+        '</fetch>',
+      ],
+      'date grouping with usertimezone true': [
+        '<fetch aggregate="true">',
+        '  <entity name="account">',
+        '    <attribute name="createdon" alias="m" groupby="true" usertimezone="true" dategrouping="month" />',
+        '  </entity>',
+        '</fetch>',
+      ],
       'link-entity': [
         '<fetch>',
         '  <entity name="contact">',
