@@ -8,7 +8,7 @@ import { basicSetup, minimalSetup } from 'codemirror';
 
 import { xml, xmlLanguage } from "@codemirror/lang-xml";
 import { Compartment, EditorState, Extension } from '@codemirror/state';
-import { keymap, EditorView, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine, keymap as viewKeymap } from '@codemirror/view';
+import { keymap, EditorView, ViewPlugin, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine, keymap as viewKeymap } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { forceLinting, lintGutter } from "@codemirror/lint"
 import { foldGutter, foldService } from "@codemirror/language";
@@ -18,6 +18,9 @@ import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
 
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { NgIcon } from '@ng-icons/core';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
 import { SkipValidationService } from '../services/skip-validation.service';
 
@@ -28,7 +31,10 @@ import { ThemeService } from 'src/app/services/theme.service';
 
 @Component({
     imports: [
-    ReactiveFormsModule
+    ReactiveFormsModule,
+    NgIcon,
+    HlmButtonImports,
+    HlmTooltip
 ],
     selector: 'app-code-editor',
     templateUrl: './code-editor.component.html',
@@ -38,6 +44,7 @@ import { ThemeService } from 'src/app/services/theme.service';
 })
 export class CodeEditorComponent implements OnInit, OnDestroy {
   @ViewChild('myeditor') myEditor: ElementRef;
+  @ViewChild('editorContainer') editorContainer: ElementRef<HTMLElement>;
   editorFormControl = new FormControl('');
 
   xmlRequest$: Observable<string>;
@@ -47,6 +54,25 @@ export class CodeEditorComponent implements OnInit, OnDestroy {
   private themeCompartment = new Compartment();
   private themeSubscription: Subscription;
   private skipValidationSubscription: Subscription;
+
+  // Publishes the gutter width and the horizontal scrollbar height so the floating Parse button
+  // stays right of the line numbers and above the scrollbar
+  private gutterWidthWatcher = ViewPlugin.define(view => {
+    const sync = () => view.requestMeasure({
+      key: 'pe-parse-button-position',
+      read: v => ({
+        gutter: v.dom.querySelector<HTMLElement>('.cm-gutters')?.offsetWidth ?? 0,
+        scrollbar: v.scrollDOM.offsetHeight - v.scrollDOM.clientHeight
+      }),
+      write: ({ gutter, scrollbar }) => {
+        const style = this.editorContainer.nativeElement.style;
+        style.setProperty('--editor-gutter-width', `${gutter}px`);
+        style.setProperty('--editor-scrollbar-height', `${scrollbar}px`);
+      }
+    });
+    sync();
+    return { update: update => { if (update.docChanged || update.geometryChanged) sync(); } };
+  });
 
   constructor(
     private nodeTreeProcessor: NodeTreeService,
@@ -104,7 +130,8 @@ export class CodeEditorComponent implements OnInit, OnDestroy {
       foldGutterStyle,
       customFoldGutter,
       linter,
-      lintGutter({ hoverTime: 100 })];
+      lintGutter({ hoverTime: 100 }),
+      this.gutterWidthWatcher];
 
     let initialState = EditorState.create({
       doc: '',
