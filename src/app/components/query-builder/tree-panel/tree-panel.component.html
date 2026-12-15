@@ -19,7 +19,7 @@
           @if (getNodeIcon(node); as icon) {
             <ng-icon [name]="icon" size="16" class="type-icon" [class.attribute-icon]="node.tagName === 'attribute'" />
           }
-          <p class="small prevent-select">
+          <p class="prevent-select">
             {{node.nodeDisplayValue$|async}}
           </p>
           <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: node }" />
@@ -53,12 +53,12 @@
         <button type="button" class="node-action add-sibling-button" (click)="$event.stopPropagation(); addSiblingNode(item)"
           [attr.aria-label]="'Add another ' + item.nodeName.toLowerCase()"
           [hlmTooltip]="'Add another ' + item.nodeName.toLowerCase()" [showDelay]="300">
-          <ng-icon name="lucideCopy" size="16" />
+          <ng-icon name="lucideCopy" size="14" [strokeWidth]="2.25" />
         </button>
       }
       <button type="button" class="node-action remove-button" (click)="$event.stopPropagation(); removeNode(item)"
         aria-label="Delete node" hlmTooltip="Delete node" [showDelay]="300">
-        <ng-icon name="lucideX" size="16" />
+        <ng-icon name="lucideX" size="18" [strokeWidth]="1.75" />
       </button>
     </div>
   }

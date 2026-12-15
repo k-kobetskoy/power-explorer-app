@@ -10,3 +10,17 @@
   margin-top: 6px;
   margin-bottom: 6px;
 }
+
+.execute-button {
+  background-color: var(--brand);
+  color: var(--brand-foreground);
+  border-color: var(--brand-border);
+}
+
+.execute-button:hover {
+  background-color: var(--brand-hover);
+}
+
+.execute-button:focus-visible {
+  border-color: var(--ring);
+}
