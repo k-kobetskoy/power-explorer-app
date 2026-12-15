@@ -516,13 +516,9 @@ class AuthHandler {
         this.connectAttempt++;
         const activeAccount = await this.getActiveAccount();
         if (activeAccount) {
-            try {
-                await this.requirePca().getTokenCache().removeAccount(activeAccount);
-                this.removeActiveAccount();
-                this.removeActiveEnvironment();
-            } catch (error) {
-                throw error;
-            }
+            await this.requirePca().getTokenCache().removeAccount(activeAccount);
+            this.removeActiveAccount();
+            this.removeActiveEnvironment();
         }
     }
 
