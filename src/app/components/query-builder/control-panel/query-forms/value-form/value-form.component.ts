@@ -26,8 +26,6 @@ export class ValueFormComponent implements OnInit {
 
   valueFormControl = new FormControl('');
 
-  // TODO: Skipped for migration because:
-  //  Your application code writes to the input. This prevents migration.
   readonly selectedNode = input<QueryNode>(undefined);
 
   ngOnInit() {

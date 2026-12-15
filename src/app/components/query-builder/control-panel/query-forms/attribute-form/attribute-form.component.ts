@@ -47,8 +47,6 @@ export class AttributeFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
 
-  // TODO: Skipped for migration because:
-  //  Your application code writes to the input. This prevents migration.
   readonly selectedNode = input<QueryNode>(undefined);
 
   attributeForm: FormGroup;

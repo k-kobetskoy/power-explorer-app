@@ -1,8 +1,8 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, Observable, Subject } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { BehaviorSubject, Observable, Subject, throwError } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { AttributeType } from '../../../../models/constants/dataverse/attribute-types';
 import { BooleanEntityService } from '../../../../services/entity-services/boolean-entity.service';
@@ -75,6 +75,8 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
 
   options$: Observable<SelectOption[]>;
   readonly isLoading$ = new BehaviorSubject<boolean>(false);
+  /** True when the last load of the options failed: an empty list then means "not loaded", not "no options". */
+  readonly loadFailed$ = new BehaviorSubject<boolean>(false);
 
   get filterOperators() {
     return this.source() === 'boolean' ? FilterStaticData.FilterBooleanOperators : FilterStaticData.FilterPickListOperators;
@@ -95,6 +97,15 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   }
 
   private loadOptions(entityName: string, loading?: Subject<boolean>): Observable<SelectOption[]> {
+    this.loadFailed$.next(false);
+    return this.requestOptions(entityName, loading).pipe(
+      catchError(error => {
+        this.loadFailed$.next(true);
+        return throwError(() => error);
+      }));
+  }
+
+  private requestOptions(entityName: string, loading?: Subject<boolean>): Observable<SelectOption[]> {
     switch (this.source()) {
       case 'boolean':
         return this.booleanService.getBooleanValues(entityName, this.attributeValue(), loading).pipe(
