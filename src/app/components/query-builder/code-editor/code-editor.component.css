@@ -49,6 +49,6 @@ app-code-editor .my-code-editor-contatiner {
 }
 
 /* The last line can scroll clear of the button */
-app-code-editor .cm-content {
+app-code-editor .cm-editor .cm-content {
     padding-bottom: 48px;
 }
