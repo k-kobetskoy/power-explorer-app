@@ -6,6 +6,9 @@ import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { ValidationResult } from '../../validation.service';
 import { AttributeAliasValueValidatorService } from './attributes/attribute-alias-value-validator.service';
 import { TypeBooleanValidatorService } from './attributes/parser/type-boolean-validator.service';
+import { AttributeConditionOperatorValidatorService } from './attributes/parser/attribute-condition-operator-validator.service';
+import { FilterStaticData } from 'src/app/components/query-builder/models/constants/ui/filter-static-data';
+import { AttributeData } from 'src/app/components/query-builder/models/constants/attribute-data';
 import { AttributeAggregateFunctionNameValidatorService } from './attributes/parser/attribute-aggregate-function-name-validator.service';
 import { AttributeDateGroupingNameValidatorService } from './attributes/parser/attribute-dategrouping-name-validator.service';
 import { EntityNodeRequiredNameValidatorService } from './nodes/entity-node-required-name-validator.service';
@@ -85,6 +88,35 @@ describe('Attribute validators', () => {
       const result = await validateValue(validator, 'median');
       expect(result.isValid).toBeFalse();
       expect(result.errors[0]).toContain('median');
+    });
+  });
+
+  describe('AttributeConditionOperatorValidatorService', () => {
+    const validator = new AttributeConditionOperatorValidatorService();
+
+    it('rejects operators FetchXML does not have', async () => {
+      for (const name of ['contains', 'does-not-contain']) {
+        const result = await validateValue(validator, name);
+        expect(result.isValid).withContext(name).toBeFalse();
+        expect(result.errors[0]).toBe(`'${name}' is not a valid condition operator`);
+      }
+    });
+
+    it('accepts valid operators, any case, and an empty value', async () => {
+      for (const name of ['like', 'neq', 'contain-values', 'eq-userteams', 'EQ', ' eq ', '']) {
+        expect((await validateValue(validator, name)).isValid).withContext(name).toBeTrue();
+      }
+    });
+
+    it('knows every operator offered by the UI lists', () => {
+      const lists = Object.entries(FilterStaticData)
+        .filter(([key]) => /^Filter.+Operators$/.test(key))
+        .map(([, list]) => list as { value: string }[]);
+      const offered = lists.flat().map(o => o.value);
+      expect(offered.length).toBeGreaterThan(0);
+      for (const value of offered) {
+        expect(AttributeData.ConditionOperators).withContext(value).toContain(value);
+      }
     });
   });
 
