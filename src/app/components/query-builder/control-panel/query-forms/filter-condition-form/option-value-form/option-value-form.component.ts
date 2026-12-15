@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -8,7 +8,6 @@ import { AttributeType } from '../../../../models/constants/dataverse/attribute-
 import { BooleanEntityService } from '../../../../services/entity-services/boolean-entity.service';
 import { PicklistEntityService } from '../../../../services/entity-services/picklist-entity.service';
 import { StatusEntityService } from '../../../../services/entity-services/status-entity.service';
-import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { parentEntityMetadata$ } from '../../helpers/entity-metadata';

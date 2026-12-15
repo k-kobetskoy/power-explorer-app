@@ -1,10 +1,9 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { FilterOperatorTypes } from '../../../../models/constants/ui/option-set-types';
-import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
