@@ -1,19 +1,11 @@
-<div class="control-panel-container">
-  <!-- Quick actions - will be sticky -->
-  <div class="sticky-actions">
-    <app-quick-actions [selectedNode]="selectedNode"></app-quick-actions>
-  </div>
+<app-form-shell [selectedNode]="selectedNode">
+        <ng-template #fieldError let-message let-id="id">
+          <p [id]="id" class="flex items-start gap-1 text-xs text-destructive">
+            <ng-icon name="lucideCircleAlert" class="mt-px shrink-0 text-sm" aria-hidden="true" />
+            <span>{{ message }}</span>
+          </p>
+        </ng-template>
 
-  <ng-template #fieldError let-message let-id="id">
-    <p [id]="id" class="flex items-start gap-1 text-xs text-destructive">
-      <ng-icon name="lucideCircleAlert" class="mt-px shrink-0 text-sm" aria-hidden="true" />
-      <span>{{ message }}</span>
-    </p>
-  </ng-template>
-
-  <div class="form-scrollable-content">
-    <div class="form-container">
-      <div class="form-body">
         @let mode = mode$ | async;
         @let entityError = entityError$ | async;
         @let fromError = fromError$ | async;
@@ -298,7 +290,4 @@
             <span class="font-mono text-xs text-muted-foreground">{{ option.from }} = {{ option.to }}</span>
           </div>
         </ng-template>
-      </div>
-    </div>
-  </div>
-</div>
+</app-form-shell>

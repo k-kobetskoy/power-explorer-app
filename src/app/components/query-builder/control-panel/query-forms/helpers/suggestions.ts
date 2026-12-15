@@ -1,6 +1,8 @@
+import { DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl } from '@angular/forms';
 import { Observable, combineLatest, defer, of } from 'rxjs';
-import { map, shareReplay, startWith, takeUntil } from 'rxjs/operators';
+import { map, shareReplay, startWith } from 'rxjs/operators';
 
 const EMPTY: ReadonlySet<string> = new Set<string>();
 
@@ -48,10 +50,10 @@ export function suggestions$<T extends NamedModel>(
 /**
  * Starts a list that is rendered lazily (the panel of an autocomplete exists only while it is open) together with
  * its form: the request for the list and its loading flag then behave as when the list was rendered at once.
- * The panel gets the latest suggestions when it opens. Ends when `until$` emits.
+ * The panel gets the latest suggestions when it opens. Ends when the owner is destroyed.
  */
-export function warm$<T>(source$: Observable<T>, until$: Observable<unknown>): Observable<T> {
-  const shared$ = source$.pipe(takeUntil(until$), shareReplay({ bufferSize: 1, refCount: false }));
+export function warm$<T>(source$: Observable<T>, destroyRef: DestroyRef): Observable<T> {
+  const shared$ = source$.pipe(takeUntilDestroyed(destroyRef), shareReplay({ bufferSize: 1, refCount: false }));
   shared$.subscribe();
   return shared$;
 }

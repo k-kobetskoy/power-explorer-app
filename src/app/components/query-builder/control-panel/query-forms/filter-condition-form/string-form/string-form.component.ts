@@ -1,6 +1,7 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { BehaviorSubject, startWith, takeUntil } from 'rxjs';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BehaviorSubject, startWith } from 'rxjs';
 import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
@@ -10,16 +11,14 @@ import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.co
 import { FormsModule } from '@angular/forms';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
-import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { OptionLabelPipe } from '../../helpers/option-label.pipe';
+import { OperatorSelectComponent } from '../../shared/operator-select.component';
 @Component({
     imports: [
         FloatFieldComponent,
-        OptionLabelPipe,
+        OperatorSelectComponent,
         NgIcon,
         HlmInputGroupImports,
-        HlmSelectImports,
         HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
@@ -35,8 +34,8 @@ export class StringFormComponent extends OperatorValueBaseFormComponent {
   showWildcardInfo$ = new BehaviorSubject<boolean>(false);
   readonly filterOperators = FilterStaticData.FilterStringOperators;
 
-  constructor(multiValueNodesSvc: MultiValueNodesService) {
-    super(multiValueNodesSvc);
+  constructor(multiValueNodesSvc: MultiValueNodesService, destroyRef: DestroyRef, cdr: ChangeDetectorRef) {
+    super(multiValueNodesSvc, destroyRef, cdr);
   }
 
   protected override initializeForm() {
@@ -46,7 +45,7 @@ export class StringFormComponent extends OperatorValueBaseFormComponent {
 
   private setupWildcardInfo() {
     this.operatorFormControl.valueChanges
-      .pipe(startWith(this.operatorFormControl.value), takeUntil(this.destroy$))
+      .pipe(startWith(this.operatorFormControl.value), takeUntilDestroyed(this.destroyRef))
       .subscribe(value => {
         this.showWildcardInfo$.next(['like', 'not-like'].includes(value?.toLowerCase()));
       });
