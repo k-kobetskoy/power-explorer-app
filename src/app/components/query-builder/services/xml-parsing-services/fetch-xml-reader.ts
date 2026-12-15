@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { SyntaxNode } from '@lezer/common';
-import { NodeTag, NODE_TYPES, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
+import { NodeTag, NODE_TYPES, findAttributeType, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
 
 export const PARSER_NODE_NAMES = {
   document: 'Document',
@@ -82,6 +82,30 @@ export function decodeXmlEntities(text: string): string {
 
     return NAMED_ENTITIES[body] ?? reference;
   });
+}
+
+/** Whether the code point is an XML Char: #x9 | #xA | #xD | #x20-#xD7FF | #xE000-#xFFFD | #x10000-#x10FFFF. */
+function isXmlChar(codePoint: number): boolean {
+  return codePoint === 0x9 || codePoint === 0xA || codePoint === 0xD
+    || (codePoint >= 0x20 && codePoint <= 0xD7FF)
+    || (codePoint >= 0xE000 && codePoint <= 0xFFFD)
+    || (codePoint >= 0x10000 && codePoint <= 0x10FFFF);
+}
+
+/** The numeric character references in the text whose code point is not an XML Char. */
+function findInvalidCharacterReferences(text: string): string[] {
+  const invalid: string[] = [];
+
+  for (const match of text.matchAll(/&#(x[0-9a-fA-F]+|[0-9]+);/g)) {
+    const body = match[1];
+    const codePoint = body[0] === 'x' ? parseInt(body.slice(1), 16) : parseInt(body, 10);
+
+    if (!isXmlChar(codePoint)) {
+      invalid.push(match[0]);
+    }
+  }
+
+  return invalid;
 }
 
 /**
@@ -197,6 +221,8 @@ function readElement(
     children: []
   };
 
+  const seenAttributes = new Set<string>();
+
   for (const attribute of tag.getChildren(PARSER_NODE_NAMES.attribute)) {
     const nameNode = attribute.getChild(PARSER_NODE_NAMES.attributeName);
     const valueNode = attribute.getChild(PARSER_NODE_NAMES.attributeValue);
@@ -209,6 +235,20 @@ function readElement(
     // Names are case-sensitive, as in XML
     const name = state.sliceDoc(nameNode.from, nameNode.to);
 
+    if (seenAttributes.has(name)) {
+      diagnostics.push(error(nameNode.from, nameNode.to, `duplicate attribute ${name} on <${tagName}>.`));
+      continue;
+    }
+
+    seenAttributes.add(name);
+
+    // The element text of a value is stored under an attribute name of its own: written as an XML attribute
+    // it would replace the text, so it is never accepted, not even as an unknown attribute
+    if (findAttributeType(tagName, name)?.text) {
+      diagnostics.push(error(nameNode.from, nameNode.to, `attribute ${name} on <${tagName}> is not allowed: write the text inside the element.`));
+      continue;
+    }
+
     if (!isAllowedXmlAttribute(tagName, name)) {
       diagnostics.push({
         from: nameNode.from,
@@ -218,10 +258,13 @@ function readElement(
       });
     }
 
-    parsed.attributes.push({
-      name,
-      value: decodeXmlEntities(removeQuotes(state.sliceDoc(valueNode.from, valueNode.to)))
-    });
+    const rawValue = removeQuotes(state.sliceDoc(valueNode.from, valueNode.to));
+
+    for (const reference of findInvalidCharacterReferences(rawValue)) {
+      diagnostics.push(error(valueNode.from, valueNode.to, `invalid character reference ${reference}.`));
+    }
+
+    parsed.attributes.push({ name, value: decodeXmlEntities(rawValue) });
   }
 
   let text = '';
@@ -240,6 +283,9 @@ function readElement(
         break;
       case PARSER_NODE_NAMES.entityReference:
       case PARSER_NODE_NAMES.characterReference:
+        for (const reference of findInvalidCharacterReferences(state.sliceDoc(child.from, child.to))) {
+          diagnostics.push(error(child.from, child.to, `invalid character reference ${reference}.`));
+        }
         text += decodeXmlEntities(state.sliceDoc(child.from, child.to));
         break;
       case PARSER_NODE_NAMES.cdata:
