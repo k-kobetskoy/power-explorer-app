@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { ChangeDetectorRef, Component, DestroyRef, Input, OnInit, ChangeDetectionStrategy, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, ChangeDetectionStrategy, ViewChild, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -51,13 +51,18 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FilterConditionFormComponent implements OnInit {
+  private attributeEntityService = inject(AttributeEntityService);
+  private multiValueNodesService = inject(MultiValueNodesService);
+  private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
+
   @ViewChild('attributeAutocomplete', { read: BrnAutocompleteSearch }) attributeAutocomplete?: BrnAutocompleteSearch<string>;
 
   private readonly conditionAttribute = AttributeData.Condition.Attribute;
   private readonly conditionOperator = AttributeData.Condition.Operator;
   private readonly conditionValue = AttributeData.Condition.Value;
 
-  @Input() selectedNode: QueryNode;
+  readonly selectedNode = input<QueryNode>(undefined);
   // The attribute the operator and the value of the node belong to
   private committedAttribute = '';
   private knownAttributes: AttributeModel[] = [];
@@ -71,26 +76,20 @@ export class FilterConditionFormComponent implements OnInit {
 
   attributeFormControl = new FormControl('');
 
-  constructor(
-    private attributeEntityService: AttributeEntityService,
-    private multiValueNodesService: MultiValueNodesService,
-    private destroyRef: DestroyRef,
-    private cdr: ChangeDetectorRef) { }
-
   ngOnInit() {
-    this.committedAttribute = this.selectedNode.findAttribute(this.conditionAttribute.EditorName)?.value$.value ?? '';
+    this.committedAttribute = this.selectedNode().findAttribute(this.conditionAttribute.EditorName)?.value$.value ?? '';
 
     this.setupAttributesSubscription();
 
     this.setupSelectedAttribute();
 
-    bindControlToAttribute(this.attributeFormControl, this.selectedNode, this.conditionAttribute, this.destroyRef, { changeDetector: this.cdr });
+    bindControlToAttribute(this.attributeFormControl, this.selectedNode(), this.conditionAttribute, this.destroyRef, { changeDetector: this.cdr });
 
     this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, this.attributes$).pipe(debounceTime(50)), this.destroyRef);
   }
 
   setupAttributesSubscription() {
-    this.attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode.getParentEntity(), {
+    this.attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode().getParentEntity(), {
       load: (entityName, loading) => this.attributeEntityService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,
@@ -131,7 +130,7 @@ export class FilterConditionFormComponent implements OnInit {
     }
 
     this.committedAttribute = attribute.logicalName;
-    this.selectedNode.setAttribute(this.conditionAttribute, attribute.logicalName);
+    this.selectedNode().setAttribute(this.conditionAttribute, attribute.logicalName);
     this.selectedAttribute$.next(attribute);
   }
 
@@ -158,11 +157,12 @@ export class FilterConditionFormComponent implements OnInit {
   }
 
   private resetOperatorAndValue() {
-    this.multiValueNodesService.clearValueNodes(this.selectedNode);
-    this.selectedNode.removeAttribute(this.conditionValue.EditorName);
+    const selectedNode = this.selectedNode();
+    this.multiValueNodesService.clearValueNodes(selectedNode);
+    selectedNode.removeAttribute(this.conditionValue.EditorName);
     // Removed and added again, not overwritten: the operator inputs follow added and removed attributes
-    this.selectedNode.removeAttribute(this.conditionOperator.EditorName);
-    this.selectedNode.setAttribute(this.conditionOperator, FilterStaticData.DefaultOperator);
+    selectedNode.removeAttribute(this.conditionOperator.EditorName);
+    selectedNode.setAttribute(this.conditionOperator, FilterStaticData.DefaultOperator);
   }
 
 

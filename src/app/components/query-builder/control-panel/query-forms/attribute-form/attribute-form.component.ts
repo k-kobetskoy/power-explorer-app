@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, Input } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, debounceTime, BehaviorSubject } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
@@ -41,7 +41,13 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
 })
 
 export class AttributeFormComponent implements OnInit {
-  @Input() selectedNode: QueryNode;
+  private attributeService = inject(AttributeEntityService);
+  private fb = inject(FormBuilder);
+  private nodeTreeProcessorService = inject(NodeTreeService);
+  private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
+
+  readonly selectedNode = input<QueryNode>(undefined);
 
   attributeForm: FormGroup;
   filteredAttributes$: Observable<AttributeModel[]>;
@@ -53,14 +59,6 @@ export class AttributeFormComponent implements OnInit {
 
   private nameInputName = this.nameAttributeData.EditorName;
   private aliasInputName = this.aliasAttributeData.EditorName;
-
-  constructor(
-    private attributeService: AttributeEntityService,
-    private fb: FormBuilder,
-    private nodeTreeProcessorService: NodeTreeService,
-    private destroyRef: DestroyRef,
-    private cdr: ChangeDetectorRef
-  ) { }
 
   ngOnInit() {
     this.initializeForm();
@@ -82,12 +80,12 @@ export class AttributeFormComponent implements OnInit {
     [this.nameAttributeData, this.aliasAttributeData].forEach(attributeData => {
       const control = this.attributeForm.get(attributeData.EditorName);
 
-      bindControlToAttribute(control, this.selectedNode, attributeData, this.destroyRef, { debounce: 50, changeDetector: this.cdr });
+      bindControlToAttribute(control, this.selectedNode(), attributeData, this.destroyRef, { debounce: 50, changeDetector: this.cdr });
     });
   }
 
   private setupAttributeAutocomplete() {
-    const attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode.getParentEntity(), {
+    const attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode().getParentEntity(), {
       load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,
@@ -95,7 +93,7 @@ export class AttributeFormComponent implements OnInit {
     });
 
     this.filteredAttributes$ = warm$(
-      suggestions$(this.attributeForm.get(this.nameInputName), attributes$, this.nodeTreeProcessorService.hiddenSuggestions$(this.selectedNode)).pipe(debounceTime(50)),
+      suggestions$(this.attributeForm.get(this.nameInputName), attributes$, this.nodeTreeProcessorService.hiddenSuggestions$(this.selectedNode())).pipe(debounceTime(50)),
       this.destroyRef
     );
   }

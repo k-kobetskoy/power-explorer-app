@@ -1,5 +1,5 @@
 <!-- Picklist and status forms sit in a padded container, the boolean form does not -->
-@if (source === 'boolean') {
+@if (source() === 'boolean') {
   <ng-container *ngTemplateOutlet="fields" />
 } @else {
   <div class="form-container">
@@ -10,16 +10,16 @@
 }
 
 <ng-template #fields>
-  <app-operator-select [control]="operatorFormControl" [options]="filterOperators" [inputId]="source + '-operator'"></app-operator-select>
+  <app-operator-select [control]="operatorFormControl" [options]="filterOperators" [inputId]="source() + '-operator'"></app-operator-select>
 
   <!-- Display standard input for normal operators -->
   @if (!(showMultiValueInput$ | async)) {
     @let options = options$ | async;
     <div class="flex flex-col gap-1.5 ">
-      <app-float-field label="Value" [for]="source + '-value'">
+      <app-float-field label="Value" [for]="source() + '-value'">
         <div class="relative">
           <hlm-select [formControl]="valueFormControl" [itemToString]="options | optionLabel: true" [isItemEqualToValue]="sameOptionValue">
-            <hlm-select-trigger [buttonId]="source + '-value'" class="w-full">
+            <hlm-select-trigger [buttonId]="source() + '-value'" class="w-full">
               <hlm-select-value placeholder="" />
             </hlm-select-trigger>
             <hlm-select-content *hlmSelectPortal>
@@ -33,7 +33,7 @@
                 </div>
               }
               @for (option of options; track option) {
-                @if (source === 'boolean') {
+                @if (source() === 'boolean') {
                   <hlm-select-item [value]="option.value">{{option.label}} ({{option.value}})</hlm-select-item>
                 } @else {
                   <hlm-select-item [value]="option.value">
@@ -61,6 +61,6 @@
 
   <!-- Use the dedicated multi-value-form component -->
   @if (showMultiValueInput$ | async) {
-    <app-multi-value-form [selectedNode]="selectedNode"></app-multi-value-form>
+    <app-multi-value-form [selectedNode]="selectedNode()"></app-multi-value-form>
   }
 </ng-template>

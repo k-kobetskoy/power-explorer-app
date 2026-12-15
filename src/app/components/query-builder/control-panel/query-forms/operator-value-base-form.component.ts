@@ -1,4 +1,4 @@
-import { Input, OnInit, Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef } from '@angular/core';
+import { OnInit, Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { BehaviorSubject } from 'rxjs';
@@ -18,21 +18,20 @@ import { bindControlToAttribute } from './helpers/attribute-binding';
     standalone: false
 })
 export class OperatorValueBaseFormComponent implements OnInit {
+    protected multiValueNodesService = inject(MultiValueNodesService);
+    protected destroyRef = inject(DestroyRef);
+    protected cdr = inject(ChangeDetectorRef);
+
     operatorFormControl = new FormControl('');
     valueFormControl = new FormControl('');
 
     showMultiValueInput$ = new BehaviorSubject<boolean>(false);
 
-    @Input() attributeValue: string;
-    @Input() selectedNode: QueryNode;
+    readonly attributeValue = input<string>(undefined);
+    readonly selectedNode = input<QueryNode>(undefined);
 
     // List of operators that require multi-value handling
     protected multiValueOperators = ['in', 'not-in', 'between', 'not-between'];
-
-    constructor(
-        protected multiValueNodesService: MultiValueNodesService,
-        protected destroyRef: DestroyRef,
-        protected cdr: ChangeDetectorRef) { }
 
     ngOnInit() {
         this.initializeForm();
@@ -45,13 +44,14 @@ export class OperatorValueBaseFormComponent implements OnInit {
     }
 
     private setupBindings() {
-        bindControlToAttribute(this.operatorFormControl, this.selectedNode, AttributeData.Condition.Operator, this.destroyRef, {
+        const selectedNode = this.selectedNode();
+        bindControlToAttribute(this.operatorFormControl, selectedNode, AttributeData.Condition.Operator, this.destroyRef, {
             canWrite: value => value !== undefined,
             changeDetector: this.cdr
         });
 
         // Values of multi-value operators are value nodes, written by the multi-value input
-        bindControlToAttribute(this.valueFormControl, this.selectedNode, AttributeData.Condition.Value, this.destroyRef, {
+        bindControlToAttribute(this.valueFormControl, selectedNode, AttributeData.Condition.Value, this.destroyRef, {
             canWrite: value => value !== undefined && !this.isMultiValueOperator(this.operatorFormControl.value),
             changeDetector: this.cdr
         });
@@ -70,16 +70,17 @@ export class OperatorValueBaseFormComponent implements OnInit {
     // Leaves in the node only the kind of value the operator takes
     private adjustValuesToOperator(operator: string) {
         if (this.isMultiValueOperator(operator)) {
-            this.selectedNode.removeAttribute(AttributeNames.conditionValue);
+            this.selectedNode().removeAttribute(AttributeNames.conditionValue);
             return;
         }
 
-        this.multiValueNodesService.clearValueNodes(this.selectedNode);
+        const selectedNode = this.selectedNode();
+        this.multiValueNodesService.clearValueNodes(selectedNode);
 
         if (FilterStaticData.ValuelessOperators.includes(operator)) {
-            this.selectedNode.removeAttribute(AttributeNames.conditionValue);
-        } else if (!this.selectedNode.findAttribute(AttributeData.Condition.Value.EditorName)) {
-            this.selectedNode.setAttribute(AttributeData.Condition.Value, '');
+            selectedNode.removeAttribute(AttributeNames.conditionValue);
+        } else if (!selectedNode.findAttribute(AttributeData.Condition.Value.EditorName)) {
+            selectedNode.setAttribute(AttributeData.Condition.Value, '');
         }
     }
 

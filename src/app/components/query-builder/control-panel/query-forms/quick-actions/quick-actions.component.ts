@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { QueryNode } from '../../../models/query-node';
@@ -23,13 +23,13 @@ import { NodeActionsComponent } from '../node-actions/node-actions.component';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class QuickActionsComponent implements OnInit {
+  private nodeTreeProcessor = inject(NodeTreeService);
 
-  @Input() selectedNode: QueryNode
+
+  readonly selectedNode = input<QueryNode>(undefined);
 
   private changeDetector = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
-
-  constructor(private nodeTreeProcessor: NodeTreeService) { }
 
   // The actions of the root depend on the tree: its entity can be removed while the root stays selected
   ngOnInit() {
@@ -43,18 +43,19 @@ export class QuickActionsComponent implements OnInit {
   }
   
   getNodeActions(): string[] {
-    if(this.selectedNode.tagName === QueryNodeData.Fetch.TagName && this.selectedNode.next?.nodeName === QueryNodeData.Entity.NodeName) {
+    const selectedNode = this.selectedNode();
+    if(selectedNode.tagName === QueryNodeData.Fetch.TagName && selectedNode.next?.nodeName === QueryNodeData.Entity.NodeName) {
       return []
     }
-    else return this.selectedNode.actions;
+    else return selectedNode.actions;
   }
 
   // The fetch root cannot be copied or deleted
   hasNodeActions(): boolean {
-    return this.selectedNode.tagName !== QueryNodeData.Fetch.TagName;
+    return this.selectedNode().tagName !== QueryNodeData.Fetch.TagName;
   }
 
   deleteNode() {
-    this.nodeTreeProcessor.removeNode(this.selectedNode);
+    this.nodeTreeProcessor.removeNode(this.selectedNode());
   }
 }
