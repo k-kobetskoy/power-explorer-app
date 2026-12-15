@@ -1,16 +1,38 @@
-import { Observable, Subject, of } from 'rxjs';
-import { catchError, distinctUntilChanged, map, shareReplay, switchMap, tap } from 'rxjs/operators';
+import { Observable, Subject, concat, of } from 'rxjs';
+import { catchError, distinctUntilChanged, map, shareReplay, switchMap, take } from 'rxjs/operators';
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { NodeAttribute } from '../../../models/node-attribute';
 import { QueryNode } from '../../../models/query-node';
 
 /** A list (or other metadata) that belongs to an entity, and how to load it. */
 export interface MetadataSource<T> {
-  load: (entityName: string) => Observable<T>;
+  /** `loading` is the spinner of this source: the load turns it on and off. */
+  load: (entityName: string, loading?: Subject<boolean>) => Observable<T>;
   /** Emitted when there is no entity to load for, or the load fails. */
   empty: T;
-  /** Spinner flag of the load; some services leave it on when a request fails. */
+  /** The spinner of the control that shows this list. One per list: a list loaded elsewhere does not turn it off. */
   loading$?: Subject<boolean>;
+  /** Emits when a load that failed is worth another try: another environment, Reload, a sign-in. */
+  retryOn$: Observable<unknown>;
+}
+
+/**
+ * A list that failed to load is shown empty, with the spinner off, and is loaded again when something
+ * changes (`retryOn$`). The error is logged and does not end the stream.
+ */
+export function listOrEmpty$<T>(
+  load: () => Observable<T>,
+  source: Pick<MetadataSource<T>, 'empty' | 'loading$' | 'retryOn$'>,
+  what: string
+): Observable<T> {
+  const attempt = (): Observable<T> => load().pipe(
+    catchError(error => {
+      console.error(`Error loading metadata ${what}:`, error);
+      source.loading$?.next(false);
+      return concat(of(source.empty), source.retryOn$.pipe(take(1), switchMap(attempt)));
+    })
+  );
+  return attempt();
 }
 
 /** Logical name of an entity or link-entity node. Follows the name being added, changed or removed. */
@@ -27,17 +49,12 @@ function loadByName$<T>(entityNode: QueryNode, source: MetadataSource<T>): Obser
   return entityName$(entityNode).pipe(
     switchMap(entityName => {
       if (!entityName) {
+        source.loading$?.next(false);
         return of(source.empty);
       }
 
       // Caught per name: a failed load must not end the stream
-      return source.load(entityName).pipe(
-        catchError(error => {
-          console.error(`Error loading metadata of entity ${entityName}:`, error);
-          return of(source.empty);
-        }),
-        tap(() => source.loading$?.next(false))
-      );
+      return listOrEmpty$(() => source.load(entityName, source.loading$), source, `of entity ${entityName}`);
     })
   );
 }
@@ -74,7 +91,13 @@ export function validEntityMetadata$<T>(entityNode: QueryNode, source: MetadataS
   }
 
   return entityNameIsValid$(entityNode).pipe(
-    switchMap(isValid => isValid ? loadByName$(entityNode, source) : of(source.empty)),
+    switchMap(isValid => {
+      if (isValid) {
+        return loadByName$(entityNode, source);
+      }
+      source.loading$?.next(false);
+      return of(source.empty);
+    }),
     shareReplay({ bufferSize: 1, refCount: true })
   );
 }

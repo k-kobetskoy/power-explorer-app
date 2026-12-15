@@ -1,59 +1,50 @@
-<div class="control-panel-container">
-  <!-- Quick actions - will be sticky -->
-  <div class="sticky-actions">
-    <app-quick-actions [selectedNode]="selectedNode"></app-quick-actions>
-  </div>
-
-  <div class="form-scrollable-content">
-    <div class="form-container">
-      <div class="form-body">
+<app-form-shell [selectedNode]="selectedNode">
         <form [formGroup]="attributeForm">
           <div class="form-flex">
             <div class="flex flex-col gap-1.5 input-full-width">
-              <label hlmLabel for="attribute-name">Attribute</label>
-              <hlm-autocomplete-search appAutocompleteField formControlName="name" >
-                <hlm-autocomplete-input inputId="attribute-name" placeholder="Select an attribute" [showSearch]="false" >
-                  @if ((isLoadingAttributes$ | async)) {
-                    <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
-                  } @else if (attributeForm.value.name) {
-                    <hlm-input-group-addon align="inline-end">
-                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeForm.patchValue({name: ''})">
-                      <ng-icon name="lucideX" />
-                    </button>
-                    </hlm-input-group-addon>
-                  }
-                </hlm-autocomplete-input>
-                <hlm-autocomplete-content *hlmAutocompletePortal>
-                  <div hlmAutocompleteList>
-                    @for (attr of filteredAttributes$ | async; track attr) {
-                      <hlm-autocomplete-item [value]="attr.logicalName">
-                        <div class="option-content">
-                          <span class="logical-name">{{attr.logicalName}}</span>
-                          <span class="display-name">{{attr.displayName}}</span>
-                        </div>
-                      </hlm-autocomplete-item>
-                    }
-                  </div>
-                </hlm-autocomplete-content>
-              </hlm-autocomplete-search>
-            </div>
-
-              <div class="flex flex-col gap-1.5 input-full-width">
-                <label hlmLabel for="attribute-alias">Alias</label>
-                <hlm-input-group>
-                  <input hlmInputGroupInput id="attribute-alias" type="text" formControlName="alias" placeholder="Enter an alias"  />
-                  @if (attributeForm.value.alias) {
+              <app-float-field label="Attribute" for="attribute-name">
+                <hlm-autocomplete-search appAutocompleteField formControlName="name" >
+                  <hlm-autocomplete-input inputId="attribute-name" placeholder="Select an attribute" [showSearch]="false" >
+                    @if ((isLoadingAttributes$ | async)) {
+                      <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                    } @else if (attributeForm.value.name) {
                       <hlm-input-group-addon align="inline-end">
-                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeForm.patchValue({alias: ''})">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeForm.patchValue({name: ''})">
                         <ng-icon name="lucideX" />
                       </button>
                       </hlm-input-group-addon>
                     }
-                </hlm-input-group>
+                  </hlm-autocomplete-input>
+                  <hlm-autocomplete-content *hlmAutocompletePortal>
+                    <div hlmAutocompleteList>
+                      @for (attr of filteredAttributes$ | async; track attr) {
+                        <hlm-autocomplete-item [value]="attr.logicalName">
+                          <div class="option-content">
+                            <span class="logical-name">{{attr.logicalName}}</span>
+                            <span class="display-name">{{attr.displayName}}</span>
+                          </div>
+                        </hlm-autocomplete-item>
+                      }
+                    </div>
+                  </hlm-autocomplete-content>
+                </hlm-autocomplete-search>
+              </app-float-field>
+            </div>
+
+              <div class="flex flex-col gap-1.5 input-full-width">
+                <app-float-field label="Alias" for="attribute-alias">
+                  <hlm-input-group>
+                    <input hlmInputGroupInput id="attribute-alias" type="text" formControlName="alias" placeholder="Enter an alias"  />
+                    @if (attributeForm.value.alias) {
+                        <hlm-input-group-addon align="inline-end">
+                          <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeForm.patchValue({alias: ''})">
+                          <ng-icon name="lucideX" />
+                        </button>
+                        </hlm-input-group-addon>
+                      }
+                  </hlm-input-group>
+                </app-float-field>
               </div>
             </div>
           </form>
-        </div>
-      </div>
-    </div>
-  </div>
+</app-form-shell>

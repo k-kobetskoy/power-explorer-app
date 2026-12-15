@@ -1,3 +1,5 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
@@ -6,9 +8,8 @@ import { BehaviorSubject, NEVER, Subject, defer, of } from 'rxjs';
 import type { ConnectResult } from '../../../../../../shared/connect-environment';
 import type { DiscoveryResult } from '../../../../../../shared/discovery';
 import { EnvironmentModel } from 'src/app/models/environment-model';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentDiscovery } from 'src/app/platform/environment-discovery';
-import { DesktopAuthService } from 'src/app/services/desktop-auth.service';
+import { SessionService } from 'src/app/services/session.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { ConnectionsDesktopComponent } from './connections-desktop.component';
 
@@ -20,7 +21,7 @@ describe('ConnectionsDesktopComponent', () => {
     urlName: name
   });
 
-  let authService: jasmine.SpyObj<DesktopAuthService>;
+  let authService: jasmine.SpyObj<SessionService>;
   let discovery: jasmine.SpyObj<EnvironmentDiscovery>;
   let dialogRef: jasmine.SpyObj<BrnDialogRef>;
   let fixture: ComponentFixture<ConnectionsDesktopComponent>;
@@ -37,7 +38,7 @@ describe('ConnectionsDesktopComponent', () => {
   }
 
   beforeEach(() => {
-    authService = jasmine.createSpyObj<DesktopAuthService>('DesktopAuthService',
+    authService = jasmine.createSpyObj<SessionService>('SessionService',
       ['updateActiveAccount', 'getEnvironments', 'setActiveEnvironment', 'removeEnvironment', 'signIn'],
       { connectSignInStarted$: NEVER });
     authService.getEnvironments.and.returnValue(of([environment('current'), environment('other')]));
@@ -47,12 +48,11 @@ describe('ConnectionsDesktopComponent', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: DesktopAuthService, useValue: authService },
+        { provide: SessionService, useValue: authService },
         { provide: EnvironmentDiscovery, useValue: discovery },
         { provide: BrnDialogRef, useValue: dialogRef },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showError']) },
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(environment('current')) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) }
+        { provide: SessionStore, useValue: sessionOf(environment('current')) }
       ]
     });
   });
@@ -171,14 +171,13 @@ describe('ConnectionsDesktopComponent in its dialog', () => {
       TestBed.configureTestingModule({
         providers: [
           {
-            provide: DesktopAuthService, useValue: {
+            provide: SessionService, useValue: {
               connectSignInStarted$: NEVER, updateActiveAccount: () => { }, getEnvironments: () => of([])
             }
           },
           { provide: EnvironmentDiscovery, useValue: { discover: () => new Promise<DiscoveryResult>(resolve => answer = resolve) } },
           { provide: NotificationService, useValue: {} },
-          { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(null) },
-          { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) }
+          { provide: SessionStore, useValue: sessionOf(null) }
         ]
       });
       const zone = TestBed.inject(NgZone);
@@ -212,7 +211,7 @@ describe('ConnectionsDesktopComponent in its dialog', () => {
     TestBed.configureTestingModule({
       providers: [
         {
-          provide: DesktopAuthService, useValue: {
+          provide: SessionService, useValue: {
             connectSignInStarted$: signInStarted, updateActiveAccount: () => { },
             getEnvironments: () => defer(() => of(saved)),
             setActiveEnvironment: () => connected, signIn: () => signedIn, removeEnvironment: () => removed
@@ -220,8 +219,7 @@ describe('ConnectionsDesktopComponent in its dialog', () => {
         },
         { provide: EnvironmentDiscovery, useValue: { discover: async () => ({ success: false, loginRequired: true }) } },
         { provide: NotificationService, useValue: {} },
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(null) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) }
+        { provide: SessionStore, useValue: sessionOf(null) }
       ]
     });
     const zone = TestBed.inject(NgZone);

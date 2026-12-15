@@ -4,7 +4,7 @@ import { of } from 'rxjs';
 import { AppComponent } from './app.component';
 import { PlatformInfo } from './platform/platform-info';
 import { UpdateInfo, Updater } from './platform/updater';
-import { DesktopAuthService } from './services/desktop-auth.service';
+import { SessionService } from './services/session.service';
 import { ThemeService } from './services/theme.service';
 
 describe('AppComponent', () => {
@@ -26,7 +26,7 @@ describe('AppComponent', () => {
         provideRouter([]),
         { provide: Updater, useValue: updater },
         { provide: PlatformInfo, useValue: { kind: 'desktop', supportsUpdates: true, appReady: () => { } } },
-        { provide: DesktopAuthService, useValue: jasmine.createSpyObj<DesktopAuthService>('DesktopAuthService', ['updateActiveAccount', 'updateActiveEnvironment']) },
+        { provide: SessionService, useValue: jasmine.createSpyObj<SessionService>('SessionService', ['updateActiveAccount', 'updateActiveEnvironment']) },
         { provide: ThemeService, useValue: { resolvedTheme$: of('light') } }
       ]
     });

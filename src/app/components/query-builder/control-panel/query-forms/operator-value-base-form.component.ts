@@ -1,22 +1,23 @@
-import { Input, OnChanges, OnDestroy, SimpleChanges, Component, ChangeDetectionStrategy } from '@angular/core';
+import { Input, OnInit, Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
-import { Subject, BehaviorSubject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { BehaviorSubject } from 'rxjs';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { FilterStaticData } from '../../models/constants/ui/filter-static-data';
 import { QueryNode } from '../../models/query-node';
-import { BaseFormComponent } from './base-form.component';
 import { MultiValueNodesService } from '../../services/multi-value-nodes.service';
 import { bindControlToAttribute } from './helpers/attribute-binding';
 
+/**
+ * The operator and the value of a condition for one attribute. The form lives as long as the node and
+ * the attribute do: a node or an attribute that changes gets a new form.
+ */
 @Component({
     template: '', changeDetection: ChangeDetectionStrategy.OnPush,
     standalone: false
 })
-export class OperatorValueBaseFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
-    protected destroy$ = new Subject<void>();
-
+export class OperatorValueBaseFormComponent implements OnInit {
     operatorFormControl = new FormControl('');
     valueFormControl = new FormControl('');
 
@@ -28,44 +29,36 @@ export class OperatorValueBaseFormComponent extends BaseFormComponent implements
     // List of operators that require multi-value handling
     protected multiValueOperators = ['in', 'not-in', 'between', 'not-between'];
 
-    constructor(protected multiValueNodesService: MultiValueNodesService) {
-        super();
-    }
+    constructor(
+        protected multiValueNodesService: MultiValueNodesService,
+        protected destroyRef: DestroyRef,
+        protected cdr: ChangeDetectorRef) { }
 
-    // The only initialization point: runs when the form gets its node and every time the node
-    // or the condition attribute changes. Forms are reused, so nothing may survive from the previous node
-    ngOnChanges(changes: SimpleChanges) {
-        if ((changes['selectedNode'] || changes['attributeValue']) && this.selectedNode) {
-            this.destroy$.next();
-            this.initializeForm();
-        }
+    ngOnInit() {
+        this.initializeForm();
     }
 
     protected initializeForm() {
-
-        if (!this.selectedNode) return;
-
-        this.operatorFormControl.reset('', { emitEvent: false });
-        this.valueFormControl.reset('', { emitEvent: false });
-
         this.setupBindings();
 
         this.showMultiValueInput$.next(this.isMultiValueOperator(this.operatorFormControl.value));
     }
 
     private setupBindings() {
-        bindControlToAttribute(this.operatorFormControl, this.selectedNode, AttributeData.Condition.Operator, this.destroy$, {
-            canWrite: value => value !== undefined
+        bindControlToAttribute(this.operatorFormControl, this.selectedNode, AttributeData.Condition.Operator, this.destroyRef, {
+            canWrite: value => value !== undefined,
+            changeDetector: this.cdr
         });
 
         // Values of multi-value operators are value nodes, written by the multi-value input
-        bindControlToAttribute(this.valueFormControl, this.selectedNode, AttributeData.Condition.Value, this.destroy$, {
-            canWrite: value => value !== undefined && !this.isMultiValueOperator(this.operatorFormControl.value)
+        bindControlToAttribute(this.valueFormControl, this.selectedNode, AttributeData.Condition.Value, this.destroyRef, {
+            canWrite: value => value !== undefined && !this.isMultiValueOperator(this.operatorFormControl.value),
+            changeDetector: this.cdr
         });
 
         // Subscribed after the binding above: the node already has the new operator
         this.operatorFormControl.valueChanges
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(operator => {
                 if (operator === undefined) return;
 
@@ -85,18 +78,13 @@ export class OperatorValueBaseFormComponent extends BaseFormComponent implements
 
         if (FilterStaticData.ValuelessOperators.includes(operator)) {
             this.selectedNode.removeAttribute(AttributeNames.conditionValue);
-        } else if (!this.getAttribute(AttributeData.Condition.Value, this.selectedNode)) {
-            this.updateAttribute(AttributeData.Condition.Value, this.selectedNode, '');
+        } else if (!this.selectedNode.findAttribute(AttributeData.Condition.Value.EditorName)) {
+            this.selectedNode.setAttribute(AttributeData.Condition.Value, '');
         }
     }
 
     // Check if the operator is a multi-value operator
     protected isMultiValueOperator(operatorValue: string): boolean {
         return this.multiValueOperators.includes(operatorValue?.toLowerCase());
-    }
-
-    ngOnDestroy() {
-        this.destroy$.next();
-        this.destroy$.complete();
     }
 }

@@ -1,20 +1,21 @@
-import { Component, ChangeDetectionStrategy, OnDestroy, OnChanges, SimpleChanges, Input } from '@angular/core';
-import { BaseFormComponent } from '../base-form.component';
-import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, Observable, shareReplay, startWith, filter } from 'rxjs';
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, OnInit, Input } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { QueryNode } from '../../../models/query-node';
-import { AttributeData } from '../../../models/constants/attribute-data';
+import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
 
-import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
+import { FormShellComponent } from '../shared/form-shell.component';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
 import { OptionLabelPipe } from '../helpers/option-label.pipe';
+import { bindControlToAttribute } from '../helpers/attribute-binding';
 
 @Component({
     imports: [
+        FloatFieldComponent,
         OptionLabelPipe,
         HlmLabel,
         HlmAccordionImports,
@@ -22,19 +23,17 @@ import { OptionLabelPipe } from '../helpers/option-label.pipe';
         HlmInputGroupImports,
         HlmSelectImports,
         ReactiveFormsModule,
-        QuickActionsComponent
+        FormShellComponent
     ],
     selector: 'app-root-form',
     templateUrl: './root-form.component.html',
     styleUrls: ['./root-form.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class RootFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
+export class RootFormComponent implements OnInit {
   readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'archive', label: 'Archive' }];
 
-    private destroy$ = new Subject<void>();
-
-    constructor() { super(); }
+    constructor(private destroyRef: DestroyRef, private cdr: ChangeDetectorRef) { }
 
     @Input() selectedNode: QueryNode;
 
@@ -48,110 +47,32 @@ export class RootFormComponent extends BaseFormComponent implements OnDestroy, O
     pagingCookieFormControl = new FormControl('');
     dataSourceFormControl = new FormControl('');
 
-    ngOnChanges(changes: SimpleChanges) {
-        if (changes['selectedNode'] && this.selectedNode) {
-            this.destroy$.next();
-            this.initializeForm();
-        }
+    ngOnInit() {
+        this.bindText(this.topFormControl, AttributeData.Root.Top);
+        this.bindText(this.recordsPerPageFormControl, AttributeData.Root.RecordsPerPage);
+        this.bindText(this.pageFormControl, AttributeData.Root.Page);
+        this.bindText(this.pagingCookieFormControl, AttributeData.Root.PagingCookie);
+        this.bindText(this.dataSourceFormControl, AttributeData.Root.DataSource);
+
+        this.bindCheckbox(this.distinctFormControl, AttributeData.Root.Distinct);
+        this.bindCheckbox(this.aggregateFormControl, AttributeData.Root.Aggregate);
+        this.bindCheckbox(this.totalRecordsCountFormControl, AttributeData.Root.TotalRecordsCount);
+        this.bindCheckbox(this.lateMaterializeFormControl, AttributeData.Root.LateMaterialize);
     }
 
-    private initializeForm() {
-        this.setInputInitialValues();
-
-        // Form input -> Model
-        this.setupFormToModelBindings();
-    }
-
-    private setInputInitialValues() {
-        const topAttribute = this.getAttribute(AttributeData.Root.Top, this.selectedNode);
-        const distinctAttribute = this.getAttribute(AttributeData.Root.Distinct, this.selectedNode);
-        const aggregateAttribute = this.getAttribute(AttributeData.Root.Aggregate, this.selectedNode);
-        const totalRecordsCountAttribute = this.getAttribute(AttributeData.Root.TotalRecordsCount, this.selectedNode);
-        const lateMaterializeAttribute = this.getAttribute(AttributeData.Root.LateMaterialize, this.selectedNode);
-        const recordsPerPageAttribute = this.getAttribute(AttributeData.Root.RecordsPerPage, this.selectedNode);
-        const pageAttribute = this.getAttribute(AttributeData.Root.Page, this.selectedNode);
-        const pagingCookieAttribute = this.getAttribute(AttributeData.Root.PagingCookie, this.selectedNode);
-        const dataSourceAttribute = this.getAttribute(AttributeData.Root.DataSource, this.selectedNode);
-
-        this.topFormControl.reset(topAttribute?.value$.value ?? '', { emitEvent: false });
-        this.distinctFormControl.reset(distinctAttribute?.value$.value === 'true', { emitEvent: false });
-        this.aggregateFormControl.reset(aggregateAttribute?.value$.value === 'true', { emitEvent: false });
-        this.totalRecordsCountFormControl.reset(totalRecordsCountAttribute?.value$.value === 'true', { emitEvent: false });
-        this.lateMaterializeFormControl.reset(lateMaterializeAttribute?.value$.value === 'true', { emitEvent: false });
-        this.recordsPerPageFormControl.reset(recordsPerPageAttribute?.value$.value ?? '', { emitEvent: false });
-        this.pageFormControl.reset(pageAttribute?.value$.value ?? '', { emitEvent: false });
-        this.pagingCookieFormControl.reset(pagingCookieAttribute?.value$.value ?? '', { emitEvent: false });
-        this.dataSourceFormControl.reset(dataSourceAttribute?.value$.value ?? '', { emitEvent: false });
-    }
-
-    private setupFormToModelBindings() {
-        this.topFormControl.valueChanges.pipe(
-            filter(() => this.topFormControl.dirty),
-            takeUntil(this.destroy$)
-        ).subscribe(value => {
-            this.updateAttribute(AttributeData.Root.Top, this.selectedNode, value);
-        });
-
-        this.distinctFormControl.valueChanges.pipe(
-            filter(() => this.distinctFormControl.dirty),
-            takeUntil(this.destroy$)
-        ).subscribe(value => {
-            this.updateAttribute(AttributeData.Root.Distinct, this.selectedNode, value.toString());
-        });
-
-        this.aggregateFormControl.valueChanges.pipe(
-            filter(() => this.aggregateFormControl.dirty),
-            takeUntil(this.destroy$)
-        ).subscribe(value => {
-            this.updateAttribute(AttributeData.Root.Aggregate, this.selectedNode, value.toString());
-        });
-
-        this.totalRecordsCountFormControl.valueChanges.pipe(
-            filter(() => this.totalRecordsCountFormControl.dirty),
-            takeUntil(this.destroy$)
-        ).subscribe(value => {
-            this.updateAttribute(AttributeData.Root.TotalRecordsCount, this.selectedNode, value.toString());
-        });
-
-        this.lateMaterializeFormControl.valueChanges.pipe(
-            filter(() => this.lateMaterializeFormControl.dirty),
-            takeUntil(this.destroy$)
-        ).subscribe(value => {
-            this.updateAttribute(AttributeData.Root.LateMaterialize, this.selectedNode, value.toString());
-        });
-
-        this.recordsPerPageFormControl.valueChanges.pipe(
-            filter(() => this.recordsPerPageFormControl.dirty),
-            takeUntil(this.destroy$)
-        ).subscribe(value => {
-            this.updateAttribute(AttributeData.Root.RecordsPerPage, this.selectedNode, value);
-        });
-
-        this.pageFormControl.valueChanges.pipe(
-            filter(() => this.pageFormControl.dirty),
-            takeUntil(this.destroy$)
-        ).subscribe(value => {
-            this.updateAttribute(AttributeData.Root.Page, this.selectedNode, value);
-        });
-
-        this.pagingCookieFormControl.valueChanges.pipe(
-            filter(() => this.pagingCookieFormControl.dirty),
-            takeUntil(this.destroy$)
-        ).subscribe(value => {
-            this.updateAttribute(AttributeData.Root.PagingCookie, this.selectedNode, value);
-        });
-
-        this.dataSourceFormControl.valueChanges.pipe(
-            filter(() => this.dataSourceFormControl.dirty),
-            takeUntil(this.destroy$)
-        ).subscribe(value => {
-            this.updateAttribute(AttributeData.Root.DataSource, this.selectedNode, value);
+    // A number input holds a number while the node holds its text: the same number is not a change
+    private bindText(control: FormControl<string>, attributeData: IAttributeData) {
+        bindControlToAttribute(control, this.selectedNode, attributeData, this.destroyRef, {
+            fromModel: value => value !== null && String(control.value) === value ? control.value : value,
+            changeDetector: this.cdr
         });
     }
 
-
-    ngOnDestroy() {
-        this.destroy$.next();
-        this.destroy$.complete();
+    private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
+        bindControlToAttribute<boolean>(control, this.selectedNode, attributeData, this.destroyRef, {
+            fromModel: value => value === 'true',
+            toModel: value => value.toString(),
+            changeDetector: this.cdr
+        });
     }
 }
