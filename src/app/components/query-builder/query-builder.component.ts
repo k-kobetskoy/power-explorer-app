@@ -48,7 +48,6 @@ export class QueryBuilder implements OnInit {
   viewOptions: ResultViewOptions = { showFormattedValues: this.valueFormatService.format === 'formatted', rawPanelOpen: false };
 
   @ViewChild('resultTable') resultTable: ResultTableComponent;
-  @ViewChild('codeEditor') codeEditor: CodeEditorComponent;
 
   constructor(
     private cdr: ChangeDetectorRef,
