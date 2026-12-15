@@ -10,7 +10,8 @@ import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBanknote, lucideCalendar, lucideChevronLeft, lucideChevronRight, lucideChevronsLeft, lucideChevronsRight, lucideSquareExclamationPoint, lucideHash, lucideKeyRound, lucideLink, lucideList, lucideText, lucideToggleLeft, lucideType } from '@ng-icons/lucide';
+import { lucideBanknote, lucideCalendar, lucideChevronLeft, lucideChevronRight, lucideChevronsLeft, lucideChevronsRight, lucideHash, lucideKeyRound, lucideLink, lucideList, lucideText, lucideToggleLeft, lucideType } from '@ng-icons/lucide';
+import { STATUS_ICONS } from '../../shared/status-icons';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ExternalLinkService } from '../../../services/external-link.service';
@@ -50,7 +51,7 @@ export interface ResultViewOptions {
     ],
     providers: [provideIcons({
         lucideType, lucideText, lucideHash, lucideBanknote, lucideToggleLeft, lucideCalendar, lucideLink, lucideKeyRound, lucideList,
-        lucideChevronsLeft, lucideChevronLeft, lucideChevronRight, lucideChevronsRight, lucideSquareExclamationPoint
+        lucideChevronsLeft, lucideChevronLeft, lucideChevronRight, lucideChevronsRight, ...STATUS_ICONS
     })],
     templateUrl: './result-table.component.html',
     styleUrls: ['./result-table.component.css'],

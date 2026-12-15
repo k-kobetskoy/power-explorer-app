@@ -19,7 +19,7 @@ import { MetadataSource, entityNameIsValid$, listOrEmpty$, parentEntityMetadata$
 import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideInfo, lucideLink2, lucideRotateCcw, lucideTriangleAlert, lucideUnlink2 } from '@ng-icons/lucide';
+import { lucideInfo, lucideLink2, lucideRotateCcw, lucideUnlink2 } from '@ng-icons/lucide';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
@@ -31,6 +31,7 @@ import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 import { linkJoinWarnings$ } from '../helpers/join-type-warnings';
+import { STATUS_ICONS } from '../../../../shared/status-icons';
 import { LinkRelationMemory } from './link-relation-memory';
 import { EntityListMode, JoinCard, JoinNote, RelationOption, defaultMode, describeJoin, findMatch, offeredRelation, relationOptions } from './link-join';
 
@@ -72,7 +73,7 @@ export interface FilteredRelations {
         FormShellComponent,
         FormsModule
     ],
-    providers: [provideIcons({ lucideInfo, lucideLink2, lucideRotateCcw, lucideTriangleAlert, lucideUnlink2 })],
+    providers: [provideIcons({ lucideInfo, lucideLink2, lucideRotateCcw, lucideUnlink2, ...STATUS_ICONS })],
     selector: 'app-link-entity-form',
     templateUrl: './link-entity-form.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,

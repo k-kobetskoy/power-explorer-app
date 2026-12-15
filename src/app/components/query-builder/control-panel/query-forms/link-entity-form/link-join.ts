@@ -129,7 +129,7 @@ export function describeJoin(input: JoinCardInput): JoinCard {
   if (remembered) {
     const schemaName = remembered.relation.SchemaName;
     return {
-      ...card('lucideTriangleAlert', `From and To no longer match ${schemaName}.`),
+      ...card('peIconWarning', `From and To no longer match ${schemaName}.`),
       tone: 'warning',
       restore: {
         option: remembered,

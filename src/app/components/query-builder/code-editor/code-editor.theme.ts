@@ -1,17 +1,15 @@
 import { EditorView, gutter, lineNumbers } from '@codemirror/view';
 import { foldGutter } from "@codemirror/language";
 import { Extension } from '@codemirror/state';
+import { ERROR_ICON_PATH, WARNING_MARK_PATH, WARNING_TRIANGLE_PATH } from '../../shared/status-icons';
 
-/** The two layers of a filled marker, drawn in black: only their shape is used, as masks, so that each takes its own colour. */
-const svgMask = (shape: string, filled: boolean) => `url("data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${filled ? 'black' : 'none'}" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`)}")`;
+/** The shapes of a marker, drawn in black: only their shape is used, as a mask over a semantic color. */
+const svgMask = (shapes: string) => `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="black">${shapes}</svg>`)}")`;
 
-/** lucide triangle-alert */
-const WARNING_MARKER_SHAPE = svgMask('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>', true);
-const WARNING_MARKER_MARK = svgMask('<path d="M12 9v4"/><path d="M12 17h.01"/>', false);
-/** lucide square-exclamation-point */
-const ERROR_MARKER_SHAPE = svgMask('<rect width="18" height="18" x="3" y="3" rx="2"/>', true);
-const ERROR_MARKER_MARK = svgMask('<line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>', false);
+const ERROR_MARKER_SHAPE = svgMask(`<path fill-rule="evenodd" d="${ERROR_ICON_PATH}"/>`);
+const WARNING_MARKER_SHAPE = svgMask(`<path d="${WARNING_TRIANGLE_PATH}" stroke="black" stroke-width="2" stroke-linejoin="round"/>`);
+const WARNING_MARKER_MARK = svgMask(`<path d="${WARNING_MARK_PATH}"/>`);
 
 const mask = (image: string) => ({
   maskImage: image,
@@ -108,7 +106,16 @@ const chromeTheme = {
   },
   // Markers are the filled status icons of the tree. The icon is a mask over a semantic color: an SVG in background-image cannot read CSS variables
   '.cm-lint-marker-warning': filledMarker(WARNING_MARKER_SHAPE, WARNING_MARKER_MARK, 'var(--warning)', 'var(--warning-foreground)'),
-  '.cm-lint-marker-error': filledMarker(ERROR_MARKER_SHAPE, ERROR_MARKER_MARK, 'var(--destructive)', 'var(--destructive-foreground)')
+  '.cm-lint-marker-error': {
+    backgroundImage: 'none',
+    backgroundColor: 'var(--error-icon)',
+    ...mask(ERROR_MARKER_SHAPE),
+    width: '15px',
+    height: '15px',
+    content: '""',
+    '&::before': { display: 'none !important' },
+    '&::after': { display: 'none !important' }
+  }
 };;
 
 /**
