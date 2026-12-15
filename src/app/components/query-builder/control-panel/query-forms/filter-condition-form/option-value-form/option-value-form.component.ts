@@ -54,7 +54,7 @@ export type OptionSource = 'picklist' | 'status' | 'boolean';
     }
 
     .option-label {
-      font-weight: 500;
+      font-weight: var(--font-weight-medium);
     }
 
     .option-value {
