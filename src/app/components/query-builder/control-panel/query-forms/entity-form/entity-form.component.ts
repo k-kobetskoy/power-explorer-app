@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -10,20 +11,18 @@ import { QueryNode } from '../../../models/query-node';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { FormsModule } from '@angular/forms';
-import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { listOrEmpty$ } from '../helpers/entity-metadata';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 @Component({
     imports: [
+        FloatFieldComponent,
         AutocompleteFieldDirective,
-        HlmLabel,
         NgIcon,
         HlmSpinner,
         HlmInputGroupImports,
@@ -32,8 +31,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
         CommonModule,
         ReactiveFormsModule,
         QuickActionsComponent,
-        FormsModule,
-        NodeActionsComponent
+        FormsModule
     ],
     selector: 'app-entity-form',
     templateUrl: './entity-form.component.html',
@@ -112,6 +110,7 @@ export class EntityFormComponent extends BaseFormComponent implements OnDestroy,
                         const formValue = this.entityForm.get(control).value;
                         if (formValue !== value) {
                             this.entityForm.get(control).setValue(value, { emitEvent: false });
+                            this.formCdr.markForCheck();
                         }
                     });
                 }

@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { ChangeDetectorRef, Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ViewEncapsulation } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -13,7 +14,6 @@ import { LinkEntityService } from '../../../services/entity-services/link-entity
 import { LinkEntityResponseModel } from 'src/app/models/incoming/link/link-entity-response-model';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { MetadataSource, entityNameIsValid$, listOrEmpty$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
 import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
@@ -51,6 +51,7 @@ export interface FilteredRelations {
 
 @Component({
     imports: [
+        FloatFieldComponent,
         AutocompleteFieldDirective,
         HlmLabel,
         HlmCheckbox,
@@ -65,8 +66,7 @@ export interface FilteredRelations {
         CommonModule,
         ReactiveFormsModule,
         QuickActionsComponent,
-        FormsModule,
-        NodeActionsComponent
+        FormsModule
     ],
     providers: [provideIcons({ lucideInfo, lucideLink2, lucideRotateCcw, lucideUnlink2 })],
     selector: 'app-link-entity-form',
@@ -477,7 +477,8 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   private setupBindings() {
     // The node follows the field only when it is committed; here the field follows the node
     bindControlToAttribute(this.entityNameFormControl, this.selectedNode, AttributeData.Link.Entity, this.destroy$, {
-      canWrite: () => false
+      canWrite: () => false,
+      changeDetector: this.cdr
     });
 
     // Emptying the field clears the entity at once (a typed name is applied on Enter or blur)
@@ -490,10 +491,10 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       }
     });
 
-    bindControlToAttribute(this.fromAttributeFormControl, this.selectedNode, AttributeData.Link.From, this.destroy$);
-    bindControlToAttribute(this.toAttributeFormControl, this.selectedNode, AttributeData.Link.To, this.destroy$);
-    bindControlToAttribute(this.linkTypeFormControl, this.selectedNode, AttributeData.Link.Type, this.destroy$);
-    bindControlToAttribute(this.aliasFormControl, this.selectedNode, AttributeData.Link.Alias, this.destroy$);
+    bindControlToAttribute(this.fromAttributeFormControl, this.selectedNode, AttributeData.Link.From, this.destroy$, { changeDetector: this.cdr });
+    bindControlToAttribute(this.toAttributeFormControl, this.selectedNode, AttributeData.Link.To, this.destroy$, { changeDetector: this.cdr });
+    bindControlToAttribute(this.linkTypeFormControl, this.selectedNode, AttributeData.Link.Type, this.destroy$, { changeDetector: this.cdr });
+    bindControlToAttribute(this.aliasFormControl, this.selectedNode, AttributeData.Link.Alias, this.destroy$, { changeDetector: this.cdr });
 
     // An edit of From or To is the user's own: what the card said about the last change is out of date
     for (const control of [this.fromAttributeFormControl, this.toAttributeFormControl]) {

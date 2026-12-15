@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -9,7 +10,6 @@ import { AttributeData } from '../../../models/constants/attribute-data';
 
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import {FormsModule} from '@angular/forms';
-import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
@@ -17,14 +17,14 @@ import { OptionLabelPipe } from '../helpers/option-label.pipe';
 
 @Component({
     imports: [
+        FloatFieldComponent,
         OptionLabelPipe,
         HlmLabel,
         HlmCheckbox,
         HlmSelectImports,
         ReactiveFormsModule,
         QuickActionsComponent,
-        FormsModule,
-        NodeActionsComponent
+        FormsModule
     ],
     selector: 'app-filter-form',
     templateUrl: './filter-form.component.html',

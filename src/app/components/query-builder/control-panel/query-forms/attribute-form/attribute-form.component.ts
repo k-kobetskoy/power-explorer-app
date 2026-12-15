@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ChangeDetectorRef } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, Subject, debounceTime, BehaviorSubject } from 'rxjs';
@@ -10,7 +11,6 @@ import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { FormsModule } from '@angular/forms';
 import { NodeTreeService } from '../../../services/node-tree.service';
-import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$, warm$ } from '../helpers/suggestions';
@@ -18,14 +18,13 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 
 @Component({
     imports: [
+        FloatFieldComponent,
         AutocompleteFieldDirective,
-        HlmLabel,
         NgIcon,
         HlmSpinner,
         HlmInputGroupImports,
@@ -34,8 +33,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
         CommonModule,
         ReactiveFormsModule,
         QuickActionsComponent,
-        FormsModule,
-        NodeActionsComponent
+        FormsModule
     ],
     selector: 'app-attribute-form',
     templateUrl: './attribute-form.component.html',
@@ -90,7 +88,7 @@ export class AttributeFormComponent extends BaseFormComponent implements OnDestr
     [this.nameAttributeData, this.aliasAttributeData].forEach(attributeData => {
       const control = this.attributeForm.get(attributeData.EditorName);
 
-      bindControlToAttribute(control, this.selectedNode, attributeData, this.destroy$, { debounce: 50 });
+      bindControlToAttribute(control, this.selectedNode, attributeData, this.destroy$, { debounce: 50, changeDetector: this.formCdr });
     });
   }
 

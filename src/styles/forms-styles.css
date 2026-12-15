@@ -57,11 +57,6 @@
     /* background-color: var(--accent); */
 }
 
-.form-header-actions{
-    display: flex;
-    gap: 8px;
-}
-
 /* Flex Layout for Two-Column Forms */
 .form-flex {
     display: flex;
@@ -123,4 +118,120 @@ app-multi-value-form {
 app-picklist-form .form-container,
 app-status-form .form-container {
     padding: 0;
+}
+
+/* Floating-label field (app-float-field), variant "fill": grey surface, no border at rest, 48px, 12px floated label */
+app-float-field {
+    --fl-h: 48px;
+    --fl-top: 5px;
+    --fl-scale: 0.857;
+    --fl-pad-top: 21px;
+    --fl-pad-bottom: 5px;
+    --fl-rest-y: 13px;
+    display: block;
+    min-width: 0;
+}
+
+app-float-field .fl-box { position: relative; }
+
+app-float-field [data-slot=input-group] { height: var(--fl-h); }
+
+app-float-field [data-slot=input-group] input {
+    align-self: stretch;
+    height: auto;
+    line-height: 20px;
+    padding-top: var(--fl-pad-top);
+    padding-bottom: var(--fl-pad-bottom);
+}
+
+app-float-field [data-slot=select-trigger][data-size] {
+    height: var(--fl-h);
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+app-float-field hlm-select-value {
+    align-self: stretch;
+    display: flex;
+    align-items: flex-end;
+    line-height: 20px;
+    padding-top: var(--fl-pad-top);
+    padding-bottom: var(--fl-pad-bottom);
+}
+
+app-float-field .fl-label {
+    position: absolute;
+    left: 11px;
+    top: calc(1px + var(--fl-top));
+    max-width: calc((100% - 56px) / var(--fl-scale));
+    display: flex;
+    gap: 4px;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    color: var(--field-label);
+    pointer-events: none;
+    transform-origin: 0 0;
+    transform: translateY(calc(var(--fl-rest-y) - var(--fl-top)));
+    transition: transform 150ms ease-out;
+}
+
+app-float-field .fl-label-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+app-float-field .fl-label-sub::before { content: '· '; }
+
+app-float-field.fl-filled .fl-label,
+app-float-field:focus-within .fl-label { transform: scale(var(--fl-scale)); }
+
+app-float-field:has(:disabled) .fl-label { opacity: 0.5; }
+
+/* The placeholder is a hint: only the focused empty field shows it (a pinned select shows it always) */
+app-float-field:not(:focus-within):not(.fl-pin) input::placeholder { color: transparent; }
+
+/* Surface */
+app-float-field [data-slot=input-group],
+app-float-field [data-slot=select-trigger] {
+    background: var(--field);
+    box-shadow: none;
+}
+app-float-field [data-slot=input-group]:not(.border-destructive):not(:has([data-matches-spartan-invalid=true])),
+app-float-field [data-slot=select-trigger]:not([data-matches-spartan-invalid=true]) {
+    border-color: transparent;
+}
+app-float-field:hover [data-slot=input-group],
+app-float-field:hover [data-slot=select-trigger] { background: var(--field-hover); }
+
+app-float-field [data-slot=input-group]:focus-within,
+app-float-field [data-slot=select-trigger]:focus-visible {
+    background: var(--background);
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
+}
+app-float-field [data-slot=input-group].border-destructive:focus-within,
+app-float-field [data-slot=input-group]:has([data-matches-spartan-invalid=true]):focus-within,
+app-float-field [data-slot=select-trigger][data-matches-spartan-invalid=true]:focus-visible,
+app-float-field input[data-slot=input][data-matches-spartan-invalid=true]:focus-visible {
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--destructive) 20%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    app-float-field .fl-label { transition: none; }
+}
+
+/* Plain hlmInput inside the wrapper (Connect by URL) */
+app-float-field input[data-slot=input] {
+    height: var(--fl-h);
+    padding-top: var(--fl-pad-top);
+    padding-bottom: var(--fl-pad-bottom);
+    background: var(--field);
+    box-shadow: none;
+}
+app-float-field input[data-slot=input]:not([data-matches-spartan-invalid=true]) { border-color: transparent; }
+app-float-field:hover input[data-slot=input] { background: var(--field-hover); }
+app-float-field input[data-slot=input]:focus-visible {
+    background: var(--background);
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
 }

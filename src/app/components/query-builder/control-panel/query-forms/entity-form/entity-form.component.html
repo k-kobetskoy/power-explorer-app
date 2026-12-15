@@ -7,43 +7,38 @@
   <!-- Scrollable content -->
   <div class="form-scrollable-content">
     <div class="form-container">
-      <div class="form-header">
-        <span class="form-header-text">Node Properties</span>
-        <div class="form-header-actions">
-          <app-node-actions [selectedNode]="selectedNode"></app-node-actions>
-        </div>
-      </div>
       <div class="form-body">
         <form [formGroup]="entityForm">
           <div class="form-flex">
             <!-- First row: Two inputs in separate columns -->
             <div class="flex flex-col gap-1.5 input-full-width">
-              <label hlmLabel for="entity-name">Name</label>
-              <hlm-autocomplete-search appAutocompleteField formControlName="name" >
-                <hlm-autocomplete-input inputId="entity-name" placeholder="" [showSearch]="false" >
-                  @if ((isLoading$ | async)) {
-                    <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
-                  } @else if (entityForm.value.name) {
-                    <hlm-input-group-addon align="inline-end">
-                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="entityForm.patchValue({name: ''})">
-                      <ng-icon name="lucideX" />
-                    </button>
-                    </hlm-input-group-addon>
-                  }
-                </hlm-autocomplete-input>
-                <hlm-autocomplete-content *hlmAutocompletePortal>
-                  <div hlmAutocompleteList>
-                    @for (entity of filteredEntities$ | async; track entity) {
-                      <hlm-autocomplete-item [value]="entity.logicalName">
-                        <div class="option-content">
-                          <span class="logical-name">{{entity.logicalName}}</span>
-                          <span class="display-name">{{entity.displayName}}</span>
-                        </div>
-                      </hlm-autocomplete-item>
+              <app-float-field label="Name" for="entity-name">
+                <hlm-autocomplete-search appAutocompleteField formControlName="name" >
+                  <hlm-autocomplete-input inputId="entity-name" placeholder="" [showSearch]="false" >
+                    @if ((isLoading$ | async)) {
+                      <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                    } @else if (entityForm.value.name) {
+                      <hlm-input-group-addon align="inline-end">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="entityForm.patchValue({name: ''})">
+                        <ng-icon name="lucideX" />
+                      </button>
+                      </hlm-input-group-addon>
                     }
-                  </div>
-                </hlm-autocomplete-content>
-              </hlm-autocomplete-search>
+                  </hlm-autocomplete-input>
+                  <hlm-autocomplete-content *hlmAutocompletePortal>
+                    <div hlmAutocompleteList>
+                      @for (entity of filteredEntities$ | async; track entity) {
+                        <hlm-autocomplete-item [value]="entity.logicalName">
+                          <div class="option-content">
+                            <span class="logical-name">{{entity.logicalName}}</span>
+                            <span class="display-name">{{entity.displayName}}</span>
+                          </div>
+                        </hlm-autocomplete-item>
+                      }
+                    </div>
+                  </hlm-autocomplete-content>
+                </hlm-autocomplete-search>
+              </app-float-field>
             </div>
 
             <!-- Second column in first row -->

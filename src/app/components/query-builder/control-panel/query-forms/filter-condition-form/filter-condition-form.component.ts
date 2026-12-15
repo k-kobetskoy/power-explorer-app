@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, ViewChild } from '@angular/core';
 import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -17,7 +18,6 @@ import { PicklistFormComponent } from './picklist-form/picklist-form.component';
 import { StatusFormComponent } from './status-form/status-form.component';
 import { StringFormComponent } from './string-form/string-form.component';
 import { FormsModule } from '@angular/forms';
-import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { MultiValueNodesService } from '../../../services/multi-value-nodes.service';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
@@ -27,14 +27,13 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 
 @Component({
     imports: [
+        FloatFieldComponent,
         AutocompleteFieldDirective,
-        HlmLabel,
         NgIcon,
         HlmSpinner,
         HlmInputGroupImports,
@@ -48,8 +47,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
         PicklistFormComponent,
         StatusFormComponent,
         StringFormComponent,
-        FormsModule,
-        NodeActionsComponent
+        FormsModule
     ],
     selector: 'app-filter-condition-form',
     templateUrl: './filter-condition-form.component.html',
@@ -100,7 +98,7 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
 
     this.setupSelectedAttribute();
 
-    bindControlToAttribute(this.attributeFormControl, this.selectedNode, this.conditionAttribute, this._destroy$);
+    bindControlToAttribute(this.attributeFormControl, this.selectedNode, this.conditionAttribute, this._destroy$, { changeDetector: this.formCdr });
 
     this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, this.attributes$).pipe(debounceTime(50)), this._destroy$);
   }

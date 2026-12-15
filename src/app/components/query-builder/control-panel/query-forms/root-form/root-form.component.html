@@ -5,33 +5,33 @@
     </div>
     <div class="form-scrollable-content">
         <div class="form-container">
-            <div class="form-header">
-                <span class="form-header-text">Node Properties</span>
-            </div>
             <div class="form-body">
                 <div class="form-flex">
                     <div class="flex flex-col gap-1.5 input-full-width">
-                      <label hlmLabel for="root-top">Top</label>
-                      <hlm-input-group>
-                        <input hlmInputGroupInput id="root-top" type="number" [formControl]="topFormControl"   />
+                      <app-float-field label="Top" for="root-top">
+                        <hlm-input-group>
+                          <input hlmInputGroupInput id="root-top" type="number" [formControl]="topFormControl"   />
                         
-                      </hlm-input-group>
+                        </hlm-input-group>
+                      </app-float-field>
                     </div>
 
                     <div class="flex flex-col gap-1.5 ">
-                      <label hlmLabel for="root-page-size">Page size</label>
-                      <hlm-input-group>
-                        <input hlmInputGroupInput id="root-page-size" type="number" [formControl]="recordsPerPageFormControl"   />
+                      <app-float-field label="Page size" for="root-page-size">
+                        <hlm-input-group>
+                          <input hlmInputGroupInput id="root-page-size" type="number" [formControl]="recordsPerPageFormControl"   />
                         
-                      </hlm-input-group>
+                        </hlm-input-group>
+                      </app-float-field>
                     </div>
 
                     <div class="flex flex-col gap-1.5 ">
-                      <label hlmLabel for="root-page">Page</label>
-                      <hlm-input-group>
-                        <input hlmInputGroupInput id="root-page" type="number" [formControl]="pageFormControl"   />
+                      <app-float-field label="Page" for="root-page">
+                        <hlm-input-group>
+                          <input hlmInputGroupInput id="root-page" type="number" [formControl]="pageFormControl"   />
                         
-                      </hlm-input-group>
+                        </hlm-input-group>
+                      </app-float-field>
                     </div>
 
                     <div class="flex items-center gap-2">
@@ -62,26 +62,28 @@
 
                         <div class="form-flex">
                             <div class="flex flex-col gap-1.5 ">
-                              <label hlmLabel for="root-paging-cookie">Paging cookie</label>
-                              <hlm-input-group>
-                                <input hlmInputGroupInput id="root-paging-cookie" type="text" [formControl]="pagingCookieFormControl"   />
+                              <app-float-field label="Paging cookie" for="root-paging-cookie">
+                                <hlm-input-group>
+                                  <input hlmInputGroupInput id="root-paging-cookie" type="text" [formControl]="pagingCookieFormControl"   />
                                 
-                              </hlm-input-group>
+                                </hlm-input-group>
+                              </app-float-field>
                             </div>
 
                             <div class="flex flex-col gap-1.5 ">
-                              <label hlmLabel for="root-data-source">Data source</label>
-                              <div class="relative">
-                                <hlm-select [formControl]="dataSourceFormControl" [itemToString]="dataSourceOptions | optionLabel">
-                                  <hlm-select-trigger buttonId="root-data-source" class="w-full">
-                                    <hlm-select-value placeholder="" />
-                                  </hlm-select-trigger>
-                                  <hlm-select-content *hlmSelectPortal>
-                                    <hlm-select-item [value]="''">--</hlm-select-item>
-                                    <hlm-select-item value="archive">Archive</hlm-select-item>
-                                  </hlm-select-content>
-                                </hlm-select>
-                              </div>
+                              <app-float-field label="Data source" for="root-data-source">
+                                <div class="relative">
+                                  <hlm-select [formControl]="dataSourceFormControl" [itemToString]="dataSourceOptions | optionLabel">
+                                    <hlm-select-trigger buttonId="root-data-source" class="w-full">
+                                      <hlm-select-value placeholder="" />
+                                    </hlm-select-trigger>
+                                    <hlm-select-content *hlmSelectPortal>
+                                      <hlm-select-item [value]="''">--</hlm-select-item>
+                                      <hlm-select-item value="archive">Archive</hlm-select-item>
+                                    </hlm-select-content>
+                                  </hlm-select>
+                                </div>
+                              </app-float-field>
                             </div>
                         </div>
                     </hlm-accordion-content>

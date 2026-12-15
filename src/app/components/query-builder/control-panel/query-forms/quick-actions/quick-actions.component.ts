@@ -9,10 +9,12 @@ import { ReactiveFormsModule } from '@angular/forms';
 
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
+import { NodeActionsComponent } from '../node-actions/node-actions.component';
 @Component({
     imports: [
         NgIcon,
         HlmButtonImports,
+        NodeActionsComponent,
         ReactiveFormsModule
     ],
     selector: 'app-quick-actions',
@@ -45,6 +47,11 @@ export class QuickActionsComponent implements OnInit {
       return []
     }
     else return this.selectedNode.actions;
+  }
+
+  // The fetch root cannot be copied or deleted
+  hasNodeActions(): boolean {
+    return this.selectedNode.tagName !== QueryNodeData.Fetch.TagName;
   }
 
   deleteNode() {

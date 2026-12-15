@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../shared/float-field/float-field.component';
 import { Component, DestroyRef, OnInit, ChangeDetectionStrategy, Signal, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
@@ -15,7 +16,6 @@ import { isSameEnvironment, parseEnvironmentUrl } from 'src/app/services/environ
 import { EnvironmentDiscovery } from 'src/app/platform/environment-discovery';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
-import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import type { DiscoveredEnvironment, DiscoveryResult } from '../../../../../../shared/discovery';
 import { matchesSearch } from './environment-search';
@@ -37,9 +37,9 @@ export const MANUAL_ENTRY = 'manual';
     host: { class: 'flex max-h-[min(800px,calc(100vh-2rem))] min-w-0 flex-col' },
     providers: [provideIcons({ lucideChevronDown, lucideChevronRight, lucideRefreshCw, lucideTrash2 })],
     imports: [
+        FloatFieldComponent,
         HlmButtonImports,
         HlmInput,
-        HlmLabel,
         HlmSpinner,
         NgIcon,
         ReactiveFormsModule,
