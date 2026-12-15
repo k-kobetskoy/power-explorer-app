@@ -1,11 +1,47 @@
 import { EditorView, gutter, lineNumbers } from '@codemirror/view';
 import { foldGutter } from "@codemirror/language";
 import { Extension } from '@codemirror/state';
+import { ERROR_ICON_PATH, WARNING_MARK_PATH, WARNING_TRIANGLE_PATH } from '../../shared/status-icons';
 
-/** lucide circle-alert, drawn in black: only its shape is used, as a mask. */
-const ERROR_MARKER_ICON = `url("data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-  + '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>')}")`;
+/** The shapes of a marker, drawn in black: only their shape is used, as a mask over a semantic color. */
+const svgMask = (shapes: string) => `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="black">${shapes}</svg>`)}")`;
+
+const ERROR_MARKER_SHAPE = svgMask(`<path fill-rule="evenodd" d="${ERROR_ICON_PATH}"/>`);
+const WARNING_MARKER_SHAPE = svgMask(`<path d="${WARNING_TRIANGLE_PATH}" stroke="black" stroke-width="2" stroke-linejoin="round"/>`);
+const WARNING_MARKER_MARK = svgMask(`<path d="${WARNING_MARK_PATH}"/>`);
+
+const mask = (image: string) => ({
+  maskImage: image,
+  maskSize: 'contain',
+  maskRepeat: 'no-repeat',
+  maskPosition: 'center',
+  webkitMaskImage: image,
+  webkitMaskSize: 'contain',
+  webkitMaskRepeat: 'no-repeat',
+  webkitMaskPosition: 'center'
+});
+
+/** A lint marker like the status icons of the tree: the shape in the status colour, the "!" on top in its foreground colour. */
+const filledMarker = (shape: string, mark: string, fill: string, markColor: string) => ({
+  position: 'relative',
+  backgroundImage: 'none',
+  backgroundColor: fill,
+  ...mask(shape),
+  width: '15px',
+  height: '15px',
+  content: '""',
+  '&::before': {
+    display: 'none !important'
+  },
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    inset: '0',
+    backgroundColor: markColor,
+    ...mask(mark)
+  }
+});
 
 /**
  * Editor chrome (background, text, gutters, selection) reads the app's theme tokens, so it
@@ -68,29 +104,17 @@ const chromeTheme = {
     alignItems: 'center',
     justifyContent: 'center'
   },
-  // An error is a red circle with "!" (lucide circle-alert, like the marks in the tree); a warning keeps the
-  // yellow triangle of CodeMirror. The icon is a mask over a semantic color: an SVG in background-image cannot read CSS variables
+  // Markers are the filled status icons of the tree. The icon is a mask over a semantic color: an SVG in background-image cannot read CSS variables
+  '.cm-lint-marker-warning': filledMarker(WARNING_MARKER_SHAPE, WARNING_MARKER_MARK, 'var(--warning)', 'var(--warning-foreground)'),
   '.cm-lint-marker-error': {
     backgroundImage: 'none',
-    backgroundColor: 'var(--destructive)',
-    maskImage: ERROR_MARKER_ICON,
-    maskSize: 'contain',
-    maskRepeat: 'no-repeat',
-    maskPosition: 'center',
-    webkitMaskImage: ERROR_MARKER_ICON,
-    webkitMaskSize: 'contain',
-    webkitMaskRepeat: 'no-repeat',
-    webkitMaskPosition: 'center',
+    backgroundColor: 'var(--error-icon)',
+    ...mask(ERROR_MARKER_SHAPE),
     width: '15px',
     height: '15px',
     content: '""',
-    /* Override any existing styles */
-    '&::before': {
-      display: 'none !important'
-    },
-    '&::after': {
-      display: 'none !important'
-    }
+    '&::before': { display: 'none !important' },
+    '&::after': { display: 'none !important' }
   }
 };;
 
