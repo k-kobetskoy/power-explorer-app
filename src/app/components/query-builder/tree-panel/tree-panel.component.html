@@ -38,13 +38,13 @@
     <span class="error-icon" role="img" aria-label="error"
       [hlmTooltip]="((item.validationResult$|async)?.errors || []).join('
 ')" [showDelay]="400" position="bottom">
-      <ng-icon name="lucideCircleAlert" size="14" />
+      <ng-icon name="peIconError" size="14" class="icon-error" />
     </span>
   } @else if (warnings?.length) {
     <span class="warning-icon" role="img" aria-label="warning"
       [hlmTooltip]="warnings.join('
 ')" [showDelay]="400" position="bottom">
-      <ng-icon name="lucideTriangleAlert" size="14" />
+      <ng-icon name="peIconWarning" size="14" class="icon-warning" />
     </span>
   }
   @if (item.parent) {
