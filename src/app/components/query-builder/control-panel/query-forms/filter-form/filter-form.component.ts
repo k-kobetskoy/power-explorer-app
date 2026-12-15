@@ -9,7 +9,6 @@ import { AttributeData } from '../../../models/constants/attribute-data';
 
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import {FormsModule} from '@angular/forms';
-import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
@@ -23,8 +22,7 @@ import { OptionLabelPipe } from '../helpers/option-label.pipe';
         HlmSelectImports,
         ReactiveFormsModule,
         QuickActionsComponent,
-        FormsModule,
-        NodeActionsComponent
+        FormsModule
     ],
     selector: 'app-filter-form',
     templateUrl: './filter-form.component.html',

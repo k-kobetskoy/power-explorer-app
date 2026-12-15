@@ -17,7 +17,6 @@ import { PicklistFormComponent } from './picklist-form/picklist-form.component';
 import { StatusFormComponent } from './status-form/status-form.component';
 import { StringFormComponent } from './string-form/string-form.component';
 import { FormsModule } from '@angular/forms';
-import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { MultiValueNodesService } from '../../../services/multi-value-nodes.service';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
@@ -48,8 +47,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
         PicklistFormComponent,
         StatusFormComponent,
         StringFormComponent,
-        FormsModule,
-        NodeActionsComponent
+        FormsModule
     ],
     selector: 'app-filter-condition-form',
     templateUrl: './filter-condition-form.component.html',

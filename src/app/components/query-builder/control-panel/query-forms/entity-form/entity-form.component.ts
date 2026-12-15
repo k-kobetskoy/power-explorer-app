@@ -10,7 +10,6 @@ import { QueryNode } from '../../../models/query-node';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { FormsModule } from '@angular/forms';
-import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
@@ -34,8 +33,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
         CommonModule,
         ReactiveFormsModule,
         QuickActionsComponent,
-        FormsModule,
-        NodeActionsComponent
+        FormsModule
     ],
     selector: 'app-entity-form',
     templateUrl: './entity-form.component.html',
