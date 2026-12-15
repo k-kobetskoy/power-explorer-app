@@ -1,7 +1,7 @@
 <div>
   <app-operator-select [control]="operatorFormControl" [options]="settings.operators" inputId="scalar-operator"></app-operator-select>
 
-  @if (!(showMultiValueInput$ | async)) {
+  @if ((showMultiValueInput$ | async) !== true) {
     <div class="flex flex-col gap-1.5 ">
       <app-float-field label="Value" for="scalar-value" [pin]="settings.inputType === 'datetime-local'">
         <hlm-input-group>
