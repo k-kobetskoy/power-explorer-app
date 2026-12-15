@@ -1,13 +1,4 @@
-<div class="control-panel-container">
-  <!-- Quick actions - will be sticky -->
-  <div class="sticky-actions">
-    <app-quick-actions [selectedNode]="selectedNode"></app-quick-actions>
-  </div>
-
-  <!-- Scrollable content -->
-  <div class="form-scrollable-content">
-    <div class="form-container">
-      <div class="form-body">
+<app-form-shell [selectedNode]="selectedNode">
 
         <div class="form-flex">
 
@@ -42,6 +33,8 @@
           </div>
 
             @if (selectedAttribute$ | async; as attribute) {
+              <!-- The value inputs belong to one attribute: another attribute gets new ones -->
+              @for (current of [attribute]; track current.logicalName) {
               @switch (getFilterOperatorType(attribute)) {
                 @case (FilterOperatorTypes.NUMBER) {
                   <app-scalar-value-form class="input-full-width"
@@ -49,8 +42,8 @@
                   [attributeValue]="attribute.logicalName"></app-scalar-value-form>
                 }
                 @case (FilterOperatorTypes.BOOLEAN) {
-                  <app-boolean-form class="input-full-width"
-                  [selectedNode]="selectedNode" [attributeValue]="attribute.logicalName"></app-boolean-form>
+                  <app-option-value-form class="input-full-width" source="boolean"
+                    [selectedNode]="selectedNode" [attributeValue]="attribute.logicalName"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.ID) {
                   <app-scalar-value-form class="input-full-width"
@@ -58,12 +51,12 @@
                   [attributeValue]="attribute.logicalName"></app-scalar-value-form>
                 }
                 @case (FilterOperatorTypes.PICKLIST) {
-                  <app-picklist-form class="input-full-width"
-                  [selectedNode]="selectedNode" [attributeValue]="attribute.logicalName"></app-picklist-form>
+                  <app-option-value-form class="input-full-width" source="picklist"
+                    [selectedNode]="selectedNode" [attributeValue]="attribute.logicalName"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.STATUS) {
-                  <app-status-form class="input-full-width"
-                  [selectedNode]="selectedNode" [attributeValue]="attribute.logicalName"></app-status-form>
+                  <app-option-value-form class="input-full-width" source="status"
+                    [selectedNode]="selectedNode" [attributeValue]="attribute.logicalName"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.DATE_TIME) {
                   <app-scalar-value-form class="input-full-width"
@@ -75,12 +68,10 @@
                   [selectedNode]="selectedNode" [attributeValue]="attribute.logicalName"></app-string-form>
                 }
               }
+              }
             } @else {
               <div></div> <!-- no data -->
             }
 
           </div>
-        </div>
-      </div>
-    </div>
-  </div>
+</app-form-shell>

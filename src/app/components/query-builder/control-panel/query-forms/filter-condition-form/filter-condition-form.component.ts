@@ -1,21 +1,19 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, Input, OnInit, ChangeDetectionStrategy, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Observable, Subject, takeUntil, BehaviorSubject, debounceTime } from 'rxjs';
+import { Observable, BehaviorSubject, debounceTime } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeEntityService } from 'src/app/components/query-builder/services/entity-services/attribute-entity.service';
 import { AttributeType } from '../../../models/constants/dataverse/attribute-types';
 import { FilterOperatorTypes } from '../../../models/constants/ui/option-set-types';
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
-import { BaseFormComponent } from '../base-form.component';
 import { CommonModule } from '@angular/common';
-import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
+import { FormShellComponent } from '../shared/form-shell.component';
 import { ScalarValueFormComponent } from './scalar-value-form/scalar-value-form.component';
-import { BooleanFormComponent } from './boolean-form/boolean-form.component';
-import { PicklistFormComponent } from './picklist-form/picklist-form.component';
-import { StatusFormComponent } from './status-form/status-form.component';
+import { OptionValueFormComponent } from './option-value-form/option-value-form.component';
 import { StringFormComponent } from './string-form/string-form.component';
 import { FormsModule } from '@angular/forms';
 import { MultiValueNodesService } from '../../../services/multi-value-nodes.service';
@@ -41,11 +39,9 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
         HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        QuickActionsComponent,
+        FormShellComponent,
         ScalarValueFormComponent,
-        BooleanFormComponent,
-        PicklistFormComponent,
-        StatusFormComponent,
+        OptionValueFormComponent,
         StringFormComponent,
         FormsModule
     ],
@@ -54,10 +50,8 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
     styleUrls: ['./filter-condition-form.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class FilterConditionFormComponent extends BaseFormComponent implements OnChanges, OnDestroy {
+export class FilterConditionFormComponent implements OnInit {
   @ViewChild('attributeAutocomplete', { read: BrnAutocompleteSearch }) attributeAutocomplete?: BrnAutocompleteSearch<string>;
-
-  private _destroy$ = new Subject<void>();
 
   private readonly conditionAttribute = AttributeData.Condition.Attribute;
   private readonly conditionOperator = AttributeData.Condition.Operator;
@@ -79,28 +73,20 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
 
   constructor(
     private attributeEntityService: AttributeEntityService,
-    private multiValueNodesService: MultiValueNodesService) {
-    super();
-  }
+    private multiValueNodesService: MultiValueNodesService,
+    private destroyRef: DestroyRef,
+    private cdr: ChangeDetectorRef) { }
 
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes['selectedNode'] && this.selectedNode) {
-      this._destroy$.next();
-      this.initializeForm();
-    }
-  }
-
-  private initializeForm() {
-
-    this.setInputInitialValues();
+  ngOnInit() {
+    this.committedAttribute = this.selectedNode.findAttribute(this.conditionAttribute.EditorName)?.value$.value ?? '';
 
     this.setupAttributesSubscription();
 
     this.setupSelectedAttribute();
 
-    bindControlToAttribute(this.attributeFormControl, this.selectedNode, this.conditionAttribute, this._destroy$, { changeDetector: this.formCdr });
+    bindControlToAttribute(this.attributeFormControl, this.selectedNode, this.conditionAttribute, this.destroyRef, { changeDetector: this.cdr });
 
-    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, this.attributes$).pipe(debounceTime(50)), this._destroy$);
+    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, this.attributes$).pipe(debounceTime(50)), this.destroyRef);
   }
 
   setupAttributesSubscription() {
@@ -109,16 +95,7 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
       empty: [],
       loading$: this.isLoadingAttributes$,
       retryOn$: this.attributeEntityService.changes$
-    }).pipe(takeUntil(this._destroy$));
-  }
-
-  private setInputInitialValues() {
-    const value = this.getAttribute(this.conditionAttribute, this.selectedNode)?.value$.value ?? '';
-
-    this.attributeFormControl.reset(value, { emitEvent: false });
-    this.committedAttribute = value;
-    this.knownAttributes = [];
-    this.selectedAttribute$.next(null);
+    }).pipe(takeUntilDestroyed(this.destroyRef));
   }
 
   // Shows the operator and value inputs for the attribute the node already has. Does not write to the model
@@ -154,7 +131,7 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
     }
 
     this.committedAttribute = attribute.logicalName;
-    this.updateAttribute(this.conditionAttribute, this.selectedNode, attribute.logicalName);
+    this.selectedNode.setAttribute(this.conditionAttribute, attribute.logicalName);
     this.selectedAttribute$.next(attribute);
   }
 
@@ -185,7 +162,7 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
     this.selectedNode.removeAttribute(this.conditionValue.EditorName);
     // Removed and added again, not overwritten: the operator inputs follow added and removed attributes
     this.selectedNode.removeAttribute(this.conditionOperator.EditorName);
-    this.updateAttribute(this.conditionOperator, this.selectedNode, FilterStaticData.DefaultOperator);
+    this.selectedNode.setAttribute(this.conditionOperator, FilterStaticData.DefaultOperator);
   }
 
 
@@ -214,10 +191,5 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
       default:
         return FilterOperatorTypes.STRING;
     }
-  }
-
-  ngOnDestroy(): void {
-    this._destroy$.next();
-    this._destroy$.complete();
   }
 }
