@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, of, Subject, Subscription, merge } from 'rxjs';
+import { BehaviorSubject, Observable, combineLatest, of, Subject, Subscription, merge } from 'rxjs';
 import { QueryNodeTree } from '../models/query-node-tree';
 import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
@@ -8,10 +8,12 @@ import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { NodeFactoryService } from './attribute-services/node-factory.service';
 import { VALID_RESULT, ValidationResult, ValidationService } from './validation.service';
 import { AttributeNames } from '../models/constants/attribute-names';
-import { tap, shareReplay, map, startWith } from 'rxjs/operators';
+import { tap, shareReplay, map, startWith, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { DefaultTopService } from 'src/app/services/default-top.service';
 import { ColumnPlan, buildColumnPlan } from './result-table/column-plan';
 import { QueryWarnings, findQueryWarnings, isAggregateQuery, usedSiblingNames } from './query-warnings';
+import { AttributeEntityService } from './entity-services/attribute-entity.service';
+import { linkJoinWarnings$ } from '../control-panel/query-forms/helpers/join-type-warnings';
 import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 @Injectable({ providedIn: 'root' })
 export class NodeTreeService {
@@ -34,10 +36,32 @@ export class NodeTreeService {
    * a warning never disables Execute and never makes an entity unfit for loading metadata.
    * Parse replaces the tree without treeChanged$, so nodeTree$ is watched as well.
    */
-  readonly warnings$: Observable<QueryWarnings> = merge(this._nodeTree$, this._treeChanged$).pipe(
-    map(() => findQueryWarnings(this._nodeTree$.value?.root)),
+  readonly warnings$: Observable<QueryWarnings> = combineLatest([
+    merge(this._nodeTree$, this._treeChanged$).pipe(map(() => findQueryWarnings(this._nodeTree$.value?.root))),
+    // Column types come from the metadata of the environment, so they arrive later than the structural warnings
+    this.joinTypeWarnings$()
+  ]).pipe(
+    map(([structural, joinTypes]) => mergeWarnings(structural, joinTypes)),
     shareReplay({ bufferSize: 1, refCount: true })
   );
+
+  /**
+   * Link-entity nodes whose From and To are of different types (see linkJoinWarnings$). The streams of the nodes
+   * live while the set of link-entity nodes stays the same; edits to their attributes are followed by the streams.
+   */
+  private joinTypeWarnings$(): Observable<QueryWarnings> {
+    return merge(this._nodeTree$, this._treeChanged$).pipe(
+      map(() => linkEntityNodes(this._nodeTree$.value?.root)),
+      distinctUntilChanged((a, b) => a.length === b.length && a.every((node, index) => node === b[index])),
+      switchMap(nodes => nodes.length ? combineLatest(nodes.map(node =>
+        linkJoinWarnings$(node, { load: name => this.attributeService.getJoinAttributes(name), retryOn$: this.attributeService.changes$ }).pipe(
+          startWith([] as string[]),
+          map(messages => [node, messages] as const)))
+      ) : of([] as (readonly [QueryNode, string[]])[])),
+      map(entries => new Map(entries.filter(([, messages]) => messages.length)) as QueryWarnings),
+      startWith(new Map() as QueryWarnings)
+    );
+  }
 
   /**
    * Emits when the query changes: a node is added or removed, or an attribute of a node is added,
@@ -61,7 +85,8 @@ export class NodeTreeService {
     private nodeFactory: NodeFactoryService,
     private validationService: ValidationService,
     private defaultTopService: DefaultTopService,
-    private duplicateAttributes: DuplicateAttributesService
+    private duplicateAttributes: DuplicateAttributesService,
+    private attributeService: AttributeEntityService
   ) {
     this.initializeNodeTree();
 
@@ -404,4 +429,19 @@ export class NodeTreeService {
       current = next;
     }
   }
+}
+
+function linkEntityNodes(root: QueryNode): QueryNode[] {
+  const nodes: QueryNode[] = [];
+  for (let node = root?.next; node; node = node.next) {
+    if (node.tagName === QueryNodeData.Link.TagName) nodes.push(node);
+  }
+  return nodes;
+}
+
+function mergeWarnings(first: QueryWarnings, second: QueryWarnings): QueryWarnings {
+  if (!second.size) return first;
+  const merged = new Map(first);
+  second.forEach((messages, node) => merged.set(node, [...(merged.get(node) ?? []), ...messages]));
+  return merged;
 }

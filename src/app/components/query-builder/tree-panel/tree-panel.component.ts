@@ -8,7 +8,7 @@ import { QueryNode } from '../models/query-node';
 import { QueryWarnings } from '../services/query-warnings';
 import { CommonModule } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideTriangleAlert } from '@ng-icons/lucide';
+import { STATUS_ICONS } from '../../shared/status-icons';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 // Lucide icon names, registered in app.module.ts
 const NODE_ICONS: Record<string, string> = {
@@ -26,7 +26,7 @@ const NODE_ICONS: Record<string, string> = {
     styleUrls: ['./tree-panel.component.css'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    providers: [provideIcons({ lucideTriangleAlert })],
+    providers: [provideIcons(STATUS_ICONS)],
     imports: [
     HlmTooltip,
         NgIcon,
