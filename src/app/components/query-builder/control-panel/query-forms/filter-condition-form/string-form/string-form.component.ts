@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { BehaviorSubject, startWith, takeUntil } from 'rxjs';
 import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
@@ -11,12 +12,11 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { HlmLabel } from '@spartan-ng/helm/label';
 import { OptionLabelPipe } from '../../helpers/option-label.pipe';
 @Component({
     imports: [
+        FloatFieldComponent,
         OptionLabelPipe,
-        HlmLabel,
         NgIcon,
         HlmInputGroupImports,
         HlmSelectImports,

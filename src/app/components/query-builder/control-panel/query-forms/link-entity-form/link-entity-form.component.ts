@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { ChangeDetectorRef, Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ViewEncapsulation } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -14,7 +15,7 @@ import { LinkEntityResponseModel } from 'src/app/models/incoming/link/link-entit
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
-import { MetadataSource, entityNameIsValid$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
+import { MetadataSource, entityNameIsValid$, listOrEmpty$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
 import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -50,6 +51,7 @@ export interface FilteredRelations {
 
 @Component({
     imports: [
+        FloatFieldComponent,
         AutocompleteFieldDirective,
         HlmLabel,
         HlmCheckbox,
@@ -131,8 +133,11 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   aliasError$: Observable<string>;
   typeError$: Observable<string>;
 
-  isLoadingLinkEntities$ : BehaviorSubject<boolean>;
-  isLoadingEntities$ : BehaviorSubject<boolean>;
+  // One spinner per list: a list that is cached, or loaded for another form, does not turn it off
+  readonly isLoadingLinkEntities$ = new BehaviorSubject<boolean>(false);
+  readonly isLoadingEntities$ = new BehaviorSubject<boolean>(false);
+  readonly isLoadingFromAttributes$ = new BehaviorSubject<boolean>(false);
+  readonly isLoadingToAttributes$ = new BehaviorSubject<boolean>(false);
 
   private latestOptions: RelationOption[] = [];
 
@@ -149,8 +154,6 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     private attributeService: AttributeEntityService,
     host: ElementRef<HTMLElement>,
     private cdr: ChangeDetectorRef) { super();
-      this.isLoadingLinkEntities$ = this.linkEntityService.getLinkEntitiesIsLoading$;
-      this.isLoadingEntities$ = this.entityService.getEntitiesIsLoading$;
       // Capture phase: the autocomplete selects the highlighted option on Enter, then closes and forgets it
       this.hostElement = host.nativeElement;
       this.hostElement.addEventListener('keydown', this.onEnterBeforeAutocomplete, true);
@@ -218,9 +221,10 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     const parentEntity = this.selectedNode.getParentEntity();
 
     this.linkEntities$ = parentEntityMetadata$<LinkEntityResponseModel>(parentEntity, {
-      load: entityName => this.linkEntityService.getLinkEntities(entityName, true),
+      load: (entityName, loading) => this.linkEntityService.getLinkEntities(entityName, loading),
       empty: { OneToManyRelationships: [], ManyToOneRelationships: [] },
-      loading$: this.isLoadingLinkEntities$
+      loading$: this.isLoadingLinkEntities$,
+      retryOn$: this.linkEntityService.changes$
     }).pipe(takeUntil(this.destroy$));
 
     this.latestOptions$ = this.linkEntities$.pipe(
@@ -254,27 +258,35 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   }
 
   private setupEntityAutocomplete() {
-    this.filteredEntities$ = warm$(suggestions$(this.entityNameFormControl, this.entityService.getEntities(true)), this.destroy$);
+    const entities$ = listOrEmpty$(() => this.entityService.getEntities(this.isLoadingEntities$), {
+      empty: [] as EntityModel[],
+      loading$: this.isLoadingEntities$,
+      retryOn$: this.entityService.changes$
+    }, 'of entities');
+
+    this.filteredEntities$ = warm$(suggestions$(this.entityNameFormControl, entities$), this.destroy$);
   }
 
   private setupFromAttributeAutocomplete() {
     // Only for a valid name: a name being typed is not looked up
-    const attributes$ = validEntityMetadata$(this.selectedNode, this.joinAttributes());
+    const attributes$ = validEntityMetadata$(this.selectedNode, this.joinAttributes(this.isLoadingFromAttributes$));
 
     this.filteredFromAttributes$ = warm$(suggestions$(this.fromAttributeFormControl, attributes$), this.destroy$);
   }
 
   private setupToAttributeAutocomplete() {
-    const attributes$ = parentEntityMetadata$(this.selectedNode.getParentEntity(), this.joinAttributes());
+    const attributes$ = parentEntityMetadata$(this.selectedNode.getParentEntity(), this.joinAttributes(this.isLoadingToAttributes$));
 
     this.filteredToAttributes$ = warm$(suggestions$(this.toAttributeFormControl, attributes$), this.destroy$);
   }
 
   // Columns usable in `from` and `to`, primary keys included
-  private joinAttributes(): MetadataSource<AttributeModel[]> {
+  private joinAttributes(loading$: BehaviorSubject<boolean>): MetadataSource<AttributeModel[]> {
     return {
-      load: entityName => this.attributeService.getJoinAttributes(entityName),
-      empty: []
+      load: (entityName, loading) => this.attributeService.getJoinAttributes(entityName, loading),
+      empty: [],
+      loading$,
+      retryOn$: this.attributeService.changes$
     };
   }
 
@@ -465,7 +477,8 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   private setupBindings() {
     // The node follows the field only when it is committed; here the field follows the node
     bindControlToAttribute(this.entityNameFormControl, this.selectedNode, AttributeData.Link.Entity, this.destroy$, {
-      canWrite: () => false
+      canWrite: () => false,
+      changeDetector: this.cdr
     });
 
     // Emptying the field clears the entity at once (a typed name is applied on Enter or blur)
@@ -478,10 +491,10 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       }
     });
 
-    bindControlToAttribute(this.fromAttributeFormControl, this.selectedNode, AttributeData.Link.From, this.destroy$);
-    bindControlToAttribute(this.toAttributeFormControl, this.selectedNode, AttributeData.Link.To, this.destroy$);
-    bindControlToAttribute(this.linkTypeFormControl, this.selectedNode, AttributeData.Link.Type, this.destroy$);
-    bindControlToAttribute(this.aliasFormControl, this.selectedNode, AttributeData.Link.Alias, this.destroy$);
+    bindControlToAttribute(this.fromAttributeFormControl, this.selectedNode, AttributeData.Link.From, this.destroy$, { changeDetector: this.cdr });
+    bindControlToAttribute(this.toAttributeFormControl, this.selectedNode, AttributeData.Link.To, this.destroy$, { changeDetector: this.cdr });
+    bindControlToAttribute(this.linkTypeFormControl, this.selectedNode, AttributeData.Link.Type, this.destroy$, { changeDetector: this.cdr });
+    bindControlToAttribute(this.aliasFormControl, this.selectedNode, AttributeData.Link.Alias, this.destroy$, { changeDetector: this.cdr });
 
     // An edit of From or To is the user's own: what the card said about the last change is out of date
     for (const control of [this.fromAttributeFormControl, this.toAttributeFormControl]) {

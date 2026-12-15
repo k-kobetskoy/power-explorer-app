@@ -343,14 +343,35 @@ describe('Link entity form', () => {
 
     it('says that the relationships are loading before they arrive', fakeAsync(() => {
       const linkService = TestBed.inject(LinkEntityService);
-      (linkService.getLinkEntities as jasmine.Spy).and.returnValue(new Subject());
-      linkService.getLinkEntitiesIsLoading$.next(true);
+      // The request of the form is on its way: the spinner of the call is on and no answer arrives
+      (linkService.getLinkEntities as jasmine.Spy).and.callFake((_entityName: string, loading: Subject<boolean>) => {
+        loading?.next(true);
+        return new Subject();
+      });
       const linkForm = select(addLink());
 
       expect(card(linkForm).text).toBe('Loading relationships of account…');
       expect(card(linkForm).spinner).toBeTrue();
       expect(element('#link-join-status').textContent).toContain('Loading relationships of account…');
-      linkService.getLinkEntitiesIsLoading$.next(false);
+      finish();
+    }));
+
+    it('gives From and To a spinner of their own while their columns load', fakeAsync(() => {
+      // The columns of the linked entity are on their way; those of the parent are answered at once
+      getJoinAttributes.and.callFake((name: string, loading?: Subject<boolean>) => {
+        if (name === 'contact') {
+          loading?.next(true);
+          return new Subject();
+        }
+        loading?.next(false);
+        return of(columns[name] ?? []);
+      });
+      const linkForm = select(addLink({ name: 'contact' }));
+
+      expect(linkForm.isLoadingFromAttributes$.value).toBeTrue();
+      expect(linkForm.isLoadingToAttributes$.value).toBeFalse();
+      expect(element('#link-from-attribute').closest('hlm-autocomplete-search').querySelector('hlm-spinner')).not.toBeNull();
+      expect(element('#link-to-attribute').closest('hlm-autocomplete-search').querySelector('hlm-spinner')).toBeNull();
       finish();
     }));
 

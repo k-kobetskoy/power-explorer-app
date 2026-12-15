@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -16,13 +17,12 @@ import { FormsModule } from '@angular/forms';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { OptionLabelPipe, sameOptionValue } from '../../helpers/option-label.pipe';
 @Component({
     imports: [
+        FloatFieldComponent,
         OptionLabelPipe,
-        HlmLabel,
         NgIcon,
         HlmButtonImports,
         HlmSpinner,
@@ -73,7 +73,7 @@ export class PicklistFormComponent extends OperatorValueBaseFormComponent {
 
   readonly filterOperators = FilterStaticData.FilterPickListOperators;
   picklistOptions$: Observable<PicklistModel[]>;
-  isLoading$ : BehaviorSubject<boolean>;
+  readonly isLoading$ = new BehaviorSubject<boolean>(false);
   constructor(
     private picklistService: PicklistEntityService, 
     multiValueNodesSvc: MultiValueNodesService) 
@@ -81,15 +81,15 @@ export class PicklistFormComponent extends OperatorValueBaseFormComponent {
 
   protected override initializeForm() {
     super.initializeForm();
-    this.isLoading$ = this.picklistService.getPicklistOptionsIsLoading$;
     this.setupPicklistOptions();
   }
 
   private setupPicklistOptions() {
     this.picklistOptions$ = parentEntityMetadata$<PicklistModel[]>(this.selectedNode.getParentEntity(), {
-      load: entityName => this.picklistService.getOptions(entityName, this.attributeValue, AttributeType.PICKLIST, true),
+      load: (entityName, loading) => this.picklistService.getOptions(entityName, this.attributeValue, AttributeType.PICKLIST, loading),
       empty: [],
-      loading$: this.isLoading$
+      loading$: this.isLoading$,
+      retryOn$: this.picklistService.changes$
     }).pipe(takeUntil(this.destroy$));
   }
 }
