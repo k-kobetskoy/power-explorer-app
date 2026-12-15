@@ -10,6 +10,7 @@ import { EntityNameServerValidatorService } from './validators/attributes/entity
 import { FromAttributeLinkEntityServerValidatorService } from './validators/attributes/from-attribute-link-entity-server-validator.service';
 import { ToAttributeLinkEntityServerValidatorService } from './validators/attributes/to-attribute-link-entity-server-validator.service';
 import { LinkTypeValidatorService } from './validators/attributes/link-type-validator.service';
+import { AttributeConditionOperatorValidatorService } from './validators/attributes/parser/attribute-condition-operator-validator.service';
 import { AttributeAggregateFunctionNameValidatorService } from './validators/attributes/parser/attribute-aggregate-function-name-validator.service';
 import { AttributeDateGroupingNameValidatorService } from './validators/attributes/parser/attribute-dategrouping-name-validator.service';
 import { TypeBooleanValidatorService } from './validators/attributes/parser/type-boolean-validator.service';
@@ -25,6 +26,7 @@ const ATTRIBUTE_VALIDATORS: Record<AttributeValidatorId, Type<IAttributeValidato
   alias: AttributeAliasValueValidatorService,
   attributeName: AttributeNameWithParentEntityServerValidatorService,
   aggregateFunction: AttributeAggregateFunctionNameValidatorService,
+  conditionOperator: AttributeConditionOperatorValidatorService,
   aggregateWithFetchAggregate: AttributeAggregateConditionFetchAggregateValidatorService,
   groupBy: AttributeAggregateGroupByValidatorService,
   dateGrouping: AttributeDateGroupingNameValidatorService,
