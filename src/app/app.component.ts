@@ -2,7 +2,7 @@ import { AsyncPipe } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { HlmToasterImports } from '@spartan-ng/helm/sonner';
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
-import { DesktopAuthService } from './services/desktop-auth.service';
+import { SessionService } from './services/session.service';
 import { PlatformInfo } from './platform/platform-info';
 import { Updater } from './platform/updater';
 import { ThemeService } from './services/theme.service';
@@ -27,7 +27,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private updateErrorUnsubscribe?: () => void;
 
   constructor(
-    private electronAuthService: DesktopAuthService,
+    private electronAuthService: SessionService,
     private platformInfo: PlatformInfo,
     private updater: Updater,
     private cdr: ChangeDetectorRef,

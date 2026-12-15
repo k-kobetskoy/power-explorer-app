@@ -3,7 +3,6 @@ import { Component } from '@angular/core';
 import { AngularSplitModule } from 'angular-split';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { ExternalLinkService } from 'src/app/services/external-link.service';
-import { ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { ExecutionState, MatTableRawData, QueryContinuation, XmlExecutorService } from '../services/xml-executor.service';
 import { ResultTableComponent } from './result-table.component';
@@ -46,7 +45,6 @@ describe('ResultTableComponent', () => {
       imports: [ResultTableComponent],
       providers: [
         ...provideQueryBuilderTesting(),
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(null) },
         { provide: ExternalLinkService, useValue: externalLink },
         { provide: XmlExecutorService, useValue: { state$, getRawDataverseRawResult: () => new BehaviorSubject(null) } }
       ]

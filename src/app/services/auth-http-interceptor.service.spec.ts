@@ -1,11 +1,12 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, of } from 'rxjs';
 import { EnvironmentModel } from '../models/environment-model';
 import { RequestNotSentError } from '../models/request-not-sent-error';
-import { ACTIVE_ENVIRONMENT_MODEL } from '../models/tokens';
-import { DesktopAuthService } from './desktop-auth.service';
+import { SessionService } from './session.service';
 import { authHttpInterceptor } from './auth-http-interceptor.service';
 
 describe('AuthHttpInterceptor', () => {
@@ -17,22 +18,22 @@ describe('AuthHttpInterceptor', () => {
   };
   const API_URL = `${environment.url}/api/data/v9.2/accounts`;
 
-  let environment$: BehaviorSubject<EnvironmentModel>;
-  let auth: jasmine.SpyObj<DesktopAuthService>;
+  let session: SessionStore;
+  let auth: jasmine.SpyObj<SessionService>;
   let client: HttpClient;
   let http: HttpTestingController;
 
   beforeEach(() => {
-    environment$ = new BehaviorSubject<EnvironmentModel>(environment);
-    auth = jasmine.createSpyObj<DesktopAuthService>('DesktopAuthService', ['getToken', 'offerSignIn']);
+    session = sessionOf(environment);
+    auth = jasmine.createSpyObj<SessionService>('SessionService', ['getToken', 'offerSignIn']);
     auth.getToken.and.returnValue(of({ success: true, accessToken: 'test-token' }));
 
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withXhr(), withInterceptors([authHttpInterceptor])),
         provideHttpClientTesting(),
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: environment$ },
-        { provide: DesktopAuthService, useValue: auth }
+        { provide: SessionStore, useValue: session },
+        { provide: SessionService, useValue: auth }
       ]
     });
     client = TestBed.inject(HttpClient);
@@ -72,7 +73,7 @@ describe('AuthHttpInterceptor', () => {
   });
 
   it('does not send an API request when there is no active environment', () => {
-    environment$.next(null);
+    session.setEnvironment(null);
 
     expect(blockedError(API_URL)).toBeInstanceOf(RequestNotSentError);
     expect(auth.getToken).not.toHaveBeenCalled();

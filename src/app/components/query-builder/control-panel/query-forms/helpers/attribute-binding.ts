@@ -1,6 +1,8 @@
+import { ChangeDetectorRef, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl } from '@angular/forms';
 import { Observable, of } from 'rxjs';
-import { debounceTime, distinctUntilChanged, filter, map, switchMap, takeUntil } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, filter, map, switchMap } from 'rxjs/operators';
 import { IAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
 
@@ -12,17 +14,19 @@ export interface AttributeBindingOptions<T> {
   canWrite?: (value: T) => boolean;
   /** Delay of the writes to the node, in milliseconds. */
   debounce?: number;
+  /** Marked after the control follows the node, as no value event tells the view. */
+  changeDetector?: ChangeDetectorRef;
 }
 
 /**
- * Binds a control to an attribute of a node, both ways, until destroy$ emits.
+ * Binds a control to an attribute of a node, both ways, until the owner is destroyed.
  * The control follows the node without emitting, so following never writes back.
  */
 export function bindControlToAttribute<T = string>(
   control: AbstractControl,
   node: QueryNode,
   attributeData: IAttributeData,
-  destroy$: Observable<void>,
+  destroyRef: DestroyRef,
   options: AttributeBindingOptions<T> = {}
 ): void {
   const fromModel = options.fromModel ?? ((value: string | null) => value as unknown as T);
@@ -32,7 +36,7 @@ export function bindControlToAttribute<T = string>(
     map(attributes => attributes.find(attribute => attribute.editorName === attributeData.EditorName)),
     distinctUntilChanged(),
     switchMap(attribute => attribute ? attribute.value$.pipe(map(value => ({ value }))) : of(null)),
-    takeUntil(destroy$)
+    takeUntilDestroyed(destroyRef)
   ).subscribe(state => {
     // An empty control already shows a missing attribute
     if (!state && !control.value) {
@@ -42,6 +46,7 @@ export function bindControlToAttribute<T = string>(
     const value = fromModel(state ? state.value : null);
     if (value !== control.value) {
       control.setValue(value, { emitEvent: false });
+      options.changeDetector?.markForCheck();
     }
   });
 
@@ -53,6 +58,6 @@ export function bindControlToAttribute<T = string>(
 
   changes$.pipe(
     filter(value => !options.canWrite || options.canWrite(value)),
-    takeUntil(destroy$)
+    takeUntilDestroyed(destroyRef)
   ).subscribe(value => node.setAttribute(attributeData, toModel(value)));
 }

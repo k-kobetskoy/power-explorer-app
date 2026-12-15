@@ -1,19 +1,11 @@
-<div class="control-panel-container">
-  <!-- Quick actions - will be sticky -->
-  <div class="sticky-actions">
-    <app-quick-actions [selectedNode]="selectedNode"></app-quick-actions>
-  </div>
+<app-form-shell [selectedNode]="selectedNode">
+        <ng-template #fieldError let-message let-id="id">
+          <p [id]="id" class="flex items-start gap-1 text-xs text-destructive">
+            <ng-icon name="lucideCircleAlert" class="mt-px shrink-0 text-sm" aria-hidden="true" />
+            <span>{{ message }}</span>
+          </p>
+        </ng-template>
 
-  <ng-template #fieldError let-message let-id="id">
-    <p [id]="id" class="flex items-start gap-1 text-xs text-destructive">
-      <ng-icon name="lucideCircleAlert" class="mt-px shrink-0 text-sm" aria-hidden="true" />
-      <span>{{ message }}</span>
-    </p>
-  </ng-template>
-
-  <div class="form-scrollable-content">
-    <div class="form-container">
-      <div class="form-body">
         @let mode = mode$ | async;
         @let entityError = entityError$ | async;
         @let fromError = fromError$ | async;
@@ -31,8 +23,7 @@
         <div class="flex flex-col gap-[14px]">
           <!-- Entity -->
           <div class="flex flex-col gap-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <label hlmLabel for="link-entity-name">Entity</label>
+            <div class="flex items-center justify-end gap-2">
               <hlm-toggle-group size="sm" [nullable]="false" [value]="mode" (valueChange)="onModeChange($event)"
                 aria-label="Entity list" class="bg-muted gap-0.5 rounded-lg p-[3px]">
                 <button hlmToggleGroupItem value="relationships"
@@ -42,72 +33,74 @@
               </hlm-toggle-group>
             </div>
 
-            <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
-              <hlm-autocomplete-input inputId="link-entity-name" [showSearch]="false"
-                [placeholder]="mode === 'relationships' ? 'Search relationships' : 'Search entities'"
-                [forceInvalid]="!!showEntityError" [aria-invalid]="showEntityError ? true : undefined"
-                [attr.aria-describedby]="showEntityError ? 'link-join-status link-entity-error' : 'link-join-status'">
-                @if (mode === 'relationships' ? (isLoadingLinkEntities$ | async) : (isLoadingEntities$ | async)) {
-                  <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
-                } @else if (entityNameFormControl.value) {
-                  <hlm-input-group-addon align="inline-end">
-                    <button hlmInputGroupButton size="icon-xs" aria-label="Clear entity" (click)="clearEntity()">
-                      <ng-icon name="lucideX" />
-                    </button>
-                  </hlm-input-group-addon>
-                }
-              </hlm-autocomplete-input>
-              <hlm-autocomplete-content *hlmAutocompletePortal>
-                <div hlmAutocompleteList>
-                  @if (mode === 'relationships') {
-                    @let relations = filteredRelations$ | async;
-                    @if (relations?.oneToMany?.length) {
-                      <div hlmAutocompleteGroup>
-                        <div hlmAutocompleteLabel>1:N · entities that look up {{ parentName }}</div>
-                        @for (option of relations.oneToMany; track option.relation) {
-                          <hlm-autocomplete-item [value]="option" [attr.data-link-option]="optionKey(option)"
-                            [ngClass]="isChosen(option) ? '' : '[&>ng-icon]:hidden'" (click)="pickRelation(option)">
-                            <ng-container *ngTemplateOutlet="relationText; context: { $implicit: option }" />
-                          </hlm-autocomplete-item>
-                        }
-                      </div>
-                    }
-                    @if (relations?.oneToMany?.length && relations?.manyToOne?.length) {
-                      <div hlmAutocompleteSeparator></div>
-                    }
-                    @if (relations?.manyToOne?.length) {
-                      <div hlmAutocompleteGroup>
-                        <div hlmAutocompleteLabel>N:1 · entities {{ parentName }} looks up</div>
-                        @for (option of relations.manyToOne; track option.relation) {
-                          <hlm-autocomplete-item [value]="option" [attr.data-link-option]="optionKey(option)"
-                            [ngClass]="isChosen(option) ? '' : '[&>ng-icon]:hidden'" (click)="pickRelation(option)">
-                            <ng-container *ngTemplateOutlet="relationText; context: { $implicit: option }" />
-                          </hlm-autocomplete-item>
-                        }
-                      </div>
-                    }
-                    <hlm-autocomplete-empty>
-                      @if (!parentIsValid) {
-                        The parent has no valid entity yet.
-                      } @else {
-                        No relationship matches "{{ entityNameFormControl.value }}". Switch to All entities to pick any entity.
-                      }
-                    </hlm-autocomplete-empty>
-                  } @else {
-                    @for (entity of filteredEntities$ | async; track entity) {
-                      <hlm-autocomplete-item [value]="entity.logicalName" [attr.data-link-option]="'entity:' + entity.logicalName"
-                        (click)="pickEntity(entity.logicalName)">
-                        <div class="option-content">
-                          <span class="logical-name">{{entity.logicalName}}</span>
-                          <span class="display-name">{{entity.displayName}}</span>
-                        </div>
-                      </hlm-autocomplete-item>
-                    }
-                    <hlm-autocomplete-empty>No entity matches "{{ entityNameFormControl.value }}".</hlm-autocomplete-empty>
+            <app-float-field label="Entity" for="link-entity-name">
+              <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
+                <hlm-autocomplete-input inputId="link-entity-name" [showSearch]="false"
+                  [placeholder]="mode === 'relationships' ? 'Search relationships' : 'Search entities'"
+                  [forceInvalid]="!!showEntityError" [aria-invalid]="showEntityError ? true : undefined"
+                  [attr.aria-describedby]="showEntityError ? 'link-join-status link-entity-error' : 'link-join-status'">
+                  @if (mode === 'relationships' ? (isLoadingLinkEntities$ | async) : (isLoadingEntities$ | async)) {
+                    <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                  } @else if (entityNameFormControl.value) {
+                    <hlm-input-group-addon align="inline-end">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear entity" (click)="clearEntity()">
+                        <ng-icon name="lucideX" />
+                      </button>
+                    </hlm-input-group-addon>
                   }
-                </div>
-              </hlm-autocomplete-content>
-            </hlm-autocomplete-search>
+                </hlm-autocomplete-input>
+                <hlm-autocomplete-content *hlmAutocompletePortal>
+                  <div hlmAutocompleteList>
+                    @if (mode === 'relationships') {
+                      @let relations = filteredRelations$ | async;
+                      @if (relations?.oneToMany?.length) {
+                        <div hlmAutocompleteGroup>
+                          <div hlmAutocompleteLabel>1:N · entities that look up {{ parentName }}</div>
+                          @for (option of relations.oneToMany; track option.relation) {
+                            <hlm-autocomplete-item [value]="option" [attr.data-link-option]="optionKey(option)"
+                              [ngClass]="isChosen(option) ? '' : '[&>ng-icon]:hidden'" (click)="pickRelation(option)">
+                              <ng-container *ngTemplateOutlet="relationText; context: { $implicit: option }" />
+                            </hlm-autocomplete-item>
+                          }
+                        </div>
+                      }
+                      @if (relations?.oneToMany?.length && relations?.manyToOne?.length) {
+                        <div hlmAutocompleteSeparator></div>
+                      }
+                      @if (relations?.manyToOne?.length) {
+                        <div hlmAutocompleteGroup>
+                          <div hlmAutocompleteLabel>N:1 · entities {{ parentName }} looks up</div>
+                          @for (option of relations.manyToOne; track option.relation) {
+                            <hlm-autocomplete-item [value]="option" [attr.data-link-option]="optionKey(option)"
+                              [ngClass]="isChosen(option) ? '' : '[&>ng-icon]:hidden'" (click)="pickRelation(option)">
+                              <ng-container *ngTemplateOutlet="relationText; context: { $implicit: option }" />
+                            </hlm-autocomplete-item>
+                          }
+                        </div>
+                      }
+                      <hlm-autocomplete-empty>
+                        @if (!parentIsValid) {
+                          The parent has no valid entity yet.
+                        } @else {
+                          No relationship matches "{{ entityNameFormControl.value }}". Switch to All entities to pick any entity.
+                        }
+                      </hlm-autocomplete-empty>
+                    } @else {
+                      @for (entity of filteredEntities$ | async; track entity) {
+                        <hlm-autocomplete-item [value]="entity.logicalName" [attr.data-link-option]="'entity:' + entity.logicalName"
+                          (click)="pickEntity(entity.logicalName)">
+                          <div class="option-content">
+                            <span class="logical-name">{{entity.logicalName}}</span>
+                            <span class="display-name">{{entity.displayName}}</span>
+                          </div>
+                        </hlm-autocomplete-item>
+                      }
+                      <hlm-autocomplete-empty>No entity matches "{{ entityNameFormControl.value }}".</hlm-autocomplete-empty>
+                    }
+                  </div>
+                </hlm-autocomplete-content>
+              </hlm-autocomplete-search>
+            </app-float-field>
 
             @if (showEntityError) {
               <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: entityError, id: 'link-entity-error' }" />
@@ -137,62 +130,68 @@
           <!-- From / To -->
           <div class="grid grid-cols-2 items-start gap-x-4">
             <div class="flex flex-col gap-1.5">
-              <label hlmLabel class="min-w-0" for="link-from-attribute">From <span class="truncate font-normal text-muted-foreground">{{ entityName || 'linked entity' }}</span></label>
-              <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl">
-                <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Column" [showSearch]="false"
-                  [forceInvalid]="!!showFromError" [aria-invalid]="showFromError ? true : undefined" [attr.aria-describedby]="showFromError ? 'link-from-error' : null">
-                  @if (fromAttributeFormControl.value) {
-                    <hlm-input-group-addon align="inline-end">
-                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear From" (click)="clearField(fromAttributeFormControl, 'link-from-attribute')">
-                        <ng-icon name="lucideX" />
-                      </button>
-                    </hlm-input-group-addon>
-                  }
-                </hlm-autocomplete-input>
-                <hlm-autocomplete-content *hlmAutocompletePortal>
-                  <div hlmAutocompleteList>
-                    @for (attr of filteredFromAttributes$ | async; track attr) {
-                      <hlm-autocomplete-item [value]="attr.logicalName">
-                        <div class="option-content">
-                          <span class="logical-name">{{attr.logicalName}}</span>
-                          <span class="display-name">{{attr.displayName}}</span>
-                        </div>
-                      </hlm-autocomplete-item>
+              <app-float-field label="From" [sub]="entityName || 'linked entity'" for="link-from-attribute">
+                <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl">
+                  <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Column" [showSearch]="false"
+                    [forceInvalid]="!!showFromError" [aria-invalid]="showFromError ? true : undefined" [attr.aria-describedby]="showFromError ? 'link-from-error' : null">
+                    @if (isLoadingFromAttributes$ | async) {
+                      <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                    } @else if (fromAttributeFormControl.value) {
+                      <hlm-input-group-addon align="inline-end">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear From" (click)="clearField(fromAttributeFormControl, 'link-from-attribute')">
+                          <ng-icon name="lucideX" />
+                        </button>
+                      </hlm-input-group-addon>
                     }
-                  </div>
-                </hlm-autocomplete-content>
-              </hlm-autocomplete-search>
+                  </hlm-autocomplete-input>
+                  <hlm-autocomplete-content *hlmAutocompletePortal>
+                    <div hlmAutocompleteList>
+                      @for (attr of filteredFromAttributes$ | async; track attr) {
+                        <hlm-autocomplete-item [value]="attr.logicalName">
+                          <div class="option-content">
+                            <span class="logical-name">{{attr.logicalName}}</span>
+                            <span class="display-name">{{attr.displayName}}</span>
+                          </div>
+                        </hlm-autocomplete-item>
+                      }
+                    </div>
+                  </hlm-autocomplete-content>
+                </hlm-autocomplete-search>
+              </app-float-field>
               @if (showFromError) {
                 <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: fromError, id: 'link-from-error' }" />
               }
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label hlmLabel class="min-w-0" for="link-to-attribute">To <span class="truncate font-normal text-muted-foreground">{{ parentName || 'parent' }}</span></label>
-              <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl">
-                <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Column" [showSearch]="false"
-                  [forceInvalid]="!!showToError" [aria-invalid]="showToError ? true : undefined" [attr.aria-describedby]="showToError ? 'link-to-error' : null">
-                  @if (toAttributeFormControl.value) {
-                    <hlm-input-group-addon align="inline-end">
-                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear To" (click)="clearField(toAttributeFormControl, 'link-to-attribute')">
-                        <ng-icon name="lucideX" />
-                      </button>
-                    </hlm-input-group-addon>
-                  }
-                </hlm-autocomplete-input>
-                <hlm-autocomplete-content *hlmAutocompletePortal>
-                  <div hlmAutocompleteList>
-                    @for (attr of filteredToAttributes$ | async; track attr) {
-                      <hlm-autocomplete-item [value]="attr.logicalName">
-                        <div class="option-content">
-                          <span class="logical-name">{{attr.logicalName}}</span>
-                          <span class="display-name">{{attr.displayName}}</span>
-                        </div>
-                      </hlm-autocomplete-item>
+              <app-float-field label="To" [sub]="parentName || 'parent'" for="link-to-attribute">
+                <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl">
+                  <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Column" [showSearch]="false"
+                    [forceInvalid]="!!showToError" [aria-invalid]="showToError ? true : undefined" [attr.aria-describedby]="showToError ? 'link-to-error' : null">
+                    @if (isLoadingToAttributes$ | async) {
+                      <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                    } @else if (toAttributeFormControl.value) {
+                      <hlm-input-group-addon align="inline-end">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear To" (click)="clearField(toAttributeFormControl, 'link-to-attribute')">
+                          <ng-icon name="lucideX" />
+                        </button>
+                      </hlm-input-group-addon>
                     }
-                  </div>
-                </hlm-autocomplete-content>
-              </hlm-autocomplete-search>
+                  </hlm-autocomplete-input>
+                  <hlm-autocomplete-content *hlmAutocompletePortal>
+                    <div hlmAutocompleteList>
+                      @for (attr of filteredToAttributes$ | async; track attr) {
+                        <hlm-autocomplete-item [value]="attr.logicalName">
+                          <div class="option-content">
+                            <span class="logical-name">{{attr.logicalName}}</span>
+                            <span class="display-name">{{attr.displayName}}</span>
+                          </div>
+                        </hlm-autocomplete-item>
+                      }
+                    </div>
+                  </hlm-autocomplete-content>
+                </hlm-autocomplete-search>
+              </app-float-field>
               @if (showToError) {
                 <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: toError, id: 'link-to-error' }" />
               }
@@ -202,50 +201,52 @@
           <!-- Link type / Alias -->
           <div class="grid grid-cols-2 items-start gap-x-4">
             <div class="flex flex-col gap-1.5">
-              <label hlmLabel for="link-type">Link type</label>
-              <hlm-select [formControl]="linkTypeFormControl">
-                <hlm-select-trigger buttonId="link-type" class="w-full" [attr.aria-invalid]="typeError ? true : null" [attr.aria-describedby]="typeError ? 'link-type-error' : null">
-                  <hlm-select-value placeholder="Default (inner)" />
-                </hlm-select-trigger>
-                <hlm-select-content *hlmSelectPortal class="w-60">
-                  @for (group of linkTypes; track $index) {
-                    @if (!$first) {
-                      <hlm-select-separator />
+              <app-float-field label="Link type" for="link-type" [pin]="true">
+                <hlm-select [formControl]="linkTypeFormControl">
+                  <hlm-select-trigger buttonId="link-type" class="w-full" [attr.aria-invalid]="typeError ? true : null" [attr.aria-describedby]="typeError ? 'link-type-error' : null">
+                    <hlm-select-value placeholder="Default (inner)" />
+                  </hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal class="w-60">
+                    @for (group of linkTypes; track $index) {
+                      @if (!$first) {
+                        <hlm-select-separator />
+                      }
+                      <hlm-select-group>
+                        @if (group.label) {
+                          <hlm-select-label>{{ group.label }}</hlm-select-label>
+                        }
+                        @for (type of group.options; track type.value) {
+                          <hlm-select-item [value]="type.value">
+                            <div class="flex flex-col">
+                              <span class="text-sm">{{ type.label }}</span>
+                              <span class="text-xs text-muted-foreground">{{ type.description }}</span>
+                            </div>
+                          </hlm-select-item>
+                        }
+                      </hlm-select-group>
                     }
-                    <hlm-select-group>
-                      @if (group.label) {
-                        <hlm-select-label>{{ group.label }}</hlm-select-label>
-                      }
-                      @for (type of group.options; track type.value) {
-                        <hlm-select-item [value]="type.value">
-                          <div class="flex flex-col">
-                            <span class="text-sm">{{ type.label }}</span>
-                            <span class="text-xs text-muted-foreground">{{ type.description }}</span>
-                          </div>
-                        </hlm-select-item>
-                      }
-                    </hlm-select-group>
-                  }
-                </hlm-select-content>
-              </hlm-select>
+                  </hlm-select-content>
+                </hlm-select>
+              </app-float-field>
               @if (typeError) {
                 <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: typeError, id: 'link-type-error' }" />
               }
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label hlmLabel for="link-alias">Alias</label>
-              <hlm-input-group [class]="aliasError ? 'border-destructive ring-3 ring-destructive/20 dark:ring-destructive/40' : ''">
-                <input hlmInputGroupInput id="link-alias" type="text" [formControl]="aliasFormControl" placeholder="Enter an alias"
-                  [attr.aria-invalid]="aliasError ? true : null" [attr.aria-describedby]="aliasError ? 'link-alias-error' : null" />
-                @if (aliasFormControl.value) {
-                  <hlm-input-group-addon align="inline-end">
-                    <button hlmInputGroupButton size="icon-xs" aria-label="Clear alias" (click)="clearField(aliasFormControl, 'link-alias')">
-                      <ng-icon name="lucideX" />
-                    </button>
-                  </hlm-input-group-addon>
-                }
-              </hlm-input-group>
+              <app-float-field label="Alias" for="link-alias">
+                <hlm-input-group [class]="aliasError ? 'border-destructive ring-3 ring-destructive/20 dark:ring-destructive/40' : ''">
+                  <input hlmInputGroupInput id="link-alias" type="text" [formControl]="aliasFormControl" placeholder="Enter an alias"
+                    [attr.aria-invalid]="aliasError ? true : null" [attr.aria-describedby]="aliasError ? 'link-alias-error' : null" />
+                  @if (aliasFormControl.value) {
+                    <hlm-input-group-addon align="inline-end">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear alias" (click)="clearField(aliasFormControl, 'link-alias')">
+                        <ng-icon name="lucideX" />
+                      </button>
+                    </hlm-input-group-addon>
+                  }
+                </hlm-input-group>
+              </app-float-field>
               @if (aliasError) {
                 <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: aliasError, id: 'link-alias-error' }" />
               }
@@ -289,7 +290,4 @@
             <span class="font-mono text-xs text-muted-foreground">{{ option.from }} = {{ option.to }}</span>
           </div>
         </ng-template>
-      </div>
-    </div>
-  </div>
-</div>
+</app-form-shell>

@@ -1,0 +1,121 @@
+import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import { map } from 'rxjs/operators';
+import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
+import { AttributeType } from '../../../../models/constants/dataverse/attribute-types';
+import { BooleanEntityService } from '../../../../services/entity-services/boolean-entity.service';
+import { PicklistEntityService } from '../../../../services/entity-services/picklist-entity.service';
+import { StatusEntityService } from '../../../../services/entity-services/status-entity.service';
+import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
+import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
+import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
+import { parentEntityMetadata$ } from '../../helpers/entity-metadata';
+import { OptionLabelPipe, SelectOption, sameOptionValue } from '../../helpers/option-label.pipe';
+import { OperatorSelectComponent } from '../../shared/operator-select.component';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { NgIcon } from '@ng-icons/core';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
+
+/** Where the options of the value come from: the attribute is a picklist, a state or status, or a boolean. */
+export type OptionSource = 'picklist' | 'status' | 'boolean';
+
+/** Operator and a value chosen from the options of the attribute: picklist, state, status and boolean attributes. */
+@Component({
+    imports: [
+        FloatFieldComponent,
+        OptionLabelPipe,
+        OperatorSelectComponent,
+        NgIcon,
+        HlmButtonImports,
+        HlmSpinner,
+        HlmSelectImports,
+        CommonModule,
+        ReactiveFormsModule,
+        MultiValueFormComponent,
+        FormsModule
+    ],
+    selector: 'app-option-value-form',
+    templateUrl: './option-value-form.component.html',
+    styles: [`
+    .form-container {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .option-content {
+      display: flex;
+      flex-direction: column;
+      padding: 4px 0;
+    }
+
+    .option-label {
+      font-weight: 500;
+    }
+
+    .option-value {
+      font-size: 0.85em;
+      color: var(--muted-foreground);
+    }
+  `],
+    changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
+  readonly sameOptionValue = sameOptionValue;
+
+  @Input({ required: true }) source: OptionSource;
+
+  options$: Observable<SelectOption[]>;
+  readonly isLoading$ = new BehaviorSubject<boolean>(false);
+
+  constructor(
+    private picklistService: PicklistEntityService,
+    private statusService: StatusEntityService,
+    private booleanService: BooleanEntityService,
+    multiValueNodesSvc: MultiValueNodesService, destroyRef: DestroyRef, cdr: ChangeDetectorRef) {
+    super(multiValueNodesSvc, destroyRef, cdr);
+  }
+
+  get filterOperators() {
+    return this.source === 'boolean' ? FilterStaticData.FilterBooleanOperators : FilterStaticData.FilterPickListOperators;
+  }
+
+  protected override initializeForm() {
+    super.initializeForm();
+    this.setupOptions();
+  }
+
+  private setupOptions() {
+    this.options$ = parentEntityMetadata$<SelectOption[]>(this.selectedNode.getParentEntity(), {
+      load: (entityName, loading) => this.loadOptions(entityName, loading),
+      empty: [],
+      loading$: this.isLoading$,
+      retryOn$: this.retryOn$()
+    }).pipe(takeUntilDestroyed(this.destroyRef));
+  }
+
+  private loadOptions(entityName: string, loading?: Subject<boolean>): Observable<SelectOption[]> {
+    switch (this.source) {
+      case 'boolean':
+        return this.booleanService.getBooleanValues(entityName, this.attributeValue, loading).pipe(
+          map(options => options ? [options.true, options.false] : []));
+      case 'status':
+        return this.statusService.getStateOrStatusCodeValues(entityName, this.attributeValue, loading);
+      default:
+        return this.picklistService.getOptions(entityName, this.attributeValue, AttributeType.PICKLIST, loading);
+    }
+  }
+
+  private retryOn$(): Observable<unknown> {
+    switch (this.source) {
+      case 'boolean': return this.booleanService.changes$;
+      case 'status': return this.statusService.changes$;
+      default: return this.picklistService.changes$;
+    }
+  }
+}
