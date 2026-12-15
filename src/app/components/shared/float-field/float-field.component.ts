@@ -1,5 +1,5 @@
 import {
-  AfterContentInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ContentChild, DestroyRef, ElementRef,
+  AfterContentInit, ChangeDetectionStrategy, DoCheck, ChangeDetectorRef, Component, ContentChild, DestroyRef, ElementRef,
   HostListener, Input, inject
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -35,7 +35,7 @@ export function isFieldValueFilled(value: unknown): boolean {
     </div>
   `,
 })
-export class FloatFieldComponent implements AfterContentInit {
+export class FloatFieldComponent implements AfterContentInit, DoCheck {
   /** Label text. */
   @Input({ required: true }) label: string;
   /** Id of the projected control (`inputId`, `buttonId` or the input id). */
@@ -59,6 +59,9 @@ export class FloatFieldComponent implements AfterContentInit {
     this.ngControl?.valueChanges?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh(true));
     this.refresh();
   }
+
+  /** Forms fill controls with emitEvent: false when the node changes, so valueChanges alone misses it. */
+  ngDoCheck(): void { this.refresh(); }
 
   /** Text typed into an autocomplete is not in the control value until an option is picked. */
   @HostListener('input')

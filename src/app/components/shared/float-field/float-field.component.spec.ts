@@ -76,3 +76,17 @@ describe('isFieldValueFilled', () => {
     expect(isFieldValueFilled({ a: 1 })).toBeTrue();
   });
 });
+
+describe('FloatFieldComponent without value events', () => {
+  it('follows reset / setValue with emitEvent: false in both directions', () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    const host = fixture.componentInstance;
+    const el = () => fixture.nativeElement.querySelector('app-float-field') as HTMLElement;
+    host.control.setValue('a', { emitEvent: false });
+    fixture.detectChanges();
+    expect(el().classList.contains('fl-filled')).toBeTrue();
+    host.control.reset('', { emitEvent: false });
+    fixture.detectChanges();
+    expect(el().classList.contains('fl-filled')).toBeFalse();
+  });
+});
