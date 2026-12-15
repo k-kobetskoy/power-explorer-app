@@ -46,7 +46,7 @@ export interface EnvironmentsResponse {
 // Environment response
 export interface EnvironmentResponse {
   success: boolean;
-  environment?: EnvironmentModel;
+  environment?: EnvironmentModel | null;
   error?: string;
 }
 
