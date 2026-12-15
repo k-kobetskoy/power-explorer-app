@@ -12,11 +12,8 @@ import { ConnectResult, FetchFunction, connectFailure, establishConnection, inva
 import { DISCOVERY_ORIGIN, DiscoveryResult, discoverEnvironments } from '../shared/discovery';
 import { app } from 'electron';
 import type { RendererEvent } from '../shared/bridge';
-import { APP_PROTOCOL } from './app-protocol';
+import { AUTH_SUCCESS_PAGE, AUTH_ERROR_PAGE } from './auth-pages';
 import { CLIENT_ID, INVALID_ENVIRONMENT_ERROR, REFUSAL_ERROR_CODES, MAX_RECENT_ENVIRONMENTS, withRecentEnvironment } from '../shared/auth-policy';
-
-// Custom protocol for deep linking
-const DEEP_LINK_URL = `${APP_PROTOCOL}://auth`;
 
 // MSAL error codes for a request that got no usable answer from Microsoft
 const NETWORK_ERROR_CODES = ['network_error', 'endpoints_resolution_error', 'openid_config_error'];
@@ -27,6 +24,28 @@ interface InteractiveRequest {
     successTemplate?: string;
     errorTemplate?: string;
     authority?: string;
+}
+
+// Runs an IPC handler body; an error comes back as `{ success: false, error }`.
+// `fallback` is the text for a thrown value that is not an Error
+async function withErrorResponse<T>(fallback: string, run: () => Promise<T>): Promise<T | { success: false; error: string }> {
+    try {
+        return await run();
+    } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : fallback };
+    }
+}
+
+// The account as the window may see it: no tokens or claims from MSAL
+function toRendererAccount(account: AccountInfo): AccountInfo {
+    return {
+        homeAccountId: account.homeAccountId,
+        environment: account.environment,
+        tenantId: account.tenantId,
+        username: account.username,
+        localAccountId: account.localAccountId,
+        name: account.name
+    };
 }
 
 // This module handles Microsoft authentication in Electron
@@ -109,8 +128,8 @@ class AuthHandler {
 
     registerIpcHandlers() {
         // Handle authentication requests from the renderer process
-        handleTrusted(IpcChannels.AUTH_LOGIN, async (event, requested: unknown): Promise<AuthResponse> => {
-            try {
+        handleTrusted(IpcChannels.AUTH_LOGIN, (event, requested: unknown): Promise<AuthResponse> =>
+            withErrorResponse('Unknown error during login', async () => {
                 const environmentModel = toEnvironmentModel(requested);
                 if (!environmentModel) {
                     return { success: false, error: INVALID_ENVIRONMENT_ERROR };
@@ -124,54 +143,31 @@ class AuthHandler {
                 // Make sure to save the account immediately
                 this.storeActiveAccount(result.account);
 
-                return { success: true, account: result.account };
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : 'Unknown error during login';
-                return { success: false, error: errorMessage };
-            }
-        });
+                return { success: true, account: toRendererAccount(result.account) };
+            }));
 
         // Signing in an account without an environment, to list the environments it can open
-        handleTrusted(IpcChannels.AUTH_SIGN_IN, async (): Promise<AuthResponse> => {
-            try {
+        handleTrusted(IpcChannels.AUTH_SIGN_IN, (): Promise<AuthResponse> =>
+            withErrorResponse('Unknown error during login', async () => {
                 const result = await this.login(DISCOVERY_ORIGIN);
-                return { success: true, account: result.account };
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : 'Unknown error during login';
-                return { success: false, error: errorMessage };
-            }
-        });
+                return { success: true, account: toRendererAccount(result.account) };
+            }));
 
         // The discovery token is requested and used here only: the window gets the list, never the token
-        handleTrusted(IpcChannels.ENV_DISCOVER, async (): Promise<DiscoveryResult> => {
-            try {
-                return await discoverEnvironments(await this.acquireTokenSilently(DISCOVERY_ORIGIN), this.fetch);
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : 'Unknown error loading environments';
-                return { success: false, error: errorMessage };
-            }
-        });
+        handleTrusted(IpcChannels.ENV_DISCOVER, (): Promise<DiscoveryResult> =>
+            withErrorResponse('Unknown error loading environments', async () =>
+                discoverEnvironments(await this.acquireTokenSilently(DISCOVERY_ORIGIN), this.fetch)));
 
         // Handle token acquisition. Silent only: signing in is always the user's decision
-        handleTrusted(IpcChannels.AUTH_GET_TOKEN, async (event, environmentModel: EnvironmentModel): Promise<TokenResponse> => {
-            try {
-                return await this.getToken(environmentModel);
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : 'Unknown error getting token';
-                return { success: false, error: errorMessage };
-            }
-        });
+        handleTrusted(IpcChannels.AUTH_GET_TOKEN, (event, environmentModel: EnvironmentModel): Promise<TokenResponse> =>
+            withErrorResponse('Unknown error getting token', () => this.getToken(environmentModel)));
 
         // Handle log out requests
-        handleTrusted(IpcChannels.AUTH_LOGOUT, async (): Promise<GenericResponse> => {
-            try {
+        handleTrusted(IpcChannels.AUTH_LOGOUT, (): Promise<GenericResponse> =>
+            withErrorResponse('Unknown error during logout', async () => {
                 await this.logout();
                 return { success: true };
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : 'Unknown error during logout';
-                return { success: false, error: errorMessage };
-            }
-        });
+            }));
 
         // Handle get active account request
         handleTrusted(IpcChannels.AUTH_GET_ACTIVE_ACCOUNT, async (): Promise<AccountInfo | null> => {
@@ -185,26 +181,16 @@ class AuthHandler {
         });
 
         // Handle get cached environments request
-        handleTrusted(IpcChannels.ENV_GET_MODELS, async (): Promise<EnvironmentsResponse> => {
-            try {
-                const environments = this.getEnvironmentModels();
-                return { success: true, environments };
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : 'Unknown error getting cached environments';
-                return { success: false, error: errorMessage };
-            }
-        });
+        handleTrusted(IpcChannels.ENV_GET_MODELS, (): Promise<EnvironmentsResponse> =>
+            withErrorResponse('Unknown error getting cached environments', async () =>
+                ({ success: true, environments: this.getEnvironmentModels() })));
 
         // Handle delete cached environment request
-        handleTrusted(IpcChannels.ENV_DELETE_MODEL, async (event, environmentModel: EnvironmentModel): Promise<GenericResponse> => {
-            try {
+        handleTrusted(IpcChannels.ENV_DELETE_MODEL, (event, environmentModel: EnvironmentModel): Promise<GenericResponse> =>
+            withErrorResponse('Unknown error deleting cached environment', async () => {
                 this.deleteEnvironmentModel(environmentModel);
                 return { success: true };
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : 'Unknown error deleting cached environment';
-                return { success: false, error: errorMessage };
-            }
-        });
+            }));
 
         handleTrusted(IpcChannels.ENV_SET_ACTIVE, async (event, requested: unknown): Promise<ConnectResult> => {
             try {
@@ -220,15 +206,9 @@ class AuthHandler {
             }
         });
 
-        handleTrusted(IpcChannels.ENV_GET_ACTIVE, async (): Promise<EnvironmentResponse> => {
-            try {
-                const activeEnv = this.getActiveEnvironment();
-                return { success: true, environment: activeEnv };
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : 'Unknown error getting active environment';
-                return { success: false, error: errorMessage };
-            }
-        });
+        handleTrusted(IpcChannels.ENV_GET_ACTIVE, (): Promise<EnvironmentResponse> =>
+            withErrorResponse('Unknown error getting active environment', async () =>
+                ({ success: true, environment: this.getActiveEnvironment() })));
     }
 
     // A repeated request for the same resource (an environment, or discovery) joins the running sign-in;
@@ -306,119 +286,6 @@ class AuthHandler {
         try {
             console.log('[AUTH-HANDLER] Starting login process with interactive token acquisition');
 
-            // Create HTML templates for success and error pages with a button to go back to the app
-            const successTemplate = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <title>Authentication Complete</title>
-          <style>
-            body {
-              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-              display: flex;
-              flex-direction: column;
-              align-items: center;
-              justify-content: center;
-              height: 100vh;
-              margin: 0;
-              background-color: #f0f0f0;
-            }
-            .container {
-              text-align: center;
-              padding: 2rem;
-              max-width: 450px;
-            }
-            h2 {
-              color: #414141;
-              margin-bottom: 1rem;
-            }            
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h2>Authentication Complete</h2>
-          </div>
-          
-          <script>
-            // Automatically redirect to the app after a short delay
-            setTimeout(() => {
-              window.location.href = "${DEEP_LINK_URL}";
-            }, 500); 
-          </script>
-        </body>
-        </html>
-      `;
-
-            const errorTemplate = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <title>Authentication Failed</title>
-          <style>
-            body {
-              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-              display: flex;
-              flex-direction: column;
-              align-items: center;
-              justify-content: center;
-              height: 100vh;
-              margin: 0;
-              background-color: #f0f0f0;
-            }
-            .container {
-              text-align: center;
-              padding: 2rem;
-              max-width: 450px;
-            }
-            h2 {
-              color: #d83b01;
-              margin-bottom: 1rem;
-            }
-            p {
-              margin-bottom: 1.5rem;
-              color: #333;
-              line-height: 1.5;
-            }
-            .error-details {
-              font-size: 0.9rem;
-              color: #666;
-              margin-bottom: 1.5rem;
-              padding: 10px;
-              background-color: #f8f8f8;
-              border-radius: 4px;
-              border-left: 3px solid #d83b01;
-              text-align: left;
-              word-break: break-word;
-            }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h2>Authentication Failed</h2>
-            <p>There was a problem with the authentication process.</p>
-            <div class="error-details" id="errorDetails"></div>
-          </div>
-          
-          <script>
-            // Get error from URL if available
-            const urlParams = new URLSearchParams(window.location.search);
-            const error = urlParams.get('error');
-            const errorDesc = urlParams.get('error_description');
-            if (error || errorDesc) {
-              document.getElementById('errorDetails').textContent = errorDesc || error;
-            } else {
-              document.getElementById('errorDetails').style.display = 'none';
-            }
-            
-            // Automatically redirect to the app after a short delay
-            setTimeout(() => {
-              window.location.href = "${DEEP_LINK_URL}";
-            }, 500);
-          </script>
-        </body>
-        </html>
-      `;
-
             // Browser open function
             const openBrowser = async (url: string) => {
                 onBrowserUrl(url);
@@ -433,8 +300,8 @@ class AuthHandler {
                 scopes: scopes,
                 openBrowser: openBrowser,
                 authority: this.authority,
-                successTemplate: successTemplate,
-                errorTemplate: errorTemplate
+                successTemplate: AUTH_SUCCESS_PAGE,
+                errorTemplate: AUTH_ERROR_PAGE
             };
 
             const response = await this.requirePca().acquireTokenInteractive(interactiveRequest);
@@ -589,21 +456,7 @@ class AuthHandler {
             // Find the account that matches the stored ID
             const msalAccount = accounts.find(account => account.homeAccountId === activeAccountId) || null;
             
-            // Create a clean version of the account for IPC transfer
-            if (msalAccount) {
-                const cleanAccount: AccountInfo = {
-                    homeAccountId: msalAccount.homeAccountId,
-                    environment: msalAccount.environment,
-                    tenantId: msalAccount.tenantId,
-                    username: msalAccount.username,
-                    localAccountId: msalAccount.localAccountId,
-                    name: msalAccount.name
-                };
-                
-                return cleanAccount;
-            }
-            
-            return null;
+            return msalAccount ? toRendererAccount(msalAccount) : null;
         } catch (error) {
             console.error('[AUTH-HANDLER] Error getting active account from cache:', error);
             return null;
@@ -620,18 +473,8 @@ class AuthHandler {
             // Store just the account ID instead of the full object
             this.store.set('activeAccountId', account.homeAccountId);
             
-            // Create a clean account object for IPC transfer
-            const cleanAccount: AccountInfo = {
-                homeAccountId: account.homeAccountId,
-                environment: account.environment,
-                tenantId: account.tenantId,
-                username: account.username,
-                localAccountId: account.localAccountId,
-                name: account.name
-            };
-            
             // Emit account changed event to renderer process
-            this.sendToRenderer('account-changed', cleanAccount);
+            this.sendToRenderer('account-changed', toRendererAccount(account));
         } catch (error) {
             console.error('[AUTH-HANDLER] Error setting active account:', error);
         }
