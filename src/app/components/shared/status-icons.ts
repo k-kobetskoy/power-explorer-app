@@ -14,8 +14,7 @@ export const WARNING_TRIANGLE_PATH = 'M8 2.3L14.5 13.7H1.5Z';
 
 /** The "!" of the warning: a bar and a dot. */
 export const WARNING_MARK_PATH =
-  'M7.05 7.15a.95.95 0 0 1 1.9 0v2.7a.95.95 0 0 1-1.9 0z'
-  + 'M8 10.95a1.05 1.05 0 1 0 0 2.1a1.05 1.05 0 1 0 0-2.1z';
+  'M8 5.5a.95.95 0 0 0-.95.95v3.1a.95.95 0 0 0 1.9 0v-3.1A.95.95 0 0 0 8 5.5Zm0 5.6a1.05 1.05 0 1 0 0 2.1a1.05 1.05 0 1 0 0-2.1Z';
 
 const SVG_OPEN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor">';
 
