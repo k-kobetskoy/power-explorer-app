@@ -190,19 +190,25 @@
   }
 
   ::-webkit-scrollbar-track {
-    background-color: var(--muted);
+    background-color: transparent;
   }
 
   ::-webkit-scrollbar-corner {
-    background-color: var(--muted);
+    background-color: transparent;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: var(--muted-foreground);
+    background: var(--scrollbar-thumb);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--foreground);
+    background: var(--scrollbar-thumb-hover);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 9999px;
   }
 }
 
