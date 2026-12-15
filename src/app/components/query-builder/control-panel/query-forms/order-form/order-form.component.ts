@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, Input, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule    } from '@angular/forms';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
@@ -54,7 +54,7 @@ export class OrderFormComponent implements OnInit {
   attributeFormControl = new FormControl('');
   descendingFormControl = new FormControl(false);
 
-  @Input() selectedNode: QueryNode;
+  readonly selectedNode = input<QueryNode>(undefined);
 
   ngOnInit() {
     this.setupBindings();
@@ -63,22 +63,23 @@ export class OrderFormComponent implements OnInit {
   }
 
   private setupBindings() {
-    bindControlToAttribute(this.attributeFormControl, this.selectedNode, AttributeData.Order.Attribute, this.destroyRef, { changeDetector: this.cdr });
+    const selectedNode = this.selectedNode();
+    bindControlToAttribute(this.attributeFormControl, selectedNode, AttributeData.Order.Attribute, this.destroyRef, { changeDetector: this.cdr });
 
-    bindControlToAttribute<boolean>(this.descendingFormControl, this.selectedNode, AttributeData.Order.Desc, this.destroyRef, {
+    bindControlToAttribute<boolean>(this.descendingFormControl, selectedNode, AttributeData.Order.Desc, this.destroyRef, {
       fromModel: value => value === 'true',
       toModel: value => value.toString()
     });
   }
 
   private setupAttributeAutocomplete() {
-    const attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode.getParentEntity(), {
+    const attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode().getParentEntity(), {
       load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,
       retryOn$: this.attributeService.changes$
     });
 
-    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode)), this.destroyRef);
+    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode())), this.destroyRef);
   }
 }

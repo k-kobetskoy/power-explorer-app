@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -72,13 +72,13 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
 
   readonly sameOptionValue = sameOptionValue;
 
-  @Input({ required: true }) source: OptionSource;
+  readonly source = input.required<OptionSource>();
 
   options$: Observable<SelectOption[]>;
   readonly isLoading$ = new BehaviorSubject<boolean>(false);
 
   get filterOperators() {
-    return this.source === 'boolean' ? FilterStaticData.FilterBooleanOperators : FilterStaticData.FilterPickListOperators;
+    return this.source() === 'boolean' ? FilterStaticData.FilterBooleanOperators : FilterStaticData.FilterPickListOperators;
   }
 
   protected override initializeForm() {
@@ -87,7 +87,7 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   }
 
   private setupOptions() {
-    this.options$ = parentEntityMetadata$<SelectOption[]>(this.selectedNode.getParentEntity(), {
+    this.options$ = parentEntityMetadata$<SelectOption[]>(this.selectedNode().getParentEntity(), {
       load: (entityName, loading) => this.loadOptions(entityName, loading),
       empty: [],
       loading$: this.isLoading$,
@@ -96,19 +96,19 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   }
 
   private loadOptions(entityName: string, loading?: Subject<boolean>): Observable<SelectOption[]> {
-    switch (this.source) {
+    switch (this.source()) {
       case 'boolean':
-        return this.booleanService.getBooleanValues(entityName, this.attributeValue, loading).pipe(
+        return this.booleanService.getBooleanValues(entityName, this.attributeValue(), loading).pipe(
           map(options => options ? [options.true, options.false] : []));
       case 'status':
-        return this.statusService.getStateOrStatusCodeValues(entityName, this.attributeValue, loading);
+        return this.statusService.getStateOrStatusCodeValues(entityName, this.attributeValue(), loading);
       default:
-        return this.picklistService.getOptions(entityName, this.attributeValue, AttributeType.PICKLIST, loading);
+        return this.picklistService.getOptions(entityName, this.attributeValue(), AttributeType.PICKLIST, loading);
     }
   }
 
   private retryOn$(): Observable<unknown> {
-    switch (this.source) {
+    switch (this.source()) {
       case 'boolean': return this.booleanService.changes$;
       case 'status': return this.statusService.changes$;
       default: return this.picklistService.changes$;

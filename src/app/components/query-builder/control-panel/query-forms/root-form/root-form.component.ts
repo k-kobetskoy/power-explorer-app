@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, OnInit, Input, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, OnInit, inject, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
@@ -36,7 +36,7 @@ export class RootFormComponent implements OnInit {
 
   readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'archive', label: 'Archive' }];
 
-    @Input() selectedNode: QueryNode;
+    readonly selectedNode = input<QueryNode>(undefined);
 
     topFormControl = new FormControl('');
     distinctFormControl = new FormControl(false);
@@ -63,14 +63,14 @@ export class RootFormComponent implements OnInit {
 
     // A number input holds a number while the node holds its text: the same number is not a change
     private bindText(control: FormControl<string>, attributeData: IAttributeData) {
-        bindControlToAttribute(control, this.selectedNode, attributeData, this.destroyRef, {
+        bindControlToAttribute(control, this.selectedNode(), attributeData, this.destroyRef, {
             fromModel: value => value !== null && String(control.value) === value ? control.value : value,
             changeDetector: this.cdr
         });
     }
 
     private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
-        bindControlToAttribute<boolean>(control, this.selectedNode, attributeData, this.destroyRef, {
+        bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
             fromModel: value => value === 'true',
             toModel: value => value.toString(),
             changeDetector: this.cdr

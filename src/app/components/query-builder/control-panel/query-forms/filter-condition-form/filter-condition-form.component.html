@@ -1,4 +1,4 @@
-<app-form-shell [selectedNode]="selectedNode">
+<app-form-shell [selectedNode]="selectedNode()">
 
         <div class="form-flex">
 
@@ -38,34 +38,34 @@
               @switch (getFilterOperatorType(attribute)) {
                 @case (FilterOperatorTypes.NUMBER) {
                   <app-scalar-value-form class="input-full-width"
-                    [filterType]="FilterOperatorTypes.NUMBER" [selectedNode]="selectedNode"
+                    [filterType]="FilterOperatorTypes.NUMBER" [selectedNode]="selectedNode()"
                   [attributeValue]="attribute.logicalName"></app-scalar-value-form>
                 }
                 @case (FilterOperatorTypes.BOOLEAN) {
                   <app-option-value-form class="input-full-width" source="boolean"
-                    [selectedNode]="selectedNode" [attributeValue]="attribute.logicalName"></app-option-value-form>
+                    [selectedNode]="selectedNode()" [attributeValue]="attribute.logicalName"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.ID) {
                   <app-scalar-value-form class="input-full-width"
-                    [filterType]="FilterOperatorTypes.ID" [selectedNode]="selectedNode"
+                    [filterType]="FilterOperatorTypes.ID" [selectedNode]="selectedNode()"
                   [attributeValue]="attribute.logicalName"></app-scalar-value-form>
                 }
                 @case (FilterOperatorTypes.PICKLIST) {
                   <app-option-value-form class="input-full-width" source="picklist"
-                    [selectedNode]="selectedNode" [attributeValue]="attribute.logicalName"></app-option-value-form>
+                    [selectedNode]="selectedNode()" [attributeValue]="attribute.logicalName"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.STATUS) {
                   <app-option-value-form class="input-full-width" source="status"
-                    [selectedNode]="selectedNode" [attributeValue]="attribute.logicalName"></app-option-value-form>
+                    [selectedNode]="selectedNode()" [attributeValue]="attribute.logicalName"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.DATE_TIME) {
                   <app-scalar-value-form class="input-full-width"
-                    [filterType]="FilterOperatorTypes.DATE_TIME" [selectedNode]="selectedNode"
+                    [filterType]="FilterOperatorTypes.DATE_TIME" [selectedNode]="selectedNode()"
                   [attributeValue]="attribute.logicalName"></app-scalar-value-form>
                 }
                 @case (FilterOperatorTypes.STRING) {
                   <app-string-form class="input-full-width"
-                  [selectedNode]="selectedNode" [attributeValue]="attribute.logicalName"></app-string-form>
+                  [selectedNode]="selectedNode()" [attributeValue]="attribute.logicalName"></app-string-form>
                 }
               }
               }

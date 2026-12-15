@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, Input, inject } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { QueryNode } from '../../../models/query-node';
@@ -33,7 +33,7 @@ export class FilterFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
 
-  @Input() selectedNode: QueryNode;
+  readonly selectedNode = input<QueryNode>(undefined);
 
   filterTypeFormControl = new FormControl('');
   isQuickFindFieldsFormControl = new FormControl(false);
@@ -43,7 +43,7 @@ export class FilterFormComponent implements OnInit {
   readonly filterTypeOptions = FilterStaticData.FilterTypes;
 
   ngOnInit() {
-    bindControlToAttribute(this.filterTypeFormControl, this.selectedNode, AttributeData.Filter.Type, this.destroyRef, { changeDetector: this.cdr });
+    bindControlToAttribute(this.filterTypeFormControl, this.selectedNode(), AttributeData.Filter.Type, this.destroyRef, { changeDetector: this.cdr });
 
     this.bindCheckbox(this.isQuickFindFieldsFormControl, AttributeData.Filter.IsQuickFind);
     this.bindCheckbox(this.overrideQuickFindRecordLimitEnabledFormControl, AttributeData.Filter.OverrideRecordLimit);
@@ -51,7 +51,7 @@ export class FilterFormComponent implements OnInit {
   }
 
   private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
-    bindControlToAttribute<boolean>(control, this.selectedNode, attributeData, this.destroyRef, {
+    bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
       fromModel: value => value === 'true',
       toModel: value => value.toString(),
       changeDetector: this.cdr

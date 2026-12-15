@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, Input, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
@@ -26,10 +26,12 @@ export class ValueFormComponent implements OnInit {
 
   valueFormControl = new FormControl('');
 
-  @Input() selectedNode: QueryNode;
+  // TODO: Skipped for migration because:
+  //  Your application code writes to the input. This prevents migration.
+  readonly selectedNode = input<QueryNode>(undefined);
 
   ngOnInit() {
-    bindControlToAttribute(this.valueFormControl, this.selectedNode, AttributeData.Value.InnerText, this.destroyRef, {
+    bindControlToAttribute(this.valueFormControl, this.selectedNode(), AttributeData.Value.InnerText, this.destroyRef, {
       canWrite: value => value !== undefined,
       changeDetector: this.cdr
     });

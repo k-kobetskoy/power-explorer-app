@@ -1,6 +1,6 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, input } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { FilterOperatorTypes } from '../../../../models/constants/ui/option-set-types';
@@ -43,9 +43,9 @@ const SCALAR_FILTERS = {
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ScalarValueFormComponent extends OperatorValueBaseFormComponent {
-  @Input() filterType: ScalarFilterType;
+  readonly filterType = input<ScalarFilterType>(undefined);
 
   get settings() {
-    return SCALAR_FILTERS[this.filterType];
+    return SCALAR_FILTERS[this.filterType()];
   }
 }
