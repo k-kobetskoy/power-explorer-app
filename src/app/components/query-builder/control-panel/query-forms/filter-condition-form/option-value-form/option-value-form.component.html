@@ -23,6 +23,15 @@
               <hlm-select-value placeholder="" />
             </hlm-select-trigger>
             <hlm-select-content *hlmSelectPortal>
+              @if (!options?.length && !(isLoading$ | async)) {
+                <div class="text-muted-foreground flex w-full items-center justify-center py-2 text-center text-sm" data-testid="option-value-empty">
+                  @if (loadFailed$ | async) {
+                    Could not load the options. Reload to try again.
+                  } @else {
+                    This choice has no options.
+                  }
+                </div>
+              }
               @for (option of options; track option) {
                 @if (source === 'boolean') {
                   <hlm-select-item [value]="option.value">{{option.label}} ({{option.value}})</hlm-select-item>

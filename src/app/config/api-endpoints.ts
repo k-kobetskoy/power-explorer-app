@@ -38,7 +38,7 @@ export const API_ENDPOINTS = {
     picklist: {
         getResourceUrl(apiUrl: string, entityLogicalName: string, attributeName: string, attributeType: string) {
             const optionSetType = OPTION_SET_TYPES[attributeType] ?? 'PicklistAttributeMetadata';
-            return `${apiUrl}/api/data/v9.2/${attributeKey(entityLogicalName, attributeName)}/Microsoft.Dynamics.CRM.${optionSetType}/OptionSet?$select=Options`;
+            return `${apiUrl}/api/data/v9.2/${attributeKey(entityLogicalName, attributeName)}/Microsoft.Dynamics.CRM.${optionSetType}?$select=LogicalName&$expand=OptionSet,GlobalOptionSet`;
         }
     },
     boolean: {
