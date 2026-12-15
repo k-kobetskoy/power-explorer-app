@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, ElementRef, OnChanges, OnDestroy, SimpleC
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Observable, Subject, combineLatest, defer, BehaviorSubject, of } from 'rxjs';
-import { map, startWith, takeUntil, switchMap, distinctUntilChanged } from 'rxjs/operators';
+import { map, startWith, takeUntil, switchMap, distinctUntilChanged, tap } from 'rxjs/operators';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
@@ -19,16 +19,19 @@ import { MetadataSource, entityNameIsValid$, listOrEmpty$, parentEntityMetadata$
 import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideInfo, lucideLink2, lucideRotateCcw, lucideUnlink2 } from '@ng-icons/lucide';
+import { lucideInfo, lucideLink2, lucideRotateCcw, lucideTriangleAlert, lucideUnlink2 } from '@ng-icons/lucide';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
+import { linkJoinWarnings$ } from '../helpers/join-type-warnings';
+import { LinkRelationMemory } from './link-relation-memory';
 import { EntityListMode, JoinCard, JoinNote, RelationOption, defaultMode, describeJoin, findMatch, relationOptions } from './link-join';
 
 /** A link type and what it does, for the Link type list. `value` is what goes into the XML. */
@@ -57,6 +60,7 @@ export interface FilteredRelations {
         HlmCheckbox,
         NgIcon,
         HlmSpinner,
+        HlmTooltip,
         HlmInputGroupImports,
         HlmSelectImports,
         HlmAutocompleteImports,
@@ -68,7 +72,7 @@ export interface FilteredRelations {
         QuickActionsComponent,
         FormsModule
     ],
-    providers: [provideIcons({ lucideInfo, lucideLink2, lucideRotateCcw, lucideUnlink2 })],
+    providers: [provideIcons({ lucideInfo, lucideLink2, lucideRotateCcw, lucideTriangleAlert, lucideUnlink2 })],
     selector: 'app-link-entity-form',
     templateUrl: './link-entity-form.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -124,6 +128,8 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
 
   linkEntities$: Observable<LinkEntityResponseModel>;
   card$: Observable<JoinCard>;
+  /** Messages about the types of From and To (see joinTypeWarnings); empty when there is nothing to say or an error shows. */
+  typeWarnings$: Observable<string[]>;
   parentName$: Observable<string>;
   parentIsValid$: Observable<boolean>;
   entityName$: Observable<string>;
@@ -152,6 +158,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     private entityService: EntityEntityService,
     private linkEntityService: LinkEntityService,
     private attributeService: AttributeEntityService,
+    private relationMemory: LinkRelationMemory,
     host: ElementRef<HTMLElement>,
     private cdr: ChangeDetectorRef) { super();
       // Capture phase: the autocomplete selects the highlighted option on Enter, then closes and forgets it
@@ -179,6 +186,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     this.setupToAttributeAutocomplete();
     this.setupCard();
     this.setupErrors();
+    this.setupTypeWarnings();
 
     this.setupBindings();
   }
@@ -326,10 +334,35 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       // Before the relationships arrive the card already says that they are loading
       this.latestOptions$.pipe(startWith([] as RelationOption[])), this.note$
     ]).pipe(
+      // From and To that match a relationship make it the remembered one, whichever way they got there
+      tap(([, , , , name, from, to, options]) => {
+        const match = findMatch(options, name, from, to);
+        if (match) {
+          this.relationMemory.remember(this.selectedNode, match);
+        }
+      }),
       map(([mode, parentName, parentIsValid, loading, name, from, to, options, note]) =>
-        describeJoin({ mode, parentName, parentIsValid, loading, name, from, to, options, note })),
+        describeJoin({ mode, parentName, parentIsValid, loading, name, from, to, options, note, remembered: this.relationMemory.get(this.selectedNode) })),
       takeUntil(this.destroy$)
     );
+  }
+
+  private setupTypeWarnings() {
+    const source = {
+      load: (entityName: string) => this.attributeService.getJoinAttributes(entityName),
+      retryOn$: this.attributeService.changes$
+    };
+
+    // An error of From or To is the one to fix first: the warning waits
+    this.typeWarnings$ = combineLatest([linkJoinWarnings$(this.selectedNode, source), this.fromError$, this.toError$]).pipe(
+      map(([messages, fromError, toError]) => fromError || toError ? [] : messages),
+      takeUntil(this.destroy$)
+    );
+  }
+
+  /** The ids of the messages that belong to an input, for aria-describedby; null when there are none. */
+  describedBy(...ids: (string | false | null | undefined)[]): string | null {
+    return ids.filter(Boolean).join(' ') || null;
   }
 
   private setupErrors() {
@@ -383,6 +416,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     }
 
     this.updateAttribute(AttributeData.Link.Entity, this.selectedNode, name);
+    this.relationMemory.forget(this.selectedNode);
     const cleared = this.clearJoinColumns();
     this.note$.next(cleared ? (name ? 'changed' : 'cleared') : null);
   }
@@ -428,7 +462,17 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     this.updateAttribute(AttributeData.Link.Entity, this.selectedNode, option.entity);
     this.updateAttribute(AttributeData.Link.From, this.selectedNode, option.from);
     this.updateAttribute(AttributeData.Link.To, this.selectedNode, option.to);
+    this.relationMemory.remember(this.selectedNode, option);
     this.note$.next('filled');
+  }
+
+  /** Puts From and To back to the relationship the user left; the entity stays. */
+  restoreRelation(option: RelationOption) {
+    this.updateAttribute(AttributeData.Link.From, this.selectedNode, option.from);
+    this.updateAttribute(AttributeData.Link.To, this.selectedNode, option.to);
+    this.note$.next('restored');
+    // The button leaves with the broken card: the focus goes to the card, which says what happened
+    this.focusField('link-join-status');
   }
 
   private clearJoinColumns(): boolean {

@@ -21,6 +21,7 @@
         @let aliasError = aliasError$ | async;
         @let typeError = typeError$ | async;
         @let parentName = parentName$ | async;
+        @let typeWarnings = typeWarnings$ | async;
         @let entityName = entityName$ | async;
         @let parentIsValid = parentIsValid$ | async;
         @let showEntityError = entityError && entityErrorArmed && (entityNameFormControl.value || entityNameFormControl.touched);
@@ -117,14 +118,20 @@
             <!-- What the join does, and what the form just did to From and To -->
             @let card = card$ | async;
             @if (card) {
-              <div id="link-join-status" aria-live="polite" class="flex flex-col gap-1 rounded-md bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground">
+              <div id="link-join-status" aria-live="polite" tabindex="-1"
+                class="flex flex-col gap-1 rounded-md border px-2.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                [ngClass]="card.tone === 'warning' ? 'border-warning/30 bg-warning/10 text-foreground dark:bg-warning/15' : 'border-transparent bg-muted/50 text-muted-foreground'">
                 <div class="flex items-start gap-1.5">
                   @if (card.spinner) {
                     <hlm-spinner class="mt-px size-3.5 shrink-0" />
                   } @else {
-                    <ng-icon [name]="card.icon" class="mt-px shrink-0 text-sm" aria-hidden="true" />
+                    <ng-icon [name]="card.icon" class="mt-px shrink-0 text-sm" [class.text-warning]="card.tone === 'warning'" aria-hidden="true" />
                   }
-                  <span class="min-w-0 [overflow-wrap:anywhere]">{{ card.text }}</span>
+                  <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{{ card.text }}</span>
+                  @if (card.restore) {
+                    <button hlmBtn variant="outline" size="xs" type="button" class="-my-1 -mr-1 shrink-0"
+                      [attr.aria-label]="card.restore.ariaLabel" [hlmTooltip]="card.restore.tooltip" (click)="restoreRelation(card.restore.option)">Restore</button>
+                  }
                 </div>
                 @if (card.join) {
                   <div class="pl-5 font-mono text-foreground [overflow-wrap:anywhere]">
@@ -141,7 +148,7 @@
               <app-float-field label="From" [sub]="entityName || 'linked entity'" for="link-from-attribute">
                 <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl">
                   <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Column" [showSearch]="false"
-                    [forceInvalid]="!!showFromError" [aria-invalid]="showFromError ? true : undefined" [attr.aria-describedby]="showFromError ? 'link-from-error' : null">
+                    [forceInvalid]="!!showFromError" [aria-invalid]="showFromError ? true : undefined" [attr.aria-describedby]="describedBy(showFromError && 'link-from-error', typeWarnings?.length && 'link-join-warning')">
                     @if (isLoadingFromAttributes$ | async) {
                       <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                     } @else if (fromAttributeFormControl.value) {
@@ -175,7 +182,7 @@
               <app-float-field label="To" [sub]="parentName || 'parent'" for="link-to-attribute">
                 <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl">
                   <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Column" [showSearch]="false"
-                    [forceInvalid]="!!showToError" [aria-invalid]="showToError ? true : undefined" [attr.aria-describedby]="showToError ? 'link-to-error' : null">
+                    [forceInvalid]="!!showToError" [aria-invalid]="showToError ? true : undefined" [attr.aria-describedby]="describedBy(showToError && 'link-to-error', typeWarnings?.length && 'link-join-warning')">
                     @if (isLoadingToAttributes$ | async) {
                       <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                     } @else if (toAttributeFormControl.value) {
@@ -204,6 +211,18 @@
                 <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: toError, id: 'link-to-error' }" />
               }
             </div>
+
+            <!-- Under the pair, not under To: a half-width column would wrap the text into 4-5 lines -->
+            @if (typeWarnings?.length) {
+              <div id="link-join-warning" class="col-span-2 mt-1.5 flex flex-col gap-1">
+                @for (message of typeWarnings; track message) {
+                  <p class="flex items-start gap-1 text-xs text-warning">
+                    <ng-icon name="lucideTriangleAlert" class="mt-px shrink-0 text-sm" aria-hidden="true" />
+                    <span>{{ message }}</span>
+                  </p>
+                }
+              </div>
+            }
           </div>
 
           <!-- Link type / Alias -->
