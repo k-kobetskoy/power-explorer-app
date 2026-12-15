@@ -4,6 +4,7 @@ import { AttributeEntityService } from '../../../entity-services/attribute-entit
 import { NEVER, catchError, combineLatest, distinctUntilChanged, map, Observable, of, switchMap, takeUntil } from 'rxjs';
 import { NodeAttribute } from 'src/app/components/query-builder/models/node-attribute';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
+import { couldNotCheck } from '../../../../models/validation-result';
 import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 
@@ -83,13 +84,8 @@ constructor(private attributeService: AttributeEntityService) { }
                     errors: [`'${attrName}' is not a valid attribute.`]
                   };
               }),
-              catchError(error => {
-                console.error('Error fetching attributes:', error);
-                return of({
-                  isValid: false,
-                  errors: ['Error validating attribute. Please check attribute and entity configuration.']
-                });
-              })
+              // A failed load is not a verdict on the name: it is not valid until it can be checked
+              catchError(error => of(couldNotCheck(error)))
             );
           })
         );

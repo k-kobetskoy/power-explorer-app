@@ -142,15 +142,16 @@ describe('Query forms when the selected node changes', () => {
       finish();
     }));
 
-    it('shows the multi value input for In after the form was reused', fakeAsync(() => {
+    it('shows the multi value input for In on a node of the same type as the previous one', fakeAsync(() => {
       const first = addCondition(entity, 'name', 'eq', 'a');
       const second = addCondition(entity, 'city', 'eq', 'b');
       select(first);
       const form = find(StringFormComponent);
       select(second);
-      expect(find(StringFormComponent)).toBe(form);
+      const next = find(StringFormComponent);
+      expect(next).not.toBe(form);
 
-      form.operatorFormControl.setValue('in');
+      next.operatorFormControl.setValue('in');
       settle();
 
       expect(find(MultiValueFormComponent)).toBeDefined();
@@ -261,9 +262,10 @@ describe('Query forms when the selected node changes', () => {
     expect(form.filterTypeFormControl.value).toBe('or');
     select(empty);
 
-    expect(find(FilterFormComponent)).toBe(form);
-    expect(form.filterTypeFormControl.value).toBe('');
-    expect(form.isQuickFindFieldsFormControl.value).toBeFalse();
+    const next = find(FilterFormComponent);
+    expect(next).not.toBe(form);
+    expect(next.filterTypeFormControl.value).toBe('');
+    expect(next.isQuickFindFieldsFormControl.value).toBeFalse();
     expect(empty.attributes$.value).toEqual([]);
     finish();
   }));
@@ -304,7 +306,7 @@ describe('Query forms when the selected node changes', () => {
       select(second);
 
       const form = find(LinkEntityFormComponent);
-      expect(form.aliasFormControl.value).toBeNull();
+      expect(form.aliasFormControl.value).toBe('');
       expect(xml()).toBe(before);
 
       // What the clear button does

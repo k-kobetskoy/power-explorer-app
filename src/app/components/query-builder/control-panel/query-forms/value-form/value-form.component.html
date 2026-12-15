@@ -1,22 +1,14 @@
-<div class="control-panel-container">
-  <div class="sticky-actions">
-    <app-quick-actions [selectedNode]="selectedNode"></app-quick-actions>
-  </div>
-  <div class="form-scrollable-content">
-    <div class="form-container">
-      <div class="form-body">
+<app-form-shell [selectedNode]="selectedNode">
 
 
         <div class="form-flex">
           <div class="flex flex-col gap-1.5 input-full-width">
-            <label hlmLabel for="value-text">Value</label>
-            <hlm-input-group>
-              <input hlmInputGroupInput id="value-text" type="text" [formControl]="valueFormControl" placeholder="Enter value"  />
+            <app-float-field label="Value" for="value-text">
+              <hlm-input-group>
+                <input hlmInputGroupInput id="value-text" type="text" [formControl]="valueFormControl" placeholder="Enter value"  />
               
-            </hlm-input-group>
+              </hlm-input-group>
+            </app-float-field>
           </div>
         </div>
-      </div>
-    </div>
-  </div>
-</div>
+</app-form-shell>

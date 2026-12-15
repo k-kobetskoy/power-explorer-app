@@ -1,17 +1,20 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 
 import { BehaviorSubject, NEVER, Observable, Subject } from 'rxjs';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EnvironmentModel } from 'src/app/models/environment-model';
-import { DesktopAuthService } from 'src/app/services/desktop-auth.service';
+import { SessionService } from 'src/app/services/session.service';
 import { authHttpInterceptor } from 'src/app/services/auth-http-interceptor.service';
 import { AuthProvider } from 'src/app/platform/auth-provider';
 import { ConnectionStore } from 'src/app/platform/connection-store';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { AttributeData } from '../models/constants/attribute-data';
+import { AttributeEntityService } from './entity-services/attribute-entity.service';
+import { LinkEntityService } from './entity-services/link-entity.service';
 import { BooleanEntityService } from './entity-services/boolean-entity.service';
 import { EntityEntityService } from './entity-services/entity-entity.service';
 import { PicklistEntityService } from './entity-services/picklist-entity.service';
@@ -55,15 +58,14 @@ describe('recovery after a required sign-in', () => {
       providers: [
         provideHttpClient(withXhr(), withInterceptors([authHttpInterceptor])),
         provideHttpClientTesting(),
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject(environment) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+        { provide: SessionStore, useValue: sessionOf(environment) },
         { provide: AuthProvider, useValue: { ...auth, activeAccountChanged$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: dialog },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showSuccess', 'showError']) },
       ]
     });
-    TestBed.inject(DesktopAuthService);
+    TestBed.inject(SessionService);
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -110,7 +112,16 @@ describe('recovery after a required sign-in', () => {
       TrueOption: { Value: 1, Label: { UserLocalizedLabel: { Label: 'Yes' } } },
       FalseOption: { Value: 0, Label: { UserLocalizedLabel: { Label: 'No' } } }
     }],
-    ['status codes', () => TestBed.inject(StatusEntityService).getStateOrStatusCodeValues('account', 'statecode'), { Options: [] }]
+    ['status codes', () => TestBed.inject(StatusEntityService).getStateOrStatusCodeValues('account', 'statecode'), { Options: [] }],
+    ['attributes', () => TestBed.inject(AttributeEntityService).getAttributes('account'), {
+      value: [{ LogicalName: 'name', DisplayName: {}, AttributeType: 'String' }]
+    }],
+    ['join attributes', () => TestBed.inject(AttributeEntityService).getJoinAttributes('account'), {
+      value: [{ LogicalName: 'accountid', DisplayName: {}, AttributeType: 'Uniqueidentifier' }]
+    }],
+    ['link entities', () => TestBed.inject(LinkEntityService).getLinkEntities('account'), {
+      OneToManyRelationships: [], ManyToOneRelationships: []
+    }]
   ];
 
   optionRequests.forEach(([name, request, response]) => {
@@ -118,6 +129,9 @@ describe('recovery after a required sign-in', () => {
       let received: unknown;
       request().subscribe(value => received = value);
       tick();
+
+      // a failed request is no answer: the stream waits instead of giving an empty list
+      expect(received).toBeUndefined();
 
       signIn();
       http.expectOne(() => true).flush(response);

@@ -1,6 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, pairwise } from 'rxjs';
 import { MetadataCacheSettingsService } from '../metadata-cache-settings.service';
+import { SessionStore } from '../session-store';
+import { isSameEnvironment } from '../environment-url';
+import { AccountInfo } from '../../models/account-info';
 
 /**
  * An entry that is not kept: it lives while a request for it is in flight, so that equal concurrent
@@ -15,6 +18,16 @@ class TransientEntry<T> extends BehaviorSubject<T> {
     super.next(value);
     this.onValue();
   }
+}
+
+/** No account yet counts as the same: there is nothing loaded for it to drop. */
+function isSameAccount(previous: AccountInfo | null, next: AccountInfo | null): boolean {
+  if (!previous || !next) {
+    return !previous;
+  }
+  // The extension knows the display name only
+  const identity = (account: AccountInfo) => account.homeAccountId ?? account.username ?? account.name;
+  return identity(previous) === identity(next);
 }
 
 @Injectable({ providedIn: 'root', })
@@ -39,6 +52,25 @@ export class CacheStorageService {
 
   get pending(): number {
     return this.pendingSubject.value;
+  }
+
+  constructor() {
+    const session = inject(SessionStore);
+
+    // Metadata is kept for one environment: another one drops it, while the same environment
+    // published again keeps it. Logging out drops it as well (the environment becomes null)
+    session.environment$.pipe(pairwise()).subscribe(([previous, next]) => {
+      if (previous && (!next || !isSameEnvironment(previous, next))) {
+        this.clear();
+      }
+    });
+
+    // Another account may have other permissions: what was loaded for the previous one is not kept
+    session.account$.pipe(pairwise()).subscribe(([previous, next]) => {
+      if (!isSameAccount(previous, next)) {
+        this.clear();
+      }
+    });
   }
 
   getItem<T>(key: string): BehaviorSubject<T> {

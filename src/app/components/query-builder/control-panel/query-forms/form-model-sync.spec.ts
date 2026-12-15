@@ -1,4 +1,3 @@
-import { SimpleChange } from '@angular/core';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
@@ -21,23 +20,25 @@ describe('Query forms and the attributes of their node', () => {
   it('value form keeps the input when the first keystroke creates the attribute', fakeAsync(() => {
     const condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, entity);
     const valueNode = nodeTree.addValueNode(condition);
-    const form = TestBed.createComponent(ValueFormComponent).componentInstance;
+    const fixture = TestBed.createComponent(ValueFormComponent);
+    const form = fixture.componentInstance;
     form.selectedNode = valueNode;
-    form.ngOnChanges({ selectedNode: new SimpleChange(undefined, valueNode, true) });
+    form.ngOnInit();
 
     form.valueFormControl.setValue('a');
 
     expect(form.valueFormControl.value).toBe('a');
     expect(valueNode.findAttribute(AttributeData.Value.InnerText.EditorName).value$.value).toBe('a');
-    form.ngOnDestroy();
+    fixture.destroy();
     flush();
   }));
 
   it('attribute form follows attributes added later and keeps typed text', fakeAsync(() => {
     const node = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
-    const form = TestBed.createComponent(AttributeFormComponent).componentInstance;
+    const fixture = TestBed.createComponent(AttributeFormComponent);
+    const form = fixture.componentInstance;
     form.selectedNode = node;
-    form.ngOnChanges({ selectedNode: new SimpleChange(undefined, node, true) });
+    form.ngOnInit();
     const name = form.attributeForm.get('name');
     const alias = form.attributeForm.get('alias');
 
@@ -54,7 +55,7 @@ describe('Query forms and the attributes of their node', () => {
     node.setAttribute(AttributeData.Attribute.Alias, 'other');
     expect(alias.value).toBe('other');
 
-    form.ngOnDestroy();
+    fixture.destroy();
     flush();
   }));
 });
