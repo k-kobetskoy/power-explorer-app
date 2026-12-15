@@ -21,7 +21,7 @@ The Electron parts of the application have been migrated to TypeScript for bette
 
 2. Run in development mode (Angular + Electron with hot reloading):
    ```
-   npm run electron-dev
+   npm run electron:dev
    ```
 
    This will:
@@ -31,7 +31,8 @@ The Electron parts of the application have been migrated to TypeScript for bette
 
 3. Build for production:
    ```
-   npm run electron-build
+   npm run build
+   npm run build:electron
    ```
 
 4. Package the application:
@@ -51,7 +52,7 @@ The TypeScript configuration for Electron is in `electron/tsconfig.electron.json
 
 When making changes to the Electron code:
 1. Edit the TypeScript files in the `/electron/` directory
-2. Restart `npm run electron-dev` (or run `npm run build:electron` and restart Electron): the main process is not watched
+2. Restart `npm run electron:dev` (or run `npm run build:electron` and restart Electron): the main process is not watched
 
 ### Adding New TypeScript Files
 
