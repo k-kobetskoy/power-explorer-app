@@ -20,7 +20,7 @@ import { XmlParseService } from '../../../services/xml-parsing-services/xml-pars
 import { ControlPanelComponent } from '../../control-panel.component';
 import { AttributeFormComponent } from '../attribute-form/attribute-form.component';
 import { LinkEntityFormComponent } from './link-entity-form.component';
-import { JoinCard, defaultMode, describeJoin, findMatch, relationOptions } from './link-join';
+import { JoinCard, defaultMode, describeJoin, findMatch, offeredRelation, relationOptions } from './link-join';
 
 describe('Link entity form', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
@@ -550,6 +550,47 @@ describe('Link entity form', () => {
       expect(describeJoin({ ...base, loading: true }).spinner).toBeTrue();
     });
 
+    it('turns into a warning with Restore when the columns left the relationship the node was on', () => {
+      const remembered = options.oneToMany[0];
+      const broken = describeJoin({ ...base, name: 'contact', from: 'parentcustomerid', to: 'name', remembered });
+      expect(broken.tone).toBe('warning');
+      expect(broken.text).toBe('From and To no longer match contact_customer_accounts.');
+      expect(broken.restore.option).toBe(remembered);
+      expect(broken.restore.ariaLabel).toBe('Restore From and To of contact_customer_accounts');
+      expect(broken.restore.tooltip).toBe('Back to contact.parentcustomerid = account.accountid');
+
+      // Without a pick, and for another entity, the card stays calm
+      expect(describeJoin({ ...base, name: 'contact', from: 'x', to: 'y' }).tone).toBe('muted');
+      expect(describeJoin({ ...base, name: 'contact', from: 'x', to: 'y' }).restore).toBeNull();
+      expect(describeJoin({ ...base, name: 'systemuser', from: 'x', to: 'y', remembered }).tone).toBe('muted');
+    });
+
+    it('stays calm when the parent no longer has the remembered relationship', () => {
+      const remembered = options.oneToMany[0];
+      const card = describeJoin({ ...base, options: options.manyToOne, name: 'contact', from: 'parentcustomerid', to: 'name', remembered });
+      expect(card.tone).toBe('muted');
+      expect(card.restore).toBeNull();
+      expect(card.text).toBe('No relationship of contact uses these columns.');
+    });
+
+    it('prefers a match over the remembered relationship, and says when it was restored', () => {
+      const remembered = options.oneToMany[0];
+      const other = describeJoin({ ...base, name: 'contact', from: 'contactid', to: 'primarycontactid', remembered });
+      expect(other.tone).toBe('muted');
+      expect(other.text).toBe('account_primary_contact · N:1');
+      expect(describeJoin({ ...base, name: 'contact', from: 'parentcustomerid', to: 'accountid', remembered, note: 'restored' }).text)
+        .toBe('contact_customer_accounts · 1:N · restored From and To');
+    });
+
+    it('opens on Relationships when the relationship the node left can be restored', () => {
+      const remembered = options.oneToMany[0];
+      expect(defaultMode(true, 'contact', null, remembered)).toBe('relationships');
+      expect(defaultMode(true, 'contact', null, null)).toBe('all');
+      expect(offeredRelation(base.options, remembered, 'contact')).toBe(remembered);
+      expect(offeredRelation(options.manyToOne, remembered, 'contact')).toBeNull();
+      expect(offeredRelation(base.options, remembered, 'systemuser')).toBeNull();
+    });
+
     it('chooses the default mode and the match by name, from and to', () => {
       const match = findMatch(base.options, 'contact', 'contactid', 'primarycontactid');
       expect(match?.relation.SchemaName).toBe('account_primary_contact');
@@ -557,6 +598,154 @@ describe('Link entity form', () => {
       expect(defaultMode(true, 'contact', null)).toBe('all');
       expect(defaultMode(false, '', null)).toBe('all');
     });
+  });
+
+  describe('a relationship the user left (PER-96)', () => {
+    function breakTo(link: QueryNode, linkForm: LinkEntityFormComponent) {
+      linkForm.toAttributeFormControl.setValue('name');
+      settle();
+      expect(value(link, 'to')).toBe('name');
+    }
+
+    it('is restored by Restore: From and To only, a note, and the focus on the card', fakeAsync(() => {
+      const link = addLink();
+      const linkForm = select(link);
+      linkForm.pickRelation(options.oneToMany[0]);
+      settle();
+      breakTo(link, linkForm);
+      expect(card(linkForm).restore).not.toBeNull();
+
+      linkForm.restoreRelation(card(linkForm).restore.option);
+      settle();
+
+      expect(xmlText()).toContain('<link-entity name="contact" from="parentcustomerid" to="accountid" />');
+      expect(card(linkForm).text).toBe('contact_customer_accounts · 1:N · restored From and To');
+      expect(card(linkForm).restore).toBeNull();
+      expect(document.activeElement?.id).toBe('link-join-status');
+      finish();
+    }));
+
+    it('is remembered per node, over a switch to another node', fakeAsync(() => {
+      const first = addLink();
+      const second = addLink();
+      select(first).pickRelation(options.oneToMany[0]);
+      settle();
+      breakTo(first, form());
+
+      select(second);
+      const back = select(first);
+
+      expect(card(back).tone).toBe('warning');
+      expect(card(back).restore.option.relation.SchemaName).toBe('contact_customer_accounts');
+      finish();
+    }));
+
+    it('is forgotten when the entity changes', fakeAsync(() => {
+      const link = addLink();
+      const linkForm = select(link);
+      linkForm.pickRelation(options.oneToMany[0]);
+      settle();
+
+      linkForm.pickEntity('systemuser');
+      settle();
+      linkForm.pickEntity('contact');
+      settle();
+
+      expect(card(linkForm).tone).toBe('muted');
+      expect(card(linkForm).restore).toBeNull();
+      finish();
+    }));
+
+    it('is replaced by another relationship of the entity that From and To come to match', fakeAsync(() => {
+      const link = addLink();
+      const linkForm = select(link);
+      linkForm.pickRelation(options.oneToMany[0]);
+      settle();
+      linkForm.fromAttributeFormControl.setValue('contactid');
+      linkForm.toAttributeFormControl.setValue('primarycontactid');
+      settle();
+      expect(card(linkForm).text).toBe('account_primary_contact · N:1');
+
+      linkForm.toAttributeFormControl.setValue('name');
+      settle();
+
+      expect(card(linkForm).restore.option.relation.SchemaName).toBe('account_primary_contact');
+      finish();
+    }));
+
+    it('is not remembered for a query that was read again from XML', fakeAsync(() => {
+      const link = addLink();
+      select(link).pickRelation(options.oneToMany[0]);
+      settle();
+      const view = new EditorView({ state: EditorState.create({ extensions: [xml()],
+        doc: '<fetch><entity name="account"><link-entity name="contact" from="parentcustomerid" to="name" /></entity></fetch>' }) });
+      TestBed.inject(XmlParseService).parseXmlManually(view);
+      tick(50);
+      const parsed = nodeTree.getNodeTree().value.root.next.next;
+
+      const linkForm = select(parsed);
+
+      expect(card(linkForm).tone).toBe('muted');
+      view.destroy();
+      finish();
+    }));
+  });
+
+  describe('the types of From and To (PER-96)', () => {
+    const typed = (type: { [column: string]: string }) => getJoinAttributes.and.callFake((name: string) =>
+      of((columns[name] ?? []).map(candidate => ({ ...candidate, attributeType: type[candidate.logicalName] ?? 'String' }))));
+    const warnings = (linkForm: LinkEntityFormComponent) => {
+      let latest: string[];
+      linkForm.typeWarnings$.pipe(take(1)).subscribe(result => latest = result);
+      return latest;
+    };
+
+    it('warns about a GUID joined to text, with the text of the shared function', fakeAsync(() => {
+      typed({ contactid: 'Uniqueidentifier', name: 'String' });
+      const link = addLink({ name: 'contact', from: 'contactid', to: 'name' });
+      const linkForm = select(link);
+
+      expect(warnings(linkForm)).toEqual([
+        "'contactid' (Uniqueidentifier) and 'name' (String) have different types, so the join may fail or run slowly"
+      ]);
+      expect(fixture.nativeElement.querySelector('#link-join-warning')?.textContent).toContain('have different types');
+      const input = (id: string) => fixture.nativeElement.querySelector('#' + id) as HTMLInputElement;
+      expect(input('link-from-attribute').getAttribute('aria-describedby')).toBe('link-join-warning');
+      expect(input('link-to-attribute').getAttribute('aria-describedby')).toBe('link-join-warning');
+      // Not on the host: one source only
+      expect(fixture.nativeElement.querySelector('hlm-autocomplete-input[aria-describedby]')).toBeNull();
+      // A warning is not an error: nothing is marked invalid
+      expect(fixture.nativeElement.querySelector('#link-to-attribute').getAttribute('aria-invalid')).toBeNull();
+      finish();
+    }));
+
+    it('describes To by its error, and by nothing when there is neither', fakeAsync(() => {
+      typed({ contactid: 'Uniqueidentifier', accountid: 'Uniqueidentifier' });
+      // With an environment the validators check the column against the list
+      spyOnProperty(TestBed.inject(AttributeEntityService), 'hasActiveEnvironment').and.returnValue(true);
+      const linkForm = select(addLink({ name: 'contact', from: 'contactid', to: 'accountid' }));
+      const to = () => fixture.nativeElement.querySelector('#link-to-attribute') as HTMLInputElement;
+      expect(to().hasAttribute('aria-describedby')).toBeFalse();
+
+      linkForm.toAttributeFormControl.setValue('nosuchcolumn');
+      settle();
+
+      expect(fixture.nativeElement.querySelector('#link-to-error')).not.toBeNull();
+      expect(to().getAttribute('aria-describedby')).toBe('link-to-error');
+      expect(fixture.nativeElement.querySelector('#link-join-warning')).toBeNull();
+
+      linkForm.toAttributeFormControl.setValue('accountid');
+      settle();
+      expect(to().hasAttribute('aria-describedby')).toBeFalse();
+      finish();
+    }));
+
+    it('says nothing for columns of one group', fakeAsync(() => {
+      typed({ contactid: 'Uniqueidentifier', accountid: 'Uniqueidentifier' });
+      const same = select(addLink({ name: 'contact', from: 'contactid', to: 'accountid' }));
+      expect(warnings(same)).toEqual([]);
+      finish();
+    }));
   });
 
   it('keeps a query built in the form through the editor', fakeAsync(() => {
