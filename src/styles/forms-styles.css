@@ -99,24 +99,19 @@
 }
 
 /* The value forms of a condition: stacked fields, spaced like the fields of every other form */
-app-boolean-form,
+app-option-value-form,
 app-string-form,
 app-scalar-value-form,
 app-scalar-value-form > div,
-app-picklist-form,
-app-picklist-form .form-container,
-app-picklist-form .form-container > div,
-app-status-form,
-app-status-form .form-container,
-app-status-form .form-container > div,
+app-option-value-form .form-container,
+app-option-value-form .form-container > div,
 app-multi-value-form {
     display: flex;
     flex-direction: column;
     gap: 14px;
 }
 
-app-picklist-form .form-container,
-app-status-form .form-container {
+app-option-value-form .form-container {
     padding: 0;
 }
 

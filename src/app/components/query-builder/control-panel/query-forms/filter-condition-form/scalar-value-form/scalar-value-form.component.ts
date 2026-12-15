@@ -33,7 +33,7 @@ const SCALAR_FILTERS = {
         OperatorSelectComponent,
         NgIcon,
         HlmInputGroupImports,
-                HlmButtonImports,
+        HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
         MultiValueFormComponent
