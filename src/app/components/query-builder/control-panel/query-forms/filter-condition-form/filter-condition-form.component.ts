@@ -68,7 +68,7 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
   private committedAttribute = '';
   private knownAttributes: AttributeModel[] = [];
 
-  isLoadingAttributes$: BehaviorSubject<boolean>;
+  readonly isLoadingAttributes$ = new BehaviorSubject<boolean>(false);
 
   attributes$: Observable<AttributeModel[]>;
   filteredAttributes$: Observable<AttributeModel[]>;
@@ -81,7 +81,6 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
     private attributeEntityService: AttributeEntityService,
     private multiValueNodesService: MultiValueNodesService) {
     super();
-    this.isLoadingAttributes$ = this.attributeEntityService.getAttributesIsLoading$;
   }
 
   ngOnChanges(changes: SimpleChanges) {
@@ -106,9 +105,10 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
 
   setupAttributesSubscription() {
     this.attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode.getParentEntity(), {
-      load: entityName => this.attributeEntityService.getAttributes(entityName, true),
+      load: (entityName, loading) => this.attributeEntityService.getAttributes(entityName, loading),
       empty: [],
-      loading$: this.isLoadingAttributes$
+      loading$: this.isLoadingAttributes$,
+      retryOn$: this.attributeEntityService.changes$
     }).pipe(takeUntil(this._destroy$));
   }
 

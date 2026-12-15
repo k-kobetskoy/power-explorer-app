@@ -1,3 +1,5 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -18,7 +20,6 @@ import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 
 describe('XmlParseService: atomic Parse, escaping and validation', () => {
   let parseService: XmlParseService;
@@ -297,8 +298,7 @@ describe('Execute availability after Parse', () => {
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         // An environment is needed: the entity name is validated against the entity list of the environment
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject({ url: envUrl, apiUrl: envUrl, friendlyName: 'Test', urlName: 'test' }) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+        { provide: SessionStore, useValue: sessionOf({ url: envUrl, apiUrl: envUrl, friendlyName: 'Test', urlName: 'test' }) },
         { provide: NotificationService, useValue: jasmine.createSpyObj<NotificationService>('NotificationService', ['showError']) },
       ]
     });

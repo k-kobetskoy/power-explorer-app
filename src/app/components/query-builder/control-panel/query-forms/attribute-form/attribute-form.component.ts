@@ -50,7 +50,7 @@ export class AttributeFormComponent extends BaseFormComponent implements OnDestr
   filteredAttributes$: Observable<AttributeModel[]>;
 
   // Add loading indicator state
-  isLoadingAttributes$ : BehaviorSubject<boolean>;
+  readonly isLoadingAttributes$ = new BehaviorSubject<boolean>(false);
   private nameAttributeData = AttributeData.Attribute.Name;
   private aliasAttributeData = AttributeData.Attribute.Alias;
 
@@ -63,7 +63,6 @@ export class AttributeFormComponent extends BaseFormComponent implements OnDestr
     private nodeTreeProcessorService: NodeTreeService,
   ) {
     super();
-    this.isLoadingAttributes$ = this.attributeService.getAttributesIsLoading$;
   }
 
   ngOnChanges(changes: SimpleChanges) {
@@ -95,9 +94,10 @@ export class AttributeFormComponent extends BaseFormComponent implements OnDestr
 
   private setupAttributeAutocomplete() {
     const attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode.getParentEntity(), {
-      load: entityName => this.attributeService.getAttributes(entityName, true),
+      load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
-      loading$: this.isLoadingAttributes$
+      loading$: this.isLoadingAttributes$,
+      retryOn$: this.attributeService.changes$
     });
 
     this.filteredAttributes$ = warm$(

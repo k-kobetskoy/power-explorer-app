@@ -1,9 +1,9 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, Inject } from '@angular/core';
+import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
-import { Observable, Subject, combineLatest, BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { debounceTime, distinctUntilChanged, filter, map, startWith, takeUntil, tap } from 'rxjs/operators';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { AttributeData } from '../../../models/constants/attribute-data';
@@ -12,9 +12,7 @@ import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 import { FormsModule } from '@angular/forms';
 import { suggestions$, warm$ } from '../helpers/suggestions';
-import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from 'src/app/models/tokens';
-import { EnvironmentModel } from 'src/app/models/environment-model';
-import { AccountInfo } from 'src/app/models/account-info';
+import { listOrEmpty$ } from '../helpers/entity-metadata';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
@@ -47,7 +45,7 @@ export class EntityFormComponent extends BaseFormComponent implements OnDestroy,
     entityForm: FormGroup;
     filteredEntities$: Observable<EntityModel[]>;
 
-    isLoading$: Observable<boolean>;
+    readonly isLoading$ = new BehaviorSubject<boolean>(false);
 
     private nameAttributeData = AttributeData.Entity.Name;
 
@@ -55,23 +53,9 @@ export class EntityFormComponent extends BaseFormComponent implements OnDestroy,
 
     constructor(
         private entityService: EntityEntityService,
-        private fb: FormBuilder,
-        @Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironmentModel: BehaviorSubject<EnvironmentModel>,
-        @Inject(ACTIVE_ACCOUNT_MODEL) private activeAccount: BehaviorSubject<AccountInfo>
+        private fb: FormBuilder
     ) {
         super();
-    }
-
-    initializeIsLoading() {
-       combineLatest([this.activeEnvironmentModel, this.activeAccount]).pipe(
-        takeUntil(this.destroy$),
-        filter(([environment, account]) => environment !== null && environment !== undefined && account !== null && account !== undefined),
-        startWith(false)     
-       ).subscribe(isLoggedIn => {
-        if(isLoggedIn) {
-            this.isLoading$ = this.entityService.getEntitiesIsLoading$;
-        }
-       });
     }
 
     ngOnChanges(changes: SimpleChanges) {
@@ -82,8 +66,6 @@ export class EntityFormComponent extends BaseFormComponent implements OnDestroy,
     }
 
     private initializeForm() {
-        this.initializeIsLoading();
-
         const name = this.getAttribute(this.nameAttributeData, this.selectedNode)?.value$.value ?? '';
 
         this.entityForm = this.fb.group({
@@ -138,9 +120,14 @@ export class EntityFormComponent extends BaseFormComponent implements OnDestroy,
 
     private setupEntityAutocomplete() {
         const control = this.entityForm.get(this.nameInputName);
+        const entities$ = listOrEmpty$(() => this.entityService.getEntities(this.isLoading$), {
+            empty: [] as EntityModel[],
+            loading$: this.isLoading$,
+            retryOn$: this.entityService.changes$
+        }, 'of entities');
 
         this.filteredEntities$ = warm$(
-            suggestions$(control, this.entityService.getEntities(true)).pipe(debounceTime(50)),
+            suggestions$(control, entities$).pipe(debounceTime(50)),
             this.destroy$
         );
     }

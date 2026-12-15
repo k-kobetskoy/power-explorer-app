@@ -1,8 +1,9 @@
+import { SessionStore } from 'src/app/services/session-store';
+import { sessionOf } from 'src/app/services/session-store.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
-import { ACTIVE_ACCOUNT_MODEL, ACTIVE_ENVIRONMENT_MODEL } from 'src/app/models/tokens';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { EntityEntityService } from './entity-entity.service';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
@@ -25,8 +26,7 @@ describe('EntityEntityService', () => {
       providers: [
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
-        { provide: ACTIVE_ENVIRONMENT_MODEL, useValue: new BehaviorSubject({ url: envUrl, apiUrl: envUrl, friendlyName: 'Test', urlName: 'test' }) },
-        { provide: ACTIVE_ACCOUNT_MODEL, useValue: new BehaviorSubject(null) },
+        { provide: SessionStore, useValue: sessionOf({ url: envUrl, apiUrl: envUrl, friendlyName: 'Test', urlName: 'test' }) },
       ]
     });
     service = TestBed.inject(EntityEntityService);
@@ -100,45 +100,45 @@ describe('EntityEntityService', () => {
 
   it('shows the dialog again only after the environment changes', () => {
     const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
-    const environment$ = TestBed.inject(ACTIVE_ENVIRONMENT_MODEL);
-    const first = environment$.value;
+    const session = TestBed.inject(SessionStore);
+    const first = session.environment;
     const other = { ...first, url: 'https://other.example.invalid' };
     const failRequest = () => {
       service.getEntities().subscribe({ error: () => undefined });
-      http.expectOne(request => request.url.startsWith(environment$.value.url)).error(new ProgressEvent('error'));
+      http.expectOne(request => request.url.startsWith(session.environment.url)).error(new ProgressEvent('error'));
     };
 
     failRequest();
-    environment$.next({ ...first }); // published again, for example after a sign-in
+    session.setEnvironment({ ...first }); // published again, for example after a sign-in
     failRequest();
     expect(showError).toHaveBeenCalledTimes(1);
 
-    environment$.next(other);
+    session.setEnvironment(other);
     failRequest();
     expect(showError).toHaveBeenCalledTimes(2);
 
     // Back to the first one, and the same environment again after a logout
-    environment$.next(first);
+    session.setEnvironment(first);
     failRequest();
-    environment$.next(null);
-    environment$.next(first);
+    session.setEnvironment(null);
+    session.setEnvironment(first);
     failRequest();
     expect(showError).toHaveBeenCalledTimes(4);
   });
 
   it('emits an empty list without an environment and loads again after connecting', () => {
-    const environment$ = TestBed.inject(ACTIVE_ENVIRONMENT_MODEL);
-    const environment = environment$.value;
+    const session = TestBed.inject(SessionStore);
+    const environment = session.environment;
     let entities: EntityModel[];
     service.getEntities().subscribe(result => entities = result);
     http.expectOne(request => isEntitiesRequest(request.url)).flush(response);
 
     // a logout
     TestBed.inject(CacheStorageService).clear();
-    environment$.next(null);
+    session.setEnvironment(null);
     expect(entities).toEqual([]);
 
-    environment$.next(environment);
+    session.setEnvironment(environment);
     http.expectOne(request => isEntitiesRequest(request.url)).flush(response);
     expect(entities.length).toBe(2);
   });

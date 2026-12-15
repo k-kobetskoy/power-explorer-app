@@ -52,9 +52,9 @@ export class StatusFormComponent extends OperatorValueBaseFormComponent {
 
   private setupStatusOptions() {
     this.statusOptions$ = parentEntityMetadata$<StateModel[]>(this.selectedNode.getParentEntity(), {
-      load: entityName => this.statusService.getStateOrStatusCodeValues(entityName, this.attributeValue, true),
+      load: entityName => this.statusService.getStateOrStatusCodeValues(entityName, this.attributeValue),
       empty: [],
-      loading$: this.statusService.getStateOrStatusCodeValuesIsLoading$
+      retryOn$: this.statusService.changes$
     }).pipe(takeUntil(this.destroy$));
   }
 }

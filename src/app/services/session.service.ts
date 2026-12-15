@@ -1,42 +1,27 @@
-import { Inject, Injectable } from '@angular/core';
+import { Injectable } from '@angular/core';
 
-import { BehaviorSubject, Observable, from, of } from 'rxjs';
+import { Observable, from, of } from 'rxjs';
 import { map, catchError, tap, finalize, switchMap } from 'rxjs/operators';
-import { ACTIVE_ENVIRONMENT_MODEL, ACTIVE_ACCOUNT_MODEL } from '../models/tokens';
 import { EnvironmentModel } from '../models/environment-model';
-import { AccountInfo } from '../models/account-info';
 import { NotificationService } from './notification.service';
 import { AuthProvider, LoginResult, TokenResult } from '../platform/auth-provider';
 import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
-import { isSameEnvironment } from './environment-url';
+import { SessionStore } from './session-store';
 import { ConnectResult, connectFailure } from '../../../shared/connect-environment';
-import { CacheStorageService } from './data-sorage/cache-storage.service';
-
-/** No account yet counts as the same: there is nothing loaded for it to drop. */
-function isSameAccount(previous: AccountInfo | null, next: AccountInfo | null): boolean {
-  if (!previous || !next) {
-    return !previous;
-  }
-  // The extension knows the display name only
-  const identity = (account: AccountInfo) => account.homeAccountId ?? account.username ?? account.name;
-  return identity(previous) === identity(next);
-}
 
 @Injectable({ providedIn: 'root' })
 
-export class DesktopAuthService {
+export class SessionService {
   private signInPromptOpen = false;
   private signInsInProgress = 0;
 
   constructor(
-    @Inject(ACTIVE_ENVIRONMENT_MODEL) private activeEnvironmentModel: BehaviorSubject<EnvironmentModel>,
-    @Inject(ACTIVE_ACCOUNT_MODEL) private activeAccount: BehaviorSubject<AccountInfo>,
+    private store: SessionStore,
     private authProvider: AuthProvider,
     private connectionStore: ConnectionStore,
     private notificationService: NotificationService,
-    private errorDialogService: ErrorDialogService,
-    private cacheStorage: CacheStorageService
+    private errorDialogService: ErrorDialogService
   ) {
     this.initializeListeners();
   }
@@ -49,25 +34,20 @@ export class DesktopAuthService {
 
     // Active account changes announced by the platform
     this.authProvider.activeAccountChanged$.subscribe(account => {
-      this.activeAccount.next(account || null);
+      this.store.setAccount(account || null);
     });
   }
 
   // The platform announces a change and the call that caused it returns the same model:
   // publishing it twice would restart every request that follows the environment
   private publishEnvironment(environment: EnvironmentModel | null): void {
-    const current = this.activeEnvironmentModel.value;
+    const current = this.store.environment;
     const unchanged = current?.apiUrl === environment?.apiUrl
       && current?.url === environment?.url
       && current?.friendlyName === environment?.friendlyName;
 
     if (!unchanged) {
-      // Metadata is kept for one environment: switching to another one drops it, while the same
-      // environment published again (after a sign-in) keeps it
-      if (current && (!environment || !isSameEnvironment(current, environment))) {
-        this.cacheStorage.clear();
-      }
-      this.activeEnvironmentModel.next(environment);
+      this.store.setEnvironment(environment);
     }
   }
 
@@ -105,16 +85,9 @@ export class DesktopAuthService {
       finalize(() => this.signInsInProgress--),
       tap(result => {
         if (result.success) {
-          // Another account may have other permissions: what was loaded for the previous one is not kept
-          if (!isSameAccount(this.activeAccount.value, result.account)) {
-            this.cacheStorage.clear();
-          }
-          this.activeAccount.next(result.account);
-          // Publishing the environment again re-sends the requests that were waiting for a sign-in
-          const current = this.activeEnvironmentModel.value;
-          if (current) {
-            this.activeEnvironmentModel.next(current);
-          }
+          this.store.setAccount(result.account);
+          // The requests that were waiting for a sign-in send themselves again
+          this.store.announceSignInCompleted();
         }
       }),
       catchError(error => of<LoginResult>({ success: false, error: error?.message || error?.error || 'Unknown error' }))
@@ -138,7 +111,7 @@ export class DesktopAuthService {
         })
       )
       .subscribe(account => {
-        this.activeAccount.next(account);
+        this.store.setAccount(account);
       });
   }
 
@@ -161,13 +134,10 @@ export class DesktopAuthService {
       finalize(() => this.signInsInProgress--),
       tap(result => {
         if (result.success) {
-          this.activeAccount.next(result.account);
-          // Publishing the environment again re-sends the requests that were waiting for this sign-in.
-          // If the user moved to another environment or logged out meanwhile, leave that as it is
-          const current = this.activeEnvironmentModel.value;
-          if (current && isSameEnvironment(current, environmentModel)) {
-            this.activeEnvironmentModel.next(current);
-          }
+          this.store.setAccount(result.account);
+          // The requests that were waiting for this sign-in send themselves again. If the user moved
+          // to another environment or logged out meanwhile, they follow that instead
+          this.store.announceSignInCompleted();
           this.notificationService.showSuccess(`Successfully logged in to ${environmentModel.friendlyName}`);
         } else {
           this.notificationService.showError(`Login failed: ${result.error || 'Unknown error'}`);
@@ -227,10 +197,9 @@ export class DesktopAuthService {
   }
 
   private endSession(): void {
-    // The next account may have other permissions: nothing loaded for this one is kept
-    this.cacheStorage.clear();
-    this.activeAccount.next(null);
-    this.activeEnvironmentModel.next(null);
+    // The metadata cache drops what it holds for this session by itself
+    this.store.setAccount(null);
+    this.store.setEnvironment(null);
     this.notificationService.showInfo('You have been logged out');
   }
 

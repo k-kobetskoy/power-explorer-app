@@ -73,7 +73,7 @@ export class PicklistFormComponent extends OperatorValueBaseFormComponent {
 
   readonly filterOperators = FilterStaticData.FilterPickListOperators;
   picklistOptions$: Observable<PicklistModel[]>;
-  isLoading$ : BehaviorSubject<boolean>;
+  readonly isLoading$ = new BehaviorSubject<boolean>(false);
   constructor(
     private picklistService: PicklistEntityService, 
     multiValueNodesSvc: MultiValueNodesService) 
@@ -81,15 +81,15 @@ export class PicklistFormComponent extends OperatorValueBaseFormComponent {
 
   protected override initializeForm() {
     super.initializeForm();
-    this.isLoading$ = this.picklistService.getPicklistOptionsIsLoading$;
     this.setupPicklistOptions();
   }
 
   private setupPicklistOptions() {
     this.picklistOptions$ = parentEntityMetadata$<PicklistModel[]>(this.selectedNode.getParentEntity(), {
-      load: entityName => this.picklistService.getOptions(entityName, this.attributeValue, AttributeType.PICKLIST, true),
+      load: (entityName, loading) => this.picklistService.getOptions(entityName, this.attributeValue, AttributeType.PICKLIST, loading),
       empty: [],
-      loading$: this.isLoading$
+      loading$: this.isLoading$,
+      retryOn$: this.picklistService.changes$
     }).pipe(takeUntil(this.destroy$));
   }
 }
