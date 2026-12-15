@@ -210,8 +210,10 @@ app-float-field [data-slot=select-trigger]:focus-visible {
 }
 app-float-field [data-slot=input-group].border-destructive:focus-within,
 app-float-field [data-slot=input-group]:has([data-matches-spartan-invalid=true]):focus-within,
-app-float-field [data-slot=select-trigger][data-matches-spartan-invalid=true]:focus-visible {
+app-float-field [data-slot=select-trigger][data-matches-spartan-invalid=true]:focus-visible,
+app-float-field input[data-slot=input][data-matches-spartan-invalid=true]:focus-visible {
     border-color: var(--destructive);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--destructive) 20%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
