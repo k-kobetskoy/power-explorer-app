@@ -136,9 +136,10 @@
     @if (manualOpen()) {
       <form class="flex flex-col gap-3 px-1 pt-2" [formGroup]="environmentForm" (ngSubmit)="connectByUrl()">
         <div class="flex flex-col gap-1.5">
-          <label hlmLabel for="environment-url">Environment URL</label>
-          <input hlmInput id="environment-url" type="text" formControlName="environmentUrl"
-            placeholder="orgXXXXXXXX.crmX.dynamics.com" />
+          <app-float-field label="Environment URL" for="environment-url">
+            <input hlmInput id="environment-url" type="text" formControlName="environmentUrl"
+              placeholder="orgXXXXXXXX.crmX.dynamics.com" />
+          </app-float-field>
           @if (environmentForm.controls.environmentUrl.touched && environmentForm.controls.environmentUrl.hasError('required')) {
             <p class="text-destructive text-xs">URL is required</p>
           }
@@ -147,9 +148,10 @@
           }
         </div>
         <div class="flex flex-col gap-1.5">
-          <label hlmLabel for="environment-friendly-name">Environment Friendly Name</label>
-          <input hlmInput id="environment-friendly-name" type="text" formControlName="friendlyName"
-            placeholder="My Environment" />
+          <app-float-field label="Environment Friendly Name" for="environment-friendly-name">
+            <input hlmInput id="environment-friendly-name" type="text" formControlName="friendlyName"
+              placeholder="My Environment" />
+          </app-float-field>
           @if (environmentForm.controls.friendlyName.touched && environmentForm.controls.friendlyName.hasError('required')) {
             <p class="text-destructive text-xs">Friendly name is required</p>
           }

@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { ChangeDetectorRef, Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ViewEncapsulation } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -50,6 +51,7 @@ export interface FilteredRelations {
 
 @Component({
     imports: [
+        FloatFieldComponent,
         AutocompleteFieldDirective,
         HlmLabel,
         HlmCheckbox,

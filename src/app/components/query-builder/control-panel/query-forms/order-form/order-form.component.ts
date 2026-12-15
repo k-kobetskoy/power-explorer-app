@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { BaseFormComponent } from '../base-form.component';
 import { FormControl, FormsModule, ReactiveFormsModule    } from '@angular/forms';
@@ -23,6 +24,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
 
 @Component({
     imports: [
+        FloatFieldComponent,
         AutocompleteFieldDirective,
         HlmLabel,
         HlmCheckbox,

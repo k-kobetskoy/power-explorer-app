@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ChangeDetectorRef } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, Subject, debounceTime, BehaviorSubject } from 'rxjs';
@@ -17,14 +18,13 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 
 @Component({
     imports: [
+        FloatFieldComponent,
         AutocompleteFieldDirective,
-        HlmLabel,
         NgIcon,
         HlmSpinner,
         HlmInputGroupImports,

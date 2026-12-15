@@ -1,35 +1,37 @@
 
 
 <div class="flex flex-col gap-1.5 ">
-  <label hlmLabel for="string-operator">Operator</label>
-  <div class="relative">
-    <hlm-select [formControl]="operatorFormControl" [itemToString]="filterOperators | optionLabel">
-      <hlm-select-trigger buttonId="string-operator" class="w-full">
-        <hlm-select-value placeholder="" />
-      </hlm-select-trigger>
-      <hlm-select-content *hlmSelectPortal>
-        @for (option of filterOperators; track option) {
-          <hlm-select-item [value]="option.value">{{option.name}}</hlm-select-item>
-        }
-      </hlm-select-content>
-    </hlm-select>
-  </div>
+  <app-float-field label="Operator" for="string-operator">
+    <div class="relative">
+      <hlm-select [formControl]="operatorFormControl" [itemToString]="filterOperators | optionLabel">
+        <hlm-select-trigger buttonId="string-operator" class="w-full">
+          <hlm-select-value placeholder="" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (option of filterOperators; track option) {
+            <hlm-select-item [value]="option.value">{{option.name}}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+  </app-float-field>
 </div>
 
 <!-- Display standard input for normal operators -->
 @if (!(showMultiValueInput$ | async)) {
   <div class="flex flex-col gap-1.5 ">
-    <label hlmLabel for="string-value">Value</label>
-    <hlm-input-group>
-      <input hlmInputGroupInput id="string-value" type="text" [formControl]="valueFormControl" placeholder="Enter string value"  />
-      @if (valueFormControl.value) {
-          <hlm-input-group-addon align="inline-end">
-            <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="valueFormControl.patchValue('')">
-            <ng-icon name="lucideX" />
-          </button>
-          </hlm-input-group-addon>
-        }
-    </hlm-input-group>
+    <app-float-field label="Value" for="string-value">
+      <hlm-input-group>
+        <input hlmInputGroupInput id="string-value" type="text" [formControl]="valueFormControl" placeholder="Enter string value"  />
+        @if (valueFormControl.value) {
+            <hlm-input-group-addon align="inline-end">
+              <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="valueFormControl.patchValue('')">
+              <ng-icon name="lucideX" />
+            </button>
+            </hlm-input-group-addon>
+          }
+      </hlm-input-group>
+    </app-float-field>
     @if (showWildcardInfo$ | async) {
       <p class="text-muted-foreground text-xs">Use % as wildcard (e.g., %value% for contains)</p>
     }

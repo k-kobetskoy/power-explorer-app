@@ -1,3 +1,4 @@
+import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -16,13 +17,12 @@ import { FormsModule } from '@angular/forms';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { OptionLabelPipe, sameOptionValue } from '../../helpers/option-label.pipe';
 @Component({
     imports: [
+        FloatFieldComponent,
         OptionLabelPipe,
-        HlmLabel,
         NgIcon,
         HlmButtonImports,
         HlmSpinner,
