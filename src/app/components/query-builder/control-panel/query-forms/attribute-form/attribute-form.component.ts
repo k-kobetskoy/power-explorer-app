@@ -89,7 +89,7 @@ export class AttributeFormComponent extends BaseFormComponent implements OnDestr
     [this.nameAttributeData, this.aliasAttributeData].forEach(attributeData => {
       const control = this.attributeForm.get(attributeData.EditorName);
 
-      bindControlToAttribute(control, this.selectedNode, attributeData, this.destroy$, { debounce: 50 });
+      bindControlToAttribute(control, this.selectedNode, attributeData, this.destroy$, { debounce: 50, changeDetector: this.formCdr });
     });
   }
 

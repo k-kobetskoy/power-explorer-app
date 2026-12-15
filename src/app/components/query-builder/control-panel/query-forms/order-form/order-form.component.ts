@@ -74,7 +74,7 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
   }
 
   private setupBindings() {
-    bindControlToAttribute(this.attributeFormControl, this.selectedNode, AttributeData.Order.Attribute, this.destroy$);
+    bindControlToAttribute(this.attributeFormControl, this.selectedNode, AttributeData.Order.Attribute, this.destroy$, { changeDetector: this.formCdr });
 
     bindControlToAttribute<boolean>(this.descendingFormControl, this.selectedNode, AttributeData.Order.Desc, this.destroy$, {
       fromModel: value => value === 'true',

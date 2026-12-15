@@ -64,9 +64,11 @@ export class ValueFormComponent extends BaseFormComponent implements OnDestroy, 
         if (!value) {
           if (this.valueFormControl.value) {
             this.valueFormControl.setValue(null, { emitEvent: false });
+            this.formCdr.markForCheck();
           }
         } else if (value.value$.value !== this.valueFormControl.value) {
           this.valueFormControl.setValue(value.value$.value, { emitEvent: false });
+          this.formCdr.markForCheck();
         }
       });
   }

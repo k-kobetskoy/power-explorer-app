@@ -128,6 +128,7 @@ export class EntityFormComponent extends BaseFormComponent implements OnDestroy,
                         const formValue = this.entityForm.get(control).value;
                         if (formValue !== value) {
                             this.entityForm.get(control).setValue(value, { emitEvent: false });
+                            this.formCdr.markForCheck();
                         }
                     });
                 }

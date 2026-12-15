@@ -467,7 +467,8 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   private setupBindings() {
     // The node follows the field only when it is committed; here the field follows the node
     bindControlToAttribute(this.entityNameFormControl, this.selectedNode, AttributeData.Link.Entity, this.destroy$, {
-      canWrite: () => false
+      canWrite: () => false,
+      changeDetector: this.cdr
     });
 
     // Emptying the field clears the entity at once (a typed name is applied on Enter or blur)
@@ -480,10 +481,10 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       }
     });
 
-    bindControlToAttribute(this.fromAttributeFormControl, this.selectedNode, AttributeData.Link.From, this.destroy$);
-    bindControlToAttribute(this.toAttributeFormControl, this.selectedNode, AttributeData.Link.To, this.destroy$);
-    bindControlToAttribute(this.linkTypeFormControl, this.selectedNode, AttributeData.Link.Type, this.destroy$);
-    bindControlToAttribute(this.aliasFormControl, this.selectedNode, AttributeData.Link.Alias, this.destroy$);
+    bindControlToAttribute(this.fromAttributeFormControl, this.selectedNode, AttributeData.Link.From, this.destroy$, { changeDetector: this.cdr });
+    bindControlToAttribute(this.toAttributeFormControl, this.selectedNode, AttributeData.Link.To, this.destroy$, { changeDetector: this.cdr });
+    bindControlToAttribute(this.linkTypeFormControl, this.selectedNode, AttributeData.Link.Type, this.destroy$, { changeDetector: this.cdr });
+    bindControlToAttribute(this.aliasFormControl, this.selectedNode, AttributeData.Link.Alias, this.destroy$, { changeDetector: this.cdr });
 
     // An edit of From or To is the user's own: what the card said about the last change is out of date
     for (const control of [this.fromAttributeFormControl, this.toAttributeFormControl]) {

@@ -178,7 +178,7 @@ app-float-field .fl-label {
     transition: transform 150ms ease-out;
 }
 
-app-float-field .fl-label-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: 0.75; }
+app-float-field .fl-label-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 app-float-field .fl-label-sub::before { content: '· '; }
 
 app-float-field.fl-filled .fl-label,

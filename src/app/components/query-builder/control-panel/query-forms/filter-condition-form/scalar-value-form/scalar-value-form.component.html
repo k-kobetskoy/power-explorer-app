@@ -18,7 +18,7 @@
 
   @if (!(showMultiValueInput$ | async)) {
     <div class="flex flex-col gap-1.5 ">
-      <app-float-field label="Value" for="scalar-value">
+      <app-float-field label="Value" for="scalar-value" [pin]="settings.inputType === 'datetime-local'">
         <hlm-input-group>
           <input hlmInputGroupInput id="scalar-value" [type]="settings.inputType" [formControl]="valueFormControl" [placeholder]="settings.placeholder"  />
           @if (valueFormControl.value) {

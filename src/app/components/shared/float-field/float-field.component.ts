@@ -1,5 +1,5 @@
 import {
-  AfterContentInit, ChangeDetectionStrategy, DoCheck, ChangeDetectorRef, Component, ContentChild, DestroyRef, ElementRef,
+  AfterContentInit, ChangeDetectionStrategy, DoCheck, ChangeDetectorRef, Component, ContentChild, DestroyRef,
   HostListener, Input, inject
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -51,7 +51,8 @@ export class FloatFieldComponent implements AfterContentInit, DoCheck {
 
   hasValue = false;
   private explicitFilled: boolean | undefined;
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private typed = false;
+  private lastValue: unknown;
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -63,14 +64,24 @@ export class FloatFieldComponent implements AfterContentInit, DoCheck {
   /** Forms fill controls with emitEvent: false when the node changes, so valueChanges alone misses it. */
   ngDoCheck(): void { this.refresh(); }
 
-  /** Text typed into an autocomplete is not in the control value until an option is picked. */
-  @HostListener('input')
-  @HostListener('focusout')
-  onDomChange(): void { this.refresh(true); }
+  /**
+   * Text typed into an autocomplete is not in the control value until an option is picked. It counts from the
+   * input event only: the DOM value lags behind the control value when a form switches to another node.
+   */
+  @HostListener('input', ['$event'])
+  onInput(event: Event): void {
+    const target = event.target as HTMLInputElement;
+    this.typed = target?.tagName === 'INPUT' && isFieldValueFilled(target.value);
+    this.refresh(true);
+  }
 
   private refresh(markForCheck = false): void {
-    const typed = this.host.nativeElement.querySelector('input')?.value;
-    const next = this.explicitFilled ?? (isFieldValueFilled(this.ngControl?.value) || isFieldValueFilled(typed));
+    const value = this.ngControl?.value;
+    if (value !== this.lastValue) {
+      this.lastValue = value;
+      this.typed = false;
+    }
+    const next = this.explicitFilled ?? (isFieldValueFilled(value) || this.typed);
     if (next !== this.hasValue) {
       this.hasValue = next;
       if (markForCheck) { this.cdr.markForCheck(); }

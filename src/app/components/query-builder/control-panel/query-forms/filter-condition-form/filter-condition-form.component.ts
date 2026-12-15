@@ -99,7 +99,7 @@ export class FilterConditionFormComponent extends BaseFormComponent implements O
 
     this.setupSelectedAttribute();
 
-    bindControlToAttribute(this.attributeFormControl, this.selectedNode, this.conditionAttribute, this._destroy$);
+    bindControlToAttribute(this.attributeFormControl, this.selectedNode, this.conditionAttribute, this._destroy$, { changeDetector: this.formCdr });
 
     this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, this.attributes$).pipe(debounceTime(50)), this._destroy$);
   }

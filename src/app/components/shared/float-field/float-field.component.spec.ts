@@ -90,3 +90,29 @@ describe('FloatFieldComponent without value events', () => {
     expect(el().classList.contains('fl-filled')).toBeFalse();
   });
 });
+
+describe('FloatFieldComponent typed text', () => {
+  it('ignores a DOM value that lags behind the control, counts typed text from the input event only', () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    const host = fixture.componentInstance;
+    const el = fixture.nativeElement.querySelector('app-float-field') as HTMLElement;
+    const input = el.querySelector('input') as HTMLInputElement;
+    host.control.setValue('name', { emitEvent: false });
+    fixture.detectChanges();
+    expect(el.classList.contains('fl-filled')).toBeTrue();
+    // The control becomes empty while the input still shows the old text (as an autocomplete does)
+    host.control.setValue('', { emitEvent: false });
+    input.value = 'name';
+    fixture.detectChanges();
+    expect(el.classList.contains('fl-filled')).toBeFalse();
+    // Typing counts, and a later change of the control value drops it
+    input.value = 'ac';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(el.classList.contains('fl-filled')).toBeTrue();
+    host.control.setValue('x', { emitEvent: false });
+    host.control.setValue('', { emitEvent: false });
+    fixture.detectChanges();
+    expect(el.classList.contains('fl-filled')).toBeFalse();
+  });
+});
