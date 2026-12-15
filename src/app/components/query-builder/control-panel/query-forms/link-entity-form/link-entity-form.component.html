@@ -1,4 +1,4 @@
-<app-form-shell [selectedNode]="selectedNode">
+<app-form-shell [selectedNode]="selectedNode()">
         <ng-template #fieldError let-message let-id="id">
           <p [id]="id" class="flex items-start gap-1 text-xs text-destructive">
             <ng-icon name="lucideSquareExclamationPoint" class="icon-error mt-px shrink-0 text-sm" aria-hidden="true" />

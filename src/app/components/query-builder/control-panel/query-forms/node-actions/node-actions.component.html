@@ -1,6 +1,6 @@
 <div class="node-actions-container">
-  @if (selectedNode.tagName != 'entity') {
-    <button hlmBtn variant="ghost" size="icon-xs" type="button" class="text-muted-foreground" (click)="addSiblingNode()" [attr.aria-label]="'Add another ' + selectedNode.nodeName.toLowerCase()" [hlmTooltip]="'Add another ' + selectedNode.nodeName.toLowerCase()" [showDelay]="300">
+  @if (selectedNode().tagName != 'entity') {
+    <button hlmBtn variant="ghost" size="icon-xs" type="button" class="text-muted-foreground" (click)="addSiblingNode()" [attr.aria-label]="'Add another ' + selectedNode().nodeName.toLowerCase()" [hlmTooltip]="'Add another ' + selectedNode().nodeName.toLowerCase()" [showDelay]="300">
       <ng-icon name="lucideCopy" class="text-[14px]" />
     </button>
   }

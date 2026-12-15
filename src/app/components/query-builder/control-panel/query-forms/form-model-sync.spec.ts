@@ -22,7 +22,7 @@ describe('Query forms and the attributes of their node', () => {
     const valueNode = nodeTree.addValueNode(condition);
     const fixture = TestBed.createComponent(ValueFormComponent);
     const form = fixture.componentInstance;
-    form.selectedNode = valueNode;
+    fixture.componentRef.setInput('selectedNode', valueNode);
     form.ngOnInit();
 
     form.valueFormControl.setValue('a');
@@ -37,7 +37,7 @@ describe('Query forms and the attributes of their node', () => {
     const node = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
     const fixture = TestBed.createComponent(AttributeFormComponent);
     const form = fixture.componentInstance;
-    form.selectedNode = node;
+    fixture.componentRef.setInput('selectedNode', node);
     form.ngOnInit();
     const name = form.attributeForm.get('name');
     const alias = form.attributeForm.get('alias');

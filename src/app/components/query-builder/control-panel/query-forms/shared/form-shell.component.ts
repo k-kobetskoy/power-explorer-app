@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { QueryNode } from '../../../models/query-node';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 
@@ -12,7 +12,7 @@ import { QuickActionsComponent } from '../quick-actions/quick-actions.component'
     template: `
 <div class="control-panel-container">
   <div class="sticky-actions">
-    <app-quick-actions [selectedNode]="selectedNode"></app-quick-actions>
+    <app-quick-actions [selectedNode]="selectedNode()"></app-quick-actions>
   </div>
 
   <div class="form-scrollable-content">
@@ -28,5 +28,5 @@ import { QuickActionsComponent } from '../quick-actions/quick-actions.component'
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FormShellComponent {
-  @Input() selectedNode: QueryNode;
+  readonly selectedNode = input<QueryNode>(undefined);
 }

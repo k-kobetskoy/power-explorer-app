@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
@@ -10,14 +10,14 @@ import { OptionLabelPipe } from '../helpers/option-label.pipe';
     selector: 'app-operator-select',
     template: `
 <div class="flex flex-col gap-1.5 ">
-  <app-float-field label="Operator" [for]="inputId">
+  <app-float-field label="Operator" [for]="inputId()">
     <div class="relative">
-      <hlm-select [formControl]="control" [itemToString]="options | optionLabel">
-        <hlm-select-trigger [buttonId]="inputId" class="w-full">
+      <hlm-select [formControl]="control()" [itemToString]="options() | optionLabel">
+        <hlm-select-trigger [buttonId]="inputId()" class="w-full">
           <hlm-select-value placeholder="" />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
-          @for (option of options; track option) {
+          @for (option of options(); track option) {
             <hlm-select-item [value]="option.value">{{option.name}}</hlm-select-item>
           }
         </hlm-select-content>
@@ -29,8 +29,11 @@ import { OptionLabelPipe } from '../helpers/option-label.pipe';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OperatorSelectComponent {
-  @Input({ required: true }) control: FormControl;
-  @Input({ required: true }) options: { value: string; name: string }[];
+  readonly control = input.required<FormControl>();
+  readonly options = input.required<{
+    value: string;
+    name: string;
+}[]>();
   /** Id of the select button, the target of the label. */
-  @Input({ required: true }) inputId: string;
+  readonly inputId = input.required<string>();
 }
