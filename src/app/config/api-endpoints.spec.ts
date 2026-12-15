@@ -37,4 +37,10 @@ describe('API_ENDPOINTS', () => {
     // a state before it does not leak into the next call
     expect(url(AttributeType.PICKLIST)).toContain('Microsoft.Dynamics.CRM.PicklistAttributeMetadata');
   });
+
+  it('asks the picklist attribute for both its local and its global option set in one request', () => {
+    const url = API_ENDPOINTS.picklist.getResourceUrl(api, 'account', 'a', AttributeType.PICKLIST);
+
+    expect(url).toBe(`${api}/api/data/v9.2/EntityDefinitions(LogicalName='account')/Attributes(LogicalName='a')/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet,GlobalOptionSet`);
+  });
 });

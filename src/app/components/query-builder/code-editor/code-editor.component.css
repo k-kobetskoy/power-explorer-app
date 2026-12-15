@@ -35,3 +35,20 @@ app-code-editor .my-code-editor-contatiner {
 .cm-content {
     min-height: 100%;
 }
+
+/* Parse floats over the code: right of the gutters, above the horizontal scrollbar */
+app-code-editor .my-code-editor-contatiner {
+    position: relative;
+}
+
+.editor-parse-button {
+    position: absolute;
+    left: calc(var(--editor-gutter-width, 0px) + 8px);
+    bottom: calc(var(--editor-scrollbar-height, 0px) + 8px);
+    z-index: 10; /* over the content; CodeMirror tooltips and autocomplete stay above it */
+}
+
+/* The last line can scroll clear of the button */
+app-code-editor .cm-editor .cm-content {
+    padding-bottom: 48px;
+}

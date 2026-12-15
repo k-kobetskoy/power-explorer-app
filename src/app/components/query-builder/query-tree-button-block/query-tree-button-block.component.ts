@@ -51,8 +51,6 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
 
   private destroy$ = new Subject<void>();
 
-  @Output() parse = new EventEmitter<void>();
-
   constructor(
     private nodeTreeProcessor: NodeTreeService,
     private xmlExecutorService: XmlExecutorService,
@@ -90,10 +88,6 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     this.destroy$.next();
     this.destroy$.complete();
   } 
-
-  parseRequest() {
-    this.parse.emit();
-  }
 
   execute() {
     // Render synchronously so the executed XML matches the tree as it is now

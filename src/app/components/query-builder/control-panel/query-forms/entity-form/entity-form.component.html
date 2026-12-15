@@ -1,13 +1,4 @@
-<div class="control-panel-container">
-  <!-- Quick actions - will be sticky -->
-  <div class="sticky-actions">
-    <app-quick-actions [selectedNode]="selectedNode"></app-quick-actions>
-  </div>
-
-  <!-- Scrollable content -->
-  <div class="form-scrollable-content">
-    <div class="form-container">
-      <div class="form-body">
+<app-form-shell [selectedNode]="selectedNode">
         <form [formGroup]="entityForm">
           <div class="form-flex">
             <!-- First row: Two inputs in separate columns -->
@@ -48,7 +39,4 @@
 
           </div>
         </form>
-      </div>
-    </div>
-  </div>
-</div>
+</app-form-shell>

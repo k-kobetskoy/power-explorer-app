@@ -1,19 +1,17 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input } from '@angular/core';
-import { BaseFormComponent } from '../base-form.component';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, Input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { QueryNode } from '../../../models/query-node';
-import { AttributeData } from '../../../models/constants/attribute-data';
+import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
 
-import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
+import { FormShellComponent } from '../shared/form-shell.component';
 import {FormsModule} from '@angular/forms';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { OptionLabelPipe } from '../helpers/option-label.pipe';
+import { bindControlToAttribute } from '../helpers/attribute-binding';
 
 @Component({
     imports: [
@@ -23,7 +21,7 @@ import { OptionLabelPipe } from '../helpers/option-label.pipe';
         HlmCheckbox,
         HlmSelectImports,
         ReactiveFormsModule,
-        QuickActionsComponent,
+        FormShellComponent,
         FormsModule
     ],
     selector: 'app-filter-form',
@@ -31,9 +29,7 @@ import { OptionLabelPipe } from '../helpers/option-label.pipe';
     styleUrls: ['./filter-form.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class FilterFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
-  private destroy$ = new Subject<void>();
-
+export class FilterFormComponent implements OnInit {
   @Input() selectedNode: QueryNode;
 
   filterTypeFormControl = new FormControl('');
@@ -43,60 +39,21 @@ export class FilterFormComponent extends BaseFormComponent implements OnDestroy,
 
   readonly filterTypeOptions = FilterStaticData.FilterTypes;
 
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes['selectedNode'] && this.selectedNode) {
-      this.destroy$.next();
-      this.initializeForm();
-    }
+  constructor(private destroyRef: DestroyRef, private cdr: ChangeDetectorRef) { }
+
+  ngOnInit() {
+    bindControlToAttribute(this.filterTypeFormControl, this.selectedNode, AttributeData.Filter.Type, this.destroyRef, { changeDetector: this.cdr });
+
+    this.bindCheckbox(this.isQuickFindFieldsFormControl, AttributeData.Filter.IsQuickFind);
+    this.bindCheckbox(this.overrideQuickFindRecordLimitEnabledFormControl, AttributeData.Filter.OverrideRecordLimit);
+    this.bindCheckbox(this.overrideQuickFindRecordLimitDisabledFormControl, AttributeData.Filter.BypassQuickFind);
   }
 
-  private initializeForm() {
-    this.setInitialValues();
-
-    this.setupFormToModelBindings();
+  private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
+    bindControlToAttribute<boolean>(control, this.selectedNode, attributeData, this.destroyRef, {
+      fromModel: value => value === 'true',
+      toModel: value => value.toString(),
+      changeDetector: this.cdr
+    });
   }
-
-  setupFormToModelBindings() {
-    this.filterTypeFormControl.valueChanges
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(value => {
-        this.updateAttribute(AttributeData.Filter.Type, this.selectedNode, value);
-      });
-
-    this.isQuickFindFieldsFormControl.valueChanges
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(value => {
-        this.updateAttribute(AttributeData.Filter.IsQuickFind, this.selectedNode, value.toString());
-      });
-
-    this.overrideQuickFindRecordLimitEnabledFormControl.valueChanges
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(value => {
-        this.updateAttribute(AttributeData.Filter.OverrideRecordLimit, this.selectedNode, value.toString());
-      });
-
-    this.overrideQuickFindRecordLimitDisabledFormControl.valueChanges
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(value => {
-        this.updateAttribute(AttributeData.Filter.BypassQuickFind, this.selectedNode, value.toString());
-      });
-  }
-
-  private setInitialValues() {
-    const type = this.getAttribute(AttributeData.Filter.Type, this.selectedNode);  
-    const isQuickFind = this.getAttribute(AttributeData.Filter.IsQuickFind, this.selectedNode);
-    const overrideQuickFindRecordLimitEnabled = this.getAttribute(AttributeData.Filter.OverrideRecordLimit, this.selectedNode);
-    const overrideQuickFindRecordLimitDisabled = this.getAttribute(AttributeData.Filter.BypassQuickFind, this.selectedNode);
-
-    // Every control is set, so an attribute the node lacks does not keep the previous node's value
-    this.filterTypeFormControl.reset(type?.value$.value ?? '', { emitEvent: false });
-    this.isQuickFindFieldsFormControl.reset(isQuickFind?.value$.value === 'true', { emitEvent: false });
-    this.overrideQuickFindRecordLimitEnabledFormControl.reset(overrideQuickFindRecordLimitEnabled?.value$.value === 'true', { emitEvent: false });
-    this.overrideQuickFindRecordLimitDisabledFormControl.reset(overrideQuickFindRecordLimitDisabled?.value$.value === 'true', { emitEvent: false });
-  }
-
-ngOnDestroy() {
-  this.destroy$.next();
-  this.destroy$.complete();
-}
 }

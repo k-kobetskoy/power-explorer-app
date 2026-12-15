@@ -1,19 +1,11 @@
-<div class="control-panel-container">
-  <!-- Quick actions - will be sticky -->
-  <div class="sticky-actions">
-    <app-quick-actions [selectedNode]="selectedNode"></app-quick-actions>
-  </div>
+<app-form-shell [selectedNode]="selectedNode">
+        <ng-template #fieldError let-message let-id="id">
+          <p [id]="id" class="flex items-start gap-1 text-xs text-destructive">
+            <ng-icon name="lucideCircleAlert" class="mt-px shrink-0 text-sm" aria-hidden="true" />
+            <span class="min-w-0 [overflow-wrap:anywhere]">{{ message }}</span>
+          </p>
+        </ng-template>
 
-  <ng-template #fieldError let-message let-id="id">
-    <p [id]="id" class="flex items-start gap-1 text-xs text-destructive">
-      <ng-icon name="lucideCircleAlert" class="mt-px shrink-0 text-sm" aria-hidden="true" />
-      <span class="min-w-0 [overflow-wrap:anywhere]">{{ message }}</span>
-    </p>
-  </ng-template>
-
-  <div class="form-scrollable-content">
-    <div class="form-container">
-      <div class="form-body">
         @let mode = mode$ | async;
         @let entityError = entityError$ | async;
         @let fromError = fromError$ | async;
@@ -33,8 +25,8 @@
           <!-- Entity -->
           <div class="flex flex-col gap-1.5">
             <div class="flex items-center justify-end gap-2">
-              <hlm-toggle-group size="sm" [nullable]="false" [value]="mode" (valueChange)="onModeChange($event)"
-                aria-label="Entity list" class="bg-muted gap-0.5 rounded-lg p-[3px]">
+              <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="mode" (valueChange)="onModeChange($event)"
+                aria-label="Entity list" class="bg-muted rounded-lg p-[3px]">
                 <button hlmToggleGroupItem value="relationships"
                   class="h-6 rounded-md border border-transparent px-2 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">Relationships</button>
                 <button hlmToggleGroupItem value="all"
@@ -46,8 +38,7 @@
               <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [appAutocompleteDescribedBy]="describedBy('link-join-status', showEntityError && 'link-entity-error')" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
                 <hlm-autocomplete-input inputId="link-entity-name" [showSearch]="false"
                   [placeholder]="mode === 'relationships' ? 'Search relationships' : 'Search entities'"
-                  [forceInvalid]="!!showEntityError" [aria-invalid]="showEntityError ? true : undefined"
-                 >
+                  [forceInvalid]="!!showEntityError" [aria-invalid]="showEntityError ? true : undefined">
                   @if (mode === 'relationships' ? (isLoadingLinkEntities$ | async) : (isLoadingEntities$ | async)) {
                     <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                   } @else if (entityNameFormControl.value) {
@@ -120,12 +111,12 @@
             @if (card) {
               <div id="link-join-status" aria-live="polite" tabindex="-1"
                 class="flex flex-col gap-1 rounded-md border px-2.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                [ngClass]="card.tone === 'warning' ? 'border-warning/30 bg-warning/10 text-foreground dark:bg-warning/15' : 'border-transparent bg-muted/50 text-muted-foreground'">
+                [ngClass]="card.tone === 'warning' ? 'border-warning/40 bg-warning/10 text-foreground dark:bg-warning/15' : 'border-transparent bg-muted/50 text-muted-foreground'">
                 <div class="flex items-start gap-1.5">
                   @if (card.spinner) {
                     <hlm-spinner class="mt-px size-3.5 shrink-0" />
                   } @else {
-                    <ng-icon [name]="card.icon" class="mt-px shrink-0 text-sm" [class.text-warning]="card.tone === 'warning'" aria-hidden="true" />
+                    <ng-icon [name]="card.icon" class="mt-px shrink-0 text-sm" [class.icon-warning]="card.tone === 'warning'" aria-hidden="true" />
                   }
                   <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{{ card.text }}</span>
                   @if (card.restore) {
@@ -216,8 +207,8 @@
             @if (typeWarnings?.length) {
               <div id="link-join-warning" class="col-span-2 mt-1.5 flex flex-col gap-1">
                 @for (message of typeWarnings; track message) {
-                  <p class="flex items-start gap-1 text-xs text-warning">
-                    <ng-icon name="lucideTriangleAlert" class="mt-px shrink-0 text-sm" aria-hidden="true" />
+                  <p class="flex items-start gap-1 text-xs text-foreground">
+                    <ng-icon name="lucideTriangleAlert" class="icon-warning mt-px shrink-0 text-sm text-warning" aria-hidden="true" />
                     <span class="min-w-0 [overflow-wrap:anywhere]">{{ message }}</span>
                   </p>
                 }
@@ -317,7 +308,4 @@
             <span class="font-mono text-xs text-muted-foreground">{{ option.from }} = {{ option.to }}</span>
           </div>
         </ng-template>
-      </div>
-    </div>
-  </div>
-</div>
+</app-form-shell>

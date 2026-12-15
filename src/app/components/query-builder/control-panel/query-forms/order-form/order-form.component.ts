@@ -1,15 +1,14 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, Input, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
-import { BaseFormComponent } from '../base-form.component';
+import { Component, Input, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule    } from '@angular/forms';
-import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import { BehaviorSubject, Observable } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { CommonModule } from '@angular/common';
-import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
+import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$, warm$ } from '../helpers/suggestions';
@@ -35,7 +34,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
         HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        QuickActionsComponent,
+        FormShellComponent,
         FormsModule
     ],
     selector: 'app-order-form',
@@ -43,8 +42,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
     styleUrls: ['./order-form.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class OrderFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
-  private destroy$ = new Subject<void>();
+export class OrderFormComponent implements OnInit {
   readonly isLoadingAttributes$ = new BehaviorSubject<boolean>(false);
   filteredAttributes$: Observable<AttributeModel[]>;
 
@@ -53,50 +51,26 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
 
   @Input() selectedNode: QueryNode;
 
-  constructor(private attributeService: AttributeEntityService, private nodeTreeService: NodeTreeService) {
-    super();
-  }
+  constructor(
+    private attributeService: AttributeEntityService,
+    private nodeTreeService: NodeTreeService,
+    private destroyRef: DestroyRef,
+    private cdr: ChangeDetectorRef
+  ) { }
 
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes['selectedNode'] && this.selectedNode) {
-      this.destroy$.next();
-      this.initializeForm();
-    }
-  }
-
-  private initializeForm() {
-    this.setupInitialValues();
+  ngOnInit() {
+    this.setupBindings();
 
     this.setupAttributeAutocomplete();
-
-    this.setupBindings();
   }
 
   private setupBindings() {
-    bindControlToAttribute(this.attributeFormControl, this.selectedNode, AttributeData.Order.Attribute, this.destroy$, { changeDetector: this.formCdr });
+    bindControlToAttribute(this.attributeFormControl, this.selectedNode, AttributeData.Order.Attribute, this.destroyRef, { changeDetector: this.cdr });
 
-    bindControlToAttribute<boolean>(this.descendingFormControl, this.selectedNode, AttributeData.Order.Desc, this.destroy$, {
+    bindControlToAttribute<boolean>(this.descendingFormControl, this.selectedNode, AttributeData.Order.Desc, this.destroyRef, {
       fromModel: value => value === 'true',
       toModel: value => value.toString()
     });
-  }
-
-  private setupInitialValues() {
-    // Handle attribute initialization
-    const attribute = this.getAttribute(AttributeData.Order.Attribute, this.selectedNode);
-    if (attribute && attribute.value$ && attribute.value$.value) {
-      this.attributeFormControl.setValue(attribute.value$.value, { emitEvent: false });
-    } else {
-      this.attributeFormControl.setValue('', { emitEvent: false });
-    }
-
-    // Handle descending initialization
-    const descending = this.getAttribute(AttributeData.Order.Desc, this.selectedNode);
-    if (descending && descending.value$) {
-      this.descendingFormControl.setValue(descending.value$.value === 'true', { emitEvent: false });
-    } else {
-      this.descendingFormControl.setValue(false, { emitEvent: false });
-    }
   }
 
   private setupAttributeAutocomplete() {
@@ -107,11 +81,6 @@ export class OrderFormComponent extends BaseFormComponent implements OnDestroy, 
       retryOn$: this.attributeService.changes$
     });
 
-    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode)), this.destroy$);
-  }
-
-  ngOnDestroy() {
-    this.destroy$.next();
-    this.destroy$.complete();
+    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode)), this.destroyRef);
   }
 }

@@ -7,6 +7,14 @@ const ERROR_MARKER_ICON = `url("data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
   + '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>')}")`;
 
+/** lucide triangle-alert: the filled triangle and the "!" as two masks, so that each takes its own colour. */
+const WARNING_MARKER_TRIANGLE = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/></svg>')}")`;
+const WARNING_MARKER_MARK = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path d="M12 9v4"/><path d="M12 17h.01"/></svg>')}")`;
+
 /**
  * Editor chrome (background, text, gutters, selection) reads the app's theme tokens, so it
  * follows the active theme by itself. The two theme objects below only differ in what has no token:
@@ -68,8 +76,41 @@ const chromeTheme = {
     alignItems: 'center',
     justifyContent: 'center'
   },
-  // An error is a red circle with "!" (lucide circle-alert, like the marks in the tree); a warning keeps the
-  // yellow triangle of CodeMirror. The icon is a mask over a semantic color: an SVG in background-image cannot read CSS variables
+  // An error is a red circle with "!" (lucide circle-alert, like the marks in the tree); a warning is the
+  // filled triangle of the tree in --warning, with the "!" in --warning-foreground. The icon is a mask over a semantic color: an SVG in background-image cannot read CSS variables
+  '.cm-lint-marker-warning': {
+    position: 'relative',
+    backgroundImage: 'none',
+    backgroundColor: 'var(--warning)',
+    maskImage: WARNING_MARKER_TRIANGLE,
+    maskSize: 'contain',
+    maskRepeat: 'no-repeat',
+    maskPosition: 'center',
+    webkitMaskImage: WARNING_MARKER_TRIANGLE,
+    webkitMaskSize: 'contain',
+    webkitMaskRepeat: 'no-repeat',
+    webkitMaskPosition: 'center',
+    width: '15px',
+    height: '15px',
+    content: '""',
+    '&::before': {
+      display: 'none !important'
+    },
+    '&::after': {
+      content: '""',
+      position: 'absolute',
+      inset: '0',
+      backgroundColor: 'var(--warning-foreground)',
+      maskImage: WARNING_MARKER_MARK,
+      maskSize: 'contain',
+      maskRepeat: 'no-repeat',
+      maskPosition: 'center',
+      webkitMaskImage: WARNING_MARKER_MARK,
+      webkitMaskSize: 'contain',
+      webkitMaskRepeat: 'no-repeat',
+      webkitMaskPosition: 'center'
+    }
+  },
   '.cm-lint-marker-error': {
     backgroundImage: 'none',
     backgroundColor: 'var(--destructive)',

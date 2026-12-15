@@ -20,6 +20,7 @@ export type AttributeValidatorId =
   | 'alias'
   | 'attributeName'
   | 'aggregateFunction'
+  | 'conditionOperator'
   | 'aggregateWithFetchAggregate'
   | 'groupBy'
   | 'dateGrouping'
@@ -181,7 +182,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     attributes: [
       { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue },
       { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue },
-      { name: 'operator', order: 3, treeViewName: 'Operator', treeViewStyle: onlyValue },
+      { name: 'operator', order: 3, treeViewName: 'Operator', treeViewStyle: onlyValue, validators: ['conditionOperator'] },
       { name: 'value', order: 4, treeViewName: 'Value', treeViewStyle: onlyValue },
       { name: 'valueof', order: 5, treeViewName: 'ValueOf', treeViewStyle: onlyValue },
       { name: 'column' },

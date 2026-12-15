@@ -1,9 +1,9 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { ChangeDetectorRef, Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ChangeDetectionStrategy, Input, ViewEncapsulation } from '@angular/core';
-import { BaseFormComponent } from '../base-form.component';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, OnDestroy, ChangeDetectionStrategy, Input, ViewEncapsulation } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Observable, Subject, combineLatest, defer, BehaviorSubject, of } from 'rxjs';
-import { map, startWith, takeUntil, switchMap, distinctUntilChanged, tap } from 'rxjs/operators';
+import { Observable, combineLatest, defer, BehaviorSubject, of } from 'rxjs';
+import { map, startWith, switchMap, distinctUntilChanged, tap } from 'rxjs/operators';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
@@ -13,7 +13,7 @@ import { AttributeData, IAttributeData } from '../../../models/constants/attribu
 import { LinkEntityService } from '../../../services/entity-services/link-entity.service';
 import { LinkEntityResponseModel } from 'src/app/models/incoming/link/link-entity-response-model';
 import { CommonModule } from '@angular/common';
-import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
+import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { MetadataSource, entityNameIsValid$, listOrEmpty$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
 import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
@@ -69,7 +69,7 @@ export interface FilteredRelations {
         HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        QuickActionsComponent,
+        FormShellComponent,
         FormsModule
     ],
     providers: [provideIcons({ lucideInfo, lucideLink2, lucideRotateCcw, lucideTriangleAlert, lucideUnlink2 })],
@@ -78,10 +78,8 @@ export interface FilteredRelations {
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None
 })
-export class LinkEntityFormComponent extends BaseFormComponent implements OnDestroy, OnChanges {
+export class LinkEntityFormComponent implements OnInit, OnDestroy {
   @Input() selectedNode: QueryNode;
-
-  private destroy$ = new Subject<void>();
 
   // The linkTypes of the XML, grouped for the list; the descriptions follow Microsoft's link-entity reference
   readonly linkTypes: LinkTypeGroup[] = [
@@ -160,7 +158,8 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     private attributeService: AttributeEntityService,
     private relationMemory: LinkRelationMemory,
     host: ElementRef<HTMLElement>,
-    private cdr: ChangeDetectorRef) { super();
+    private cdr: ChangeDetectorRef,
+    private destroyRef: DestroyRef) {
       // Capture phase: the autocomplete selects the highlighted option on Enter, then closes and forgets it
       this.hostElement = host.nativeElement;
       this.hostElement.addEventListener('keydown', this.onEnterBeforeAutocomplete, true);
@@ -168,17 +167,10 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
 
   private hostElement: HTMLElement;
 
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes['selectedNode'] && this.selectedNode) {
-      this.destroy$.next();
-      this.initializeForm();
-    }
-  }
-
-  private initializeForm() {
-    this.setupInitialValues();
-    this.note$.next(null);
-    this.entityErrorArmed = false;
+  ngOnInit() {
+    // First: the lists below start from the text the fields hold
+    this.setupBindings();
+    this.advancedOpened = this.intersectFormControl.value || this.visibleFormControl.value;
 
     this.setupRelationships();
     this.setupEntityAutocomplete();
@@ -187,8 +179,6 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     this.setupCard();
     this.setupErrors();
     this.setupTypeWarnings();
-
-    this.setupBindings();
   }
 
   // ---- Mode ----
@@ -204,11 +194,8 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
 
   /** Until the user switches the mode, it follows the parent and the relationships as they arrive. */
   private followDefaultMode() {
-    this.modeChosen = false;
-    this.mode$.next('all');
-
     combineLatest([this.parentIsValid$, this.latestOptions$]).pipe(
-      takeUntil(this.destroy$)
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe(([parentIsValid, options]) => {
       if (!this.modeChosen) {
         const match = findMatch(options, this.currentName(), this.currentValue(AttributeData.Link.From), this.currentValue(AttributeData.Link.To));
@@ -234,7 +221,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       empty: { OneToManyRelationships: [], ManyToOneRelationships: [] },
       loading$: this.isLoadingLinkEntities$,
       retryOn$: this.linkEntityService.changes$
-    }).pipe(takeUntil(this.destroy$));
+    }).pipe(takeUntilDestroyed(this.destroyRef));
 
     this.latestOptions$ = this.linkEntities$.pipe(
       map(linkEntities => {
@@ -249,7 +236,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       distinctUntilChanged(),
       switchMap(attribute => attribute ? attribute.value$ : of('')),
       distinctUntilChanged(),
-      takeUntil(this.destroy$)
+      takeUntilDestroyed(this.destroyRef)
     ) : of('');
 
     this.filteredRelations$ = warm$(combineLatest([
@@ -258,9 +245,9 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       this.linkEntities$,
     ]).pipe(
       map(([searchTerm, linkEntities]) => this.filterRelations(searchTerm, linkEntities))
-    ), this.destroy$);
+    ), this.destroyRef);
 
-    this.parentIsValid$ = this.parentValidity$().pipe(takeUntil(this.destroy$));
+    this.parentIsValid$ = this.parentValidity$().pipe(takeUntilDestroyed(this.destroyRef));
     this.entityName$ = this.attributeValue$(AttributeData.Link.Entity);
 
     this.followDefaultMode();
@@ -273,20 +260,20 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       retryOn$: this.entityService.changes$
     }, 'of entities');
 
-    this.filteredEntities$ = warm$(suggestions$(this.entityNameFormControl, entities$), this.destroy$);
+    this.filteredEntities$ = warm$(suggestions$(this.entityNameFormControl, entities$), this.destroyRef);
   }
 
   private setupFromAttributeAutocomplete() {
     // Only for a valid name: a name being typed is not looked up
     const attributes$ = validEntityMetadata$(this.selectedNode, this.joinAttributes(this.isLoadingFromAttributes$));
 
-    this.filteredFromAttributes$ = warm$(suggestions$(this.fromAttributeFormControl, attributes$), this.destroy$);
+    this.filteredFromAttributes$ = warm$(suggestions$(this.fromAttributeFormControl, attributes$), this.destroyRef);
   }
 
   private setupToAttributeAutocomplete() {
     const attributes$ = parentEntityMetadata$(this.selectedNode.getParentEntity(), this.joinAttributes(this.isLoadingToAttributes$));
 
-    this.filteredToAttributes$ = warm$(suggestions$(this.toAttributeFormControl, attributes$), this.destroy$);
+    this.filteredToAttributes$ = warm$(suggestions$(this.toAttributeFormControl, attributes$), this.destroyRef);
   }
 
   // Columns usable in `from` and `to`, primary keys included
@@ -344,7 +331,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       }),
       map(([mode, parentName, parentIsValid, loading, name, from, to, options, note]) =>
         describeJoin({ mode, parentName, parentIsValid, loading, name, from, to, options, note, remembered: this.relationMemory.get(this.selectedNode) })),
-      takeUntil(this.destroy$)
+      takeUntilDestroyed(this.destroyRef)
     );
   }
 
@@ -357,7 +344,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     // An error of From or To is the one to fix first: the warning waits
     this.typeWarnings$ = combineLatest([linkJoinWarnings$(this.selectedNode, source), this.fromError$, this.toError$]).pipe(
       map(([messages, fromError, toError]) => fromError || toError ? [] : messages),
-      takeUntil(this.destroy$)
+      takeUntilDestroyed(this.destroyRef)
     );
   }
 
@@ -380,7 +367,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       map(attributes => attributes.find(attribute => attribute.editorName === attributeData.EditorName)),
       distinctUntilChanged(),
       switchMap(attribute => attribute ? attribute.validationResult$.pipe(map(result => result.errors?.[0] ?? '')) : of('')),
-      takeUntil(this.destroy$)
+      takeUntilDestroyed(this.destroyRef)
     );
   }
 
@@ -390,14 +377,14 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       distinctUntilChanged(),
       switchMap(attribute => attribute ? attribute.value$ : of('')),
       map(value => value ?? ''),
-      takeUntil(this.destroy$)
+      takeUntilDestroyed(this.destroyRef)
     );
   }
 
   // ---- Committing the entity ----
 
   private currentValue(attributeData: IAttributeData): string {
-    return this.getAttribute(attributeData, this.selectedNode)?.value$.value ?? '';
+    return this.selectedNode.findAttribute(attributeData.EditorName)?.value$.value ?? '';
   }
 
   private currentName(): string {
@@ -416,7 +403,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       return;
     }
 
-    this.updateAttribute(AttributeData.Link.Entity, this.selectedNode, name);
+    this.selectedNode.setAttribute(AttributeData.Link.Entity, name);
     this.relationMemory.forget(this.selectedNode);
     const cleared = this.clearJoinColumns();
     this.note$.next(cleared ? (name ? 'changed' : 'cleared') : null);
@@ -460,17 +447,17 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   /** A real pick of a relationship: its entity, from and to are written together. */
   pickRelation(option: RelationOption) {
     this.entityNameFormControl.setValue(option.entity);
-    this.updateAttribute(AttributeData.Link.Entity, this.selectedNode, option.entity);
-    this.updateAttribute(AttributeData.Link.From, this.selectedNode, option.from);
-    this.updateAttribute(AttributeData.Link.To, this.selectedNode, option.to);
+    this.selectedNode.setAttribute(AttributeData.Link.Entity, option.entity);
+    this.selectedNode.setAttribute(AttributeData.Link.From, option.from);
+    this.selectedNode.setAttribute(AttributeData.Link.To, option.to);
     this.relationMemory.remember(this.selectedNode, option);
     this.note$.next('filled');
   }
 
   /** Puts From and To back to the relationship the user left; the entity stays. */
   restoreRelation(option: RelationOption) {
-    this.updateAttribute(AttributeData.Link.From, this.selectedNode, option.from);
-    this.updateAttribute(AttributeData.Link.To, this.selectedNode, option.to);
+    this.selectedNode.setAttribute(AttributeData.Link.From, option.from);
+    this.selectedNode.setAttribute(AttributeData.Link.To, option.to);
     this.note$.next('restored');
     // The button leaves with the broken card: the focus goes to the card, which says what happened
     this.focusField('link-join-status');
@@ -480,7 +467,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     let cleared = false;
     for (const column of [AttributeData.Link.From, AttributeData.Link.To]) {
       if (this.currentValue(column)) {
-        this.updateAttribute(column, this.selectedNode, '');
+        this.selectedNode.setAttribute(column, '');
         cleared = true;
       }
     }
@@ -521,14 +508,14 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
 
   private setupBindings() {
     // The node follows the field only when it is committed; here the field follows the node
-    bindControlToAttribute(this.entityNameFormControl, this.selectedNode, AttributeData.Link.Entity, this.destroy$, {
+    bindControlToAttribute(this.entityNameFormControl, this.selectedNode, AttributeData.Link.Entity, this.destroyRef, {
       canWrite: () => false,
       changeDetector: this.cdr
     });
 
     // Emptying the field clears the entity at once (a typed name is applied on Enter or blur)
     this.entityNameFormControl.valueChanges.pipe(
-      takeUntil(this.destroy$)
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe(value => {
       this.entityErrorArmed = false;
       if (!value && this.currentName()) {
@@ -536,14 +523,14 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
       }
     });
 
-    bindControlToAttribute(this.fromAttributeFormControl, this.selectedNode, AttributeData.Link.From, this.destroy$, { changeDetector: this.cdr });
-    bindControlToAttribute(this.toAttributeFormControl, this.selectedNode, AttributeData.Link.To, this.destroy$, { changeDetector: this.cdr });
-    bindControlToAttribute(this.linkTypeFormControl, this.selectedNode, AttributeData.Link.Type, this.destroy$, { changeDetector: this.cdr });
-    bindControlToAttribute(this.aliasFormControl, this.selectedNode, AttributeData.Link.Alias, this.destroy$, { changeDetector: this.cdr });
+    bindControlToAttribute(this.fromAttributeFormControl, this.selectedNode, AttributeData.Link.From, this.destroyRef, { changeDetector: this.cdr });
+    bindControlToAttribute(this.toAttributeFormControl, this.selectedNode, AttributeData.Link.To, this.destroyRef, { changeDetector: this.cdr });
+    bindControlToAttribute(this.linkTypeFormControl, this.selectedNode, AttributeData.Link.Type, this.destroyRef, { changeDetector: this.cdr });
+    bindControlToAttribute(this.aliasFormControl, this.selectedNode, AttributeData.Link.Alias, this.destroyRef, { changeDetector: this.cdr });
 
     // An edit of From or To is the user's own: what the card said about the last change is out of date
     for (const control of [this.fromAttributeFormControl, this.toAttributeFormControl]) {
-      control.valueChanges.pipe(takeUntil(this.destroy$)).subscribe(() => this.note$.next(null));
+      control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.note$.next(null));
     }
 
     this.bindCheckbox(this.intersectFormControl, AttributeData.Link.Intersect);
@@ -551,7 +538,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
   }
 
   private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
-    bindControlToAttribute<boolean>(control, this.selectedNode, attributeData, this.destroy$, {
+    bindControlToAttribute<boolean>(control, this.selectedNode, attributeData, this.destroyRef, {
       fromModel: value => value === 'true',
       toModel: value => value.toString(),
       canWrite: () => control.dirty
@@ -563,23 +550,7 @@ export class LinkEntityFormComponent extends BaseFormComponent implements OnDest
     return on.length ? `${on.join(', ')} on` : 'Intersect, Visible';
   }
 
-  private setupInitialValues() {
-    // reset, not setValue: the controls must not stay dirty or touched after the previous node
-    const text = (attributeData: IAttributeData) => this.currentValue(attributeData) || null;
-    this.entityNameFormControl.reset(text(AttributeData.Link.Entity), { emitEvent: false });
-    this.fromAttributeFormControl.reset(text(AttributeData.Link.From), { emitEvent: false });
-    this.toAttributeFormControl.reset(text(AttributeData.Link.To), { emitEvent: false });
-    this.linkTypeFormControl.reset(text(AttributeData.Link.Type), { emitEvent: false });
-    this.aliasFormControl.reset(text(AttributeData.Link.Alias), { emitEvent: false });
-    this.intersectFormControl.reset(this.currentValue(AttributeData.Link.Intersect) === 'true', { emitEvent: false });
-    this.visibleFormControl.reset(this.currentValue(AttributeData.Link.Visible) === 'true', { emitEvent: false });
-
-    this.advancedOpened = this.intersectFormControl.value || this.visibleFormControl.value;
-  }
-
   ngOnDestroy() {
     this.hostElement?.removeEventListener('keydown', this.onEnterBeforeAutocomplete, true);
-    this.destroy$.next();
-    this.destroy$.complete();
   }
 }

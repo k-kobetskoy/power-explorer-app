@@ -120,8 +120,6 @@ export class FilterStaticData {
             { name: 'Not Null', value: 'not-null' },
             { name: 'Begins With', value: 'begins-with' },
             { name: 'Does Not Begin With', value: 'not-begin-with' },
-            { name: 'Contains', value: 'contains' },
-            { name: 'Does Not Contain', value: 'does-not-contain' },
             { name: 'Ends With', value: 'ends-with' },
             { name: 'Does Not End With', value: 'not-end-with' },
             { name: 'Like', value: 'like' },
