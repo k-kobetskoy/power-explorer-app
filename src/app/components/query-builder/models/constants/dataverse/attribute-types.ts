@@ -6,6 +6,7 @@ export const AttributeType = {
     DATE_TIME: 'DateTime',
     DECIMAL: 'Decimal',
     DOUBLE: 'Double',
+    ENTITY_NAME: 'EntityName',
     INTEGER: 'Integer',
     LOOKUP: 'Lookup',
     MANAGED_PROPERTY: 'ManagedProperty',
