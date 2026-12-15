@@ -184,11 +184,11 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
 
     let oneToMany: number;
     let manyToOne: number;
-    form.filteredLinkEntities$.subscribe(result => {
-      oneToMany = result.OneToManyRelationships.length;
-      manyToOne = result.ManyToOneRelationships.length;
+    form.filteredRelations$.subscribe(result => {
+      oneToMany = result.oneToMany.length;
+      manyToOne = result.manyToOne.length;
     });
-    form.linkEntityFormControl.setValue('');
+    form.entityNameFormControl.setValue('');
     tick(100);
 
     expect(manyToOne).toBe(3);
@@ -282,4 +282,51 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     expect(quickActions()).toContain(QueryNodeData.Entity.NodeName);
     finish();
   }));
+
+  describe('node toolbar', () => {
+    const toolbar = () => fixture.nativeElement.querySelector('.node-toolbar') as HTMLElement;
+    const addButtons = () => Array.from(fixture.nativeElement.querySelectorAll('.node-toolbar .quick-actions button'),
+      (button: HTMLElement) => button.textContent.trim());
+    const hasNodeActions = () => !!fixture.nativeElement.querySelector('.node-toolbar app-node-actions');
+
+    it('shows add buttons and node actions in one row for an attribute, without a form header', fakeAsync(() => {
+      select(nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity));
+      expect(toolbar()).toBeTruthy();
+      expect(addButtons()).toEqual([]);
+      expect(hasNodeActions()).toBeTrue();
+      expect(fixture.nativeElement.querySelector('.form-header')).toBeNull();
+      finish();
+    }));
+
+    it('shows add buttons and only the delete action for the entity', fakeAsync(() => {
+      select(entity);
+      expect(addButtons().length).toBeGreaterThan(0);
+      expect(fixture.nativeElement.querySelector('.node-toolbar [aria-label="Delete node"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('.node-toolbar [aria-label^="Add another"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.quick-actions').getAttribute('role')).toBe('group');
+      finish();
+    }));
+
+    it('shows only the node actions for a value', fakeAsync(() => {
+      const condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, entity);
+      const value = nodeTree.addNode(QueryNodeData.Value.NodeName, condition);
+      select(value);
+      expect(toolbar()).toBeTruthy();
+      expect(addButtons()).toEqual([]);
+      expect(hasNodeActions()).toBeTrue();
+      finish();
+    }));
+
+    it('shows only the entity button for a root without an entity and nothing with one', fakeAsync(() => {
+      const root = nodeTree.getNodeTree().value.root;
+      select(root);
+      expect(toolbar()).toBeNull();
+
+      nodeTree.removeNode(entity);
+      settle();
+      expect(addButtons()).toEqual([QueryNodeData.Entity.NodeName]);
+      expect(hasNodeActions()).toBeFalse();
+      finish();
+    }));
+  });
 });

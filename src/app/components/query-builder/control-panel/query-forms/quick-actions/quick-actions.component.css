@@ -1,12 +1,15 @@
-.node-editor-container{
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    padding: 10px;
-}
-
-.quick-actions{
+.node-toolbar {
     display: flex;
     flex-direction: row;
-    gap: 10px;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px 14px 4px;
+}
+
+.quick-actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
 }

@@ -9,7 +9,6 @@ import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { CommonModule } from '@angular/common';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
-import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$, warm$ } from '../helpers/suggestions';
@@ -35,8 +34,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
         CommonModule,
         ReactiveFormsModule,
         QuickActionsComponent,
-        FormsModule,
-        NodeActionsComponent
+        FormsModule
     ],
     selector: 'app-order-form',
     templateUrl: './order-form.component.html',
