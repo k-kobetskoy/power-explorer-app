@@ -7,7 +7,7 @@
   <!-- Error message -->
   @if (hasError()) {
     <div class="error-message" role="alert">
-      <ng-icon name="lucideCircleAlert" size="16" aria-hidden="true" />
+      <ng-icon name="lucideSquareExclamationPoint" size="16" class="icon-error" aria-hidden="true" />
       <p>{{errorMessage() || 'An error occurred while executing the query'}}</p>
     </div>
   }

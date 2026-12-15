@@ -2,18 +2,48 @@ import { EditorView, gutter, lineNumbers } from '@codemirror/view';
 import { foldGutter } from "@codemirror/language";
 import { Extension } from '@codemirror/state';
 
-/** lucide circle-alert, drawn in black: only its shape is used, as a mask. */
-const ERROR_MARKER_ICON = `url("data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-  + '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>')}")`;
+/** The two layers of a filled marker, drawn in black: only their shape is used, as masks, so that each takes its own colour. */
+const svgMask = (shape: string, filled: boolean) => `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${filled ? 'black' : 'none'}" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`)}")`;
 
-/** lucide triangle-alert: the filled triangle and the "!" as two masks, so that each takes its own colour. */
-const WARNING_MARKER_TRIANGLE = `url("data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-  + '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/></svg>')}")`;
-const WARNING_MARKER_MARK = `url("data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-  + '<path d="M12 9v4"/><path d="M12 17h.01"/></svg>')}")`;
+/** lucide triangle-alert */
+const WARNING_MARKER_SHAPE = svgMask('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>', true);
+const WARNING_MARKER_MARK = svgMask('<path d="M12 9v4"/><path d="M12 17h.01"/>', false);
+/** lucide square-exclamation-point */
+const ERROR_MARKER_SHAPE = svgMask('<rect width="18" height="18" x="3" y="3" rx="2"/>', true);
+const ERROR_MARKER_MARK = svgMask('<line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>', false);
+
+const mask = (image: string) => ({
+  maskImage: image,
+  maskSize: 'contain',
+  maskRepeat: 'no-repeat',
+  maskPosition: 'center',
+  webkitMaskImage: image,
+  webkitMaskSize: 'contain',
+  webkitMaskRepeat: 'no-repeat',
+  webkitMaskPosition: 'center'
+});
+
+/** A lint marker like the status icons of the tree: the shape in the status colour, the "!" on top in its foreground colour. */
+const filledMarker = (shape: string, mark: string, fill: string, markColor: string) => ({
+  position: 'relative',
+  backgroundImage: 'none',
+  backgroundColor: fill,
+  ...mask(shape),
+  width: '15px',
+  height: '15px',
+  content: '""',
+  '&::before': {
+    display: 'none !important'
+  },
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    inset: '0',
+    backgroundColor: markColor,
+    ...mask(mark)
+  }
+});
 
 /**
  * Editor chrome (background, text, gutters, selection) reads the app's theme tokens, so it
@@ -76,63 +106,9 @@ const chromeTheme = {
     alignItems: 'center',
     justifyContent: 'center'
   },
-  // An error is a red circle with "!" (lucide circle-alert, like the marks in the tree); a warning is the
-  // filled triangle of the tree in --warning, with the "!" in --warning-foreground. The icon is a mask over a semantic color: an SVG in background-image cannot read CSS variables
-  '.cm-lint-marker-warning': {
-    position: 'relative',
-    backgroundImage: 'none',
-    backgroundColor: 'var(--warning)',
-    maskImage: WARNING_MARKER_TRIANGLE,
-    maskSize: 'contain',
-    maskRepeat: 'no-repeat',
-    maskPosition: 'center',
-    webkitMaskImage: WARNING_MARKER_TRIANGLE,
-    webkitMaskSize: 'contain',
-    webkitMaskRepeat: 'no-repeat',
-    webkitMaskPosition: 'center',
-    width: '15px',
-    height: '15px',
-    content: '""',
-    '&::before': {
-      display: 'none !important'
-    },
-    '&::after': {
-      content: '""',
-      position: 'absolute',
-      inset: '0',
-      backgroundColor: 'var(--warning-foreground)',
-      maskImage: WARNING_MARKER_MARK,
-      maskSize: 'contain',
-      maskRepeat: 'no-repeat',
-      maskPosition: 'center',
-      webkitMaskImage: WARNING_MARKER_MARK,
-      webkitMaskSize: 'contain',
-      webkitMaskRepeat: 'no-repeat',
-      webkitMaskPosition: 'center'
-    }
-  },
-  '.cm-lint-marker-error': {
-    backgroundImage: 'none',
-    backgroundColor: 'var(--destructive)',
-    maskImage: ERROR_MARKER_ICON,
-    maskSize: 'contain',
-    maskRepeat: 'no-repeat',
-    maskPosition: 'center',
-    webkitMaskImage: ERROR_MARKER_ICON,
-    webkitMaskSize: 'contain',
-    webkitMaskRepeat: 'no-repeat',
-    webkitMaskPosition: 'center',
-    width: '15px',
-    height: '15px',
-    content: '""',
-    /* Override any existing styles */
-    '&::before': {
-      display: 'none !important'
-    },
-    '&::after': {
-      display: 'none !important'
-    }
-  }
+  // Markers are the filled status icons of the tree. The icon is a mask over a semantic color: an SVG in background-image cannot read CSS variables
+  '.cm-lint-marker-warning': filledMarker(WARNING_MARKER_SHAPE, WARNING_MARKER_MARK, 'var(--warning)', 'var(--warning-foreground)'),
+  '.cm-lint-marker-error': filledMarker(ERROR_MARKER_SHAPE, ERROR_MARKER_MARK, 'var(--destructive)', 'var(--destructive-foreground)')
 };;
 
 /**

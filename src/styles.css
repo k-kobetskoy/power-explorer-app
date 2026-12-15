@@ -47,6 +47,7 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
   --warning: oklch(0.72 0.16 65);
   --warning-foreground: oklch(0.205 0 0);
   --border: oklch(0.922 0 0);
@@ -91,6 +92,7 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
   --warning: oklch(0.82 0.16 80);
   --warning-foreground: oklch(0.205 0 0);
   --border: oklch(1 0 0 / 10%);
@@ -116,16 +118,30 @@
   --color-toggle-on: var(--toggle-on);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-destructive-foreground: var(--destructive-foreground);
 }
 
-/* The warning icon (lucide triangle-alert) filled: the triangle in --warning, the "!" in --warning-foreground */
-.icon-warning svg {
-  fill: var(--warning);
-  stroke: var(--warning);
+/* The filled status icons (lucide triangle-alert, square-exclamation-point): the shape in the status colour,
+   the "!" in its foreground colour */
+.icon-warning {
+  --icon-fill: var(--warning);
+  --icon-mark: var(--warning-foreground);
 }
 
-.icon-warning svg path:not(:first-child) {
-  stroke: var(--warning-foreground);
+.icon-error {
+  --icon-fill: var(--destructive);
+  --icon-mark: var(--destructive-foreground);
+}
+
+.icon-warning svg,
+.icon-error svg {
+  fill: var(--icon-fill);
+  stroke: var(--icon-fill);
+}
+
+.icon-warning svg > :not(:first-child),
+.icon-error svg > :not(:first-child) {
+  stroke: var(--icon-mark);
 }
 
 @layer base {
