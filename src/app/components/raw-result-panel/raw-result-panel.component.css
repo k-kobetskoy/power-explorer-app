@@ -17,7 +17,7 @@
 
 .raw-result-panel-title {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: 16px;
   color: var(--foreground);
 }
