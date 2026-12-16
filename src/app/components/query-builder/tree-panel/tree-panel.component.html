@@ -19,7 +19,7 @@
           @if (getNodeIcon(node); as icon) {
             <ng-icon [name]="icon" size="16" class="type-icon" [class.attribute-icon]="node.tagName === 'attribute'" />
           }
-          <p class="small prevent-select">
+          <p class="prevent-select">
             {{node.nodeDisplayValue$|async}}
           </p>
           <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: node }" />
@@ -38,13 +38,13 @@
     <span class="error-icon" role="img" aria-label="error"
       [hlmTooltip]="((item.validationResult$|async)?.errors || []).join('
 ')" [showDelay]="400" position="bottom">
-      <ng-icon name="lucideCircleAlert" size="14" />
+      <ng-icon name="peIconError" size="14" class="icon-error" />
     </span>
   } @else if (warnings?.length) {
     <span class="warning-icon" role="img" aria-label="warning"
       [hlmTooltip]="warnings.join('
 ')" [showDelay]="400" position="bottom">
-      <ng-icon name="lucideTriangleAlert" size="14" />
+      <ng-icon name="peIconWarning" size="14" class="icon-warning" />
     </span>
   }
   @if (item.parent) {
@@ -53,12 +53,12 @@
         <button type="button" class="node-action add-sibling-button" (click)="$event.stopPropagation(); addSiblingNode(item)"
           [attr.aria-label]="'Add another ' + item.nodeName.toLowerCase()"
           [hlmTooltip]="'Add another ' + item.nodeName.toLowerCase()" [showDelay]="300">
-          <ng-icon name="lucideCopy" size="16" />
+          <ng-icon name="lucideCopy" size="14" [strokeWidth]="2.25" />
         </button>
       }
       <button type="button" class="node-action remove-button" (click)="$event.stopPropagation(); removeNode(item)"
         aria-label="Delete node" hlmTooltip="Delete node" [showDelay]="300">
-        <ng-icon name="lucideX" size="16" />
+        <ng-icon name="lucideX" size="16" [strokeWidth]="2" />
       </button>
     </div>
   }
