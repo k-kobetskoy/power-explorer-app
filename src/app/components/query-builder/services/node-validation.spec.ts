@@ -230,7 +230,10 @@ describe('Node validation with environment metadata', () => {
     attributeNode.setAttribute(AttributeData.Attribute.Aggregate, 'count');
     attributeNode.setAttribute(AttributeData.Attribute.Alias, 'n');
     answerMetadata();
-    expect(result().errors).toEqual(['Aggregate setting is not found', 'Aggregate setting is not found']);
+    expect(result().errors).toEqual([
+      'Turn on Aggregate on the Fetch node to use an aggregate function',
+      'Turn on Aggregate on the Fetch node to use Group by'
+    ]);
 
     fetch.setAttribute(AttributeData.Root.Aggregate, 'true');
     answerMetadata();
@@ -238,7 +241,35 @@ describe('Node validation with environment metadata', () => {
 
     fetch.removeAttribute(AttributeData.Root.Aggregate.EditorName);
     answerMetadata();
-    expect(result().errors).toContain('Aggregate setting is not found');
+    expect(result().errors).toContain('Turn on Aggregate on the Fetch node to use Group by');
+    flush();
+  }));
+
+  it('treats a fetch without aggregate as aggregate="false", and false or empty flags never block', fakeAsync(() => {
+    const attributeNode = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+    const result = watch(attributeNode);
+    attributeNode.setAttribute(AttributeData.Attribute.Name, 'name');
+    attributeNode.setAttribute(AttributeData.Attribute.GroupBy, 'false');
+    attributeNode.setAttribute(AttributeData.Attribute.Aggregate, '');
+    answerMetadata();
+    expect(result()).toEqual({ isValid: true, errors: [] });
+
+    fetch.setAttribute(AttributeData.Root.Aggregate, 'false');
+    answerMetadata();
+    expect(result()).toEqual({ isValid: true, errors: [] });
+    flush();
+  }));
+
+  it('accepts aggregate="1" on the fetch node as aggregate on', fakeAsync(() => {
+    const attributeNode = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+    const result = watch(attributeNode);
+    attributeNode.setAttribute(AttributeData.Attribute.Name, 'name');
+    attributeNode.setAttribute(AttributeData.Attribute.GroupBy, 'true');
+    attributeNode.setAttribute(AttributeData.Attribute.Aggregate, 'count');
+    attributeNode.setAttribute(AttributeData.Attribute.Alias, 'n');
+    fetch.setAttribute(AttributeData.Root.Aggregate, '1');
+    answerMetadata();
+    expect(result()).toEqual({ isValid: true, errors: [] });
     flush();
   }));
 

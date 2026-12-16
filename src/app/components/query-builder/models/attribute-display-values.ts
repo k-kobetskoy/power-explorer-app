@@ -1,3 +1,4 @@
+import { isFetchXmlFalse } from './fetch-xml-boolean';
 import { BehaviorSubject, distinctUntilChanged, map, Observable, of, takeUntil } from "rxjs";
 import { AttributeTreeViewDisplayStyle } from "./constants/attribute-tree-view-display-style";
 import { NodeAttribute } from "./node-attribute";
@@ -33,7 +34,7 @@ export class AttributeDisplayValues {
                         }
 
                         if (ignoreFalseValues) {
-                            return value !== 'false' ? `${treeViewDisplayName}` : '';
+                            return !isFetchXmlFalse(value) ? `${treeViewDisplayName}` : '';
                         }
 
                         return `${treeViewDisplayName}`;

@@ -1,4 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
+import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, OnDestroy, ChangeDetectionStrategy, ViewEncapsulation, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -543,7 +544,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
     bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
-      fromModel: value => value === 'true',
+      fromModel: value => isFetchXmlTrue(value),
       toModel: value => value.toString(),
       canWrite: () => control.dirty
     });

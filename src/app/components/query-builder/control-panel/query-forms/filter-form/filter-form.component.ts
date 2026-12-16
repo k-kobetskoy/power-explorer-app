@@ -1,4 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
+import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
@@ -52,7 +53,7 @@ export class FilterFormComponent implements OnInit {
 
   private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
     bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
-      fromModel: value => value === 'true',
+      fromModel: value => isFetchXmlTrue(value),
       toModel: value => value.toString(),
       changeDetector: this.cdr
     });
