@@ -414,15 +414,16 @@ describe('Link entity form', () => {
       finish();
     }));
 
-    it('keeps from and to when only the case of the entity name changes', fakeAsync(() => {
-      const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' });
+    it('writes the entity as typed when only its case differs, and keeps from and to', fakeAsync(() => {
+      const link = addLink({ name: 'Contact', from: 'parentcustomerid', to: 'accountid' });
       const linkForm = select(link);
 
-      linkForm.entityNameFormControl.setValue('Contact');
-      linkForm.onEntityBlur();
+      linkForm.entityNameFormControl.setValue('contact');
+      linkForm.commitEntityName('contact');
 
       expect(value(link, 'name')).toBe('contact');
       expect(value(link, 'from')).toBe('parentcustomerid');
+      expect(value(link, 'to')).toBe('accountid');
       expect(linkForm.entityNameFormControl.value).toBe('contact');
       finish();
     }));

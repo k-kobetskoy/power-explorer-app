@@ -59,8 +59,8 @@ constructor(private attributeService: AttributeEntityService) { }
               });
             }
   
-            const attrName = attributeName.toString().trim();
-            const entityName = entityLogicalName.toString().trim();
+            const attrName = attributeName.toString();
+            const entityName = entityLogicalName.toString();
   
             return lookup(entityName).pipe(
               map((attributes: AttributeModel[]) => {
@@ -75,7 +75,7 @@ constructor(private attributeService: AttributeEntityService) { }
                 }
   
                 const attributeWithProvidedName = attributes.find(attr =>
-                  attr.logicalName.toLowerCase() === attrName.toLowerCase());
+                  attr.logicalName === attrName);
   
                 return attributeWithProvidedName
                   ? VALID_RESULT

@@ -400,9 +400,16 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
    */
   commitEntityName(text: string | null) {
     const name = (text ?? '').trim();
-    if (name.toLowerCase() === this.currentName().toLowerCase()) {
-      // Only the case differs: the entity is the same, so From and To stay; the field shows the entity again
-      this.entityNameFormControl.setValue(this.currentName(), { emitEvent: false });
+    const current = this.currentName();
+    if (name === current) {
+      // Nothing changed: the field shows the entity again (the typed text may have had spaces around it)
+      this.entityNameFormControl.setValue(current, { emitEvent: false });
+      return;
+    }
+    if (name.toLowerCase() === current.toLowerCase()) {
+      // Only the case differs: the entity is the same, so From and To (and the remembered relation) stay,
+      // but the name is sent as typed or picked, so it is written
+      this.selectedNode().setAttribute(AttributeData.Link.Entity, name);
       return;
     }
 
