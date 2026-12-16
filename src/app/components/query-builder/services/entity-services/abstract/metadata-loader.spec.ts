@@ -14,7 +14,7 @@ import { BooleanEntityService } from '../boolean-entity.service';
 
 describe('MetadataLoader', () => {
   const environment: EnvironmentModel = { url: 'https://org.crm.dynamics.com', apiUrl: 'https://org.crm.dynamics.com', friendlyName: 'Test', urlName: 'org' };
-  const attributes = { value: [{ LogicalName: 'name', DisplayName: {}, AttributeType: 'String' }] };
+  const attributes = { value: [{ LogicalName: 'name', DisplayName: {}, AttributeType: 'String', IsValidForForm: true }] };
   const isAttributes = (url: string) => url.includes('/Attributes?');
 
   let http: HttpTestingController;
@@ -64,7 +64,7 @@ describe('MetadataLoader', () => {
     service.getAttributes('account').subscribe(list => second.push(list));
     const fresh = http.expectOne(request => isAttributes(request.url));
 
-    stale.flush({ value: [{ LogicalName: 'old', DisplayName: {}, AttributeType: 'String' }] });
+    stale.flush({ value: [{ LogicalName: 'old', DisplayName: {}, AttributeType: 'String', IsValidForForm: true }] });
     expect(second).toEqual([]);
 
     fresh.flush(attributes);

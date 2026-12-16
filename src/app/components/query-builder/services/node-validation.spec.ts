@@ -29,10 +29,12 @@ describe('Node validation with environment metadata', () => {
   };
   const column = (LogicalName: string, AttributeType: string) => ({ LogicalName, DisplayName: {}, AttributeType });
   const formColumns = [column('name', 'String'), column('parentcustomerid', 'Customer'), column('primarycontactid', 'Lookup')];
-  // As in Dataverse, primary keys are not valid for forms: a list filtered by IsValidForForm has none
-  const primaryKeys = [column('accountid', 'Uniqueidentifier'), column('contactid', 'Uniqueidentifier')];
+  // As in Dataverse, primary keys are readable but not valid for forms
+  const primaryKeys = [column('accountid', 'Uniqueidentifier'), column('contactid', 'Uniqueidentifier')]
+    .map(c => ({ ...c, IsValidForForm: false, IsValidForRead: true, AttributeOf: null }));
+  // The column list is requested with a filter on IsValidForRead; the join list has no such filter
   const attributesFor = (url: string) => ({
-    value: url.includes('IsValidForForm eq true') ? formColumns : [...formColumns, ...primaryKeys]
+    value: url.includes('IsValidForRead eq true') ? [...formColumns.map(c => ({ ...c, IsValidForForm: true })), ...primaryKeys] : [...formColumns, ...primaryKeys]
   });
 
   const isAttributesRequest = (url: string) => url.includes('/Attributes');
@@ -148,7 +150,7 @@ describe('Node validation with environment metadata', () => {
       const urls = answerMetadata();
 
       expect(urls.length).toBeGreaterThan(0);
-      expect(urls.filter(url => url.includes('IsValidForForm'))).toEqual([]);
+      expect(urls.filter(url => url.includes('IsValidFor'))).toEqual([]);
       expect(result()).toEqual({ isValid: true, errors: [] });
       expect(treeResult.isValid).toBeTrue();
       flush();
