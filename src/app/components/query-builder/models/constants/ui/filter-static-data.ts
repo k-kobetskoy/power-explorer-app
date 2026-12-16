@@ -15,7 +15,39 @@ export class FilterStaticData {
         'last-fiscal-period', 'this-fiscal-period', 'next-fiscal-period',
         'last-fiscal-year', 'this-fiscal-year', 'next-fiscal-year',
         'eq-userid', 'ne-userid', 'eq-businessid', 'ne-businessid',
+        'eq-useroruserteams', 'eq-userteams', 'eq-useroruserhierarchy', 'eq-useroruserhierarchyandteams', 'eq-userlanguage',
     ];
+
+    /** Operators that take several values, each in its own value node. */
+    static readonly MultiValueOperators: readonly string[] = [
+        'in', 'not-in', 'between', 'not-between',
+        'in-fiscal-period-and-year', 'in-or-after-fiscal-period-and-year', 'in-or-before-fiscal-period-and-year',
+        'contain-values', 'not-contain-values',
+    ];
+
+    /** Operators whose value is a whole number (a count, a year, a fiscal period), whatever the column type. */
+    static readonly IntegerOperators: readonly string[] = [
+        'last-x-hours', 'last-x-days', 'last-x-weeks', 'last-x-months', 'last-x-years',
+        'last-x-fiscal-periods', 'last-x-fiscal-years',
+        'next-x-hours', 'next-x-days', 'next-x-weeks', 'next-x-months', 'next-x-years',
+        'next-x-fiscal-periods', 'next-x-fiscal-years',
+        'olderthan-x-minutes', 'olderthan-x-hours', 'olderthan-x-days', 'olderthan-x-weeks',
+        'olderthan-x-months', 'olderthan-x-years',
+        'in-fiscal-year', 'in-fiscal-period',
+        'in-fiscal-period-and-year', 'in-or-after-fiscal-period-and-year', 'in-or-before-fiscal-period-and-year',
+    ];
+
+    static isMultiValueOperator(operator: string): boolean {
+        return FilterStaticData.MultiValueOperators.includes(operator?.toLowerCase());
+    }
+
+    static isValuelessOperator(operator: string): boolean {
+        return FilterStaticData.ValuelessOperators.includes(operator?.toLowerCase());
+    }
+
+    static isIntegerOperator(operator: string): boolean {
+        return FilterStaticData.IntegerOperators.includes(operator?.toLowerCase());
+    }
 
     static readonly FilterTypes: UiInputProperty[] =
         [
@@ -46,7 +78,7 @@ export class FilterStaticData {
             { name: 'Less Than', value: 'lt' },
             { name: 'Less Equal', value: 'le' },
             { name: 'In Fiscal Period', value: 'in-fiscal-period' },
-            { name: 'In Fiscal Period Adn Year', value: 'in-fiscal-period-and-year' },
+            { name: 'In Fiscal Period And Year', value: 'in-fiscal-period-and-year' },
             { name: 'In Fiscal Year', value: 'in-fiscal-year' },
             { name: 'In Or After Fiscal Period And Year', value: 'in-or-after-fiscal-period-and-year' },
             { name: 'In Or Before Fiscal Period And Year', value: 'in-or-before-fiscal-period-and-year' },
@@ -98,7 +130,7 @@ export class FilterStaticData {
     static readonly FilterNumberOperators: UiInputProperty[] =
         [
             { name: 'Equal', value: 'eq' },
-            { name: 'Not Equal', value: 'neq' },
+            { name: 'Not Equal', value: 'ne' },
             { name: 'In', value: 'in' },
             { name: 'Not In', value: 'not-in' },
             { name: 'Null', value: 'null' },

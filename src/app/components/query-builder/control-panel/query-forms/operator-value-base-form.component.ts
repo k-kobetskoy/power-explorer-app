@@ -30,8 +30,8 @@ export class OperatorValueBaseFormComponent implements OnInit {
     readonly attributeValue = input<string>(undefined);
     readonly selectedNode = input<QueryNode>(undefined);
 
-    // List of operators that require multi-value handling
-    protected multiValueOperators = ['in', 'not-in', 'between', 'not-between'];
+    /** The single value input: neither the operator takes several values nor none. */
+    showValueInput$ = new BehaviorSubject<boolean>(true);
 
     ngOnInit() {
         this.initializeForm();
@@ -40,7 +40,12 @@ export class OperatorValueBaseFormComponent implements OnInit {
     protected initializeForm() {
         this.setupBindings();
 
-        this.showMultiValueInput$.next(this.isMultiValueOperator(this.operatorFormControl.value));
+        this.updateInputs(this.operatorFormControl.value);
+    }
+
+    private updateInputs(operator: string) {
+        this.showMultiValueInput$.next(this.isMultiValueOperator(operator));
+        this.showValueInput$.next(!this.isMultiValueOperator(operator) && !FilterStaticData.isValuelessOperator(operator));
     }
 
     private setupBindings() {
@@ -63,7 +68,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
                 if (operator === undefined) return;
 
                 this.adjustValuesToOperator(operator);
-                this.showMultiValueInput$.next(this.isMultiValueOperator(operator));
+                this.updateInputs(operator);
             });
     }
 
@@ -77,7 +82,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
         const selectedNode = this.selectedNode();
         this.multiValueNodesService.clearValueNodes(selectedNode);
 
-        if (FilterStaticData.ValuelessOperators.includes(operator)) {
+        if (FilterStaticData.isValuelessOperator(operator)) {
             selectedNode.removeAttribute(AttributeNames.conditionValue);
         } else if (!selectedNode.findAttribute(AttributeData.Condition.Value.EditorName)) {
             selectedNode.setAttribute(AttributeData.Condition.Value, '');
@@ -86,6 +91,6 @@ export class OperatorValueBaseFormComponent implements OnInit {
 
     // Check if the operator is a multi-value operator
     protected isMultiValueOperator(operatorValue: string): boolean {
-        return this.multiValueOperators.includes(operatorValue?.toLowerCase());
+        return FilterStaticData.isMultiValueOperator(operatorValue);
     }
 }

@@ -47,4 +47,13 @@ export class ScalarValueFormComponent extends OperatorValueBaseFormComponent {
   get settings() {
     return SCALAR_FILTERS[this.filterType()];
   }
+
+  // Operators with a count, a year or a period take a number, whatever the column type
+  get inputType(): string {
+    return FilterStaticData.isIntegerOperator(this.operatorFormControl.value) ? 'text' : this.settings.inputType;
+  }
+
+  get placeholder(): string {
+    return FilterStaticData.isIntegerOperator(this.operatorFormControl.value) ? 'Enter a whole number' : this.settings.placeholder;
+  }
 }
