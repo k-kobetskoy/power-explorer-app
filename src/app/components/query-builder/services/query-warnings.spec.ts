@@ -11,6 +11,8 @@ import { DuplicateAttributesService, DUPLICATE_ATTRIBUTES_STORAGE_KEY } from 'sr
 import { filterByName } from '../control-panel/query-forms/helpers/suggestions';
 import { QueryWarnings, findQueryWarnings } from './query-warnings';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
+import { AttributeEntityService } from './entity-services/attribute-entity.service';
+import { of, throwError } from 'rxjs';
 
 describe('query warnings', () => {
   let nodeTreeService: NodeTreeService;
@@ -128,6 +130,59 @@ describe('query warnings', () => {
       tick(50);
       expect(latest.size).toBe(2);
       expect(valid).toBeTrue();
+      flush();
+    }));
+  });
+
+  describe('warnings$ and the types of a join (PER-96)', () => {
+    let latest: QueryWarnings;
+    let getJoinAttributes: jasmine.Spy;
+    const column = (logicalName: string, attributeType: string) => ({ logicalName, displayName: '', attributeType });
+    const xml = '<fetch><entity name="account"><link-entity name="contact" from="parentcustomerid" to="name" /></entity></fetch>';
+
+    beforeEach(() => {
+      getJoinAttributes = spyOn(TestBed.inject(AttributeEntityService), 'getJoinAttributes').and.callFake((name: string) => of(
+        name === 'contact' ? [column('parentcustomerid', 'Lookup')] : [column('name', 'String'), column('accountid', 'Uniqueidentifier')]));
+      nodeTreeService.warnings$.subscribe(w => latest = w);
+    });
+
+    const link = () => root().next.next;
+
+    it('marks a link-entity whose From and To are of different types, and follows edits', fakeAsync(() => {
+      parse(xml);
+      tick(50);
+      expect(latest.get(link())?.length).toBe(1);
+      expect(latest.get(link())[0]).toContain("'parentcustomerid' (Lookup) and 'name' (String) have different types");
+
+      link().setAttribute(AttributeData.Link.To, 'accountid');
+      expect(latest.has(link())).toBeFalse();
+      flush();
+    }));
+
+    it('keeps the warnings of PER-61 next to it', fakeAsync(() => {
+      parse('<fetch><entity name="account"><attribute name="a" /><attribute name="a" />' +
+        '<link-entity name="contact" from="parentcustomerid" to="name" /></entity></fetch>');
+      tick(50);
+      expect(latest.size).toBe(3);
+      flush();
+    }));
+
+    it('gives no warning when the columns cannot be loaded, and does not end the stream', fakeAsync(() => {
+      getJoinAttributes.and.returnValue(throwError(() => new Error('offline')));
+      spyOn(console, 'error');
+      parse(xml);
+      tick(50);
+      expect(latest.size).toBe(0);
+
+      parse('<fetch><entity name="account"><attribute name="a" /><attribute name="a" /></entity></fetch>');
+      expect(latest.size).toBe(2);
+      flush();
+    }));
+
+    it('says nothing while From or To is empty', fakeAsync(() => {
+      parse('<fetch><entity name="account"><link-entity name="contact" from="parentcustomerid" /></entity></fetch>');
+      tick(50);
+      expect(latest.size).toBe(0);
       flush();
     }));
   });
