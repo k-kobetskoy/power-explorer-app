@@ -15,7 +15,7 @@ app-tree-panel .tree {
   display: flex;
   height: 100%;
   flex-direction: column;
-  padding: 4px 4px 4px 10px;
+  padding: 6px 8px;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -25,12 +25,12 @@ app-tree-panel .button-block {
   height: 40px;
 }
 
-/* One 24 px row, no gap between rows. The whole row, indent included, is the click target */
+/* One 28 px row, no gap between rows. The whole row, indent included, is the click target */
 app-tree-panel .tree-row {
   display: flex;
   align-items: center;
   flex: none;
-  height: 24px;
+  height: 28px;
   padding-right: 4px;
   border-radius: 6px;
   cursor: pointer;
@@ -64,7 +64,7 @@ app-tree-panel .expand-slot {
   justify-content: center;
   flex: none;
   width: 16px;
-  height: 24px;
+  height: 100%;
 }
 
 app-tree-panel .expand-icon {
@@ -94,14 +94,17 @@ app-tree-panel p {
   display: block;
   flex: 0 1 auto;
   min-width: 0;
-  padding-left: 6px;
+  padding-left: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 app-tree-panel .tree-row.selected p {
-  font-weight: 500;
+  color: var(--foreground-strong);
 }
 
 /* Hidden by opacity, not visibility: the buttons stay in the tab order and keyboard focus can reveal them.

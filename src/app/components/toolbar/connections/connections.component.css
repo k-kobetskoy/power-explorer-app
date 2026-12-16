@@ -38,7 +38,7 @@
 }
 
 .env-name{
-    font-weight: 600 !important;
+    font-weight: var(--font-weight-semibold) !important;
     font-size: 0.83rem !important;
     color: var(--foreground);
 }
@@ -95,7 +95,7 @@
 }
 
 .environment-name {
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     margin-bottom: 4px;
 }
 
@@ -136,7 +136,7 @@
 .cdk-dialog-title {
     margin: 0;
     font-size: 1.2rem;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     color: var(--foreground);
 }
 
@@ -194,7 +194,7 @@
 }
 
 .environment-name {
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     margin-bottom: 4px;
     color: var(--foreground);
 }
@@ -208,7 +208,7 @@
     padding: 8px 16px;
     border-radius: 4px;
     cursor: pointer;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     border: none;
 }
 
