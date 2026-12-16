@@ -6,7 +6,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { conditionOperator$, takesValueNodes } from '../helpers/condition-operator';
+import { canAddSiblingNode, conditionOperator$ } from '../helpers/condition-operator';
 @Component({
     selector: 'app-node-actions',
     imports: [
@@ -36,9 +36,7 @@ export class NodeActionsComponent {
   }
 
   canAddSibling(): boolean {
-    const node = this.selectedNode();
-    if (node.tagName === QueryNodeData.Value.TagName && node.parent) return takesValueNodes(node.parent);
-    return node.tagName !== QueryNodeData.Entity.TagName;
+    return canAddSiblingNode(this.selectedNode());
   }
 
   // Adds an empty node of the same type, not a copy
