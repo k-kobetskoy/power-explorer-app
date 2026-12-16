@@ -19,6 +19,11 @@ function queryWith(tag: NodeTag, attributes: string): string {
   const queries: Record<NodeTag, string> = {
     'fetch': `<fetch${one}>\n  <entity name="account" />\n</fetch>`,
     'entity': `<fetch>\n  <entity${attributes.startsWith('name=') ? '' : ' name="account"'}${one} />\n</fetch>`,
+    'all-attributes': `<fetch>
+  <entity name="account">
+    <all-attributes${one} />
+  </entity>
+</fetch>`,
     'attribute': `<fetch>\n  <entity name="account">\n    <attribute${one} />\n  </entity>\n</fetch>`,
     'link-entity': `<fetch>\n  <entity name="account">\n    <link-entity${one} />\n  </entity>\n</fetch>`,
     'filter': `<fetch>\n  <entity name="account">\n    <filter${one} />\n  </entity>\n</fetch>`,

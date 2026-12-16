@@ -12,7 +12,7 @@ import { AttributeTreeViewDisplayStyle } from './constants/attribute-tree-view-d
  * services/attribute-services/validator-catalog.ts, so models and services do not import each other in a cycle.
  */
 
-export type NodeTag = 'fetch' | 'entity' | 'attribute' | 'link-entity' | 'filter' | 'condition' | 'value' | 'order';
+export type NodeTag = 'fetch' | 'entity' | 'all-attributes' | 'attribute' | 'link-entity' | 'filter' | 'condition' | 'value' | 'order';
 
 /** A validator of one attribute value. The ids are resolved in validator-catalog.ts. */
 export type AttributeValidatorId =
@@ -110,7 +110,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     tag: 'entity',
     label: 'Entity',
     order: 1,
-    children: ['attribute', 'filter', 'order', 'link-entity'],
+    children: ['all-attributes', 'attribute', 'filter', 'order', 'link-entity'],
     validators: ['entityRequiredName'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['entityName'] },
@@ -118,6 +118,15 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
       { name: 'enableprefiltering' },
       { name: 'prefilterparametername' },
     ],
+  },
+  'all-attributes': {
+    tag: 'all-attributes',
+    label: 'All Attributes',
+    // Sorts before every other child, so `<all-attributes/>` renders first among its siblings
+    order: 1.5,
+    children: [],
+    validators: [],
+    attributes: [],
   },
   'attribute': {
     tag: 'attribute',
@@ -145,7 +154,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     tag: 'link-entity',
     label: 'Link Entity',
     order: 5,
-    children: ['attribute', 'filter', 'order', 'link-entity'],
+    children: ['all-attributes', 'attribute', 'filter', 'order', 'link-entity'],
     validators: ['entityRequiredName'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'LinkEntity', treeViewStyle: onlyValue, validators: ['entityName'] },
