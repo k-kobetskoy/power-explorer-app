@@ -256,12 +256,15 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     this.followDefaultMode();
   }
 
+  /** The latest list of entities of the environment: a snapshot for matching typed names. */
+  private knownEntities: EntityModel[] = [];
+
   private setupEntityAutocomplete() {
     const entities$ = listOrEmpty$(() => this.entityService.getEntities(this.isLoadingEntities$), {
       empty: [] as EntityModel[],
       loading$: this.isLoadingEntities$,
       retryOn$: this.entityService.changes$
-    }, 'of entities');
+    }, 'of entities').pipe(tap(entities => this.knownEntities = entities ?? []));
 
     this.filteredEntities$ = warm$(suggestions$(this.entityNameFormControl, entities$), this.destroyRef);
   }
@@ -399,7 +402,11 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
    * so they are cleared; a relationship pick (pickRelation) fills them instead.
    */
   commitEntityName(text: string | null) {
-    const name = (text ?? '').trim();
+    const typed = (text ?? '').trim();
+    // A name that differs from an entity only by case is the entity: the list holds the exact logical name
+    const name = this.knownEntities.find(e => e.logicalName === typed)?.logicalName
+      ?? this.knownEntities.find(e => e.logicalName.toLowerCase() === typed.toLowerCase())?.logicalName
+      ?? typed;
     const current = this.currentName();
     if (name === current) {
       // Nothing changed: the field shows the entity again (the typed text may have had spaces around it)

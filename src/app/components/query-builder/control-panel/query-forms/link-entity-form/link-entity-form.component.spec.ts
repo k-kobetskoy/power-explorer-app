@@ -414,17 +414,36 @@ describe('Link entity form', () => {
       finish();
     }));
 
-    it('writes the entity as typed when only its case differs, and keeps from and to', fakeAsync(() => {
+    it('writes the name from the list when the typed text differs from it only by case, and keeps from and to', fakeAsync(() => {
       const link = addLink({ name: 'Contact', from: 'parentcustomerid', to: 'accountid' });
       const linkForm = select(link);
 
-      linkForm.entityNameFormControl.setValue('contact');
-      linkForm.commitEntityName('contact');
+      linkForm.entityNameFormControl.setValue('CONTACT');
+      linkForm.onEntityBlur();
 
       expect(value(link, 'name')).toBe('contact');
       expect(value(link, 'from')).toBe('parentcustomerid');
       expect(value(link, 'to')).toBe('accountid');
       expect(linkForm.entityNameFormControl.value).toBe('contact');
+      finish();
+    }));
+
+    it('clears the "Entity not found" error once the case is fixed', fakeAsync(() => {
+      spyOnProperty(TestBed.inject(EntityEntityService), 'hasActiveEnvironment').and.returnValue(true);
+      const link = addLink({ name: 'Contact', from: 'parentcustomerid', to: 'accountid' });
+      const linkForm = select(link);
+      let result: { isValid: boolean; errors?: string[] };
+      link.findAttribute('name').validationResult$.subscribe(r => result = r);
+      settle();
+      expect(result.isValid).toBeFalse();
+      expect(result.errors[0]).toContain('not found');
+
+      linkForm.entityNameFormControl.setValue('CONTACT');
+      linkForm.onEntityBlur();
+      settle();
+
+      expect(result.isValid).toBeTrue();
+      expect(value(link, 'from')).toBe('parentcustomerid');
       finish();
     }));
 
