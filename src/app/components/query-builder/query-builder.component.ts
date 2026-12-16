@@ -41,7 +41,7 @@ export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
     ],
     providers: [provideIcons({ lucideBraces, lucideSquare, lucideSquareCheck, lucideX })]
 })
-export class QueryBuilder {
+export class QueryBuilderComponent {
   selectedTabIndex = 0;
 
   /** What the result table says its view options are; the strip above it shows them and changes them through the table */

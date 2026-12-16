@@ -33,6 +33,8 @@ module.exports = defineConfig(
       ],
       // Preset default is "warn"; the code base has no violations left.
       "@angular-eslint/use-lifecycle-interface": "error",
+      // Not in the recommended preset, so it must be set explicitly.
+      "@angular-eslint/component-class-suffix": "error",
       "@angular-eslint/component-selector": [
         "error",
         {
