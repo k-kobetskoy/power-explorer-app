@@ -52,12 +52,15 @@ export function bindControlToAttribute<T = string>(
 
   // No distinctUntilChanged: the node also changes the control (without an event),
   // so a value equal to the last emitted one can still be a change
+  // Completing before the debounce flushes the pending value when the owner is destroyed
   const changes$: Observable<T> = options.debounce
-    ? control.valueChanges.pipe(debounceTime(options.debounce))
-    : control.valueChanges;
+    ? control.valueChanges.pipe(takeUntilDestroyed(destroyRef), debounceTime(options.debounce))
+    : control.valueChanges.pipe(takeUntilDestroyed(destroyRef));
+
+  let nodeRemoved = false;
+  node.destroyed$.subscribe({ complete: () => nodeRemoved = true });
 
   changes$.pipe(
-    filter(value => !options.canWrite || options.canWrite(value)),
-    takeUntilDestroyed(destroyRef)
+    filter(value => !nodeRemoved && (!options.canWrite || options.canWrite(value)))
   ).subscribe(value => node.setAttribute(attributeData, toModel(value)));
 }

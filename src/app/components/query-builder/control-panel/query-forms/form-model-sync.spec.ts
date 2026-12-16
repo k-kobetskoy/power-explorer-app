@@ -33,6 +33,37 @@ describe('Query forms and the attributes of their node', () => {
     flush();
   }));
 
+  it('attribute form writes the last input when the form is destroyed within the debounce', fakeAsync(() => {
+    const node = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+    const fixture = TestBed.createComponent(AttributeFormComponent);
+    const form = fixture.componentInstance;
+    fixture.componentRef.setInput('selectedNode', node);
+    form.ngOnInit();
+
+    form.attributeForm.get('alias').setValue('abc');
+    fixture.destroy();
+    tick(100);
+
+    expect(node.findAttribute(AttributeData.Attribute.Alias.EditorName).value$.value).toBe('abc');
+    flush();
+  }));
+
+  it('attribute form does not write to a node removed within the debounce', fakeAsync(() => {
+    const node = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+    const fixture = TestBed.createComponent(AttributeFormComponent);
+    const form = fixture.componentInstance;
+    fixture.componentRef.setInput('selectedNode', node);
+    form.ngOnInit();
+
+    form.attributeForm.get('alias').setValue('abc');
+    nodeTree.removeNode(node);
+    fixture.destroy();
+    tick(100);
+
+    expect(node.findAttribute(AttributeData.Attribute.Alias.EditorName)).toBeFalsy();
+    flush();
+  }));
+
   it('attribute form follows attributes added later and keeps typed text', fakeAsync(() => {
     const node = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
     const fixture = TestBed.createComponent(AttributeFormComponent);

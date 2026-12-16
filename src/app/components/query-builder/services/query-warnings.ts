@@ -32,7 +32,8 @@ export function findQueryWarnings(root: QueryNode): QueryWarnings {
     } else if (node.tagName === QueryNodeData.Order.TagName) {
       const column = valueOf(node, AttributeNames.orderAttribute);
       if (!column) continue;
-      const key = `o|${nodeKey(node.parent)}|${column.toLowerCase()}`;
+      const entity = valueOf(node, AttributeNames.orderEntity).toLowerCase();
+      const key = `o|${nodeKey(node.parent)}|${entity}|${column.toLowerCase()}`;
       add(groups, key, node);
       messages.set(key, `The column '${column}' is already used in another order of this entity`);
     }
@@ -51,9 +52,12 @@ export function findQueryWarnings(root: QueryNode): QueryWarnings {
 export function usedSiblingNames(node: QueryNode, root: QueryNode): Set<string> {
   const attributeName = node.tagName === QueryNodeData.Order.TagName ? AttributeNames.orderAttribute : AttributeNames.attributeName;
   const used = new Set<string>();
+  const isOrder = node.tagName === QueryNodeData.Order.TagName;
+  // An order column of a link-entity (entityname) is another column than the same name of the entity
+  const entityOf = (n: QueryNode) => isOrder ? valueOf(n, AttributeNames.orderEntity).toLowerCase() : '';
 
   for (let other = root?.next; other; other = other.next) {
-    if (other !== node && other.tagName === node.tagName && other.parent === node.parent) {
+    if (other !== node && other.tagName === node.tagName && other.parent === node.parent && entityOf(other) === entityOf(node)) {
       const name = valueOf(other, attributeName);
       if (name) used.add(name.toLowerCase());
     }
