@@ -98,6 +98,23 @@ describe('Query forms: a node selected again shows its values', () => {
   const condition = (attribute: string, operator: string, value: string) => add(QueryNodeData.Condition.NodeName, [
     [AttributeData.Condition.Attribute, attribute], [AttributeData.Condition.Operator, operator], [AttributeData.Condition.Value, value]]);
 
+  it('fetch shows the error of an invalid top under the field', fakeAsync(() => {
+    const fetch = nodeTree.getNodeTree().value.root;
+    fetch.setAttribute(AttributeData.Root.Top, 'abc');
+    select(entity);
+    select(fetch);
+    settle();
+
+    const group = (fixture.nativeElement as HTMLElement).querySelector('#root-top').closest('hlm-input-group');
+    expect(group.getAttribute('aria-invalid')).toBe('true');
+    expect(group.getAttribute('aria-describedby')).toBe('root-top-error');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#root-top-error').textContent)
+      .toContain('Must be a whole number from 1 to 5000 (now "abc").');
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }));
+
   it('entity', fakeAsync(() => {
     expectFields(entity, { 'entity-name': 'account' });
   }));

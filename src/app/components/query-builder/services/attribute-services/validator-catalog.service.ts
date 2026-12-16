@@ -13,6 +13,7 @@ import { LinkTypeValidatorService } from './validators/attributes/link-type-vali
 import { AttributeConditionOperatorValidatorService } from './validators/attributes/parser/attribute-condition-operator-validator.service';
 import { AttributeAggregateFunctionNameValidatorService } from './validators/attributes/parser/attribute-aggregate-function-name-validator.service';
 import { AttributeDateGroupingNameValidatorService } from './validators/attributes/parser/attribute-dategrouping-name-validator.service';
+import { PositiveInteger5000ValidatorService, PositiveIntegerValidatorService } from './validators/attributes/parser/type-whole-number-validator.service';
 import { TypeBooleanValidatorService } from './validators/attributes/parser/type-boolean-validator.service';
 import { AttributeNodeAggregateRequiredAliasValidatorService } from './validators/nodes/attribute-node-aggregate-required-alias-validator.service';
 import { AttributeNodeRequiredNameValidatorService } from './validators/nodes/attribute-node-required-name-validator.service';
@@ -31,6 +32,8 @@ const ATTRIBUTE_VALIDATORS: Record<AttributeValidatorId, Type<IAttributeValidato
   groupBy: AttributeAggregateGroupByValidatorService,
   dateGrouping: AttributeDateGroupingNameValidatorService,
   boolean: TypeBooleanValidatorService,
+  positiveInteger5000: PositiveInteger5000ValidatorService,
+  positiveInteger: PositiveIntegerValidatorService,
   linkFromAttribute: FromAttributeLinkEntityServerValidatorService,
   linkToAttribute: ToAttributeLinkEntityServerValidatorService,
   linkType: LinkTypeValidatorService,

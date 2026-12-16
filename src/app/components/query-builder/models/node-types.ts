@@ -25,6 +25,8 @@ export type AttributeValidatorId =
   | 'groupBy'
   | 'dateGrouping'
   | 'boolean'
+  | 'positiveInteger5000'
+  | 'positiveInteger'
   | 'linkFromAttribute'
   | 'linkToAttribute'
   | 'linkType';
@@ -86,12 +88,12 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     children: ['entity'],
     validators: [],
     attributes: [
-      { name: 'top', order: 1, treeViewName: 'Top', treeViewStyle: nameWithValue, ignoreFalse: true },
-      { name: 'count', order: 2, treeViewName: 'Cnt', treeViewStyle: nameWithValue, ignoreFalse: true },
+      { name: 'top', order: 1, treeViewName: 'Top', treeViewStyle: nameWithValue, validators: ['positiveInteger5000'] },
+      { name: 'count', order: 2, treeViewName: 'Cnt', treeViewStyle: nameWithValue, validators: ['positiveInteger5000'] },
       { name: 'returntotalrecordcount', order: 3, treeViewName: 'Trc', treeViewStyle: onlyName, ignoreFalse: true },
       { name: 'aggregate', order: 4, treeViewName: 'Agg', treeViewStyle: onlyName, ignoreFalse: true },
       { name: 'distinct', order: 5, treeViewName: 'Dst', treeViewStyle: onlyName, ignoreFalse: true },
-      { name: 'page', order: 6, treeViewName: 'Pg', treeViewStyle: nameWithValue, ignoreFalse: true },
+      { name: 'page', order: 6, treeViewName: 'Pg', treeViewStyle: nameWithValue, validators: ['positiveInteger'] },
       { name: 'latematerialize', order: 7, treeViewStyle: none, ignoreFalse: true },
       { name: 'paging-cookie', order: 8, treeViewStyle: none, ignoreFalse: true },
       { name: 'datasource', order: 9, treeViewStyle: none, ignoreFalse: true },
