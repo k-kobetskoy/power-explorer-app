@@ -151,7 +151,7 @@ app-tree-panel, app-control-panel {
   box-shadow: 0 1px 2px 0 color-mix(in oklab, var(--foreground) 5%, transparent);
   font-size: 13px;
   line-height: 20px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   white-space: nowrap;
   cursor: pointer;
   outline: none;
@@ -422,7 +422,7 @@ as-split[direction="vertical"] > as-split-area {
 
 .switch-label {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   color: var(--muted-foreground);
 }
 
