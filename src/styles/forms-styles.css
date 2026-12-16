@@ -51,7 +51,7 @@
     justify-content: space-between;
     align-items: center;
     font-size: 0.85rem;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--foreground);
     padding: 5px 0px 15px 0px;
     /* background-color: var(--accent); */
@@ -90,7 +90,7 @@
 
 .logical-name {
     font-size: 0.85em;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
 }
 
 .display-name {
@@ -165,7 +165,7 @@ app-float-field .fl-label {
     white-space: nowrap;
     font-size: 14px;
     line-height: 20px;
-    font-weight: 400;
+    font-weight: var(--font-weight-normal);
     color: var(--field-label);
     pointer-events: none;
     transform-origin: 0 0;
