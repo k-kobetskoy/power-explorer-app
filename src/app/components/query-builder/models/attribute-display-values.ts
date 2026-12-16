@@ -50,7 +50,7 @@ export class AttributeDisplayValues {
                         }
 
                         if (ignoreFalseValues) {
-                            return value !== 'false' ? `${treeViewDisplayName}:${value}` : '';
+                            return !isFetchXmlFalse(value) ? `${treeViewDisplayName}:${value}` : '';
                         }
 
                         return `${treeViewDisplayName}:${value}`;
@@ -66,7 +66,7 @@ export class AttributeDisplayValues {
                         }
 
                         if (ignoreFalseValues) {
-                            return value !== 'false' ? `${value}` : '';
+                            return !isFetchXmlFalse(value) ? `${value}` : '';
                         }
 
                         return `${value}`;
@@ -82,7 +82,7 @@ export class AttributeDisplayValues {
                         }
 
                         if (ignoreFalseValues) {
-                            return value !== 'false' ? `(${value})` : '';
+                            return !isFetchXmlFalse(value) ? `(${value})` : '';
                         }
 
                         return `(${value})`;

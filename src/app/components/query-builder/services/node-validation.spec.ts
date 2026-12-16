@@ -260,6 +260,18 @@ describe('Node validation with environment metadata', () => {
     flush();
   }));
 
+  it('does not ask for an alias when the fetch aggregate is 0 or false with spaces', fakeAsync(() => {
+    const attributeNode = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+    const result = watch(attributeNode);
+    attributeNode.setAttribute(AttributeData.Attribute.Name, 'name');
+    for (const value of ['0', ' false ']) {
+      fetch.setAttribute(AttributeData.Root.Aggregate, value);
+      answerMetadata();
+      expect(result()).withContext(value).toEqual({ isValid: true, errors: [] });
+    }
+    flush();
+  }));
+
   it('accepts aggregate="1" on the fetch node as aggregate on', fakeAsync(() => {
     const attributeNode = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
     const result = watch(attributeNode);
