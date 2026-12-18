@@ -44,6 +44,8 @@ Thumbs.db
 # Ignore build artifacts and large files
 /release/
 dist-electron/
+# Old tsc output of the main process (before PER-78); the build now writes to dist-electron/
+/electron/dist/
 # Output of `npm run build:extension`. Outside dist/, which the desktop installer packs whole
 /dist-extension/
 
