@@ -191,4 +191,18 @@ describe('XmlParseService', () => {
       flush();
     }));
   });
+
+  it('keeps top, count and page equal to 0 through Parse and render', fakeAsync(() => {
+    const text = [
+      '<fetch top="0" count="0" page="0">',
+      '  <entity name="account" />',
+      '</fetch>',
+    ].join('\n');
+    parse(text);
+    renderService.renderXmlRequest();
+    tick(50);
+
+    expect(nodeTreeService.xmlRequest$.value).toBe(text);
+    flush();
+  }));
 });

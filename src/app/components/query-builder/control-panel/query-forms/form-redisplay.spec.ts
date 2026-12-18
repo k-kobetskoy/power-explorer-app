@@ -177,7 +177,13 @@ describe('Query forms: a node selected again shows its values', () => {
   it('root', fakeAsync(() => {
     const root = nodeTree.getNodeTree().value.root;
     root.setAttribute(AttributeData.Root.Top, '10');
-    root.setAttribute(AttributeData.Root.DataSource, 'archive');
-    expectFields(root, { 'root-top': '10', 'root-data-source': 'Archive' });
+    root.setAttribute(AttributeData.Root.DataSource, 'retained');
+    expectFields(root, { 'root-top': '10', 'root-data-source': 'Retained (long-term retention)' });
+  }));
+
+  it('root with data source bin', fakeAsync(() => {
+    const root = nodeTree.getNodeTree().value.root;
+    root.setAttribute(AttributeData.Root.DataSource, 'bin');
+    expectFields(root, { 'root-data-source': 'Deleted (recycle bin)' });
   }));
 });

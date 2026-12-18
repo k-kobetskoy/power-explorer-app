@@ -34,7 +34,7 @@ export class RootFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
 
-  readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'archive', label: 'Archive' }];
+  readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'retained', label: 'Retained (long-term retention)' }, { value: 'bin', label: 'Deleted (recycle bin)' }];
 
     readonly selectedNode = input<QueryNode>(undefined);
 
