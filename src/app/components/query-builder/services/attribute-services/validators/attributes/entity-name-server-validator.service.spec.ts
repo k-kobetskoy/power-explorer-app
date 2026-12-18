@@ -1,17 +1,22 @@
-import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, Subscription, of, throwError } from 'rxjs';
 import { NodeAttribute } from '../../../../models/node-attribute';
 import { ValidationResult } from '../../../../models/validation-result';
 import { EntityEntityService } from '../../../entity-services/entity-entity.service';
 import { EntityNameServerValidatorService } from './entity-name-server-validator.service';
 
 describe('EntityNameServerValidatorService', () => {
-  const changes$ = new Subject<void>();
+  let changes$: Subject<void>;
+  let subscription: Subscription;
   let loads: Array<() => Observable<any>>;
   let results: ValidationResult[];
   let value$: BehaviorSubject<string>;
 
+  // Each test has its own subject and subscription: a validator left over from another test must not answer here
+  afterEach(() => subscription.unsubscribe());
+
   function setup(...responses: Array<() => Observable<any>>): void {
     loads = responses;
+    changes$ = new Subject<void>();
     let call = 0;
     const service = {
       changes$,
@@ -19,10 +24,11 @@ describe('EntityNameServerValidatorService', () => {
       getEntities: () => loads[Math.min(call++, loads.length - 1)]()
     } as unknown as EntityEntityService;
     value$ = new BehaviorSubject<string>('account');
-    results = [];
-    new EntityNameServerValidatorService(service)
+    const collected: ValidationResult[] = [];
+    results = collected;
+    subscription = new EntityNameServerValidatorService(service)
       .validate({ value$ } as unknown as NodeAttribute)
-      .subscribe(r => results.push(r));
+      .subscribe(r => collected.push(r));
   }
 
   const last = () => results[results.length - 1];
