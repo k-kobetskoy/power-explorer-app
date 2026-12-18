@@ -49,7 +49,7 @@
   }
   @if (item.parent) {
     <div class="node-actions">
-      @if (item.tagName !== 'entity') {
+      @if (canAddSibling(item)) {
         <button type="button" class="node-action add-sibling-button" (click)="$event.stopPropagation(); addSiblingNode(item)"
           [attr.aria-label]="'Add another ' + item.nodeName.toLowerCase()"
           [hlmTooltip]="'Add another ' + item.nodeName.toLowerCase()" [showDelay]="300">

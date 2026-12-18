@@ -5,4 +5,7 @@ export interface AttributeDefinitionModel {
     MetadataId: string,
     AttributeType: string,
     DisplayName: DisplayNameModel,
+    IsValidForForm?: boolean,
+    IsValidForRead?: boolean,
+    AttributeOf?: string | null,
 }

@@ -12,7 +12,7 @@ import { AttributeTreeViewDisplayStyle } from './constants/attribute-tree-view-d
  * services/attribute-services/validator-catalog.ts, so models and services do not import each other in a cycle.
  */
 
-export type NodeTag = 'fetch' | 'entity' | 'attribute' | 'link-entity' | 'filter' | 'condition' | 'value' | 'order';
+export type NodeTag = 'fetch' | 'entity' | 'all-attributes' | 'attribute' | 'link-entity' | 'filter' | 'condition' | 'value' | 'order';
 
 /** A validator of one attribute value. The ids are resolved in validator-catalog.ts. */
 export type AttributeValidatorId =
@@ -25,9 +25,12 @@ export type AttributeValidatorId =
   | 'groupBy'
   | 'dateGrouping'
   | 'boolean'
+  | 'positiveInteger5000'
+  | 'positiveInteger'
   | 'linkFromAttribute'
   | 'linkToAttribute'
-  | 'linkType';
+  | 'linkType'
+  | 'filterType';
 
 /** A validator of a whole node. The ids are resolved in validator-catalog.ts. */
 export type NodeValidatorId =
@@ -86,12 +89,12 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     children: ['entity'],
     validators: [],
     attributes: [
-      { name: 'top', order: 1, treeViewName: 'Top', treeViewStyle: nameWithValue, ignoreFalse: true },
-      { name: 'count', order: 2, treeViewName: 'Cnt', treeViewStyle: nameWithValue, ignoreFalse: true },
+      { name: 'top', order: 1, treeViewName: 'Top', treeViewStyle: nameWithValue, validators: ['positiveInteger5000'] },
+      { name: 'count', order: 2, treeViewName: 'Cnt', treeViewStyle: nameWithValue, validators: ['positiveInteger5000'] },
       { name: 'returntotalrecordcount', order: 3, treeViewName: 'Trc', treeViewStyle: onlyName, ignoreFalse: true },
       { name: 'aggregate', order: 4, treeViewName: 'Agg', treeViewStyle: onlyName, ignoreFalse: true },
       { name: 'distinct', order: 5, treeViewName: 'Dst', treeViewStyle: onlyName, ignoreFalse: true },
-      { name: 'page', order: 6, treeViewName: 'Pg', treeViewStyle: nameWithValue, ignoreFalse: true },
+      { name: 'page', order: 6, treeViewName: 'Pg', treeViewStyle: nameWithValue, validators: ['positiveInteger'] },
       { name: 'latematerialize', order: 7, treeViewStyle: none, ignoreFalse: true },
       { name: 'paging-cookie', order: 8, treeViewStyle: none, ignoreFalse: true },
       { name: 'datasource', order: 9, treeViewStyle: none, ignoreFalse: true },
@@ -110,7 +113,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     tag: 'entity',
     label: 'Entity',
     order: 1,
-    children: ['attribute', 'filter', 'order', 'link-entity'],
+    children: ['all-attributes', 'attribute', 'filter', 'order', 'link-entity'],
     validators: ['entityRequiredName'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['entityName'] },
@@ -118,6 +121,15 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
       { name: 'enableprefiltering' },
       { name: 'prefilterparametername' },
     ],
+  },
+  'all-attributes': {
+    tag: 'all-attributes',
+    label: 'All Attributes',
+    // Sorts before every other child, so `<all-attributes/>` renders first among its siblings
+    order: 1.5,
+    children: [],
+    validators: [],
+    attributes: [],
   },
   'attribute': {
     tag: 'attribute',
@@ -134,7 +146,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
       },
       { name: 'groupby', order: 4, treeViewName: 'GrpBy', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean', 'groupBy'] },
       { name: 'distinct', order: 5, treeViewName: 'Dst', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
-      { name: 'usertimezone', order: 6, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
+      { name: 'usertimezone', order: 6, treeViewStyle: none, validators: ['boolean'] },
       { name: 'dategrouping', order: 7, treeViewStyle: none, ignoreFalse: true, validators: ['dateGrouping'] },
       { name: 'rowaggregate' },
       { name: 'build' },
@@ -145,7 +157,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     tag: 'link-entity',
     label: 'Link Entity',
     order: 5,
-    children: ['attribute', 'filter', 'order', 'link-entity'],
+    children: ['all-attributes', 'attribute', 'filter', 'order', 'link-entity'],
     validators: ['entityRequiredName'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'LinkEntity', treeViewStyle: onlyValue, validators: ['entityName'] },
@@ -166,10 +178,10 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     children: ['condition'],
     validators: [],
     attributes: [
-      { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true },
-      { name: 'isquickfindfields', order: 2, treeViewStyle: none, ignoreFalse: true },
-      { name: 'overridequickfindrecordlimitenabled', order: 3, treeViewStyle: none, ignoreFalse: true },
-      { name: 'overridequickfindrecordlimitdisabled', order: 4, treeViewStyle: none, ignoreFalse: true },
+      { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true, validators: ['filterType'] },
+      { name: 'isquickfindfields', order: 2, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
+      { name: 'overridequickfindrecordlimitenabled', order: 3, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
+      { name: 'overridequickfindrecordlimitdisabled', order: 4, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
       { name: 'hint' },
     ],
   },
@@ -215,7 +227,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     attributes: [
       { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue },
       { name: 'alias', order: 2, treeViewName: 'OrderAlias', treeViewStyle: alias },
-      { name: 'descending', order: 3, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true },
+      { name: 'descending', order: 3, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
       { name: 'entityname' },
     ],
   },

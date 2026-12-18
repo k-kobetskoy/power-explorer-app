@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
+import { AttributeDefinitionModel } from 'src/app/models/incoming/attrubute/attribute-definition-model';
 import { AttributeResponseModel } from 'src/app/models/incoming/attrubute/attribute-response-model';
 import { CacheKeys } from 'src/app/config/cache-keys';
 import { MetadataLoader } from './abstract/metadata-loader';
@@ -25,15 +26,15 @@ export class AttributeEntityService {
       kind: CacheKeys.EntityAttributes,
       parts: [entityLogicalName],
       url: envUrl => API_ENDPOINTS.attributes.getResourceUrl(envUrl, entityLogicalName),
-      map: toAttributeModels,
+      map: toQueryableAttributeModels,
       empty: [],
       loading
     });
   }
 
   /**
-   * Columns that can be used in `from` / `to` of a link-entity. A wider list than getAttributes,
-   * which is limited to form fields and therefore has no primary keys.
+   * Columns that can be used in `from` / `to` of a link-entity. Unlike getAttributes it is not
+   * limited by IsValidForForm / IsValidForRead and keeps companion columns.
    */
   getJoinAttributes(entityLogicalName: string, loading?: Subject<boolean>): Observable<AttributeModel[]> {
     return this.loader.load<AttributeResponseModel, AttributeModel[]>({
@@ -45,6 +46,15 @@ export class AttributeEntityService {
       loading
     });
   }
+}
+
+/** A column is usable if it is valid for forms, or readable and not a companion (`AttributeOf` unset). */
+export function isQueryableAttribute(a: AttributeDefinitionModel): boolean {
+  return a.IsValidForForm === true || (a.IsValidForRead === true && a.AttributeOf == null);
+}
+
+function toQueryableAttributeModels(response: AttributeResponseModel): AttributeModel[] {
+  return toAttributeModels({ value: response.value.filter(isQueryableAttribute) });
 }
 
 function toAttributeModels({ value }: AttributeResponseModel): AttributeModel[] {

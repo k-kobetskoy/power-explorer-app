@@ -1,3 +1,4 @@
+import { isFetchXmlBoolean } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { Injectable } from '@angular/core';
 import { IAttributeValidator } from '../../../abstract/i-attribute-validator';
 import { distinctUntilChanged, map, Observable } from 'rxjs';
@@ -29,8 +30,6 @@ export class TypeBooleanValidatorService implements IAttributeValidator {
   }
 
   private isBoolean(value: string): boolean {
-    if (!value) return true;
-    const trimmedValue = value.trim().toLowerCase();
-    return trimmedValue === '' || trimmedValue === 'true' || trimmedValue === 'false';
+    return isFetchXmlBoolean(value);
   }
 }

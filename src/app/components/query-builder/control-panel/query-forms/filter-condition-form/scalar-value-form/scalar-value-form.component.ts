@@ -9,6 +9,7 @@ import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.co
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { DateTimeLocalValueAccessor } from './date-time-local-value';
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
 
 export type ScalarFilterType = typeof FilterOperatorTypes.NUMBER | typeof FilterOperatorTypes.ID | typeof FilterOperatorTypes.DATE_TIME;
@@ -35,7 +36,8 @@ const SCALAR_FILTERS = {
         HlmButtonImports,
         CommonModule,
         ReactiveFormsModule,
-        MultiValueFormComponent
+        MultiValueFormComponent,
+        DateTimeLocalValueAccessor
     ],
     selector: 'app-scalar-value-form',
     templateUrl: './scalar-value-form.component.html',
@@ -46,5 +48,14 @@ export class ScalarValueFormComponent extends OperatorValueBaseFormComponent {
 
   get settings() {
     return SCALAR_FILTERS[this.filterType()];
+  }
+
+  // Operators with a count, a year or a period take a number, whatever the column type
+  get inputType(): string {
+    return FilterStaticData.isIntegerOperator(this.operatorFormControl.value) ? 'text' : this.settings.inputType;
+  }
+
+  get placeholder(): string {
+    return FilterStaticData.isIntegerOperator(this.operatorFormControl.value) ? 'Enter a whole number' : this.settings.placeholder;
   }
 }

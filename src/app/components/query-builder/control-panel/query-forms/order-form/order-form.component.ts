@@ -1,4 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
+import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule    } from '@angular/forms';
 import { BehaviorSubject, Observable } from 'rxjs';
@@ -67,7 +68,7 @@ export class OrderFormComponent implements OnInit {
     bindControlToAttribute(this.attributeFormControl, selectedNode, AttributeData.Order.Attribute, this.destroyRef, { changeDetector: this.cdr });
 
     bindControlToAttribute<boolean>(this.descendingFormControl, selectedNode, AttributeData.Order.Desc, this.destroyRef, {
-      fromModel: value => value === 'true',
+      fromModel: value => isFetchXmlTrue(value),
       toModel: value => value.toString()
     });
   }

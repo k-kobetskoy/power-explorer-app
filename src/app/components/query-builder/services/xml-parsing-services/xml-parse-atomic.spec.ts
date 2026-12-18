@@ -73,7 +73,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
       'a broken tag': '<fetch>\n  <entity name="contact" / \n</fetch>',
       'an unquoted attribute value': '<fetch>\n  <entity name=contact />\n</fetch>',
       'a misspelled tag': '<fetch>\n  <entty name="contact" />\n</fetch>',
-      'a tag that is not supported': '<fetch>\n  <entity name="contact">\n    <all-attributes />\n  </entity>\n</fetch>',
+      'a tag that is not supported': '<fetch>\n  <entity name="contact">\n    <not-a-tag />\n  </entity>\n</fetch>',
       'two root elements': '<fetch>\n  <entity name="contact" />\n</fetch>\n<fetch />',
       'empty text': '   ',
       'text after the root element': '<fetch>\n  <entity name="contact" />\n</fetch>junk',
@@ -123,9 +123,9 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
     }
 
     it('is reported with the tag and its line', fakeAsync(() => {
-      const result = parse('<fetch>\n  <entity name="contact">\n    <all-attributes />\n  </entity>\n</fetch>');
-      expect(result.errors).toEqual(['Line 3: unknown tag <all-attributes>.']);
-      expect(notifications.showError).toHaveBeenCalledWith('Parse cancelled. Line 3: unknown tag <all-attributes>.');
+      const result = parse('<fetch>\n  <entity name="contact">\n    <not-a-tag />\n  </entity>\n</fetch>');
+      expect(result.errors).toEqual(['Line 3: unknown tag <not-a-tag>.']);
+      expect(notifications.showError).toHaveBeenCalledWith('Parse cancelled. Line 3: unknown tag <not-a-tag>.');
       flush();
     }));
   });

@@ -3,6 +3,7 @@ import { catchError, distinctUntilChanged, map, shareReplay, switchMap, take } f
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { NodeAttribute } from '../../../models/node-attribute';
 import { QueryNode } from '../../../models/query-node';
+import { QueryNodeData } from '../../../models/constants/query-node-data';
 
 /** A list (or other metadata) that belongs to an entity, and how to load it. */
 export interface MetadataSource<T> {
@@ -105,4 +106,47 @@ export function validEntityMetadata$<T>(entityNode: QueryNode, source: MetadataS
 /** Metadata of a parent entity: empty while the name of the parent entity is missing or invalid. */
 export function parentEntityMetadata$<T>(parentEntityNode: QueryNode, source: MetadataSource<T>): Observable<T> {
   return validEntityMetadata$(parentEntityNode, source);
+}
+
+/**
+ * The link-entity a condition's `entityname` refers to: the one with that alias or, when it has no alias,
+ * that name. Null when the tree has no such link-entity.
+ */
+export function findConditionLinkEntity(condition: QueryNode, entityName: string): QueryNode | null {
+  for (let node = condition.getRootNode(); node; node = node.next) {
+    if (node.nodeName !== QueryNodeData.Link.NodeName) {
+      continue;
+    }
+    const alias = node.findAttribute(AttributeNames.linkAlias)?.value$.value;
+    const name = node.findAttribute(AttributeNames.linkEntity)?.value$.value;
+    if (alias ? alias === entityName : name === entityName) {
+      return node;
+    }
+  }
+  return null;
+}
+
+/**
+ * Metadata of the entity a condition reads its column from: the link-entity named by `entityname`, or the
+ * parent entity when the condition has none. Empty while that entity is missing or invalid.
+ */
+export function conditionEntityMetadata$<T>(condition: QueryNode, source: MetadataSource<T>): Observable<T> {
+  return condition.attributes$.pipe(
+    map(attributes => attributes.find(attribute => attribute.editorName === AttributeNames.conditionEntity)),
+    distinctUntilChanged(),
+    switchMap(attribute => attribute ? attribute.value$ : of('')),
+    distinctUntilChanged(),
+    switchMap(entityName => {
+      if (!entityName) {
+        return parentEntityMetadata$(condition.getParentEntity(), source);
+      }
+      const link = findConditionLinkEntity(condition, entityName);
+      if (!link) {
+        source.loading$?.next(false);
+        return of(source.empty);
+      }
+      return validEntityMetadata$(link, source);
+    }),
+    shareReplay({ bufferSize: 1, refCount: true })
+  );
 }
