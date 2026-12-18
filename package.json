@@ -12,7 +12,10 @@
     "build:electron": "npx tsc -p electron/tsconfig.electron.json",
     "package": "npm run build && npm run build:electron && electron-builder build --win --publish never",
     "lint": "ng lint",
-    "test:ci": "ng test --watch=false --browsers=ChromeHeadless"
+    "test:ci": "ng test --watch=false --browsers=ChromeHeadless",
+    "e2e:login": "node scripts/e2e/login.mjs",
+    "e2e": "node scripts/e2e/ensure-build.mjs && playwright test -c e2e/playwright.config.ts",
+    "test:e2e-hook": "node --test scripts/e2e/agent-env-guard.test.mjs"
   },
   "repository": "https://github.com/k-kobetskoy/power-explorer-releases",
   "author": "Kobetskyi Kostiantyn",
@@ -53,6 +56,7 @@
     "@angular/compiler-cli": "^22.3.2",
     "@eslint/js": "^10.0.1",
     "@fontsource/jetbrains-mono": "^5.3.0",
+    "@playwright/test": "^1.66.1",
     "@types/jasmine": "~6.0.0",
     "@types/node": "^24.19.4",
     "angular-eslint": "^22.8.0",

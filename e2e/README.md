@@ -1,0 +1,77 @@
+# End-to-end tests
+
+Playwright starts the built Electron app (`_electron.launch`) against one Dataverse sandbox that exists only for these tests. The tests run on a developer machine. They are not part of CI, because they need a signed-in account.
+
+## One-time setup
+
+1. Create `%USERPROFILE%\.power-explorer-e2e\config.json` (outside the repository, never commit it):
+
+   ```json
+   { "environmentUrl": "https://<sandbox-org>.crm.dynamics.com" }
+   ```
+
+   The address must be a bare `https://` Dataverse origin. The discovery service (`globaldisco.crm.dynamics.com`) is added by the app and does not go into the config.
+
+2. Run `npm run e2e:login`. It builds the app when the build is missing or older than the sources and opens it with the test profile (`%USERPROFILE%\.power-explorer-e2e\profile`). Sign in in the browser, pick the sandbox in the environment dialog, check that the toolbar shows it, then close the window.
+
+3. Run `npm run e2e`. It builds what is out of date, then runs the tests. The report is `playwright-report/` (open `index.html`), the artifacts are in `test-results/`; both are ignored by git and may show data of the sandbox.
+
+Repeat step 2 when the sign-in expires.
+
+## The e2e mode
+
+The app runs in the e2e mode when the environment variable `POWER_EXPLORER_E2E` is `1`. `npm run e2e:login` and the Playwright fixtures set it. In this mode `electron/main.ts`:
+
+- uses the test profile as `userData` and `sessionData`, so the profile of the installed app is never read or written;
+- refuses to start, with a message on stderr and exit code 1, when the config is missing or `environmentUrl` is not a Dataverse origin;
+- does not open DevTools and does not register the `powerexplorer://` protocol handler of the installed app;
+- turns on the guard below.
+
+Without the variable the app behaves as before.
+
+## Three layers against the wrong environment
+
+1. **Guard in the main process** (`electron/e2e-mode.ts`, rules in `shared/e2e-guard.ts`). `session.webRequest` cancels every request to a `*.dynamics.com` host except the sandbox (its web and API address) and, for the list of environments only (`/api/discovery/`), the discovery service. The `fetch` the main process uses for discovery and the connection check goes through the same rules. `auth-handler` refuses a token, silent or interactive, for any other resource. Unit tests: `src/app/services/e2e-guard.spec.ts`.
+2. **Playwright** (`e2e/global-setup.ts`, `e2e/support/fixtures.ts`). Before the run the setup checks the config, the build, the sign-in and that the profile is connected to the sandbox. Every test records the requests of the window, reads what the main process blocked, and fails when a request left for a Dataverse host outside the allow-list. A test that provokes a block on purpose declares it with `network.expectBlocked(origin)`.
+3. **Claude Code hook** (`scripts/e2e/agent-env-guard.mjs`), for the machine where agents work. It blocks a Bash or PowerShell command that names a `*.dynamics.com` host other than the sandbox and discovery, and any write into the `.power-explorer-e2e` folder: Edit, Write, MultiEdit and NotebookEdit on a path inside it, and a shell command that mentions the folder and is not a plain read (`cat`, `ls`, `grep`, `Get-Content`, `Test-Path` and similar). Reading is allowed. Tests: `npm run test:e2e-hook`.
+
+The hook looks at text only. A command that builds a host name at run time, or a script file that does, passes it; layer 1 is the barrier that holds. The hook also blocks reading-style commands that merely contain a host, for example `grep -r crm.dynamics.com src`: write the pattern without the host or search a narrower string.
+
+### Connecting the hook
+
+Add this to the Claude Code settings of the machine (user settings, `~/.claude/settings.json`). Point it at a copy of the script that stays in one place, for example the owner's checkout, not at a task worktree:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"D:/path/to/power-explorer-app/scripts/e2e/agent-env-guard.mjs\"" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The hook reads the sandbox from `%USERPROFILE%\.power-explorer-e2e\config.json` of the user it runs as. Without a readable config only the discovery host is allowed.
+
+## What the scenarios check
+
+| Spec | Needs |
+|---|---|
+| `connection.spec.ts`: the toolbar shows an environment and the picker lists the sandbox as active | the profile connected to the sandbox |
+| `network-guard.spec.ts`: another environment and discovery outside the list are blocked in the app; a test that provokes a block without declaring it fails | nothing from the sandbox |
+| `fetchxml-round-trip.spec.ts`: FetchXML pasted into the editor is parsed into the tree and rendered back | nothing from the sandbox data |
+| `execute-query.spec.ts`: a query on `systemuser` runs and the result table shows rows | any environment has system users |
+| `attribute-validation.spec.ts`: an unknown attribute gets an error icon from the metadata validator, a known one does not | metadata of `systemuser` |
+
+No table from `scripts/test-schema/` is needed yet.
+
+## Writing a test
+
+Import `test` and `expect` from `e2e/support/fixtures.ts`. The fixtures `app` (the Electron application), `window` (its page), `sandbox` (the validated config) and the automatic `network` check are available. `e2e/support/editor.ts` pastes FetchXML into the editor; typing would make the editor close quotes and brackets.
+
+Never write a real environment address, tenant or account name into a test, a comment or an example. Take the sandbox from `sandbox`.

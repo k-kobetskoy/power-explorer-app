@@ -49,6 +49,10 @@ dist-electron/
 # Output of `npm run build:extension`. Outside dist/, which the desktop installer packs whole
 /dist-extension/
 
+# Playwright output of `npm run e2e`
+/playwright-report/
+/test-results/
+
 # Machine-local agent settings
 .claude/settings.local.json
 

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu } from 'electron';
+import { app, BrowserWindow, dialog, Menu, session } from 'electron';
 import { autoUpdater, AppUpdater } from 'electron-updater';
 import * as path from 'path';
 import * as url from 'url';
@@ -11,7 +11,11 @@ import { openExternalLink } from './external-links';
 import { handleTrusted, isAppPage, trustAppPage } from './trusted-ipc';
 import { registerWindowShortcuts } from './window-shortcuts';
 import { log, describeError } from './log';
+import { installE2eRequestGuard, isE2eMode, prepareE2eMode } from './e2e-mode';
 
+
+// Test mode: its own profile and a request guard. Must run before anything reads a path of the app
+prepareE2eMode();
 
 // Get application info from package.json
 const APP_NAME = "Power Explorer";
@@ -112,7 +116,7 @@ if (!gotTheLock) {
     registerWindowShortcuts(mainWindow);
 
     // Open DevTools in development
-    if (!app.isPackaged) {
+    if (!app.isPackaged && !isE2eMode()) {
       mainWindow.webContents.openDevTools();
     }
 
@@ -162,15 +166,18 @@ if (!gotTheLock) {
     }
   }
 
-  // Set up protocol handler for Windows - for when app is not running
-  if (process.defaultApp) {
-    // Development mode in Electron - use command line arguments
-    if (process.argv.length >= 2) {
-      app.setAsDefaultProtocolClient(APP_PROTOCOL, process.execPath, [path.resolve(process.argv[1])]);
+  // Set up protocol handler for Windows - for when app is not running.
+  // The test mode leaves the registration of the installed app alone
+  if (!isE2eMode()) {
+    if (process.defaultApp) {
+      // Development mode in Electron - use command line arguments
+      if (process.argv.length >= 2) {
+        app.setAsDefaultProtocolClient(APP_PROTOCOL, process.execPath, [path.resolve(process.argv[1])]);
+      }
+    } else {
+      // Production mode - standard registration
+      app.setAsDefaultProtocolClient(APP_PROTOCOL);
     }
-  } else {
-    // Production mode - standard registration
-    app.setAsDefaultProtocolClient(APP_PROTOCOL);
   }
 
   // Set the app user model ID to make protocol links work with the right app name
@@ -183,6 +190,8 @@ if (!gotTheLock) {
   });
 
   app.on('ready', () => {
+    installE2eRequestGuard(session.defaultSession);
+
     // Remove the application menu; the app has its own menu in the toolbar
     Menu.setApplicationMenu(null);
     
