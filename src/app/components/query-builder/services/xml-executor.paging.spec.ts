@@ -16,7 +16,7 @@ describe('XmlExecutorService paging and request limits', () => {
   const XML = '<fetch>\n  <entity name="account" />\n</fetch>';
   const entityNode = { entitySetName$: new BehaviorSubject('accounts') } as unknown as QueryNode;
   const metadata = {
-    value: [{ LogicalName: 'name', DisplayName: { UserLocalizedLabel: { Label: 'Account Name' } }, AttributeType: 'String' }]
+    value: [{ LogicalName: 'name', DisplayName: { UserLocalizedLabel: { Label: 'Account Name' } }, AttributeType: 'String', IsValidForForm: true }]
   };
   // the shape of the annotation in the Dataverse documentation: the cookie is URL-encoded twice
   const cookie = '<cookie page="1"><name last="B &amp; B" first="A  A" /></cookie>';

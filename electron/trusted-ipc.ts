@@ -5,6 +5,7 @@
 import { ipcMain, IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import type { IpcChannel } from '../shared/bridge';
 import { isTrustedAppUrl, isTrustedFrame } from '../shared/trusted-sender';
+import { log } from './log';
 
 // What main.ts loads: the dev server, or the build served by the app scheme
 let devServer: string | undefined;
@@ -28,7 +29,7 @@ function isTrustedSender(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
 export function handleTrusted(channel: IpcChannel, listener: (event: IpcMainInvokeEvent, ...args: any[]) => unknown): void {
     ipcMain.handle(channel, (event, ...args) => {
         if (!isTrustedSender(event)) {
-            console.warn(`[IPC] Rejected "${channel}" from an untrusted sender`);
+            log.warn('IPC', `Rejected "${channel}" from an untrusted sender`);
             throw new Error('Untrusted IPC sender');
         }
         return listener(event, ...args);
@@ -38,7 +39,7 @@ export function handleTrusted(channel: IpcChannel, listener: (event: IpcMainInvo
 export function onTrusted(channel: IpcChannel, listener: (event: IpcMainEvent, ...args: any[]) => void): void {
     ipcMain.on(channel, (event, ...args) => {
         if (!isTrustedSender(event)) {
-            console.warn(`[IPC] Rejected "${channel}" from an untrusted sender`);
+            log.warn('IPC', `Rejected "${channel}" from an untrusted sender`);
             return;
         }
         listener(event, ...args);

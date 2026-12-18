@@ -1,0 +1,123 @@
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete';
+import { undo, undoDepth } from '@codemirror/commands';
+import { forceLinting, forEachDiagnostic } from '@codemirror/lint';
+import { EditorView } from '@codemirror/view';
+import { provideIcons } from '@ng-icons/core';
+import { lucideArrowLeftRight } from '@ng-icons/lucide';
+import { CodeEditorComponent } from './code-editor.component';
+import { NodeTreeService } from '../services/node-tree.service';
+import { SkipValidationService } from '../services/skip-validation.service';
+import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
+
+describe('CodeEditorComponent', () => {
+  let fixture: ComponentFixture<CodeEditorComponent>;
+  let nodeTree: NodeTreeService;
+  let skipValidation: SkipValidationService;
+  let view: EditorView;
+
+  /** What the tree renders into the editor, as the render debounce publishes it. */
+  function render(text: string): void {
+    nodeTree.xmlRequest$.next(text);
+  }
+
+  function type(text: string, at = view.state.doc.length): void {
+    view.dispatch({ changes: { from: at, insert: text }, userEvent: 'input.type' });
+  }
+
+  function diagnostics(): { severity: string; message: string }[] {
+    const found: { severity: string; message: string }[] = [];
+    forEachDiagnostic(view.state, d => found.push({ severity: d.severity, message: d.message }));
+    return found;
+  }
+
+  async function complete(doc: string): Promise<string[]> {
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } });
+    const pos = doc.length;
+    const sources = view.state.languageDataAt<CompletionSource>('autocomplete', pos);
+    const results = await Promise.all(sources.map(source =>
+      Promise.resolve(source(new CompletionContext(view.state, pos, true)))));
+    return results.filter((r): r is CompletionResult => !!r).flatMap(r => r.options.map(o => o.label));
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [...provideQueryBuilderTesting(), provideIcons({ lucideArrowLeftRight })]
+    });
+    nodeTree = TestBed.inject(NodeTreeService);
+    skipValidation = TestBed.inject(SkipValidationService);
+    fixture = TestBed.createComponent(CodeEditorComponent);
+    fixture.detectChanges();
+    view = (fixture.componentInstance as any).editorView;
+  });
+
+  afterEach(() => fixture.destroy());
+
+  it('keeps the selection when the tree renders the same text', () => {
+    const text = '<fetch>\n  <entity name="account" />\n</fetch>';
+    render(text);
+    view.dispatch({ selection: { anchor: 12 } });
+    render(text);
+    expect(view.state.doc.toString()).toBe(text);
+    expect(view.state.selection.main.head).toBe(12);
+  });
+
+  it('keeps the selection and the scroll position when the tree changes a part of the text', () => {
+    const lines = Array.from({ length: 200 }, (_, i) => `<attribute name="a${i}" />`);
+    const before = ['<fetch>', '<entity name="account">', ...lines, '</entity>', '</fetch>'].join('\n');
+    const after = before.replace('name="account"', 'name="contact"');
+    view.dom.style.height = '200px';
+    view.scrollDOM.style.overflow = 'auto';
+    render(before);
+    const head = before.indexOf('a100');
+    view.dispatch({ selection: { anchor: head } });
+    view.scrollDOM.scrollTop = 300;
+    const scrollBefore = view.scrollDOM.scrollTop;
+
+    render(after);
+
+    expect(view.state.doc.toString()).toBe(after);
+    expect(view.state.selection.main.head).toBe(head);
+    expect(view.scrollDOM.scrollTop).toBe(scrollBefore);
+  });
+
+  it('has nothing to undo after a render, and undoes its own typing as usual', () => {
+    type('<fetch />');
+    render('<fetch>\n</fetch>');
+    expect(undoDepth(view.state)).toBe(0);
+    expect(undo(view)).toBe(false);
+    expect(view.state.doc.toString()).toBe('<fetch>\n</fetch>');
+
+    type(' ');
+    expect(undoDepth(view.state)).toBe(1);
+    undo(view);
+    expect(view.state.doc.toString()).toBe('<fetch>\n</fetch>');
+  });
+
+  it('shows an unknown attribute as an error, and as a warning once Skip validation is on, without typing', fakeAsync(() => {
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '<fetch><entity name="account" foo="1" /></fetch>' } });
+    forceLinting(view);
+    tick(1000);
+    expect(diagnostics().map(d => d.severity)).toContain('error');
+
+    skipValidation.set(true);
+    tick(1000);
+    const skipped = diagnostics().map(d => d.severity);
+    expect(skipped).toContain('warning');
+    expect(skipped).not.toContain('error');
+
+    skipValidation.set(false);
+    tick(1000);
+    expect(diagnostics().map(d => d.severity)).toContain('error');
+  }));
+
+  it('completes entity inside fetch, and the attributes of condition', async () => {
+    const insideFetch = await complete('<fetch>\n  <');
+    expect(insideFetch).toContain('entity');
+    expect(insideFetch).not.toContain('xml');
+
+    const conditionAttributes = await complete('<fetch><entity name="account"><filter><condition ');
+    expect(conditionAttributes).toEqual(jasmine.arrayContaining(['attribute', 'operator', 'value']));
+    expect(conditionAttributes).not.toContain('valuenodeinnertext');
+  });
+});

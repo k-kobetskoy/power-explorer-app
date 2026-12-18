@@ -1,4 +1,9 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
+import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
+import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { STATUS_ICONS } from '../../../../shared/status-icons';
+import { Observable } from 'rxjs';
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, OnInit, inject, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { QueryNode } from '../../../models/query-node';
@@ -11,10 +16,13 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
 import { OptionLabelPipe } from '../helpers/option-label.pipe';
-import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { attributeError$, bindControlToAttribute } from '../helpers/attribute-binding';
 
 @Component({
     imports: [
+        AsyncPipe,
+        NgIcon,
+        NgTemplateOutlet,
         FloatFieldComponent,
         OptionLabelPipe,
         HlmLabel,
@@ -28,13 +36,14 @@ import { bindControlToAttribute } from '../helpers/attribute-binding';
     selector: 'app-root-form',
     templateUrl: './root-form.component.html',
     styleUrls: ['./root-form.component.css'],
+    providers: [provideIcons({ ...STATUS_ICONS })],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class RootFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
 
-  readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'archive', label: 'Archive' }];
+  readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'retained', label: 'Retained (long-term retention)' }, { value: 'bin', label: 'Deleted (recycle bin)' }];
 
     readonly selectedNode = input<QueryNode>(undefined);
 
@@ -48,7 +57,14 @@ export class RootFormComponent implements OnInit {
     pagingCookieFormControl = new FormControl('');
     dataSourceFormControl = new FormControl('');
 
+    topError$: Observable<string>;
+    recordsPerPageError$: Observable<string>;
+    pageError$: Observable<string>;
+
     ngOnInit() {
+        this.topError$ = attributeError$(this.selectedNode(), AttributeData.Root.Top, this.destroyRef);
+        this.recordsPerPageError$ = attributeError$(this.selectedNode(), AttributeData.Root.RecordsPerPage, this.destroyRef);
+        this.pageError$ = attributeError$(this.selectedNode(), AttributeData.Root.Page, this.destroyRef);
         this.bindText(this.topFormControl, AttributeData.Root.Top);
         this.bindText(this.recordsPerPageFormControl, AttributeData.Root.RecordsPerPage);
         this.bindText(this.pageFormControl, AttributeData.Root.Page);
@@ -71,7 +87,7 @@ export class RootFormComponent implements OnInit {
 
     private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
         bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
-            fromModel: value => value === 'true',
+            fromModel: value => isFetchXmlTrue(value),
             toModel: value => value.toString(),
             changeDetector: this.cdr
         });

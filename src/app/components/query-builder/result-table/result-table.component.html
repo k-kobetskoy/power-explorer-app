@@ -12,7 +12,7 @@
     </div>
   }
 
-  <as-split direction="horizontal" class="results-container" [gutterSize]="8" [useTransition]="true" unit="pixel">
+  <as-split #resultSplit direction="horizontal" class="results-container" [gutterSize]="8" [useTransition]="true" unit="pixel">
     <as-split-area>
       @if (dataSource().length > 0) {
         <div class="table-frame">
@@ -93,7 +93,7 @@
     </as-split-area>
 
     @if (!closedPanel()) {
-      <as-split-area [minSize]="50" [size]="300">
+      <as-split-area [minSize]="50" [size]="rawPanelSize()">
         <div class="raw-frame">
           <app-raw-result-panel class="raw-result-panel" [dataSource]="dataSourceSubject"></app-raw-result-panel>
         </div>

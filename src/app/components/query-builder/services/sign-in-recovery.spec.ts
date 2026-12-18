@@ -114,7 +114,7 @@ describe('recovery after a required sign-in', () => {
     }],
     ['status codes', () => TestBed.inject(StatusEntityService).getStateOrStatusCodeValues('account', 'statecode'), { Options: [] }],
     ['attributes', () => TestBed.inject(AttributeEntityService).getAttributes('account'), {
-      value: [{ LogicalName: 'name', DisplayName: {}, AttributeType: 'String' }]
+      value: [{ LogicalName: 'name', DisplayName: {}, AttributeType: 'String', IsValidForForm: true }]
     }],
     ['join attributes', () => TestBed.inject(AttributeEntityService).getJoinAttributes('account'), {
       value: [{ LogicalName: 'accountid', DisplayName: {}, AttributeType: 'Uniqueidentifier' }]

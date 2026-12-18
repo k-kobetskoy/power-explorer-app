@@ -1,5 +1,11 @@
+/* The dialog content grid sees this host as its only item, so the host lays out
+   header, details and footer with the same gap as the Spartan dialog (gap-6). */
+:host {
+  display: grid;
+  gap: 1.5rem;
+}
+
 .error-details {
-  margin-top: -0.5rem;
   color: var(--muted-foreground);
   font-size: 0.9em;
 }

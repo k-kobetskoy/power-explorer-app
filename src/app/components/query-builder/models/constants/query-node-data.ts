@@ -26,6 +26,7 @@ function toNodeData(tag: NodeTag): INodeData {
 
 /** A view of the node type registry (models/node-types.ts) for the code that works with node names. */
 export class QueryNodeData {
+    static readonly AllAttributes: INodeData = toNodeData('all-attributes');
     static readonly Attribute: INodeData = toNodeData('attribute');
     static readonly Condition: INodeData = toNodeData('condition');
     static readonly Entity: INodeData = toNodeData('entity');
