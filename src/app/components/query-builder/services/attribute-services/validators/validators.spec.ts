@@ -66,14 +66,16 @@ describe('Attribute validators', () => {
   describe('TypeBooleanValidatorService', () => {
     const validator = new TypeBooleanValidatorService();
 
-    it('accepts true/false in any case and an empty value', async () => {
+    it('accepts true, false, 1, 0 and an empty value', async () => {
       expect((await validateValue(validator, 'true')).isValid).toBeTrue();
-      expect((await validateValue(validator, 'FALSE')).isValid).toBeTrue();
+      expect((await validateValue(validator, 'false')).isValid).toBeTrue();
+      expect((await validateValue(validator, '1')).isValid).toBeTrue();
+      expect((await validateValue(validator, '0')).isValid).toBeTrue();
       expect((await validateValue(validator, '')).isValid).toBeTrue();
     });
 
     it('rejects anything else', async () => {
-      expect((await validateValue(validator, '1')).isValid).toBeFalse();
+      expect((await validateValue(validator, 'True')).isValid).toBeFalse();
       expect((await validateValue(validator, 'yes')).isValid).toBeFalse();
     });
   });

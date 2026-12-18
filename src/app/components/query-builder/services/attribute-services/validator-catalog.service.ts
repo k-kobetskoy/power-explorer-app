@@ -1,3 +1,4 @@
+import { FilterTypeValidatorService } from './validators/attributes/filter-type-validator.service';
 import { Injectable, Injector, Type } from '@angular/core';
 import { AttributeValidatorId, NodeValidatorId } from '../../models/node-types';
 import { IAttributeValidator } from './abstract/i-attribute-validator';
@@ -34,6 +35,7 @@ const ATTRIBUTE_VALIDATORS: Record<AttributeValidatorId, Type<IAttributeValidato
   linkFromAttribute: FromAttributeLinkEntityServerValidatorService,
   linkToAttribute: ToAttributeLinkEntityServerValidatorService,
   linkType: LinkTypeValidatorService,
+  filterType: FilterTypeValidatorService,
 };
 
 const NODE_VALIDATORS: Record<NodeValidatorId, Type<INodeValidator>> = {

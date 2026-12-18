@@ -1,4 +1,5 @@
 import { AttributeNames } from '../../models/constants/attribute-names';
+import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNodeData } from '../../models/constants/query-node-data';
 import { QueryNode } from '../../models/query-node';
 
@@ -52,13 +53,13 @@ export function buildColumnPlan(root: QueryNode): ColumnPlan {
           name,
           alias,
           aggregate: valueOf(node, AttributeNames.attributeAggregate),
-          groupBy: valueOf(node, AttributeNames.attributeGroupBy) === 'true'
+          groupBy: isFetchXmlTrue(valueOf(node, AttributeNames.attributeGroupBy))
         });
       }
     }
   }
 
-  const aggregate = !!root && valueOf(root, AttributeNames.rootAggregate) === 'true';
+  const aggregate = !!root && isFetchXmlTrue(valueOf(root, AttributeNames.rootAggregate));
 
   if (root?.next?.tagName !== QueryNodeData.Entity.TagName || !valueOf(root.next, AttributeNames.entityName)) {
     return { aggregate, entities: [] };

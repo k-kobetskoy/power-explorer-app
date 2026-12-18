@@ -1,4 +1,5 @@
 import { AttributeNames } from '../models/constants/attribute-names';
+import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryNode } from '../models/query-node';
 
@@ -66,7 +67,7 @@ export function usedSiblingNames(node: QueryNode, root: QueryNode): Set<string> 
 
 /** True when the query groups or aggregates: one column under several aliases is normal there. */
 export function isAggregateQuery(root: QueryNode): boolean {
-  return valueOf(root, AttributeNames.rootAggregate) === 'true';
+  return isFetchXmlTrue(valueOf(root, AttributeNames.rootAggregate));
 }
 
 const parentIds = new WeakMap<QueryNode, number>();

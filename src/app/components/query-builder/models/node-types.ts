@@ -27,7 +27,8 @@ export type AttributeValidatorId =
   | 'boolean'
   | 'linkFromAttribute'
   | 'linkToAttribute'
-  | 'linkType';
+  | 'linkType'
+  | 'filterType';
 
 /** A validator of a whole node. The ids are resolved in validator-catalog.ts. */
 export type NodeValidatorId =
@@ -166,10 +167,10 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     children: ['condition'],
     validators: [],
     attributes: [
-      { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true },
-      { name: 'isquickfindfields', order: 2, treeViewStyle: none, ignoreFalse: true },
-      { name: 'overridequickfindrecordlimitenabled', order: 3, treeViewStyle: none, ignoreFalse: true },
-      { name: 'overridequickfindrecordlimitdisabled', order: 4, treeViewStyle: none, ignoreFalse: true },
+      { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true, validators: ['filterType'] },
+      { name: 'isquickfindfields', order: 2, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
+      { name: 'overridequickfindrecordlimitenabled', order: 3, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
+      { name: 'overridequickfindrecordlimitdisabled', order: 4, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
       { name: 'hint' },
     ],
   },
@@ -215,7 +216,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     attributes: [
       { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue },
       { name: 'alias', order: 2, treeViewName: 'OrderAlias', treeViewStyle: alias },
-      { name: 'descending', order: 3, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true },
+      { name: 'descending', order: 3, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
       { name: 'entityname' },
     ],
   },
