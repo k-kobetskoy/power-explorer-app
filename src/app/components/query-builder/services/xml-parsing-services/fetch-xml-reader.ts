@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { SyntaxNode } from '@lezer/common';
-import { NodeTag, NODE_TYPES, findAttributeType, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
+import { NodeTag, NODE_TYPES, allowedXmlChildren, findAttributeType, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
 
 export const PARSER_NODE_NAMES = {
   document: 'Document',
@@ -140,7 +140,7 @@ export function readFetchXml(state: EditorState, options: FetchXmlReadOptions = 
     diagnostics.push(error(rootElements[1].from, rootElements[1].to, 'only one root element is allowed.'));
   }
 
-  const root = readElement(state, rootElements[0], diagnostics, options.unknownAttributes ?? 'error');
+  const root = readElement(state, rootElements[0], null, diagnostics, options.unknownAttributes ?? 'error');
 
   return { root: diagnostics.some(d => d.severity === 'error') ? null : root, diagnostics };
 }
@@ -192,9 +192,32 @@ function isPredefinedEntity(reference: string): boolean {
   return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, reference.slice(1, -1));
 }
 
+/** The query is a <fetch> with one <entity>, and every other element sits only under the parents FetchXML allows. */
+function checkPlacement(
+  tagName: NodeTag,
+  parent: ParsedElement | null,
+  tagNameNode: SyntaxNode,
+  diagnostics: FetchXmlDiagnostic[]
+): void {
+  let message: string | null = null;
+
+  if (!parent) {
+    message = tagName === 'fetch' ? null : `the root element must be <fetch>, not <${tagName}>.`;
+  } else if (!allowedXmlChildren(parent.tagName).includes(tagName)) {
+    message = `<${tagName}> is not allowed inside <${parent.tagName}>.`;
+  } else if (tagName === 'entity' && parent.children.some(child => child.tagName === 'entity')) {
+    message = 'only one <entity> is allowed inside <fetch>.';
+  }
+
+  if (message) {
+    diagnostics.push(error(tagNameNode.from, tagNameNode.to, message));
+  }
+}
+
 function readElement(
   state: EditorState,
   element: SyntaxNode,
+  parent: ParsedElement | null,
   diagnostics: FetchXmlDiagnostic[],
   unknownAttributes: 'error' | 'warning'
 ): ParsedElement | null {
@@ -212,6 +235,8 @@ function readElement(
     diagnostics.push(error(tagNameNode.from, tagNameNode.to, `unknown tag <${tagName}>.`));
     return null;
   }
+
+  checkPlacement(tagName, parent, tagNameNode, diagnostics);
 
   const parsed: ParsedElement = {
     tagName,
@@ -272,7 +297,7 @@ function readElement(
   for (let child = tag.nextSibling; child; child = child.nextSibling) {
     switch (child.name) {
       case PARSER_NODE_NAMES.element: {
-        const parsedChild = readElement(state, child, diagnostics, unknownAttributes);
+        const parsedChild = readElement(state, child, parsed, diagnostics, unknownAttributes);
         if (parsedChild) {
           parsed.children.push(parsedChild);
         }
