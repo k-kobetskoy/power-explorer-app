@@ -242,7 +242,7 @@ class AuthHandler {
             this.activeLogin.abort(new Error('Sign-in was replaced by a sign-in to another environment'));
         }
 
-        let abort: (reason: Error) => void;
+        let abort: (reason: Error) => void = () => { };
         let abortReason: Error | null = null;
         let signInUrl: string | null = null;
         const aborted = new Promise<never>((_, reject) => {
@@ -260,18 +260,17 @@ class AuthHandler {
         };
 
         const timeoutId = setTimeout(() => abort(new Error('Authentication timed out')), this.loginTimeoutMs);
-        const attempt = { resource, abort, result: null as Promise<AuthenticationResult> };
-        this.activeLogin = attempt;
-
-        attempt.result = Promise.race([this.runInteractiveLogin(resource, onBrowserUrl, () => abortReason), aborted])
+        const result: Promise<AuthenticationResult> = Promise.race([this.runInteractiveLogin(resource, onBrowserUrl, () => abortReason), aborted])
             .finally(() => {
                 clearTimeout(timeoutId);
                 if (this.activeLogin === attempt) {
                     this.activeLogin = null;
                 }
             });
+        const attempt = { resource, abort, result };
+        this.activeLogin = attempt;
 
-        return attempt.result;
+        return result;
     }
 
     // MSAL's loopback listener has no timeout and cannot be cancelled from outside.
@@ -281,7 +280,7 @@ class AuthHandler {
 
         try {
             const url = new URL(signInUrl);
-            const redirectUri = new URL(url.searchParams.get('redirect_uri'));
+            const redirectUri = new URL(url.searchParams.get('redirect_uri') ?? '');
             const body = new URLSearchParams({ error: 'access_denied', state: url.searchParams.get('state') ?? '' }).toString();
             const request = http.request({
                 host: '127.0.0.1',
@@ -497,7 +496,7 @@ class AuthHandler {
             log.info('AUTH-HANDLER: GET-TOKEN', 'Acquired token silently');
             return { success: true, accessToken: response.accessToken };
         } catch (error) {
-            const errorCode: string = (error as { errorCode?: string })?.errorCode;
+            const errorCode: string = (error as { errorCode?: string })?.errorCode ?? '';
             if (error instanceof InteractionRequiredAuthError || errorCode === 'invalid_grant') {
                 return { success: false, loginRequired: true };
             }
@@ -611,7 +610,7 @@ class AuthHandler {
         }
     }
 
-    storeActiveAccount(account: AccountInfo): void {
+    storeActiveAccount(account: AccountInfo | null): void {
         try {
             if (!account || !account.homeAccountId) {
                 log.error('AUTH-HANDLER: SET-ACTIVE-ACCOUNT', 'Invalid account');

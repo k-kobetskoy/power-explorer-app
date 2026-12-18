@@ -288,7 +288,7 @@ if (!gotTheLock) {
       return await checkForUpdates();
     } catch (error) {
       log.error('MAIN', 'Error checking for updates', describeError(error));
-      return { error: error.message };
+      return { error: error instanceof Error ? error.message : String(error) };
     }
   });
 
@@ -297,7 +297,7 @@ if (!gotTheLock) {
       return await autoUpdater.downloadUpdate();
     } catch (error) {
       log.error('MAIN', 'Error downloading update', describeError(error));
-      return { error: error.message };
+      return { error: error instanceof Error ? error.message : String(error) };
     }
   });
 

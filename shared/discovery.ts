@@ -47,9 +47,10 @@ export function toDiscoveredEnvironments(instances: DiscoveryInstance[]): Discov
     return (instances ?? [])
         .map(instance => {
             const url = dataverseOrigin(instance.Url);
+            if (!url) return null;
             const apiUrl = dataverseOrigin(instance.ApiUrl) ?? url;
             const urlName = instance.UrlName || (url ? new URL(url).hostname.split('.')[0] : '');
-            return url && {
+            return {
                 url,
                 apiUrl,
                 urlName,
@@ -60,7 +61,7 @@ export function toDiscoveredEnvironments(instances: DiscoveryInstance[]): Discov
                 enabled: instance.State === 0
             };
         })
-        .filter(Boolean)
+        .filter((environment): environment is DiscoveredEnvironment => environment !== null)
         .sort((first, second) => first.friendlyName.localeCompare(second.friendlyName));
 }
 
