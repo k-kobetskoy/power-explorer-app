@@ -1,4 +1,5 @@
 import { AttributeNames } from '../models/constants/attribute-names';
+import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryNode } from '../models/query-node';
 
@@ -32,13 +33,15 @@ export function findQueryWarnings(root: QueryNode): QueryWarnings {
     } else if (node.tagName === QueryNodeData.Order.TagName) {
       const column = valueOf(node, AttributeNames.orderAttribute);
       if (!column) continue;
-      const key = `o|${nodeKey(node.parent)}|${column.toLowerCase()}`;
+      const entity = valueOf(node, AttributeNames.orderEntity).toLowerCase();
+      const key = `o|${nodeKey(node.parent)}|${entity}|${column.toLowerCase()}`;
       add(groups, key, node);
       messages.set(key, `The column '${column}' is already used in another order of this entity`);
     }
   }
 
   const warnings = new Map<QueryNode, string[]>();
+  addAllAttributesWarnings(root, warnings);
   groups.forEach((nodes, key) => {
     if (nodes.length > 1) {
       nodes.forEach(node => warnings.set(node, [...(warnings.get(node) ?? []), messages.get(key)]));
@@ -47,13 +50,48 @@ export function findQueryWarnings(root: QueryNode): QueryWarnings {
   return warnings;
 }
 
+/**
+ * `<all-attributes/>` twice in one entity, next to explicit attributes, or in an aggregate query. How
+ * Dataverse handles these is not verified, so they are warnings only.
+ */
+function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+  const aggregate = isAggregateQuery(root);
+  const byParent = new Map<QueryNode, QueryNode[]>();
+  const withAttributes = new Set<QueryNode>();
+
+  for (let node = root?.next; node; node = node.next) {
+    if (!node.parent) continue;
+    if (node.tagName === QueryNodeData.AllAttributes.TagName) {
+      add(byParent, node.parent, node);
+    } else if (node.tagName === QueryNodeData.Attribute.TagName) {
+      withAttributes.add(node.parent);
+    }
+  }
+
+  const warn = (node: QueryNode, message: string) => warnings.set(node, [...(warnings.get(node) ?? []), message]);
+
+  byParent.forEach((nodes, parent) => {
+    nodes.forEach(node => {
+      if (nodes.length > 1) warn(node, 'All Attributes is added more than once in this entity');
+      if (aggregate) {
+        warn(node, 'All Attributes does not work in an aggregate query');
+      } else if (withAttributes.has(parent)) {
+        warn(node, 'All Attributes already returns every column, so the explicit attributes of this entity are redundant');
+      }
+    });
+  });
+}
+
 /** Names already taken by the other nodes of the same kind under the same entity, lower case. */
 export function usedSiblingNames(node: QueryNode, root: QueryNode): Set<string> {
   const attributeName = node.tagName === QueryNodeData.Order.TagName ? AttributeNames.orderAttribute : AttributeNames.attributeName;
   const used = new Set<string>();
+  const isOrder = node.tagName === QueryNodeData.Order.TagName;
+  // An order column of a link-entity (entityname) is another column than the same name of the entity
+  const entityOf = (n: QueryNode) => isOrder ? valueOf(n, AttributeNames.orderEntity).toLowerCase() : '';
 
   for (let other = root?.next; other; other = other.next) {
-    if (other !== node && other.tagName === node.tagName && other.parent === node.parent) {
+    if (other !== node && other.tagName === node.tagName && other.parent === node.parent && entityOf(other) === entityOf(node)) {
       const name = valueOf(other, attributeName);
       if (name) used.add(name.toLowerCase());
     }
@@ -66,7 +104,7 @@ export function usedSiblingNames(node: QueryNode, root: QueryNode): Set<string> 
 
 /** True when the query groups or aggregates: one column under several aliases is normal there. */
 export function isAggregateQuery(root: QueryNode): boolean {
-  return valueOf(root, AttributeNames.rootAggregate) === 'true';
+  return isFetchXmlTrue(valueOf(root, AttributeNames.rootAggregate));
 }
 
 const parentIds = new WeakMap<QueryNode, number>();
@@ -77,7 +115,7 @@ function nodeKey(parent: QueryNode): number {
   return parentIds.get(parent);
 }
 
-function add(groups: Map<string, QueryNode[]>, key: string, node: QueryNode) {
+function add<K>(groups: Map<K, QueryNode[]>, key: K, node: QueryNode) {
   const group = groups.get(key);
   if (group) group.push(node); else groups.set(key, [node]);
 }

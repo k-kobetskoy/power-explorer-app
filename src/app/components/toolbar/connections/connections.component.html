@@ -14,7 +14,7 @@
     </div>
   </a>
   <button hlmBtn variant="ghost" size="icon-sm" type="button" class="ml-1 shrink-0" aria-label="Reload metadata" hlmTooltip="Reload metadata" [showDelay]="300"
-    [disabled]="!(canReload$ | async)" (click)="reloadMetadata()">
+    [disabled]="(canReload$ | async) !== true" (click)="reloadMetadata()">
     <ng-icon name="lucideRefreshCw" [class.animate-spin]="reloading$ | async" />
   </button>
 </div>

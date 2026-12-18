@@ -1,0 +1,174 @@
+import { Page } from '@playwright/test';
+import { chooseOption, field, loadQuery, nodeRow, selectRow, toast, treeRow } from '../support/builder';
+import { editorText, withoutWhitespace } from '../support/editor';
+import { expect, test } from '../support/fixtures';
+
+const METADATA_WAIT = 60_000;
+const renderedXml = async (window: Page) => withoutWhitespace(await editorText(window));
+const accountQuery = (condition: string) =>
+  `<fetch top="5"><entity name="account"><attribute name="name"/><filter>${condition}</filter></entity></fetch>`;
+
+async function openCondition(app: Parameters<typeof loadQuery>[0], window: Page, condition: string): Promise<void> {
+  await loadQuery(app, window, accountQuery(condition));
+  await nodeRow(window, 'condition').click();
+}
+
+test.describe('PER-136 the value field follows the operator', () => {
+  test('Last X Days on a date column is a whole-number field and shows the 7 from the XML', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="createdon" operator="last-x-days" value="7"/>');
+
+    const value = field(window, 'scalar-value');
+    await expect(value).toHaveAttribute('placeholder', 'Enter a whole number', { timeout: METADATA_WAIT });
+    await expect(value).toHaveAttribute('type', 'text');
+    await expect(value).toHaveValue('7');
+  });
+
+  test('an operator without a value has no Value field', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="name" operator="null"/>');
+
+    await expect(field(window, 'string-operator')).toBeVisible({ timeout: METADATA_WAIT });
+    await expect(field(window, 'string-value')).toHaveCount(0);
+    await expect(field(window, 'multi-values')).toHaveCount(0);
+  });
+
+  test('In Fiscal Period And Year keeps both values and shows the multi-value input', async ({ app, window }) => {
+    await openCondition(app, window,
+      '<condition attribute="createdon" operator="in-fiscal-period-and-year"><value>3</value><value>2026</value></condition>');
+
+    await expect(field(window, 'multi-values')).toBeVisible({ timeout: METADATA_WAIT });
+    await expect.poll(() => renderedXml(window)).toContain('<value>3</value><value>2026</value>');
+  });
+
+  test('"Add value" is offered for In and not for Equal or Null', async ({ app, window }) => {
+    const addValue = window.getByRole('button', { name: 'Add value' });
+
+    await openCondition(app, window, '<condition attribute="name" operator="eq" value="x"/>');
+    await expect(field(window, 'string-operator')).toBeVisible({ timeout: METADATA_WAIT });
+    await expect(addValue).toHaveCount(0);
+
+    await chooseOption(window, 'string-operator', 'Null');
+    await expect(addValue).toHaveCount(0);
+
+    await chooseOption(window, 'string-operator', 'In');
+    await expect(addValue).toBeVisible();
+  });
+
+  test('option 0 picked in the list is a real value: switching to Null clears it', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="eq"/>');
+    await expect(field(window, 'status-value')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await chooseOption(window, 'status-value', /^Active/);
+    await expect(field(window, 'status-value')).toContainText('Active');
+    await expect.poll(() => renderedXml(window)).toContain('value="0"');
+    await expect(window.locator('app-option-value-form').getByRole('button', { name: 'Clear' })).toBeVisible();
+
+    await chooseOption(window, 'status-operator', 'Null');
+    await expect.poll(() => renderedXml(window)).toContain('operator="null"');
+    expect(await renderedXml(window)).not.toContain('value=');
+
+    await chooseOption(window, 'status-operator', 'Equal');
+    await expect(field(window, 'status-value')).not.toContainText('Active');
+  });
+
+  test('Not Equal on a number is written as ne', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="numberofemployees" operator="eq" value="5"/>');
+    await expect(field(window, 'scalar-operator')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await chooseOption(window, 'scalar-operator', 'Not Equal');
+    await expect.poll(() => renderedXml(window)).toContain('operator="ne"');
+    expect(await renderedXml(window)).not.toContain('neq');
+  });
+
+  test('ne from the XML is shown as Not Equal', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="numberofemployees" operator="ne" value="5"/>');
+
+    await expect(field(window, 'scalar-operator')).toContainText('Not Equal', { timeout: METADATA_WAIT });
+  });
+});
+
+test.describe('PER-102 a date from the XML is shown in the date field', () => {
+  test('eq on a date column shows value="2026-01-01" in the datetime-local field', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="createdon" operator="eq" value="2026-01-01"/>');
+
+    const value = field(window, 'scalar-value');
+    await expect(value).toHaveAttribute('type', 'datetime-local', { timeout: METADATA_WAIT });
+    await expect(value).toHaveValue('2026-01-01T00:00');
+    expect(await renderedXml(window)).toContain('value="2026-01-01"');
+  });
+});
+
+test.describe('PER-137 a condition with entityname uses the columns of that link-entity', () => {
+  const query =
+    '<fetch top="5"><entity name="account"><attribute name="name"/>' +
+    '<link-entity name="contact" from="parentcustomerid" to="accountid" alias="c" link-type="inner">' +
+    '<attribute name="fullname"/></link-entity>' +
+    '<filter><condition entityname="c" attribute="lastname" operator="eq" value="Smith"/></filter></entity></fetch>';
+
+  test('lastname exists only on contact: the operator and the value field are shown', async ({ app, window }) => {
+    await loadQuery(app, window, query);
+    await nodeRow(window, 'condition').click();
+
+    await expect(field(window, 'string-operator')).toBeVisible({ timeout: METADATA_WAIT });
+    await expect(field(window, 'string-value')).toHaveValue('Smith');
+  });
+
+  test('an entityname that matches no link-entity does not break the form', async ({ app, window }) => {
+    await loadQuery(app, window, query.replace('entityname="c"', 'entityname="nothing"'));
+    await nodeRow(window, 'condition').click();
+
+    await expect(treeRow(window, 'lastname')).toBeVisible();
+    await expect(toast(window)).toHaveCount(0);
+  });
+});
+
+test.describe('PER-138 several values of a condition', () => {
+  const valueNodes = async (window: Page) => ((await renderedXml(window)).match(/<value>/g) ?? []).length;
+
+  test('Clear throws the typed values away', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="name" operator="in"/>');
+    const values = field(window, 'multi-values');
+    await expect(values).toBeVisible({ timeout: METADATA_WAIT });
+
+    await values.fill('a, b');
+    await window.locator('app-multi-value-form').getByRole('button', { name: 'Clear' }).click();
+
+    await expect(values).toHaveValue('');
+    // The XML is rendered 30 ms after the last change of the tree
+    await window.waitForTimeout(500);
+    expect(await valueNodes(window)).toBe(0);
+  });
+
+  test('a value that the condition has already is not added again', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="name" operator="in"/>');
+    const values = field(window, 'multi-values');
+    await expect(values).toBeVisible({ timeout: METADATA_WAIT });
+
+    await values.fill('1, 2');
+    await values.press('Enter');
+    await expect.poll(() => valueNodes(window)).toBe(2);
+
+    await values.fill('2,3');
+    await values.press('Enter');
+    await expect.poll(() => valueNodes(window)).toBe(3);
+    expect(await renderedXml(window)).toContain('<value>1</value><value>2</value><value>3</value>');
+  });
+});
+
+test.describe('PER-139 order warnings respect entityname', () => {
+  test('orders on the same column of different entities are not duplicates', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch top="5"><entity name="account"><attribute name="name"/>' +
+      '<link-entity name="contact" from="parentcustomerid" to="accountid" alias="p"><attribute name="fullname"/></link-entity>' +
+      '<order entityname="p" attribute="fullname"/><order attribute="fullname"/></entity></fetch>');
+
+    await expect(treeRow(window, 'p.fullname').or(treeRow(window, 'fullname')).first()).toBeVisible();
+    await expect(window.locator('.tree-row .warning-icon')).toHaveCount(0, { timeout: METADATA_WAIT });
+  });
+
+  test('the same column twice is still a duplicate', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch top="5"><entity name="account"><attribute name="name"/><order attribute="name"/><order attribute="name"/></entity></fetch>');
+
+    await expect(window.locator('.tree-row .warning-icon').first()).toBeVisible();
+  });
+});

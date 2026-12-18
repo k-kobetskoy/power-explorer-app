@@ -11,7 +11,7 @@ export class QueryNodeTree implements Iterable<QueryNode> {
         return {
             next: () => {
                 if (current) {
-                    let val = current
+                    const val = current
                     current = current.next
                     return { done: false, value: val };
                 } else {
