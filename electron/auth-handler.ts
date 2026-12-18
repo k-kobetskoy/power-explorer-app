@@ -144,14 +144,14 @@ class AuthHandler {
                 // Make sure to save the account immediately
                 this.storeActiveAccount(result.account);
 
-                return { success: true, account: toRendererAccount(result.account) };
+                return { success: true, account: result.account ? toRendererAccount(result.account) : null };
             }));
 
         // Signing in an account without an environment, to list the environments it can open
         handleTrusted(IpcChannels.AUTH_SIGN_IN, (): Promise<AuthResponse> =>
             withErrorResponse('Unknown error during login', async () => {
                 const result = await this.login(DISCOVERY_ORIGIN);
-                return { success: true, account: toRendererAccount(result.account) };
+                return { success: true, account: result.account ? toRendererAccount(result.account) : null };
             }));
 
         // The discovery token is requested and used here only: the window gets the list, never the token
