@@ -1,0 +1,183 @@
+import { Locator, Page } from '@playwright/test';
+import { dismissErrorDialog, loadQuery, nodeRow, treeRow } from '../support/builder';
+import { editorText, withoutWhitespace } from '../support/editor';
+import { expect, test } from '../support/fixtures';
+
+const METADATA_WAIT = 60_000;
+const errorIcon = (row: Locator): Locator => row.locator('.error-icon');
+const reloadMetadata = (window: Page) => window.getByRole('button', { name: 'Reload metadata' }).click();
+
+/** The text of the tooltip of an error icon. The tooltip of the Parse button can still be on screen from an earlier click. */
+async function errorText(window: Page, row: Locator): Promise<string> {
+  const tooltip = window.getByRole('tooltip').filter({ hasNotText: 'Load the XML into the query tree' }).first();
+  // The icon is redrawn while the checks settle, so the hover is repeated until the tooltip opens
+  await expect(async () => {
+    await window.mouse.move(5, 5);
+    await errorIcon(row).hover();
+    await expect(tooltip).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  return tooltip.innerText();
+}
+
+test.describe('PER-74 primary keys are valid attribute names', () => {
+  test('accountid is accepted while an unknown column is still rejected', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch top="5"><entity name="account"><attribute name="pe_no_such_attribute"/><attribute name="accountid"/></entity></fetch>');
+
+    await expect(errorIcon(treeRow(window, 'pe_no_such_attribute'))).toBeVisible({ timeout: METADATA_WAIT });
+    await expect(errorIcon(treeRow(window, 'accountid'))).toHaveCount(0);
+  });
+});
+
+test.describe('PER-135 names are compared exactly', () => {
+  test('a name with other case or with spaces is an error, the exact name is not', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch top="5"><entity name="account"><attribute name="NAME"/><attribute name=" name "/><attribute name="name"/></entity></fetch>');
+
+    const rows = window.locator('.tree-row', { has: window.locator('button[aria-label="Add another attribute"]') });
+    await expect(rows).toHaveCount(3);
+    await expect(errorIcon(rows.nth(0)).or(errorIcon(rows.nth(1)))).toHaveCount(2, { timeout: METADATA_WAIT });
+    await expect(errorIcon(rows.nth(2))).toHaveCount(0);
+  });
+
+  test('the case of a link-entity name can be corrected in the form', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch top="5"><entity name="account"><attribute name="name"/><link-entity name="Contact" from="parentcustomerid" to="accountid"/></entity></fetch>');
+
+    const link = nodeRow(window, 'link entity');
+    await expect(errorIcon(link)).toBeVisible({ timeout: METADATA_WAIT });
+
+    await link.click();
+    const entity = window.locator('#link-entity-name');
+    await entity.fill('contact');
+    await entity.press('Enter');
+
+    await expect(entity).toHaveValue('contact');
+    await expect(errorIcon(link)).toHaveCount(0);
+    await expect.poll(async () => withoutWhitespace(await editorText(window))).toContain('<link-entityname="contact"from="parentcustomerid"to="accountid"');
+  });
+});
+
+test.describe('PER-95 the alias error says what to fix', () => {
+  test('an alias that starts with a digit gets the rule in the message', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="5"><entity name="account"><attribute name="name" alias="1x"/></entity></fetch>');
+
+    const attribute = treeRow(window, 'name');
+    await expect(errorIcon(attribute)).toBeVisible();
+    const message = await errorText(window, attribute);
+    expect(message).toMatch(/^Alias must/);
+    expect(message).not.toContain('Incorrect value');
+  });
+});
+
+test.describe('PER-94 Esc in a field with suggestions', () => {
+  test('Esc with the list closed keeps the attribute name', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="5"><entity name="account"><attribute name="name"/></entity></fetch>');
+    await nodeRow(window, 'attribute').click();
+
+    const name = window.locator('#attribute-name');
+    await expect(name).toHaveValue('name');
+    await name.focus();
+    await window.keyboard.press('Escape');
+    await window.keyboard.press('Escape');
+
+    await expect(name).toHaveValue('name');
+    expect(withoutWhitespace(await editorText(window))).toContain('<attributename="name"');
+  });
+});
+
+test.describe('PER-139 form and tree stay in step', () => {
+  test('what is typed just before another node is selected reaches the node', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="5"><entity name="account"><attribute name="name"/><attribute name="accountid"/></entity></fetch>');
+    const rows = window.locator('.tree-row', { has: window.locator('button[aria-label="Add another attribute"]') });
+    await rows.first().click();
+
+    await window.locator('#attribute-alias').fill('typed_last');
+    await rows.nth(1).click();
+
+    await expect.poll(async () => withoutWhitespace(await editorText(window))).toContain('alias="typed_last"');
+  });
+
+  test('deleting a node never selects a node inside a collapsed link-entity', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch top="5"><entity name="account"><attribute name="name"/>' +
+      '<link-entity name="contact" from="parentcustomerid" to="accountid"><attribute name="fullname"/></link-entity>' +
+      '<filter><condition attribute="name" operator="eq" value="x"/></filter></entity></fetch>');
+
+    await nodeRow(window, 'link entity').locator('.expand-icon').click();
+    await expect(treeRow(window, 'fullname')).toHaveCount(0);
+
+    const filter = nodeRow(window, 'filter');
+    await filter.click();
+    await filter.getByRole('button', { name: 'Delete node' }).click();
+
+    await expect(window.locator('.tree-row.selected')).toHaveCount(1);
+  });
+});
+
+test.describe('metadata that cannot be loaded, then reloaded (PER-134, PER-100)', () => {
+  test('an unknown entity is marked as not found', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="5"><entity name="pe_no_such_entity"><attribute name="name"/></entity></fetch>');
+
+    const entity = treeRow(window, 'pe_no_such_entity');
+    await expect(errorIcon(entity)).toBeVisible({ timeout: METADATA_WAIT });
+    expect(await errorText(window, entity)).toMatch(/not found/i);
+
+    await entity.click();
+    await window.locator('#entity-name').fill('account');
+    await expect(errorIcon(treeRow(window, 'account'))).toHaveCount(0, { timeout: METADATA_WAIT });
+  });
+
+  test('the checks are made again for the environment that is picked again, and the unknown entity stays marked', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch top="5"><entity name="account"><attribute name="name"/><link-entity name="pe_no_such_entity" from="a" to="b"/></entity></fetch>');
+    const unknown = nodeRow(window, 'link entity');
+    await expect(errorIcon(unknown)).toBeVisible({ timeout: METADATA_WAIT });
+    await expect(errorIcon(nodeRow(window, 'attribute'))).toHaveCount(0);
+
+    await window.locator('app-connections a.envName').click();
+    await window.getByRole('dialog').getByRole('region', { name: 'Recent environments' }).getByRole('button').first().click();
+    await window.getByRole('dialog').getByRole('button', { name: 'Close' }).click({ timeout: 10_000 }).catch(() => undefined);
+
+    await expect(window.getByRole('dialog')).toHaveCount(0);
+    await expect(errorIcon(unknown)).toBeVisible({ timeout: METADATA_WAIT });
+    await expect(errorIcon(nodeRow(window, 'attribute'))).toHaveCount(0);
+  });
+
+  test('PER-134: the entity name is checked again after the list failed to load once', async ({ app, window }) => {
+    const entityList = /\/EntityDefinitions\?\$select=LogicalName,DisplayName,EntitySetName/;
+    await window.route(entityList, route => route.abort('failed'));
+    await dismissErrorDialog(window);
+    await reloadMetadata(window);
+    await dismissErrorDialog(window);
+
+    await loadQuery(app, window, '<fetch top="5"><entity name="account"><attribute name="name"/></entity></fetch>');
+    const entity = treeRow(window, 'account').first();
+    await expect(errorIcon(entity)).toBeVisible({ timeout: METADATA_WAIT });
+    await dismissErrorDialog(window);
+    expect(await errorText(window, entity)).toMatch(/Could not check/i);
+
+    await window.unroute(entityList);
+    await reloadMetadata(window);
+
+    await expect(errorIcon(entity)).toHaveCount(0, { timeout: METADATA_WAIT });
+  });
+
+  test('PER-100: an attribute is checked again after the column list failed to load once', async ({ app, window }) => {
+    const columnList = /\/EntityDefinitions\(LogicalName='account'\)\/Attributes\?/;
+    await window.route(columnList, route => route.abort('failed'));
+    await reloadMetadata(window);
+    await dismissErrorDialog(window);
+
+    await loadQuery(app, window, '<fetch top="5"><entity name="account"><attribute name="name"/></entity></fetch>');
+    const attribute = nodeRow(window, 'attribute');
+    await expect(errorIcon(attribute)).toBeVisible({ timeout: METADATA_WAIT });
+    await dismissErrorDialog(window);
+    expect(await errorText(window, attribute)).toMatch(/Could not check/i);
+
+    await window.unroute(columnList);
+    await reloadMetadata(window);
+
+    await expect(errorIcon(attribute)).toHaveCount(0, { timeout: METADATA_WAIT });
+  });
+});
