@@ -1,4 +1,5 @@
 import { shell } from 'electron';
+import { log } from './log';
 
 const ALLOWED_PROTOCOLS = ['https:', 'mailto:'];
 
@@ -9,13 +10,13 @@ export async function openExternalLink(link: string): Promise<boolean> {
   try {
     protocol = new URL(link).protocol;
   } catch {
-    console.warn('[EXTERNAL-LINK] Rejected: not a valid URL');
+    log.warn('EXTERNAL-LINK', 'Rejected: not a valid URL');
     return false;
   }
 
   if (!ALLOWED_PROTOCOLS.includes(protocol)) {
     // Only the scheme is logged: the rest of the link may carry data
-    console.warn(`[EXTERNAL-LINK] Rejected: scheme "${protocol}" is not allowed`);
+    log.warn('EXTERNAL-LINK', `Rejected: scheme "${protocol}" is not allowed`);
     return false;
   }
 

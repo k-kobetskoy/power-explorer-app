@@ -2,6 +2,7 @@ import { app, safeStorage } from 'electron';
 import { ICachePlugin, TokenCacheContext } from '@azure/msal-node';
 import * as fs from 'fs';
 import * as path from 'path';
+import { log, describeError } from './log';
 
 /**
  * MSAL cache plugin. The cache holds refresh tokens, so it reaches the disk only encrypted with
@@ -24,7 +25,7 @@ export class EncryptedCachePlugin implements ICachePlugin {
         this.plaintextPath = path.join(userData, 'msal-cache.json');
         this.encrypted = canEncrypt().then(available => {
             if (!available) {
-                console.warn('[TOKEN-CACHE] The operating system offers no encryption for the token cache. ' +
+                log.warn('TOKEN-CACHE', 'The operating system offers no encryption for the token cache. ' +
                     'Nothing is saved to disk: you will have to sign in again after restarting the app.');
             }
             return available;
@@ -52,7 +53,7 @@ export class EncryptedCachePlugin implements ICachePlugin {
             data = await fs.promises.readFile(this.cachePath);
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-                console.error('[TOKEN-CACHE] Could not read the cache:', (error as NodeJS.ErrnoException).code);
+                log.error('TOKEN-CACHE', 'Could not read the cache', describeError(error));
             }
             return;
         }
@@ -61,7 +62,7 @@ export class EncryptedCachePlugin implements ICachePlugin {
             cacheContext.tokenCache.deserialize((await safeStorage.decryptStringAsync(data)).result);
         } catch (error) {
             // Only the name: a parse error message quotes the content
-            console.error('[TOKEN-CACHE] The cache is damaged and was removed, sign in again:', (error as Error)?.name);
+            log.error('TOKEN-CACHE', 'The cache is damaged and was removed, sign in again', describeError(error));
             await this.remove(this.cachePath);
         }
     }
@@ -72,7 +73,7 @@ export class EncryptedCachePlugin implements ICachePlugin {
         const data = cacheContext.tokenCache.serialize();
         // One write at a time: they share the temporary file
         this.writes = this.writes.then(() => this.write(data)).catch(error => {
-            console.error('[TOKEN-CACHE] Could not write the cache:', (error as NodeJS.ErrnoException)?.code);
+            log.error('TOKEN-CACHE', 'Could not write the cache', describeError(error));
         });
         await this.writes;
     }
@@ -80,7 +81,7 @@ export class EncryptedCachePlugin implements ICachePlugin {
     private migrate(): Promise<void> {
         this.migration ??= this.migratePlaintextCache().catch(error => {
             // The old file stays, so the next start tries again
-            console.error('[TOKEN-CACHE] Could not migrate the unencrypted cache:', (error as NodeJS.ErrnoException)?.code);
+            log.error('TOKEN-CACHE', 'Could not migrate the unencrypted cache', describeError(error));
         });
         return this.migration;
     }
@@ -95,7 +96,7 @@ export class EncryptedCachePlugin implements ICachePlugin {
         }
 
         if (!isJson(data)) {
-            console.error('[TOKEN-CACHE] The old cache is damaged and was removed, sign in again');
+            log.error('TOKEN-CACHE', 'The old cache is damaged and was removed, sign in again');
         } else if (!await this.encrypted) {
             this.carriedOver = data;
         } else if (!fs.existsSync(this.cachePath)) {
@@ -118,7 +119,7 @@ export class EncryptedCachePlugin implements ICachePlugin {
         try {
             await fs.promises.rm(filePath, { force: true });
         } catch (error) {
-            console.error('[TOKEN-CACHE] Could not remove a cache file:', (error as NodeJS.ErrnoException)?.code);
+            log.error('TOKEN-CACHE', 'Could not remove a cache file', describeError(error));
         }
     }
 }

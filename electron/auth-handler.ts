@@ -14,6 +14,7 @@ import { app } from 'electron';
 import type { RendererEvent } from '../shared/bridge';
 import { APP_PROTOCOL } from './app-protocol';
 import { CLIENT_ID, INVALID_ENVIRONMENT_ERROR, REFUSAL_ERROR_CODES, MAX_RECENT_ENVIRONMENTS, withRecentEnvironment } from '../shared/auth-policy';
+import { log, describeError } from './log';
 
 // Custom protocol for deep linking
 const DEEP_LINK_URL = `${APP_PROTOCOL}://auth`;
@@ -82,7 +83,7 @@ class AuthHandler {
                     loggerOptions: {
                         loggerCallback: (level, message, containsPii) => {
                             if (containsPii) return;
-                            console.log(`[MSAL-${level}] ${message}`);
+                            log.info(`MSAL-${level}`, message);
                         },
                         piiLoggingEnabled: false,
                         logLevel: app.isPackaged ? LogLevel.Error : LogLevel.Warning,
@@ -95,7 +96,7 @@ class AuthHandler {
 
             this.pca = new PublicClientApplication(msalConfig);
         } catch (error) {
-            console.error('[AUTH-HANDLER] Error initializing MSAL:', error);
+            log.error('AUTH-HANDLER', 'Error initializing MSAL', describeError(error));
         }
     }
 
@@ -179,7 +180,7 @@ class AuthHandler {
                 const account = await this.getActiveAccount();
                 return account;
             } catch (error) {
-                console.error('[AUTH-HANDLER] Direct getActiveAccount error:', error);
+                log.error('AUTH-HANDLER', 'Direct getActiveAccount error', describeError(error));
                 return null;
             }
         });
@@ -215,7 +216,7 @@ class AuthHandler {
 
                 return await this.setActiveEnvironment(environmentModel);
             } catch (error) {
-                console.error('[AUTH-HANDLER] Error setting active environment:', (error as Error)?.name);
+                log.error('AUTH-HANDLER', 'Error setting active environment', describeError(error));
                 return connectFailure('unknown', 'Could not connect to the environment.', (error as Error)?.message);
             }
         });
@@ -292,7 +293,7 @@ class AuthHandler {
             request.on('error', () => { /* the listener is already closed */ });
             request.end(body);
         } catch (error) {
-            console.warn('[AUTH-HANDLER] Could not close the sign-in listener:', (error as Error)?.name);
+            log.warn('AUTH-HANDLER', 'Could not close the sign-in listener', describeError(error));
         }
     }
 
@@ -304,7 +305,7 @@ class AuthHandler {
         const scopes = [`${resource}/user_impersonation`];
 
         try {
-            console.log('[AUTH-HANDLER] Starting login process with interactive token acquisition');
+            log.info('AUTH-HANDLER', 'Starting login process with interactive token acquisition');
 
             // Create HTML templates for success and error pages with a button to go back to the app
             const successTemplate = `
@@ -422,7 +423,7 @@ class AuthHandler {
             // Browser open function
             const openBrowser = async (url: string) => {
                 onBrowserUrl(url);
-                console.log('[AUTH-HANDLER: LOGIN] Opening browser for sign-in');
+                log.info('AUTH-HANDLER: LOGIN', 'Opening browser for sign-in');
                 if (!await openExternalLink(url)) {
                     throw new Error('Could not open the sign-in page');
                 }
@@ -446,7 +447,7 @@ class AuthHandler {
 
             return response;
         } catch (error) {
-            console.error('[AUTH-HANDLER] Error during interactive login:', error);
+            log.error('AUTH-HANDLER', 'Error during interactive login', describeError(error));
             throw error;
         }
     }
@@ -493,14 +494,14 @@ class AuthHandler {
                 scopes: [`${resource}/user_impersonation`],
                 authority: this.authority
             });
-            console.log('[AUTH-HANDLER: GET-TOKEN] Acquired token silently');
+            log.info('AUTH-HANDLER: GET-TOKEN', 'Acquired token silently');
             return { success: true, accessToken: response.accessToken };
         } catch (error) {
             const errorCode: string = (error as { errorCode?: string })?.errorCode;
             if (error instanceof InteractionRequiredAuthError || errorCode === 'invalid_grant') {
                 return { success: false, loginRequired: true };
             }
-            console.warn('[AUTH-HANDLER: GET-TOKEN] Silent token request failed:', errorCode || (error as Error)?.name);
+            log.warn('AUTH-HANDLER: GET-TOKEN', 'Silent token request failed', describeError(error));
 
             if (NETWORK_ERROR_CODES.includes(errorCode)) {
                 return { success: false, error: 'Could not get an access token. Check your network connection.' };
@@ -538,7 +539,7 @@ class AuthHandler {
 
             this.store.set('environmentModels', models);
         } catch (error) {
-            console.error('[AUTH-HANDLER] Error saving environment model:', error);
+            log.error('AUTH-HANDLER', 'Error saving environment model', describeError(error));
         }
     }
 
@@ -546,7 +547,7 @@ class AuthHandler {
         try {
             return this.store.get('environmentModels', []) as EnvironmentModel[];
         } catch (error) {
-            console.error('[AUTH-HANDLER] Error getting environment models:', error);
+            log.error('AUTH-HANDLER', 'Error getting environment models', describeError(error));
             return [];
         }
     }
@@ -570,7 +571,7 @@ class AuthHandler {
                 this.store.delete('activeEnvironment');
             }
         } catch (error) {
-            console.error('[AUTH-HANDLER] Error deleting environment model:', error);
+            log.error('AUTH-HANDLER', 'Error deleting environment model', describeError(error));
         }
     }
 
@@ -605,7 +606,7 @@ class AuthHandler {
             
             return null;
         } catch (error) {
-            console.error('[AUTH-HANDLER] Error getting active account from cache:', error);
+            log.error('AUTH-HANDLER', 'Error getting active account from cache', describeError(error));
             return null;
         }
     }
@@ -613,7 +614,7 @@ class AuthHandler {
     storeActiveAccount(account: AccountInfo): void {
         try {
             if (!account || !account.homeAccountId) {
-                console.error('[AUTH-HANDLER: SET-ACTIVE-ACCOUNT] Invalid account');
+                log.error('AUTH-HANDLER: SET-ACTIVE-ACCOUNT', 'Invalid account');
                 return;
             }
             
@@ -633,7 +634,7 @@ class AuthHandler {
             // Emit account changed event to renderer process
             this.sendToRenderer('account-changed', cleanAccount);
         } catch (error) {
-            console.error('[AUTH-HANDLER] Error setting active account:', error);
+            log.error('AUTH-HANDLER', 'Error setting active account', describeError(error));
         }
     }
 
@@ -643,7 +644,7 @@ class AuthHandler {
             // Emit account changed event with null to renderer process
             this.sendToRenderer('account-changed', null);
         } catch (error) {
-            console.error('[AUTH-HANDLER] Error removing active account:', error);
+            log.error('AUTH-HANDLER', 'Error removing active account', describeError(error));
         }
     }
 
@@ -693,7 +694,7 @@ class AuthHandler {
             // Emit environment changed event with null to renderer process
             this.sendToRenderer('environment-changed', null);
         } catch (error) {
-            console.error('[AUTH-HANDLER] Error removing active environment:', error);
+            log.error('AUTH-HANDLER', 'Error removing active environment', describeError(error));
         }
     }
 
