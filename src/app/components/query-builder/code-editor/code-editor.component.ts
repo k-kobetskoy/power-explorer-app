@@ -1,27 +1,24 @@
-// CodeEditorComponent - Fixing component declaration issue
 import { NodeTreeService } from '../services/node-tree.service';
-import { LinterProviderService } from '../services/xml-parsing-services/linter-provider.service';
-import { ChangeDetectionStrategy, Component, ElementRef, Inject, OnDestroy, OnInit, ViewChild, ViewEncapsulation, DOCUMENT, AfterViewInit } from '@angular/core';
+import { LinterProviderService, skipValidationChanged } from '../services/xml-parsing-services/linter-provider.service';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, ViewEncapsulation } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 import { QueryRenderService } from '../services/query-render.service';
-import { basicSetup, minimalSetup } from 'codemirror';
 
-import { xml, xmlLanguage } from "@codemirror/lang-xml";
-import { Compartment, EditorState, Extension } from '@codemirror/state';
-import { keymap, EditorView, ViewPlugin, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine, keymap as viewKeymap } from '@codemirror/view';
+import { xml } from "@codemirror/lang-xml";
+import { Compartment, EditorState, Extension, Transaction } from '@codemirror/state';
+import { keymap, EditorView, ViewPlugin, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { forceLinting, lintGutter } from "@codemirror/lint"
-import { foldGutter, foldService } from "@codemirror/language";
 import { defaultHighlightStyle, syntaxHighlighting, indentOnInput, bracketMatching } from "@codemirror/language";
 import { closeBrackets } from "@codemirror/autocomplete";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
 
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { NgIcon } from '@ng-icons/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
+import { NODE_TYPES } from '../models/node-types';
 import { SkipValidationService } from '../services/skip-validation.service';
 
 
@@ -29,9 +26,23 @@ import { SkipValidationService } from '../services/skip-validation.service';
 import { powerExplorerThemeFor, foldGutterStyle, customFoldGutter } from './code-editor.theme';
 import { ThemeService } from 'src/app/services/theme.service';
 
+type XmlElementSpecs = NonNullable<NonNullable<Parameters<typeof xml>[0]>['elements']>;
+
+/**
+ * What the editor completes in FetchXML: `fetch` is the top element, children and attributes come from the node type
+ * registry (the element text of a value node is not an attribute).
+ */
+export function fetchXmlElementSpecs(): XmlElementSpecs {
+  return Object.values(NODE_TYPES).map(nodeType => ({
+    name: nodeType.tag,
+    top: nodeType.tag === 'fetch',
+    children: nodeType.children,
+    attributes: nodeType.attributes.filter(attribute => !attribute.text).map(attribute => attribute.name)
+  }));
+}
+
 @Component({
     imports: [
-    ReactiveFormsModule,
     NgIcon,
     HlmButtonImports,
     HlmTooltip
@@ -45,15 +56,16 @@ import { ThemeService } from 'src/app/services/theme.service';
 export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('myeditor') myEditor: ElementRef;
   @ViewChild('editorContainer') editorContainer: ElementRef<HTMLElement>;
-  editorFormControl = new FormControl('');
 
   xmlRequest$: Observable<string>;
-  xmlSyntaxErrors: any;
   private editorView: EditorView;
   // Holds the light or dark theme so it can be swapped without recreating the editor
   private themeCompartment = new Compartment();
   private themeSubscription: Subscription;
   private skipValidationSubscription: Subscription;
+  private xmlRequestSubscription: Subscription;
+  // The undo history lives in a compartment so a render from the tree can drop it
+  private historyCompartment = new Compartment();
 
   // Publishes the gutter width and the horizontal scrollbar height so the floating Parse button
   // stays right of the line numbers and above the scrollbar
@@ -80,8 +92,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     private queryRendererService: QueryRenderService,
     private xmlParseService: XmlParseService,
     private skipValidation: SkipValidationService,
-    private themeService: ThemeService,
-    @Inject(DOCUMENT) private document: Document
+    private themeService: ThemeService
   ) { }
 
   ngOnInit() {
@@ -99,7 +110,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       lineNumbers(),
       highlightActiveLineGutter(),
       highlightSpecialChars(),
-      history(),
+      this.historyCompartment.of(history()),
       drawSelection(),
       dropCursor(),
       EditorState.allowMultipleSelections.of(true),
@@ -125,7 +136,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const editorExtensions: Extension = [
       customBasicSetup,
-      xml({ elements: [{ name: 'fetch', children: ['attribute', 'filter', 'link-entity', 'order', 'paging', 'value', 'link-entity'] }, xmlLanguage] }),
+      xml({ elements: fetchXmlElementSpecs() }),
       this.themeCompartment.of(powerExplorerThemeFor('dark')),
       foldGutterStyle,
       customFoldGutter,
@@ -140,11 +151,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.editorView = new EditorView({
       state: initialState,
-      parent: this.myEditor.nativeElement,
-      extensions: [
-        keymap.of([...defaultKeymap, ...historyKeymap]),
-        history(),
-      ]
+      parent: this.myEditor.nativeElement
     });
 
     this.themeSubscription = this.themeService.resolvedTheme$.subscribe(theme => {
@@ -153,19 +160,47 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       });
     });
 
-    // The linter reads the switch when it runs: run it again when the switch changes
-    this.skipValidationSubscription = this.skipValidation.changes$.subscribe(() => forceLinting(this.editorView));
-
-    this.xmlRequest$.subscribe(xml => {
-      this.editorView.dispatch({
-        changes: { from: 0, to: this.editorView.state.doc.length, insert: xml }
-      });
+    // The linter reads the switch when it runs: tell it to run again when the switch changes
+    this.skipValidationSubscription = this.skipValidation.changes$.subscribe(skip => {
+      this.editorView.dispatch({ effects: skipValidationChanged.of(skip) });
+      forceLinting(this.editorView);
     });
+
+    this.xmlRequestSubscription = this.xmlRequest$.subscribe(xml => this.renderFromTree(xml));
+  }
+
+  /**
+   * Shows the text the tree rendered. The same text changes nothing; otherwise only the part that differs is
+   * replaced, so the selection and the scroll position stay. The undo history is dropped: its steps would apply
+   * to text that is no longer there.
+   */
+  private renderFromTree(text: string) {
+    const current = this.editorView.state.doc.toString();
+    if (current === text) {
+      return;
+    }
+    let start = 0;
+    const maxStart = Math.min(current.length, text.length);
+    while (start < maxStart && current.charCodeAt(start) === text.charCodeAt(start)) start++;
+    let endCurrent = current.length;
+    let endText = text.length;
+    while (endCurrent > start && endText > start && current.charCodeAt(endCurrent - 1) === text.charCodeAt(endText - 1)) {
+      endCurrent--;
+      endText--;
+    }
+    this.editorView.dispatch({
+      changes: { from: start, to: endCurrent, insert: text.slice(start, endText) },
+      annotations: Transaction.addToHistory.of(false),
+      effects: this.historyCompartment.reconfigure([])
+    });
+    this.editorView.dispatch({ effects: this.historyCompartment.reconfigure(history()) });
   }
 
   ngOnDestroy(): void {
     this.themeSubscription?.unsubscribe();
     this.skipValidationSubscription?.unsubscribe();
+    this.xmlRequestSubscription?.unsubscribe();
+    this.editorView?.destroy();
   }
 
   // Method to handle the Parse XML button click
