@@ -151,7 +151,7 @@ describe('Query forms live as long as their node', () => {
       tick(100);
 
       expect(form.source()).toBe('picklist');
-      expect(options).toEqual([{ value: 1, label: 'Retail' }, { value: 2, label: 'Media' }]);
+      expect(options).toEqual([{ value: '1', label: 'Retail' }, { value: '2', label: 'Media' }]);
       finish();
     }));
 
@@ -163,7 +163,7 @@ describe('Query forms live as long as their node', () => {
       tick(100);
 
       expect(form.source()).toBe('status');
-      expect(options).toEqual([{ value: 1, label: 'Active' }]);
+      expect(options).toEqual([{ value: '1', label: 'Active' }]);
       expect(loadingOfStatus).toBe(form.isLoading$);
       finish();
     }));
@@ -176,7 +176,7 @@ describe('Query forms live as long as their node', () => {
       tick(100);
 
       expect(form.source()).toBe('boolean');
-      expect(options).toEqual([{ value: 1, label: 'Yes' }, { value: 0, label: 'No' }]);
+      expect(options).toEqual([{ value: '1', label: 'Yes' }, { value: '0', label: 'No' }]);
       expect(form.filterOperators.map(operator => operator.value)).toContain('eq');
       finish();
     }));

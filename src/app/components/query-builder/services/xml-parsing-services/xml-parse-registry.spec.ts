@@ -19,6 +19,11 @@ function queryWith(tag: NodeTag, attributes: string): string {
   const queries: Record<NodeTag, string> = {
     'fetch': `<fetch${one}>\n  <entity name="account" />\n</fetch>`,
     'entity': `<fetch>\n  <entity${attributes.startsWith('name=') ? '' : ' name="account"'}${one} />\n</fetch>`,
+    'all-attributes': `<fetch>
+  <entity name="account">
+    <all-attributes${one} />
+  </entity>
+</fetch>`,
     'attribute': `<fetch>\n  <entity name="account">\n    <attribute${one} />\n  </entity>\n</fetch>`,
     'link-entity': `<fetch>\n  <entity name="account">\n    <link-entity${one} />\n  </entity>\n</fetch>`,
     'filter': `<fetch>\n  <entity name="account">\n    <filter${one} />\n  </entity>\n</fetch>`,
@@ -234,5 +239,66 @@ describe('Parse and the registry of node types', () => {
       expect(diagnostics.map(d => d.severity)).toEqual(['warning']);
       expect(root.children[0].attributes).toEqual([{ name: 'name', value: 'account' }, { name: 'foo', value: '1' }]);
     });
+  });
+
+  describe('input that Dataverse would read differently', () => {
+    const duplicate = '<fetch>\n  <entity name="account" name="contact" />\n</fetch>';
+    const duplicateOnAttribute = '<fetch>\n  <entity name="account">\n    <attribute name="x" alias="p" alias="q" />\n  </entity>\n</fetch>';
+    const badReferences = '<fetch>\n  <entity name="account">\n    <filter>\n      <condition attribute="a" operator="eq" value="&#0;&#xD800;&#x110000;" />\n    </filter>\n  </entity>\n</fetch>';
+    const badReferenceInText = '<fetch>\n  <entity name="account">\n    <filter>\n      <condition attribute="a" operator="in">\n        <value>&#xD800;</value>\n      </condition>\n    </filter>\n  </entity>\n</fetch>';
+    const textAsAttribute = '<fetch>\n  <entity name="account">\n    <filter>\n      <condition attribute="a" operator="in">\n        <value valuenodeinnertext="z">1</value>\n      </condition>\n    </filter>\n  </entity>\n</fetch>';
+
+    function lintErrors(skip: boolean): string[] {
+      return lintFetchXml(view.state, skip).filter(d => d.severity === 'error')
+        .map(d => `Line ${view.state.doc.lineAt(d.from).number}: ${d.message}`);
+    }
+
+    const cases: [string, string, string[]][] = [
+      ['a duplicate attribute', duplicate, ['Line 2: duplicate attribute name on <entity>.']],
+      ['a duplicate attribute after others', duplicateOnAttribute, ['Line 3: duplicate attribute alias on <attribute>.']],
+      ['invalid character references in an attribute', badReferences, [
+        'Line 4: invalid character reference &#0;.', 'Line 4: invalid character reference &#xD800;.',
+        'Line 4: invalid character reference &#x110000;.']],
+      ['an invalid character reference in the text of a value', badReferenceInText, ['Line 5: invalid character reference &#xD800;.']],
+    ];
+
+    for (const [name, text, expected] of cases) {
+      it(`${name} is refused by Parse and the linter alike`, fakeAsync(() => {
+        const result = parse(text);
+
+        expect(result.success).toBeFalse();
+        expect(result.errors).toEqual(expected);
+        expect(lintErrors(false)).toEqual(expected);
+        flush();
+      }));
+    }
+
+    for (const skip of [false, true]) {
+      it(`the text of a value written as an XML attribute is refused with "Skip validation" ${skip ? 'on' : 'off'}`, fakeAsync(() => {
+        skipValidation.set(skip);
+        const expected = ['Line 5: attribute valuenodeinnertext on <value> is not allowed: write the text inside the element.'];
+
+        const result = parse(textAsAttribute);
+
+        expect(result.success).toBeFalse();
+        expect(result.errors).toEqual(expected);
+        expect(lintErrors(skip)).toEqual(expected);
+        flush();
+      }));
+    }
+
+    it('keeps a line break and a tab of an attribute value through render and Parse', fakeAsync(() => {
+      const text = '<fetch>\n  <entity name="account">\n    <filter>\n      <condition attribute="a" operator="eq" value="x&#10;y&#9;z&#13;" />\n    </filter>\n  </entity>\n</fetch>';
+
+      expect(parse(text).errors).toEqual([]);
+      expect(nodeOf('condition').findAttribute('value').value$.value).toBe('x\ny\tz\r');
+      const first = rendered();
+
+      expect(first).toContain('value="x&#10;y&#9;z&#13;"');
+      expect(parse(first).errors).toEqual([]);
+      expect(nodeOf('condition').findAttribute('value').value$.value).toBe('x\ny\tz\r');
+      expect(rendered()).toBe(first);
+      flush();
+    }));
   });
 });

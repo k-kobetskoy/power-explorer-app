@@ -24,13 +24,17 @@ module.exports = defineConfig(
     processor: angular.processInlineTemplates,
     rules: {
       "@angular-eslint/directive-selector": [
-        "warn",
+        "error",
         {
           type: "attribute",
           prefix: "app",
           style: "camelCase",
         },
       ],
+      // Preset default is "warn"; the code base has no violations left.
+      "@angular-eslint/use-lifecycle-interface": "error",
+      // Not in the recommended preset, so it must be set explicitly.
+      "@angular-eslint/component-class-suffix": "error",
       "@angular-eslint/component-selector": [
         "error",
         {
@@ -42,24 +46,12 @@ module.exports = defineConfig(
       // Downgraded because existing code violates them (see comment above).
       "@typescript-eslint/no-unused-vars": "warn",
       "@typescript-eslint/no-explicit-any": "warn",
-      "prefer-const": "warn",
       "@typescript-eslint/no-empty-function": "warn",
-      "@typescript-eslint/no-unused-expressions": "warn",
-      "@typescript-eslint/no-wrapper-object-types": "warn",
-      "@typescript-eslint/no-empty-object-type": "warn",
-      "@angular-eslint/no-empty-lifecycle-method": "warn",
-      "@angular-eslint/no-output-on-prefix": "warn",
-      "@angular-eslint/component-class-suffix": "warn",
-      "@angular-eslint/no-input-rename": "warn",
       // New in angular-eslint 22; the code base uses constructor injection, NgModule components and
       // explicit Eager change detection (added by the v22 migration). Each is its own migration task.
       "@angular-eslint/prefer-inject": "warn",
       "@angular-eslint/prefer-standalone": "warn",
       "@angular-eslint/prefer-on-push-component-change-detection": "warn",
-      "no-empty": "warn",
-      "no-case-declarations": "warn",
-      "no-duplicate-case": "warn",
-      "no-useless-catch": "warn",
       // Added to eslint:recommended by ESLint 10. Off to keep the rule set of ESLint 9;
       // turning them on is a separate decision.
       "no-unassigned-vars": "off",
@@ -95,7 +87,6 @@ module.exports = defineConfig(
     ],
     rules: {
       // Downgraded because existing templates violate them.
-      "@angular-eslint/template/no-negated-async": "warn",
       "@angular-eslint/template/click-events-have-key-events": "warn",
       "@angular-eslint/template/interactive-supports-focus": "warn",
       "@angular-eslint/template/eqeqeq": "warn",

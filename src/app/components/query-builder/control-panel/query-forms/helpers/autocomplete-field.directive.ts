@@ -1,4 +1,4 @@
-import { Directive, DoCheck, ElementRef, HostListener, Input, OnChanges, effect, inject, untracked } from '@angular/core';
+import { DestroyRef, Directive, DoCheck, ElementRef, HostListener, Input, OnChanges, effect, inject, untracked } from '@angular/core';
 import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
 
 /**
@@ -8,6 +8,7 @@ import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
  *   writes its empty search text over the value in that case, so the search text follows the value.
  * - The list opens when the input gets the focus or is clicked, without a typed character. Only the input
  *   counts: the clear button next to it does not open the list.
+ * - Escape with the list closed does not clear the value (brain's input does that); it never reaches the input then.
  * - `appAutocompleteDescribedBy` is the `aria-describedby` of the inner input (the helm component has no input for it).
  */
 @Directive({
@@ -21,6 +22,12 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
   private readonly autocomplete = inject(BrnAutocompleteSearch, { self: true });
 
   constructor() {
+    // Capture phase: runs before the keydown handler of the inner input, which resets the value on Escape
+    const element = this.host.nativeElement;
+    const onKeydown = (event: KeyboardEvent) => this.keepValueOnEscape(event);
+    element.addEventListener('keydown', onKeydown, true);
+    inject(DestroyRef).onDestroy(() => element.removeEventListener('keydown', onKeydown, true));
+
     effect(() => {
       const value = this.autocomplete.value();
       untracked(() => {
@@ -40,6 +47,12 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
   // The input is rendered by the child component, maybe after the first change of the binding
   ngDoCheck(): void {
     this.applyDescribedBy();
+  }
+
+  keepValueOnEscape(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && !this.autocomplete.isExpanded()) {
+      event.stopPropagation();
+    }
   }
 
   private applyDescribedBy(): void {

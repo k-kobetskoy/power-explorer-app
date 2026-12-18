@@ -1,0 +1,218 @@
+import { Locator, Page } from '@playwright/test';
+import { loadQuery, nodeRow, selectRow, setSkipValidation, toast, treeRow } from '../support/builder';
+import { editorText, setEditorText, withoutWhitespace } from '../support/editor';
+import { expect, test } from '../support/fixtures';
+
+const renderedXml = async (window: Page) => withoutWhitespace(await editorText(window));
+const fetchRow = (window: Page): Locator => window.locator('.tree-row').first();
+const errorIcon = (row: Locator): Locator => row.locator('.error-icon');
+
+test.describe('PER-72 all-attributes', () => {
+  test('<all-attributes/> is accepted by Parse, shown in the tree and rendered back', async ({ app, window }) => {
+    const xml = '<fetch top="5"><entity name="systemuser"><all-attributes/></entity></fetch>';
+    await loadQuery(app, window, xml);
+
+    await expect(treeRow(window, 'systemuser')).toBeVisible();
+    await expect(treeRow(window, 'All Attributes')).toBeVisible();
+    await expect(toast(window)).toHaveCount(0);
+    await expect.poll(() => renderedXml(window)).toBe(withoutWhitespace(xml));
+
+    await selectRow(window, 'All Attributes');
+    await expect(window.getByText('Returns all columns of this entity.')).toBeVisible();
+  });
+});
+
+test.describe('PER-73 top, count and page are checked', () => {
+  for (const [name, value] of [['top', '0'], ['top', '5001'], ['top', 'abc'], ['count', '0'], ['page', '0']]) {
+    test(`${name}="${value}" from the XML marks the Fetch node`, async ({ app, window }) => {
+      await loadQuery(app, window, `<fetch ${name}="${value}"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>`);
+
+      await expect(treeRow(window, 'systemuser')).toBeVisible();
+      await expect(errorIcon(fetchRow(window))).toBeVisible();
+    });
+  }
+
+  test('top="5000" and page="1" are valid', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="5000" page="1"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>');
+
+    await expect(treeRow(window, 'systemuser')).toBeVisible();
+    await expect(errorIcon(fetchRow(window))).toHaveCount(0);
+  });
+
+  test('the Fetch form says what is wrong with Top', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="5001"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>');
+
+    await selectRow(window, 'systemuser');
+    await fetchRow(window).click();
+    await expect(window.locator('#root-top-error')).toBeVisible();
+  });
+});
+
+test.describe('PER-133 fetch form values', () => {
+  test('top="0" from the XML is kept by the tree and the rendered XML', async ({ app, window }) => {
+    const xml = '<fetch top="0"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>';
+    await loadQuery(app, window, xml);
+
+    await expect(fetchRow(window)).toContainText('Top:0');
+    await expect.poll(() => renderedXml(window)).toBe(withoutWhitespace(xml));
+  });
+
+  test('datasource="retained" is shown with its label and kept in the XML', async ({ app, window }) => {
+    const xml = '<fetch datasource="retained"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>';
+    await loadQuery(app, window, xml);
+
+    await fetchRow(window).click();
+    await window.getByRole('button', { name: 'Advanced Options' }).click();
+    await expect(window.locator('#root-data-source')).toContainText('Retained (long-term retention)');
+    await expect.poll(() => renderedXml(window)).toBe(withoutWhitespace(xml));
+  });
+});
+
+test.describe('PER-130 malformed XML is rejected', () => {
+  const valid = '<fetch top="5"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>';
+
+  test('a repeated XML attribute cancels Parse and leaves the tree as it was', async ({ app, window }) => {
+    await loadQuery(app, window, valid);
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+
+    await loadQuery(app, window, '<fetch><entity name="account" name="contact"/></fetch>');
+
+    await expect(toast(window).first()).toContainText(/Parse cancelled/);
+    await expect(toast(window).first()).toContainText(/duplicate/i);
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+  });
+
+  test('a character reference that is not an XML character cancels Parse', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch><entity name="systemuser"><filter><condition attribute="fullname" operator="eq" value="&#0;"/></filter></entity></fetch>');
+
+    await expect(toast(window).first()).toContainText(/Parse cancelled/);
+  });
+
+  test('a line break in an attribute value survives the round trip', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch><entity name="systemuser"><filter><condition attribute="fullname" operator="eq" value="x&#10;y"/></filter></entity></fetch>');
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+
+    await expect.poll(() => renderedXml(window)).toContain('value="x&#10;y"');
+  });
+
+  test('valuenodeinnertext cannot be written as an XML attribute even with Skip validation', async ({ app, window }) => {
+    await setSkipValidation(window, true);
+    await loadQuery(app, window,
+      '<fetch><entity name="systemuser"><filter><condition attribute="fullname" operator="in"><value valuenodeinnertext="z">1</value></condition></filter></entity></fetch>');
+
+    await expect(toast(window).first()).toContainText(/Parse cancelled/);
+  });
+});
+
+test.describe('PER-131 usertimezone', () => {
+  test('usertimezone="false" on an attribute is kept in the rendered XML', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch aggregate="true"><entity name="systemuser"><attribute name="createdon" groupby="true" dategrouping="month" alias="m" usertimezone="false"/></entity></fetch>');
+
+    await expect(treeRow(window, 'createdon')).toBeVisible();
+    await expect.poll(() => renderedXml(window)).toContain('usertimezone="false"');
+  });
+});
+
+test.describe('PER-132 boolean flags', () => {
+  test('1 is shown as an enabled flag and stays 1 in the XML', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch distinct="1" aggregate="1" returntotalrecordcount="1"><entity name="systemuser"><attribute name="fullname" groupby="1"/></entity></fetch>');
+
+    await fetchRow(window).click();
+    await expect(window.locator('#distinct-checkbox')).toBeChecked();
+    await expect(window.locator('#aggregate-checkbox')).toBeChecked();
+    await expect(window.locator('#total-records-count-checkbox')).toBeChecked();
+    await expect.poll(() => renderedXml(window)).toContain('distinct="1"');
+  });
+
+  test('an attribute with an aggregate needs Aggregate on the Fetch node, in both directions', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch><entity name="systemuser"><attribute name="fullname" alias="c" aggregate="count"/></entity></fetch>');
+    const attribute = treeRow(window, 'fullname');
+    await expect(errorIcon(attribute)).toBeVisible();
+
+    await fetchRow(window).click();
+    await window.locator('#aggregate-checkbox').click();
+    await expect(errorIcon(attribute)).toHaveCount(0);
+
+    await window.locator('#aggregate-checkbox').click();
+    await expect(errorIcon(attribute)).toBeVisible();
+  });
+
+  test('groupby="false" in a query without aggregate is valid', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch><entity name="systemuser"><attribute name="fullname" groupby="false"/></entity></fetch>');
+
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+    await expect(errorIcon(treeRow(window, 'fullname'))).toHaveCount(0);
+  });
+
+  test('a flag that is not a boolean and a filter type that is not and/or are errors', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch><entity name="systemuser"><attribute name="fullname"/><order attribute="fullname" descending="yes"/><filter type="AND"><condition attribute="fullname" operator="eq" value="a"/></filter></entity></fetch>');
+
+    await expect(errorIcon(nodeRow(window, 'order'))).toBeVisible();
+    await expect(errorIcon(nodeRow(window, 'filter'))).toBeVisible();
+  });
+
+  test('descending="1" and a valid and/or filter are accepted', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch><entity name="systemuser"><attribute name="fullname"/><order attribute="fullname" descending="1"/><filter type="or"><condition attribute="fullname" operator="eq" value="a"/></filter></entity></fetch>');
+
+    await expect(nodeRow(window, 'filter')).toBeVisible();
+    await expect(window.locator('.tree-row .error-icon')).toHaveCount(0);
+  });
+});
+
+test.describe('PER-129 XML editor', () => {
+  const longQuery = `<fetch top="5"><entity name="systemuser">${
+    Array.from({ length: 60 }, (_, index) => `<attribute name="column${index}"/>`).join('')}</entity></fetch>`;
+
+  test('the scroll position survives a render caused by the form', async ({ app, window }) => {
+    await loadQuery(app, window, longQuery);
+    await fetchRow(window).click();
+
+    const scroller = window.locator('.cm-scroller');
+    await expect.poll(() => scroller.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(300);
+    await scroller.evaluate(element => { element.scrollTop = 300; });
+
+    await window.locator('#root-top').fill('6');
+    await expect.poll(() => editorText(window).then(text => text.includes('top="6"'))).toBe(true);
+
+    expect(await scroller.evaluate(element => element.scrollTop)).toBeGreaterThan(200);
+  });
+
+  test('Ctrl+Z right after Parse has nothing to undo', async ({ app, window }) => {
+    const xml = '<fetch top="5"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>';
+    await loadQuery(app, window, xml);
+    await expect.poll(() => renderedXml(window)).toBe(withoutWhitespace(xml));
+
+    await window.locator('.cm-content').click();
+    await window.keyboard.press('ControlOrMeta+Z');
+    await window.keyboard.press('ControlOrMeta+Z');
+
+    expect(await renderedXml(window)).toBe(withoutWhitespace(xml));
+  });
+
+  test('toggling Skip validation changes the underline without typing', async ({ app, window }) => {
+    await setEditorText(app, window, '<fetch><entity name="account" foo="1" /></fetch>');
+    await expect(window.locator('.cm-lintRange-error').first()).toBeVisible();
+
+    await setSkipValidation(window, true);
+    await expect(window.locator('.cm-lintRange-warning').first()).toBeVisible();
+    await expect(window.locator('.cm-lintRange-error')).toHaveCount(0);
+
+    await setSkipValidation(window, false);
+    await expect(window.locator('.cm-lintRange-error').first()).toBeVisible();
+  });
+
+  test('completion inside <fetch> offers entity', async ({ app, window }) => {
+    await setEditorText(app, window, '<fetch></fetch>');
+    await window.keyboard.press('Control+Home');
+    for (let step = 0; step < '<fetch>'.length; step++) {
+      await window.keyboard.press('ArrowRight');
+    }
+    await window.keyboard.type('<e');
+    await window.keyboard.press('Control+Space');
+
+    await expect(window.locator('.cm-tooltip-autocomplete')).toContainText('entity');
+  });
+});

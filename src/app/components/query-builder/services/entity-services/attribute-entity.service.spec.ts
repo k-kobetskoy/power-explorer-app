@@ -1,0 +1,34 @@
+import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
+import { AttributeDefinitionModel } from 'src/app/models/incoming/attrubute/attribute-definition-model';
+import { isQueryableAttribute } from './attribute-entity.service';
+
+describe('column list filter', () => {
+  const column = (extra: Partial<AttributeDefinitionModel>): AttributeDefinitionModel =>
+    ({ LogicalName: 'x', MetadataId: '', AttributeType: 'String', DisplayName: { UserLocalizedLabel: { Label: 'x' } } as any, ...extra });
+
+  it('keeps a column that is valid for forms', () => {
+    expect(isQueryableAttribute(column({ IsValidForForm: true, IsValidForRead: true, AttributeOf: null }))).toBeTrue();
+  });
+
+  it('keeps a form column even when it has AttributeOf', () => {
+    expect(isQueryableAttribute(column({ IsValidForForm: true, AttributeOf: 'ownerid' }))).toBeTrue();
+  });
+
+  it('adds a readable column without AttributeOf that is not valid for forms (primary key)', () => {
+    expect(isQueryableAttribute(column({ LogicalName: 'accountid', IsValidForForm: false, IsValidForRead: true, AttributeOf: null }))).toBeTrue();
+  });
+
+  it('drops a companion column: AttributeOf set and not valid for forms', () => {
+    expect(isQueryableAttribute(column({ LogicalName: 'owneridname', IsValidForForm: false, IsValidForRead: true, AttributeOf: 'ownerid' }))).toBeFalse();
+  });
+
+  it('drops a column that is neither valid for forms nor readable', () => {
+    expect(isQueryableAttribute(column({ IsValidForForm: false, IsValidForRead: false, AttributeOf: null }))).toBeFalse();
+  });
+
+  it('requests the flags and filters on form or read validity', () => {
+    const url = API_ENDPOINTS.attributes.getResourceUrl('https://test.example.invalid', 'account');
+    expect(url).toContain('IsValidForForm,IsValidForRead,AttributeOf');
+    expect(decodeURIComponent(url)).toContain('(IsValidForForm eq true or IsValidForRead eq true)');
+  });
+});

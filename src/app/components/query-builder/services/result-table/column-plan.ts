@@ -1,4 +1,5 @@
 import { AttributeNames } from '../../models/constants/attribute-names';
+import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNodeData } from '../../models/constants/query-node-data';
 import { QueryNode } from '../../models/query-node';
 
@@ -37,12 +38,15 @@ export interface ColumnPlan {
 export function buildColumnPlan(root: QueryNode): ColumnPlan {
   const attributesByNode = new Map<QueryNode, PlannedAttribute[]>();
   const entityNodes: QueryNode[] = [];
+  const withAllAttributes = new Set<QueryNode>();
 
   // pre-order, so an entity node comes before its attributes and entity nodes come in document order
   for (let node = root?.next; node; node = node.next) {
     if (node.tagName === QueryNodeData.Entity.TagName || node.tagName === QueryNodeData.Link.TagName) {
       entityNodes.push(node);
       attributesByNode.set(node, []);
+    } else if (node.tagName === QueryNodeData.AllAttributes.TagName) {
+      withAllAttributes.add(node.parent);
     } else if (node.tagName === QueryNodeData.Attribute.TagName) {
       const name = valueOf(node, AttributeNames.attributeName);
       const alias = valueOf(node, AttributeNames.attributeAlias);
@@ -52,13 +56,13 @@ export function buildColumnPlan(root: QueryNode): ColumnPlan {
           name,
           alias,
           aggregate: valueOf(node, AttributeNames.attributeAggregate),
-          groupBy: valueOf(node, AttributeNames.attributeGroupBy) === 'true'
+          groupBy: isFetchXmlTrue(valueOf(node, AttributeNames.attributeGroupBy))
         });
       }
     }
   }
 
-  const aggregate = !!root && valueOf(root, AttributeNames.rootAggregate) === 'true';
+  const aggregate = !!root && isFetchXmlTrue(valueOf(root, AttributeNames.rootAggregate));
 
   if (root?.next?.tagName !== QueryNodeData.Entity.TagName || !valueOf(root.next, AttributeNames.entityName)) {
     return { aggregate, entities: [] };
@@ -73,7 +77,7 @@ export function buildColumnPlan(root: QueryNode): ColumnPlan {
         entityName: valueOf(node, AttributeNames.entityName),
         alias: valueOf(node, AttributeNames.entityAlias),
         attributes,
-        allAttributes: !aggregate && attributes.length === 0
+        allAttributes: !aggregate && (attributes.length === 0 || withAllAttributes.has(node))
       };
     });
 

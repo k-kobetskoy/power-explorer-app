@@ -31,6 +31,19 @@ describe('QueryRenderService', () => {
     flush();
   }));
 
+  it('keeps top, count and page equal to 0', fakeAsync(() => {
+    const root = nodeTreeService.getNodeTree().value.root;
+    root.setAttribute(AttributeData.Root.Top, '0');
+    root.setAttribute(AttributeData.Root.RecordsPerPage, '0');
+    root.setAttribute(AttributeData.Root.Page, '0');
+
+    const xml = render();
+    expect(xml).toContain('top="0"');
+    expect(xml).toContain('count="0"');
+    expect(xml).toContain('page="0"');
+    flush();
+  }));
+
   it('renders attributes, nesting and self-closing tags, children sorted by node order', fakeAsync(() => {
     const entity = nodeTreeService.getNodeTree().value.root.next;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
