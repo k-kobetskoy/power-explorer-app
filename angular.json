@@ -141,7 +141,7 @@
               "electron/**/*.ts",
               "shared/**/*.ts"
             ],
-            "maxWarnings": 363
+            "maxWarnings": 230
           }
         }
       }

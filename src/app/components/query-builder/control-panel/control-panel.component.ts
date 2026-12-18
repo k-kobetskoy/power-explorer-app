@@ -1,6 +1,6 @@
 // ControlPanelComponent - Added to fix component declaration issue
 import { NodeTreeService } from '../services/node-tree.service';
-import { Component, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryNode } from '../models/query-node';
@@ -32,7 +32,7 @@ import { RootFormComponent } from './query-forms/root-form/root-form.component';
     styleUrls: ['./control-panel.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ControlPanelComponent implements OnInit {
+export class ControlPanelComponent {
   private nodeTreeProcessorService = inject(NodeTreeService);
 
 
@@ -43,5 +43,4 @@ export class ControlPanelComponent implements OnInit {
     this.selectedNode$ = this.nodeTreeProcessorService.selectedNode$
   }
 
-  ngOnInit() { }
 }

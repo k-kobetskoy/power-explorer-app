@@ -182,11 +182,6 @@ if (!gotTheLock) {
     handleDeepLink(url);
   });
 
-  // Check for deep links at startup - Windows/Linux
-  const deepLinkUrl = process.argv.find(arg => arg.startsWith(`${APP_PROTOCOL}://`));
-  if (process.platform !== 'darwin' && deepLinkUrl) {
-  }
-
   app.on('ready', () => {
     // Remove the application menu; the app has its own menu in the toolbar
     Menu.setApplicationMenu(null);

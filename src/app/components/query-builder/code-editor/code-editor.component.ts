@@ -1,7 +1,7 @@
 // CodeEditorComponent - Fixing component declaration issue
 import { NodeTreeService } from '../services/node-tree.service';
 import { LinterProviderService } from '../services/xml-parsing-services/linter-provider.service';
-import { ChangeDetectionStrategy, Component, ElementRef, Inject, OnDestroy, OnInit, ViewChild, ViewEncapsulation, DOCUMENT } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Inject, OnDestroy, OnInit, ViewChild, ViewEncapsulation, DOCUMENT, AfterViewInit } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 import { QueryRenderService } from '../services/query-render.service';
 import { basicSetup, minimalSetup } from 'codemirror';
@@ -42,7 +42,7 @@ import { ThemeService } from 'src/app/services/theme.service';
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class CodeEditorComponent implements OnInit, OnDestroy {
+export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('myeditor') myEditor: ElementRef;
   @ViewChild('editorContainer') editorContainer: ElementRef<HTMLElement>;
   editorFormControl = new FormControl('');
@@ -123,7 +123,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy {
 
     const linter = this.linterProviderService.getLinter();
 
-    let editorExtensions: Extension = [
+    const editorExtensions: Extension = [
       customBasicSetup,
       xml({ elements: [{ name: 'fetch', children: ['attribute', 'filter', 'link-entity', 'order', 'paging', 'value', 'link-entity'] }, xmlLanguage] }),
       this.themeCompartment.of(powerExplorerThemeFor('dark')),
@@ -133,7 +133,7 @@ export class CodeEditorComponent implements OnInit, OnDestroy {
       lintGutter({ hoverTime: 100 }),
       this.gutterWidthWatcher];
 
-    let initialState = EditorState.create({
+    const initialState = EditorState.create({
       doc: '',
       extensions: editorExtensions
     });
