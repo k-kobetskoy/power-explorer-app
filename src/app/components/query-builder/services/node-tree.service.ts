@@ -280,7 +280,10 @@ export class NodeTreeService {
 
       // Removing another node (from the tree) leaves the user on the node they are editing
       if (removesSelection) {
-        this._selectedNode$.next(previousNode);
+        // The node above can be the last descendant of a collapsed node: the selection is always visible
+        let selection = previousNode;
+        while (selection.parent && !selection.visible) selection = selection.parent;
+        this._selectedNode$.next(selection);
       }
     }
 

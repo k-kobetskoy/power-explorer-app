@@ -44,6 +44,7 @@ export const AttributeNames = {
     orderAttribute: 'attribute',
     orderDescending: 'descending',
     orderAlias: 'alias',
+    orderEntity: 'entityname',
 
     valueInnerText: 'valuenodeinnertext',
 
