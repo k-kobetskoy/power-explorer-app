@@ -114,7 +114,10 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
       empty: [],
       loading$: this.isLoading$,
       retryOn$: this.retryOn$()
-    }).pipe(takeUntilDestroyed(this.destroyRef));
+    }).pipe(
+      // The values are text, as in the query: a number 0 would count as an empty value
+      map(options => options.map(option => ({ ...option, value: String(option.value) }))),
+      takeUntilDestroyed(this.destroyRef));
   }
 
   private loadOptions(entityName: string, loading?: Subject<boolean>): Observable<SelectOption[]> {
