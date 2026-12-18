@@ -36,7 +36,8 @@ export type AttributeValidatorId =
 export type NodeValidatorId =
   | 'entityRequiredName'
   | 'attributeRequiredName'
-  | 'attributeAggregateRequiredAlias';
+  | 'attributeAggregateRequiredAlias'
+  | 'conditionRequiredParts';
 
 export interface AttributeType {
   /** The XML attribute name. Case-sensitive. */
@@ -190,7 +191,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Condition',
     order: 2,
     children: ['value'],
-    validators: [],
+    validators: ['conditionRequiredParts'],
     attributes: [
       { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue },
       { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue },

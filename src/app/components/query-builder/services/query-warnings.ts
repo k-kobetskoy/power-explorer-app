@@ -2,6 +2,8 @@ import { AttributeNames } from '../models/constants/attribute-names';
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryNode } from '../models/query-node';
+import { ValueAttributeData } from '../models/constants/attribute-data';
+import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 
 /**
  * Things worth a second look that do not make the query invalid: they never block Execute.
@@ -10,8 +12,9 @@ import { QueryNode } from '../models/query-node';
 export type QueryWarnings = ReadonlyMap<QueryNode, string[]>;
 
 /**
- * Finds attributes selected twice (same name and alias) and order columns used twice in one entity or
- * link-entity. Every node of such a group is reported, not only the later ones.
+ * Finds attributes selected twice (same name and alias), order columns used twice in one entity or
+ * link-entity, and values on a condition whose operator takes none. Every node of such a group is
+ * reported, not only the later ones.
  */
 export function findQueryWarnings(root: QueryNode): QueryWarnings {
   const groups = new Map<string, QueryNode[]>();
@@ -42,6 +45,7 @@ export function findQueryWarnings(root: QueryNode): QueryWarnings {
 
   const warnings = new Map<QueryNode, string[]>();
   addAllAttributesWarnings(root, warnings);
+  addValuelessConditionWarnings(root, warnings);
   groups.forEach((nodes, key) => {
     if (nodes.length > 1) {
       nodes.forEach(node => warnings.set(node, [...(warnings.get(node) ?? []), messages.get(key)]));
@@ -80,6 +84,30 @@ function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, stri
       }
     });
   });
+}
+
+/**
+ * A condition with an operator that takes no value, but with a value, a valueof or a <value> child (the XML
+ * editor allows `operator="null" value="x"`). How Dataverse handles it is not verified, so it is a warning only.
+ */
+function addValuelessConditionWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+  const withValueNodes = new Set<QueryNode>();
+
+  for (let node = root?.next; node; node = node.next) {
+    if (node.tagName === QueryNodeData.Value.TagName && valueOf(node, ValueAttributeData.InnerText.EditorName)) {
+      withValueNodes.add(node.parent);
+    }
+  }
+
+  for (let node = root?.next; node; node = node.next) {
+    if (node.tagName !== QueryNodeData.Condition.TagName) continue;
+
+    const operator = valueOf(node, AttributeNames.conditionOperator);
+    const hasValue = valueOf(node, AttributeNames.conditionValue) || valueOf(node, AttributeNames.conditionValueOf) || withValueNodes.has(node);
+    if (FilterStaticData.isValuelessOperator(operator) && hasValue) {
+      warnings.set(node, [...(warnings.get(node) ?? []), `The operator '${operator}' takes no value, but this condition has one`]);
+    }
+  }
 }
 
 /** Names already taken by the other nodes of the same kind under the same entity, lower case. */
