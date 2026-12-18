@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { EditorState, Extension } from '@codemirror/state';
+import { EditorState, Extension, StateEffect } from '@codemirror/state';
 import { linter, Diagnostic } from "@codemirror/lint"
 import { SkipValidationService } from '../skip-validation.service';
 import { readFetchXml } from './fetch-xml-reader';
@@ -29,6 +29,9 @@ export function lintFetchXml(state: EditorState, skipValidation: boolean): Diagn
     }));
 }
 
+/** Sent to the editor when the Skip validation switch changes, so the linter runs again on the same text. */
+export const skipValidationChanged = StateEffect.define<boolean>();
+
 @Injectable({ providedIn: 'root' })
 
 export class LinterProviderService {
@@ -40,6 +43,8 @@ export class LinterProviderService {
    * editor and Parse never disagree.
    */
   getLinter(): Extension {
-    return linter(view => lintFetchXml(view.state, this.skipValidation.value));
+    return linter(view => lintFetchXml(view.state, this.skipValidation.value), {
+      needsRefresh: update => update.transactions.some(tr => tr.effects.some(effect => effect.is(skipValidationChanged)))
+    });
   }
 }

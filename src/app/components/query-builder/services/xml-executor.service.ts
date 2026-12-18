@@ -359,27 +359,25 @@ export class XmlExecutorService {
   }
 
   private extractQueryOptions(): FetchXmlQueryOptions {
-    try {
-      const options: FetchXmlQueryOptions = {};
+    const options: FetchXmlQueryOptions = {};
 
-      const fetchNode = this.nodeTreeService.getNodeTree().value.root;
-      if (!fetchNode) {
-        return options;
-      }
-
-      const topAttribute = fetchNode.attributes$.value.find(attr => attr.editorName === 'top');
-      if (topAttribute?.value$.value) {
-        options.maxPageSize = parseInt(topAttribute.value$.value, 10);
-      }
-
-      const hasAnnotations = this.nodeTreeService.getNodeTree().value.root.attributes$.value
-        .some(attr => attr.editorName === 'name' && attr.value$.value?.includes('annotation'));
-
-      if (hasAnnotations) {
-        options.includeAnnotations = true;
-      }
+    const fetchNode = this.nodeTreeService.getNodeTree().value.root;
+    if (!fetchNode) {
       return options;
-    } catch (error) { throw error; }
+    }
+
+    const topAttribute = fetchNode.attributes$.value.find(attr => attr.editorName === 'top');
+    if (topAttribute?.value$.value) {
+      options.maxPageSize = parseInt(topAttribute.value$.value, 10);
+    }
+
+    const hasAnnotations = this.nodeTreeService.getNodeTree().value.root.attributes$.value
+      .some(attr => attr.editorName === 'name' && attr.value$.value?.includes('annotation'));
+
+    if (hasAnnotations) {
+      options.includeAnnotations = true;
+    }
+    return options;
   }
 
   private executeRequest(xml: string, entitySetName: string, environmentUrl: string): Observable<DataverseExecuteXmlResponse> {

@@ -13,7 +13,7 @@
   <app-operator-select [control]="operatorFormControl" [options]="filterOperators" [inputId]="source() + '-operator'"></app-operator-select>
 
   <!-- Display standard input for normal operators -->
-  @if (!(showMultiValueInput$ | async)) {
+  @if (showValueInput$ | async) {
     @let options = options$ | async;
     <div class="flex flex-col gap-1.5 ">
       <app-float-field label="Value" [for]="source() + '-value'">
@@ -23,12 +23,13 @@
               <hlm-select-value placeholder="" />
             </hlm-select-trigger>
             <hlm-select-content *hlmSelectPortal>
-              @if (!options?.length && !(isLoading$ | async)) {
+              @if (!options?.length && (isLoading$ | async) !== true) {
                 <div class="text-muted-foreground flex w-full items-center justify-center py-2 text-center text-sm" data-testid="option-value-empty">
-                  @if (loadFailed$ | async) {
-                    Could not load the options. Reload to try again.
-                  } @else {
-                    This choice has no options.
+                  @switch (emptyReason$ | async) {
+                    @case ('no-environment') { Connect to an environment to load the options. }
+                    @case ('invalid-entity') { Choose a valid entity to load the options. }
+                    @case ('load-failed') { Could not load the options. Reload to try again. }
+                    @default { This choice has no options. }
                   }
                 </div>
               }

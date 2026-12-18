@@ -143,12 +143,12 @@ export class NodeTreeService {
       newNodeName = 'Link Entity';
     }
 
-    let parentNode = parent || this._selectedNode$.value;
+    const parentNode = parent || this._selectedNode$.value;
 
-    let newNode = this.nodeFactory.createNode(newNodeName, this._nodeTree$.value.root);
+    const newNode = this.nodeFactory.createNode(newNodeName, this._nodeTree$.value.root);
 
-    let nodeAbove = this.getNodeAbove(newNode.order, parentNode);
-    let bottomNode = nodeAbove.next;
+    const nodeAbove = this.getNodeAbove(newNode.order, parentNode);
+    const bottomNode = nodeAbove.next;
 
     nodeAbove.next = newNode;
     newNode.next = bottomNode;
@@ -195,8 +195,8 @@ export class NodeTreeService {
     const valueNodes = values.map(value => {
       const valueNode = this.nodeFactory.createNode(QueryNodeData.Value.NodeName, this._nodeTree$.value.root);
 
-      let nodeAbove = this.getNodeAbove(valueNode.order, parentConditionNode);
-      let bottomNode = nodeAbove.next;
+      const nodeAbove = this.getNodeAbove(valueNode.order, parentConditionNode);
+      const bottomNode = nodeAbove.next;
 
       nodeAbove.next = valueNode;
       valueNode.next = bottomNode;
@@ -226,7 +226,7 @@ export class NodeTreeService {
     }
 
     let current = parentNode;
-    let newNodeLevel = current.level + 1;
+    const newNodeLevel = current.level + 1;
 
     try {
       while (current) {
@@ -280,7 +280,10 @@ export class NodeTreeService {
 
       // Removing another node (from the tree) leaves the user on the node they are editing
       if (removesSelection) {
-        this._selectedNode$.next(previousNode);
+        // The node above can be the last descendant of a collapsed node: the selection is always visible
+        let selection = previousNode;
+        while (selection.parent && !selection.visible) selection = selection.parent;
+        this._selectedNode$.next(selection);
       }
     }
 
@@ -326,7 +329,7 @@ export class NodeTreeService {
 
     node.isExpanded = !node.isExpanded;
 
-    let parent = node;
+    const parent = node;
     let nextNestedChild = node.next;
 
     while (nextNestedChild && nextNestedChild.level > parent.level) {

@@ -10,6 +10,7 @@ import AuthHandler from './auth-handler';
 import { openExternalLink } from './external-links';
 import { handleTrusted, isAppPage, trustAppPage } from './trusted-ipc';
 import { registerWindowShortcuts } from './window-shortcuts';
+import { log, describeError } from './log';
 import { installE2eRequestGuard, isE2eMode, prepareE2eMode } from './e2e-mode';
 
 
@@ -40,7 +41,7 @@ let updateDownloaded = false;
 // network drops. The 'error' listener reports it to the renderer; the promise still needs a handler
 async function checkForUpdates(): Promise<{ version: string } | null> {
   const result = await autoUpdater.checkForUpdates();
-  result?.downloadPromise?.catch(err => console.error('Error downloading update:', err));
+  result?.downloadPromise?.catch(err => log.error('MAIN', 'Error downloading update', describeError(err)));
   return result?.isUpdateAvailable ? { version: result.updateInfo.version } : null;
 }
 
@@ -103,7 +104,7 @@ if (!gotTheLock) {
       mainWindow.loadURL(APP_ENTRY_URL).catch(err => {
         // A reload during the first load, or closing the window, is not a failure
         if (err.code === 'ERR_ABORTED' || isClosing) return;
-        console.error('[MAIN] Error loading the application:', err);
+        log.error('MAIN', 'Error loading the application', describeError(err));
         dialog.showErrorBox(
           'Error Loading App',
           `Failed to load the application. Please check the logs for details.`
@@ -161,7 +162,7 @@ if (!gotTheLock) {
         }
       }
     } catch (error) {
-      console.error('[MAIN] Error handling deep link:', error);
+      log.error('MAIN', 'Error handling deep link', describeError(error));
     }
   }
 
@@ -187,11 +188,6 @@ if (!gotTheLock) {
     event.preventDefault();
     handleDeepLink(url);
   });
-
-  // Check for deep links at startup - Windows/Linux
-  const deepLinkUrl = process.argv.find(arg => arg.startsWith(`${APP_PROTOCOL}://`));
-  if (process.platform !== 'darwin' && deepLinkUrl) {
-  }
 
   app.on('ready', () => {
     installE2eRequestGuard(session.defaultSession);
@@ -295,8 +291,8 @@ if (!gotTheLock) {
     try {
       return await checkForUpdates();
     } catch (error) {
-      console.error('Error checking for updates:', error);
-      return { error: error.message };
+      log.error('MAIN', 'Error checking for updates', describeError(error));
+      return { error: error instanceof Error ? error.message : String(error) };
     }
   });
 
@@ -304,14 +300,14 @@ if (!gotTheLock) {
     try {
       return await autoUpdater.downloadUpdate();
     } catch (error) {
-      console.error('Error downloading update:', error);
-      return { error: error.message };
+      log.error('MAIN', 'Error downloading update', describeError(error));
+      return { error: error instanceof Error ? error.message : String(error) };
     }
   });
 
   handleTrusted(IpcChannels.UPDATE_QUIT_INSTALL, () => {
     if (!updateDownloaded) {
-      console.warn('[MAIN] No downloaded update to install');
+      log.warn('MAIN', 'No downloaded update to install');
       return;
     }
     autoUpdater.quitAndInstall(true, true);
@@ -321,7 +317,7 @@ if (!gotTheLock) {
   const SIX_HOURS = 6 * 60 * 60 * 1000;
   setInterval(() => {
     checkForUpdates().catch(err => {
-      console.error('Error during scheduled update check:', err);
+      log.error('MAIN', 'Error during scheduled update check', describeError(err));
     });
   }, SIX_HOURS);
 } 

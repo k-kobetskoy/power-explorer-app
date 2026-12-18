@@ -3,7 +3,7 @@
 <app-operator-select [control]="operatorFormControl" [options]="filterOperators" inputId="string-operator"></app-operator-select>
 
 <!-- Display standard input for normal operators -->
-@if (!(showMultiValueInput$ | async)) {
+@if (showValueInput$ | async) {
   <div class="flex flex-col gap-1.5 ">
     <app-float-field label="Value" for="string-value">
       <hlm-input-group>

@@ -8,6 +8,7 @@ const ALLOWED: Record<NodeTag, string[]> = {
   'fetch': ['version', 'count', 'page', 'paging-cookie', 'utc-offset', 'aggregate', 'aggregatelimit', 'distinct', 'top', 'mapping',
     'min-active-row-version', 'output-format', 'returntotalrecordcount', 'no-lock', 'latematerialize', 'useraworderby', 'datasource', 'options'],
   'entity': ['name', 'alias', 'enableprefiltering', 'prefilterparametername'],
+  'all-attributes': [],
   'attribute': ['name', 'alias', 'aggregate', 'groupby', 'dategrouping', 'usertimezone', 'distinct', 'rowaggregate', 'build', 'addedby'],
   'link-entity': ['name', 'from', 'to', 'alias', 'link-type', 'intersect', 'visible', 'enableprefiltering', 'prefilterparametername'],
   'filter': ['type', 'hint', 'isquickfindfields', 'overridequickfindrecordlimitenabled', 'overridequickfindrecordlimitdisabled'],
@@ -17,8 +18,8 @@ const ALLOWED: Record<NodeTag, string[]> = {
 };
 
 describe('node type registry', () => {
-  it('has the eight FetchXML elements the builder knows', () => {
-    expect([...NODE_TAGS].sort()).toEqual(['attribute', 'condition', 'entity', 'fetch', 'filter', 'link-entity', 'order', 'value']);
+  it('has the nine FetchXML elements the builder knows', () => {
+    expect([...NODE_TAGS].sort()).toEqual(['all-attributes', 'attribute', 'condition', 'entity', 'fetch', 'filter', 'link-entity', 'order', 'value']);
   });
 
   for (const tag of Object.keys(ALLOWED) as NodeTag[]) {
@@ -59,7 +60,7 @@ describe('node type registry', () => {
   it('gives the views of the forms the data of the registry', () => {
     expect(AttributeData.Link.Type).toEqual(jasmine.objectContaining({ EditorName: 'link-type', Order: 4, IgnoreFalseValues: true }));
     expect(AttributeData.Root.Top).toEqual(jasmine.objectContaining({ EditorName: 'top', Order: 1, TreeViewName: 'Top' }));
-    expect(QueryNodeData.Link).toEqual({ Order: 5, Actions: ['Attribute', 'Filter', 'Order', 'Link'], NodeName: 'Link Entity', TagName: 'link-entity' });
+    expect(QueryNodeData.Link).toEqual({ Order: 5, Actions: ['All Attributes', 'Attribute', 'Filter', 'Order', 'Link'], NodeName: 'Link Entity', TagName: 'link-entity' });
     expect(QueryNodeData.Fetch.Actions).toEqual(['Entity']);
   });
 

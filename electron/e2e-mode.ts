@@ -72,7 +72,7 @@ export function installE2eRequestGuard(session: Session): void {
     session.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, callback) => {
         const decision = checkRequestUrl(details.url, activePolicy);
         if (!decision.allowed) {
-            recordBlocked(details.method, details.url, 'session', decision.reason);
+            recordBlocked(details.method, details.url, 'session', decision.reason ?? 'Not allowed');
         }
         callback({ cancel: !decision.allowed });
     });
@@ -86,7 +86,7 @@ export function guardFetch(fetch: FetchFunction): FetchFunction {
     return async (url, init) => {
         const decision = checkRequestUrl(url, activePolicy);
         if (!decision.allowed) {
-            recordBlocked(init?.method ?? 'GET', url, 'fetch', decision.reason);
+            recordBlocked(init?.method ?? 'GET', url, 'fetch', decision.reason ?? 'Not allowed');
             throw new Error(`Blocked by the e2e guard: ${decision.reason}`);
         }
         return fetch(url, init);

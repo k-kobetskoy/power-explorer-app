@@ -110,6 +110,25 @@ describe('NodeTreeService', () => {
     flush();
   }));
 
+  it('does not select a hidden node when the node below a collapsed link-entity is removed', fakeAsync(() => {
+    const entity = nodeTreeService.getNodeTree().value.root.next;
+    const link = nodeTreeService.addNode(QueryNodeData.Link.NodeName, entity);
+    const inner = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, link);
+    const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+    nodeTreeService.toggleNode(link);
+    expect(inner.visible).toBeFalse();
+    nodeTreeService.selectedNode$ = filter;
+    let selected: QueryNode;
+    const sub = nodeTreeService.selectedNode$.subscribe(node => selected = node);
+
+    nodeTreeService.removeNode(filter);
+
+    expect(selected).toBe(link);
+    expect(selected.visible).toBeTrue();
+    sub.unsubscribe();
+    flush();
+  }));
+
   it('keeps the selection when another node is removed', fakeAsync(() => {
     const entity = nodeTreeService.getNodeTree().value.root.next;
     const first = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);

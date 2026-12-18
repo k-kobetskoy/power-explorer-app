@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { Component, ViewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 
 import { AngularSplitModule } from 'angular-split';
 import { FormsModule } from '@angular/forms';
@@ -41,22 +41,18 @@ export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
     ],
     providers: [provideIcons({ lucideBraces, lucideSquare, lucideSquareCheck, lucideX })]
 })
-export class QueryBuilder implements OnInit {
+export class QueryBuilderComponent {
   selectedTabIndex = 0;
 
   /** What the result table says its view options are; the strip above it shows them and changes them through the table */
   viewOptions: ResultViewOptions = { showFormattedValues: this.valueFormatService.format === 'formatted', rawPanelOpen: false };
 
   @ViewChild('resultTable') resultTable: ResultTableComponent;
-  @ViewChild('codeEditor') codeEditor: CodeEditorComponent;
 
   constructor(
     private cdr: ChangeDetectorRef,
     private valueFormatService: ResultValueFormatService
   ) { }
-
-  ngOnInit() {
-  }
 
   switchToTab(tabIndex: number) {
     if (this.selectedTabIndex === tabIndex) return;

@@ -9,6 +9,7 @@ import { QueryWarnings } from '../services/query-warnings';
 import { CommonModule } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { STATUS_ICONS } from '../../shared/status-icons';
+import { canAddSiblingNode } from '../control-panel/query-forms/helpers/condition-operator';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 // Lucide icon names, registered in app.module.ts
 const NODE_ICONS: Record<string, string> = {
@@ -54,6 +55,11 @@ selectNode(node: QueryNode) {
 
 toggleNode(node: QueryNode) {
   this.nodeTreeProcessor.toggleNode(node)
+}
+
+// Re-read with the warnings, which are emitted on every change of the tree, so a changed operator updates the row
+canAddSibling(node: QueryNode): boolean {
+  return canAddSiblingNode(node)
 }
 
 // Adds an empty node of the same type, not a copy
