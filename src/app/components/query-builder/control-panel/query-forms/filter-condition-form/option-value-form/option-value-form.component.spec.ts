@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, of, throwError } from 'rxjs';
+import { SessionStore } from 'src/app/services/session-store';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../../models/constants/query-node-data';
@@ -18,11 +19,16 @@ describe('Option value form: empty and failed lists', () => {
 
   const priority: AttributeModel = { logicalName: 'pet_priority', displayName: 'Priority', attributeType: 'Picklist' };
 
-  function setUp(options: Observable<{ value: number, label: string }[]>): OptionValueFormComponent {
+  const environment = { url: 'https://org.crm.dynamics.com', apiUrl: 'https://org.crm.dynamics.com', friendlyName: 'Test', urlName: 'org' };
+
+  function setUp(options: Observable<{ value: number, label: string }[]>, withEnvironment = true): OptionValueFormComponent {
     TestBed.configureTestingModule({
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
+    if (withEnvironment) {
+      TestBed.inject(SessionStore).setEnvironment(environment);
+    }
     spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
       { logicalName: 'pet_task', displayName: 'Task', entitySetName: 'pet_tasks' }
     ]));
@@ -80,6 +86,49 @@ describe('Option value form: empty and failed lists', () => {
 
     expect(form.loadFailed$.value).toBeFalse();
     expect(openedText()).toBe('');
+    finish();
+  }));
+
+  it('asks to connect when there is no environment', fakeAsync(() => {
+    setUp(of([]), false);
+
+    expect(openedText()).toBe('Connect to an environment to load the options.');
+    finish();
+  }));
+
+  it('asks to connect when the environment is disconnected after a failed load', fakeAsync(() => {
+    spyOn(console, 'error');
+    const form = setUp(throwError(() => new Error('boom')));
+    expect(form.loadFailed$.value).toBeTrue();
+
+    TestBed.inject(SessionStore).setEnvironment(null);
+    fixture.detectChanges();
+    tick(100);
+
+    expect(openedText()).toBe('Connect to an environment to load the options.');
+    finish();
+  }));
+
+  it('asks for a valid entity when the parent entity name is emptied', fakeAsync(() => {
+    setUp(of([]));
+    TestBed.inject(NodeTreeService).getNodeTree().value.root.next.setAttribute(AttributeData.Entity.Name, '');
+    fixture.detectChanges();
+    tick(100);
+
+    expect(openedText()).toBe('Choose a valid entity to load the options.');
+    finish();
+  }));
+
+  it('prefers the invalid entity over an earlier failed load', fakeAsync(() => {
+    spyOn(console, 'error');
+    const form = setUp(throwError(() => new Error('boom')));
+    expect(form.loadFailed$.value).toBeTrue();
+
+    TestBed.inject(NodeTreeService).getNodeTree().value.root.next.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
+    fixture.detectChanges();
+    tick(100);
+
+    expect(openedText()).toBe('Choose a valid entity to load the options.');
     finish();
   }));
 });

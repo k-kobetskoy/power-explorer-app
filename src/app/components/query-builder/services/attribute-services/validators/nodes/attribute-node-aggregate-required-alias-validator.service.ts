@@ -1,3 +1,4 @@
+import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { Injectable } from '@angular/core';
 import { Observable, distinctUntilChanged, switchMap, map, of } from 'rxjs';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
@@ -30,7 +31,7 @@ export class AttributeNodeAggregateRequiredAliasValidatorService implements INod
           distinctUntilChanged(),
           switchMap(isAggregate => {
 
-            if (!isAggregate || isAggregate === 'false') {
+            if (!isFetchXmlTrue(isAggregate)) {
               return of(VALID_RESULT);
             }
             

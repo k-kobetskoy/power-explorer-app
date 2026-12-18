@@ -1,5 +1,5 @@
 <div class="button-container">
-    <button hlmBtn type="button" class="execute-button" [disabled]="!(canExecute$ | async)" (click)="execute()">
+    <button hlmBtn type="button" class="execute-button" [disabled]="(canExecute$ | async) !== true" (click)="execute()">
       <ng-icon name="lucidePlay" />
       Execute
     </button>

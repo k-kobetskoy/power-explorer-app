@@ -9,7 +9,7 @@ import { AttributeData } from '../models/constants/attribute-data';
 import { XmlParseService } from './xml-parsing-services/xml-parse.service';
 import { DuplicateAttributesService, DUPLICATE_ATTRIBUTES_STORAGE_KEY } from 'src/app/services/duplicate-attributes.service';
 import { filterByName } from '../control-panel/query-forms/helpers/suggestions';
-import { QueryWarnings, findQueryWarnings } from './query-warnings';
+import { QueryWarnings, findQueryWarnings, usedSiblingNames } from './query-warnings';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
 import { of, throwError } from 'rxjs';
@@ -89,6 +89,22 @@ describe('query warnings', () => {
       <fetch><entity name="account"><order attribute="name" /><order attribute="name" descending="true" /><order attribute="city" /></entity></fetch>`));
     expect(warned(warnings, 'order')).toEqual([true, true, false]);
     expect(warnings.get(nodes('order')[0])[0]).toContain('already used in another order');
+    flush();
+  }));
+
+  it('does not report orders of different entityname as duplicates', fakeAsync(() => {
+    const warnings = findQueryWarnings(parse(`
+      <fetch><entity name="account"><order entityname="p" attribute="name" /><order attribute="name" /><link-entity name="contact" from="a" to="b" alias="p" /></entity></fetch>`));
+    expect(warned(warnings, 'order')).toEqual([false, false]);
+    flush();
+  }));
+
+  it('keeps a column selectable when only an order of another entityname uses it', fakeAsync(() => {
+    parse(`
+      <fetch><entity name="account"><order entityname="p" attribute="accountnumber" /><order /><link-entity name="contact" from="a" to="b" alias="p" /></entity></fetch>`);
+    const [linked, empty] = nodes('order');
+    expect(usedSiblingNames(empty, root()).has('accountnumber')).toBeFalse();
+    expect(usedSiblingNames(linked, root()).size).toBe(0);
     flush();
   }));
 

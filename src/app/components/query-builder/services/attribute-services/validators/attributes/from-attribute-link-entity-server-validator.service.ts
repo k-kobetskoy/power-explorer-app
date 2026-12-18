@@ -4,7 +4,7 @@ import { IAttributeValidator } from '../../abstract/i-attribute-validator';
 import { NodeAttribute } from '../../../../models/node-attribute';
 import { NEVER, Observable, catchError, distinctUntilChanged, map, of, switchMap, takeUntil } from 'rxjs';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
-import { couldNotCheck } from '../../../../models/validation-result';
+import { retryAfterChange } from '../../../entity-services/abstract/retry-after-change';
 import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
 
@@ -46,21 +46,19 @@ export class FromAttributeLinkEntityServerValidatorService implements IAttribute
                 if (!attributeValue) {
                   return of(VALID_RESULT);
                 }
-                return lookup(entityNameAttribute.value$.value).pipe(
+                return retryAfterChange(() => lookup(entityNameAttribute.value$.value).pipe(
                   map(attributes => {
                     if (!this.attributeService.hasActiveEnvironment) {
                       return VALID_RESULT;
                     }
                     const entityName = entityNameAttribute.value$.value;
-                    const column = (attributes ?? []).find(attr => attr.logicalName.toLowerCase() === attributeValue.toLowerCase());
+                    const column = (attributes ?? []).find(attr => attr.logicalName === attributeValue);
                     return column ? VALID_RESULT : {
                       isValid: false,
                       errors: [`${attributeValue} is not a column of ${entityName}.`]
                     };
-                  }),
-                  // A failed load is not a verdict on the column: it is not valid until it can be checked
-                  catchError(error => of(couldNotCheck(error)))
-                );
+                  })
+                ), this.attributeService.changes$);
               })
             )
           })

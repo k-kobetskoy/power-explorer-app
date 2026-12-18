@@ -1,4 +1,4 @@
-import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { BehaviorSubject, NEVER, firstValueFrom, of } from 'rxjs';
 import { NodeAttribute } from '../../../models/node-attribute';
 import { QueryNode } from '../../../models/query-node';
 import { QueryNodeTree } from '../../../models/query-node-tree';
@@ -13,6 +13,9 @@ import { AttributeAggregateFunctionNameValidatorService } from './attributes/par
 import { AttributeDateGroupingNameValidatorService } from './attributes/parser/attribute-dategrouping-name-validator.service';
 import { EntityNodeRequiredNameValidatorService } from './nodes/entity-node-required-name-validator.service';
 import { RequiredNodeValidatorService } from './tree/required-node-validator.service';
+import { AttributeNameWithParentEntityServerValidatorService } from './attributes/attribute-name-with-parent-entity-server-validator.service';
+import { FromAttributeLinkEntityServerValidatorService } from './attributes/from-attribute-link-entity-server-validator.service';
+import { ToAttributeLinkEntityServerValidatorService } from './attributes/to-attribute-link-entity-server-validator.service';
 
 // These validators only read `value$` / `attributes$` / `root`, so light stubs are enough.
 function attributeWithValue(value: string): NodeAttribute {
@@ -63,14 +66,16 @@ describe('Attribute validators', () => {
   describe('TypeBooleanValidatorService', () => {
     const validator = new TypeBooleanValidatorService();
 
-    it('accepts true/false in any case and an empty value', async () => {
+    it('accepts true, false, 1, 0 and an empty value', async () => {
       expect((await validateValue(validator, 'true')).isValid).toBeTrue();
-      expect((await validateValue(validator, 'FALSE')).isValid).toBeTrue();
+      expect((await validateValue(validator, 'false')).isValid).toBeTrue();
+      expect((await validateValue(validator, '1')).isValid).toBeTrue();
+      expect((await validateValue(validator, '0')).isValid).toBeTrue();
       expect((await validateValue(validator, '')).isValid).toBeTrue();
     });
 
     it('rejects anything else', async () => {
-      expect((await validateValue(validator, '1')).isValid).toBeFalse();
+      expect((await validateValue(validator, 'True')).isValid).toBeFalse();
       expect((await validateValue(validator, 'yes')).isValid).toBeFalse();
     });
   });
@@ -127,6 +132,38 @@ describe('Attribute validators', () => {
       expect((await validateValue(validator, 'fiscal-year')).isValid).toBeTrue();
       expect((await validateValue(validator, 'decade')).isValid).toBeFalse();
     });
+  });
+});
+
+describe('Server-backed attribute name validators', () => {
+  const columns = [{ logicalName: 'name' }, { logicalName: 'accountid' }];
+  const service = { hasActiveEnvironment: true, getAttributes: () => of(columns), getJoinAttributes: () => of(columns) } as any;
+
+  // The node holding the attribute under test has a valid `name` attribute and is its own parent entity
+  function attributeUnderTest(value: string): NodeAttribute {
+    const entityName = { editorName: 'name', value$: new BehaviorSubject('account'), validationResult$: of({ isValid: true, errors: [] }) } as unknown as NodeAttribute;
+    const node = { attributes$: new BehaviorSubject([entityName]), getParentEntity: () => node } as unknown as QueryNode;
+    return { value$: new BehaviorSubject(value), parentNode: node, destroyed$: NEVER } as unknown as NodeAttribute;
+  }
+
+  function verdict(validator: { validate(a: NodeAttribute): any }, value: string): Promise<boolean> {
+    return firstValueFrom(validator.validate(attributeUnderTest(value))).then((r: ValidationResult) => r.isValid);
+  }
+
+  it('attribute name is compared exactly: spaces and a different case are invalid', async () => {
+    const validator = new AttributeNameWithParentEntityServerValidatorService(service);
+    expect(await verdict(validator, 'name')).toBeTrue();
+    expect(await verdict(validator, ' name ')).toBeFalse();
+    expect(await verdict(validator, 'NAME')).toBeFalse();
+  });
+
+  it('From and To give the same verdict for the same text', async () => {
+    const from = new FromAttributeLinkEntityServerValidatorService(service);
+    const to = new ToAttributeLinkEntityServerValidatorService(service);
+    for (const text of ['accountid', 'accountid ', 'ACCOUNTID']) {
+      expect(await verdict(to, text)).withContext(`To "${text}"`).toBe(text === 'accountid');
+      expect(await verdict(from, text)).withContext(`From "${text}"`).toBe(text === 'accountid');
+    }
   });
 });
 
