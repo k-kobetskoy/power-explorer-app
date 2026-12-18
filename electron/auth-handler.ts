@@ -13,6 +13,7 @@ import { DISCOVERY_ORIGIN, DiscoveryResult, discoverEnvironments } from '../shar
 import { app } from 'electron';
 import type { RendererEvent } from '../shared/bridge';
 import { APP_PROTOCOL } from './app-protocol';
+import { e2eTokenRefusal, guardFetch } from './e2e-mode';
 import { CLIENT_ID, INVALID_ENVIRONMENT_ERROR, REFUSAL_ERROR_CODES, MAX_RECENT_ENVIRONMENTS, withRecentEnvironment } from '../shared/auth-policy';
 
 // Custom protocol for deep linking
@@ -46,7 +47,7 @@ class AuthHandler {
     // Counts connects and logouts: only the latest connect may change the active environment
     private connectAttempt = 0;
     // Chromium's network stack, so the system proxy settings apply
-    private fetch: FetchFunction = (url, init) => net.fetch(url, init);
+    private fetch: FetchFunction = guardFetch((url, init) => net.fetch(url, init));
 
     constructor(mainWindow: BrowserWindow) {
         this.mainWindow = mainWindow;
@@ -234,6 +235,11 @@ class AuthHandler {
     // A repeated request for the same resource (an environment, or discovery) joins the running sign-in;
     // a request for another one aborts it first
     login(resource: string): Promise<AuthenticationResult> {
+        const refusal = e2eTokenRefusal(resource);
+        if (refusal) {
+            return Promise.reject(new Error(refusal));
+        }
+
         if (this.activeLogin) {
             if (this.activeLogin.resource === resource) {
                 return this.activeLogin.result;
@@ -475,6 +481,11 @@ class AuthHandler {
     // Never opens the browser. `refused` marks an answer where Microsoft declined this account,
     // which a sign-in may fix; network failures and outages are plain errors
     private async acquireTokenSilently(resource: string): Promise<TokenResponse> {
+        const refusal = e2eTokenRefusal(resource);
+        if (refusal) {
+            return { success: false, error: refusal };
+        }
+
         let pca: PublicClientApplication;
         try {
             pca = this.requirePca();

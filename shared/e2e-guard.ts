@@ -1,0 +1,117 @@
+/**
+ * The allow-list of the end-to-end test mode: which Dataverse hosts the app may talk to when it runs
+ * against the sandbox. The main process enforces it, and the Playwright fixtures check recorded
+ * requests with it, so no Node or Electron imports here.
+ */
+
+import { DISCOVERY_ORIGIN } from './discovery';
+import { dataverseOrigin, isDataverseHost } from './dataverse-hosts';
+
+/** The app runs in the e2e mode when this environment variable is "1" */
+export const E2E_ENV_FLAG = 'POWER_EXPLORER_E2E';
+
+/** The folder in the user's home directory that holds the e2e config and the test profile */
+export const E2E_HOME_DIR_NAME = '.power-explorer-e2e';
+
+/** Discovery may be used to list the environments, nothing else */
+const DISCOVERY_PATH_PREFIX = '/api/discovery/';
+
+export interface E2eConfig {
+    /** The origin of the sandbox environment */
+    environmentUrl: string;
+}
+
+export type E2eConfigResult = { ok: true; config: E2eConfig } | { ok: false; error: string };
+
+export interface E2ePolicy {
+    /** The web and API origins of the sandbox */
+    environmentOrigins: readonly string[];
+    discoveryOrigin: string;
+}
+
+export interface GuardDecision {
+    allowed: boolean;
+    reason?: string;
+}
+
+const CONFIG_HINT = 'Set "environmentUrl" to the https address of the sandbox, for example "https://<org>.crm.dynamics.com".';
+
+export function parseE2eConfig(raw: unknown): E2eConfigResult {
+    const value = (raw as { environmentUrl?: unknown } | null)?.environmentUrl;
+    if (value === undefined || value === null) {
+        return { ok: false, error: `The e2e config has no "environmentUrl". ${CONFIG_HINT}` };
+    }
+
+    const origin = dataverseOrigin(value);
+    if (!origin) {
+        return { ok: false, error: `"environmentUrl" in the e2e config is not a Dataverse environment address. ${CONFIG_HINT}` };
+    }
+    if (origin === DISCOVERY_ORIGIN) {
+        return { ok: false, error: `"environmentUrl" in the e2e config must be an environment, not the discovery service. ${CONFIG_HINT}` };
+    }
+
+    return { ok: true, config: { environmentUrl: origin } };
+}
+
+export function createE2ePolicy(config: E2eConfig): E2ePolicy {
+    return { environmentOrigins: environmentOriginsOf(config.environmentUrl), discoveryOrigin: DISCOVERY_ORIGIN };
+}
+
+/**
+ * An environment has a web address (`org.crm.dynamics.com`) and an API address (`org.api.crm.dynamics.com`),
+ * and the app uses both. Either one may be configured.
+ */
+function environmentOriginsOf(origin: string): string[] {
+    const labels = new URL(origin).hostname.split('.');
+    const counterpart = labels[1] === 'api'
+        ? [labels[0], ...labels.slice(2)]
+        : [labels[0], 'api', ...labels.slice(1)];
+    return [origin, `https://${counterpart.join('.')}`];
+}
+
+/** A request to a Dataverse host is allowed for the sandbox, and for discovery when it lists environments. */
+export function checkRequestUrl(address: string, policy: E2ePolicy): GuardDecision {
+    let url: URL;
+    try {
+        url = new URL(address);
+    } catch {
+        return { allowed: false, reason: 'The address cannot be parsed' };
+    }
+
+    // "host.dynamics.com." (a trailing dot) names the same host
+    if (!isDataverseHost(url.hostname.toLowerCase().replace(/\.+$/, ''))) {
+        return { allowed: true };
+    }
+    if (policy.environmentOrigins.includes(url.origin)) {
+        return { allowed: true };
+    }
+    if (url.origin === policy.discoveryOrigin) {
+        return url.pathname.startsWith(DISCOVERY_PATH_PREFIX)
+            ? { allowed: true }
+            : { allowed: false, reason: 'The discovery service may be used only to list environments' };
+    }
+    return { allowed: false, reason: `${url.origin} is not the sandbox environment` };
+}
+
+/** A token may be issued for the sandbox and for discovery, never for another resource. */
+export function checkTokenResource(resource: string, policy: E2ePolicy): GuardDecision {
+    const origin = dataverseOrigin(resource);
+    if (origin && (origin === policy.discoveryOrigin || policy.environmentOrigins.includes(origin))) {
+        return { allowed: true };
+    }
+    return { allowed: false, reason: 'A token may be issued only for the sandbox environment and for discovery' };
+}
+
+/** The origins among the addresses that the policy does not allow, without duplicates. */
+export function forbiddenOrigins(addresses: readonly string[], policy: E2ePolicy): string[] {
+    const origins = addresses
+        .filter(address => !checkRequestUrl(address, policy).allowed)
+        .map(address => {
+            try {
+                return new URL(address).origin;
+            } catch {
+                return address;
+            }
+        });
+    return [...new Set(origins)];
+}
