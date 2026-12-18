@@ -52,7 +52,7 @@ export class FromAttributeLinkEntityServerValidatorService implements IAttribute
                       return VALID_RESULT;
                     }
                     const entityName = entityNameAttribute.value$.value;
-                    const column = (attributes ?? []).find(attr => attr.logicalName.toLowerCase() === attributeValue.toLowerCase());
+                    const column = (attributes ?? []).find(attr => attr.logicalName === attributeValue);
                     return column ? VALID_RESULT : {
                       isValid: false,
                       errors: [`${attributeValue} is not a column of ${entityName}.`]

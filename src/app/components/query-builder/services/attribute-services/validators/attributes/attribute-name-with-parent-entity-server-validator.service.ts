@@ -61,8 +61,8 @@ export class AttributeNameWithParentEntityServerValidatorService implements IAtt
               });
             }
 
-            const attrName = attributeName.toString().trim();
-            const entityName = entityLogicalName.toString().trim();
+            const attrName = attributeName.toString();
+            const entityName = entityLogicalName.toString();
 
             return retryAfterChange(() => lookup(entityName).pipe(
               map((attributes: AttributeModel[]) => {
@@ -77,7 +77,7 @@ export class AttributeNameWithParentEntityServerValidatorService implements IAtt
                 }
 
                 const attributeWithProvidedName = attributes.find(attr =>
-                  attr.logicalName.toLowerCase() === attrName.toLowerCase());
+                  attr.logicalName === attrName);
 
                 return attributeWithProvidedName
                   ? VALID_RESULT
