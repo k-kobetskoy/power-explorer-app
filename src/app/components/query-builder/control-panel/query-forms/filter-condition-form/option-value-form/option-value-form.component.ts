@@ -11,7 +11,7 @@ import { PicklistEntityService } from '../../../../services/entity-services/pick
 import { StatusEntityService } from '../../../../services/entity-services/status-entity.service';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
-import { entityNameIsValid$, parentEntityMetadata$ } from '../../helpers/entity-metadata';
+import { conditionEntityMetadata$, entityNameIsValid$ } from '../../helpers/entity-metadata';
 import { OptionLabelPipe, SelectOption, sameOptionValue } from '../../helpers/option-label.pipe';
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -109,7 +109,7 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   }
 
   private setupOptions() {
-    this.options$ = parentEntityMetadata$<SelectOption[]>(this.selectedNode().getParentEntity(), {
+    this.options$ = conditionEntityMetadata$<SelectOption[]>(this.selectedNode(), {
       load: (entityName, loading) => this.loadOptions(entityName, loading),
       empty: [],
       loading$: this.isLoading$,
