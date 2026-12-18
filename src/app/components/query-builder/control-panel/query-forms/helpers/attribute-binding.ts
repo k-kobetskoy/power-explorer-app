@@ -61,3 +61,13 @@ export function bindControlToAttribute<T = string>(
     takeUntilDestroyed(destroyRef)
   ).subscribe(value => node.setAttribute(attributeData, toModel(value)));
 }
+
+/** The first validation error of one attribute of the node; empty while it is valid or missing. */
+export function attributeError$(node: QueryNode, attributeData: IAttributeData, destroyRef: DestroyRef): Observable<string> {
+  return node.attributes$.pipe(
+    map(attributes => attributes.find(attribute => attribute.editorName === attributeData.EditorName)),
+    distinctUntilChanged(),
+    switchMap(attribute => attribute ? attribute.validationResult$.pipe(map(result => result.errors?.[0] ?? '')) : of('')),
+    takeUntilDestroyed(destroyRef)
+  );
+}

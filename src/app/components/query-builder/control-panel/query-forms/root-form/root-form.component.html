@@ -1,30 +1,49 @@
 <app-form-shell [selectedNode]="selectedNode()">
+        <ng-template #fieldError let-message let-id="id">
+          <p [id]="id" class="flex items-start gap-1 text-xs text-destructive">
+            <ng-icon name="peIconError" class="icon-error mt-px shrink-0 text-sm" aria-hidden="true" />
+            <span class="min-w-0 [overflow-wrap:anywhere]">{{ message }}</span>
+          </p>
+        </ng-template>
+        @let topError = topError$ | async;
+        @let pageSizeError = recordsPerPageError$ | async;
+        @let pageError = pageError$ | async;
+
                 <div class="form-flex">
                     <div class="flex flex-col gap-1.5 input-full-width">
                       <app-float-field label="Top" for="root-top">
-                        <hlm-input-group>
-                          <input hlmInputGroupInput id="root-top" type="number" [formControl]="topFormControl"   />
-                        
+                        <hlm-input-group [class]="topError ? 'border-destructive ring-3 ring-destructive/20 dark:ring-destructive/40' : ''"
+                          [attr.aria-invalid]="topError ? true : null" [attr.aria-describedby]="topError ? 'root-top-error' : null">
+                          <input hlmInputGroupInput id="root-top" type="number" [formControl]="topFormControl" />
                         </hlm-input-group>
                       </app-float-field>
+                      @if (topError) {
+                        <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: topError, id: 'root-top-error' }" />
+                      }
                     </div>
 
                     <div class="flex flex-col gap-1.5 ">
                       <app-float-field label="Page size" for="root-page-size">
-                        <hlm-input-group>
-                          <input hlmInputGroupInput id="root-page-size" type="number" [formControl]="recordsPerPageFormControl"   />
-                        
+                        <hlm-input-group [class]="pageSizeError ? 'border-destructive ring-3 ring-destructive/20 dark:ring-destructive/40' : ''"
+                          [attr.aria-invalid]="pageSizeError ? true : null" [attr.aria-describedby]="pageSizeError ? 'root-page-size-error' : null">
+                          <input hlmInputGroupInput id="root-page-size" type="number" [formControl]="recordsPerPageFormControl" />
                         </hlm-input-group>
                       </app-float-field>
+                      @if (pageSizeError) {
+                        <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: pageSizeError, id: 'root-page-size-error' }" />
+                      }
                     </div>
 
                     <div class="flex flex-col gap-1.5 ">
                       <app-float-field label="Page" for="root-page">
-                        <hlm-input-group>
-                          <input hlmInputGroupInput id="root-page" type="number" [formControl]="pageFormControl"   />
-                        
+                        <hlm-input-group [class]="pageError ? 'border-destructive ring-3 ring-destructive/20 dark:ring-destructive/40' : ''"
+                          [attr.aria-invalid]="pageError ? true : null" [attr.aria-describedby]="pageError ? 'root-page-error' : null">
+                          <input hlmInputGroupInput id="root-page" type="number" [formControl]="pageFormControl" />
                         </hlm-input-group>
                       </app-float-field>
+                      @if (pageError) {
+                        <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: pageError, id: 'root-page-error' }" />
+                      }
                     </div>
 
                     <div class="flex items-center gap-2">
