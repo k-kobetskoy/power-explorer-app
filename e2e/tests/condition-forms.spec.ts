@@ -53,11 +53,14 @@ test.describe('PER-136 the value field follows the operator', () => {
     await expect(addValue).toBeVisible();
   });
 
-  test('option 0 is a real value: switching to Null clears it', async ({ app, window }) => {
-    await openCondition(app, window, '<condition attribute="statecode" operator="eq" value="0"/>');
+  test('option 0 picked in the list is a real value: switching to Null clears it', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="eq"/>');
+    await expect(field(window, 'status-value')).toBeVisible({ timeout: METADATA_WAIT });
 
-    const value = field(window, 'status-value');
-    await expect(value).toContainText('Active', { timeout: METADATA_WAIT });
+    await chooseOption(window, 'status-value', /^Active/);
+    await expect(field(window, 'status-value')).toContainText('Active');
+    await expect.poll(() => renderedXml(window)).toContain('value="0"');
+    await expect(window.locator('app-option-value-form').getByRole('button', { name: 'Clear' })).toBeVisible();
 
     await chooseOption(window, 'status-operator', 'Null');
     await expect.poll(() => renderedXml(window)).toContain('operator="null"');
@@ -130,6 +133,8 @@ test.describe('PER-138 several values of a condition', () => {
     await window.locator('app-multi-value-form').getByRole('button', { name: 'Clear' }).click();
 
     await expect(values).toHaveValue('');
+    // The XML is rendered 30 ms after the last change of the tree
+    await window.waitForTimeout(500);
     expect(await valueNodes(window)).toBe(0);
   });
 

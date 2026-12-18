@@ -36,8 +36,9 @@ test.describe('PER-135 names are compared exactly', () => {
 
     const rows = window.locator('.tree-row', { has: window.locator('button[aria-label="Add another attribute"]') });
     await expect(rows).toHaveCount(3);
-    await expect(errorIcon(rows.nth(0)).or(errorIcon(rows.nth(1)))).toHaveCount(2, { timeout: METADATA_WAIT });
-    await expect(errorIcon(rows.nth(2))).toHaveCount(0);
+    // Every row shows an error while its check is pending, so only this exact pattern means the checks are done
+    await expect.poll(async () => [await errorIcon(rows.nth(0)).count(), await errorIcon(rows.nth(1)).count(), await errorIcon(rows.nth(2)).count()],
+      { timeout: METADATA_WAIT }).toEqual([1, 1, 0]);
   });
 
   test('the case of a link-entity name can be corrected in the form', async ({ app, window }) => {
