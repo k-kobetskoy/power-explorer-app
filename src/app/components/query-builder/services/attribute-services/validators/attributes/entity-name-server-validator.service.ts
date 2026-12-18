@@ -1,9 +1,10 @@
 import { Injectable } from '@angular/core';
 import { IAttributeValidator } from '../../abstract/i-attribute-validator';
-import { catchError, distinctUntilChanged, map, NEVER, Observable, of, shareReplay, switchMap, takeUntil } from 'rxjs';
-import { VALID_RESULT, ValidationResult, couldNotCheck } from '../../../../models/validation-result';
+import { distinctUntilChanged, map, merge, NEVER, Observable, shareReplay, skip, switchMap, takeUntil } from 'rxjs';
+import { VALID_RESULT, ValidationResult } from '../../../../models/validation-result';
 import { NodeAttribute } from '../../../../models/node-attribute';
 import { EntityEntityService } from '../../../entity-services/entity-entity.service';
+import { retryAfterChange } from '../../../entity-services/abstract/retry-after-change';
 
 @Injectable({ providedIn: 'root' })
 
@@ -13,7 +14,11 @@ export class EntityNameServerValidatorService implements IAttributeValidator {
 
   validate(attribute: NodeAttribute): Observable<ValidationResult> {
 
-    return this.entityService.getEntities().pipe(
+    // A failed request of the entity list is not a verdict on the name: the entity is not valid until it
+    // can be checked, and the check is made again when the metadata changes or the name is edited
+    const retryOn$ = merge(this.entityService.changes$, attribute.value$.pipe(distinctUntilChanged(), skip(1)));
+
+    return retryAfterChange(() => this.entityService.getEntities().pipe(
       switchMap(entities => {
         return attribute.value$.pipe(
           distinctUntilChanged(),
@@ -37,9 +42,8 @@ export class EntityNameServerValidatorService implements IAttributeValidator {
             };
           })
         );
-      }),
-      // A failed request of the entity list is not a verdict on the name: the entity is not valid until it can be checked
-      catchError(error => of(couldNotCheck(error))),
+      })
+    ), retryOn$).pipe(
       takeUntil(attribute?.destroyed$ || NEVER),
       //We need shareReplay because this validation is also called to check if the attribute name is valid. !Not sure about that.
       shareReplay({

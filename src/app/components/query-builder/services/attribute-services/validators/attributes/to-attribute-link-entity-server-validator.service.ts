@@ -4,7 +4,7 @@ import { AttributeEntityService } from '../../../entity-services/attribute-entit
 import { NEVER, catchError, combineLatest, distinctUntilChanged, map, Observable, of, switchMap, takeUntil } from 'rxjs';
 import { NodeAttribute } from 'src/app/components/query-builder/models/node-attribute';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
-import { couldNotCheck } from '../../../../models/validation-result';
+import { retryAfterChange } from '../../../entity-services/abstract/retry-after-change';
 import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 
@@ -62,7 +62,7 @@ constructor(private attributeService: AttributeEntityService) { }
             const attrName = attributeName.toString().trim();
             const entityName = entityLogicalName.toString().trim();
   
-            return lookup(entityName).pipe(
+            return retryAfterChange(() => lookup(entityName).pipe(
               map((attributes: AttributeModel[]) => {
                 if (!this.attributeService.hasActiveEnvironment) {
                   return VALID_RESULT;
@@ -83,10 +83,8 @@ constructor(private attributeService: AttributeEntityService) { }
                     isValid: false,
                     errors: [`'${attrName}' is not a valid attribute.`]
                   };
-              }),
-              // A failed load is not a verdict on the name: it is not valid until it can be checked
-              catchError(error => of(couldNotCheck(error)))
-            );
+              })
+            ), this.attributeService.changes$);
           })
         );
       }),
