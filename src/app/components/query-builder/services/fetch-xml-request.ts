@@ -1,3 +1,5 @@
+import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
+
 /** Pure helpers that prepare FetchXML for a GET request and page through its result. */
 
 /** Dataverse limit for the URL of a GET request. */
@@ -42,7 +44,7 @@ export function sanitizeForTransmission(xml: string): string {
 export function getPageableQueryPage(xml: string): number | null {
   const fetch = new DOMParser().parseFromString(xml, 'text/xml').documentElement;
 
-  if (fetch?.tagName !== 'fetch' || fetch.hasAttribute('top') || ['true', '1'].includes(fetch.getAttribute('aggregate'))) {
+  if (fetch?.tagName !== 'fetch' || fetch.hasAttribute('top') || isFetchXmlTrue(fetch.getAttribute('aggregate'))) {
     return null;
   }
 

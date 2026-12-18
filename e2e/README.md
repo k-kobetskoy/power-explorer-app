@@ -68,7 +68,19 @@ The hook reads the sandbox from `%USERPROFILE%\.power-explorer-e2e\config.json` 
 | `execute-query.spec.ts`: a query on `systemuser` runs and the result table shows rows | any environment has system users |
 | `attribute-validation.spec.ts`: an unknown attribute gets an error icon from the metadata validator, a known one does not | metadata of `systemuser` |
 
-No table from `scripts/test-schema/` is needed yet.
+The scenarios for the tasks of the integration branch (PER-160) are grouped by area. The name of a `describe` block carries the number of the task:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `fetchxml-parsing.spec.ts`: Parse, the Fetch form, flags, rejected XML, the editor (cursor, undo, Skip validation, completion) | PER-72, 73, 129, 130, 131, 132, 133 | nothing from the sandbox data |
+| `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, order warnings | PER-102, 136, 137, 138, 139 | metadata of `account` and `contact` |
+| `metadata-validators.spec.ts`: exact names, primary keys, alias message, Esc, form and tree, metadata that fails to load and is reloaded | PER-74, 94, 95, 100, 134, 135, 139 | metadata of `account` and `contact` |
+| `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities | PER-75, 110, 112 | metadata of `account`, rows of `systemuser` |
+| `main-process-log.spec.ts`: `main.log` has the token line and no token, address or account name | PER-115 | any environment |
+
+No task of this list has a scenario for: PER-99 (`.gitignore`), PER-113 (strict compiler option, build only), PER-114 (the sign-in pages and the sign-out paths need an interactive sign-in), PER-116 (lint limit). No table from `scripts/test-schema/` is needed yet.
+
+A scenario that needs a failing request fakes it with `window.route(...)` (cancel or fulfil). The request never reaches the sandbox, so the rule of the guard that nothing leaves for another host still holds. The scenarios only read: none of them creates or changes a record.
 
 ## Writing a test
 

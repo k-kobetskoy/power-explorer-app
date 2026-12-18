@@ -4,6 +4,8 @@ import { ValidationResult } from '../../../validation.service';
 import { distinctUntilChanged, map, Observable } from 'rxjs';
 import { NodeAttribute } from '../../../../models/node-attribute';
 
+export const ALIAS_RULE_MESSAGE = 'Alias must not start with a digit or contain spaces.';
+
 @Injectable({ providedIn: 'root' })
 
 /**
@@ -21,7 +23,7 @@ export class AttributeAliasValueValidatorService implements IAttributeValidator 
         const isValid = this.isValidAlias(String(value || ''));
         return {
           isValid,
-          errors: isValid ? [] : [`Incorrect value.`]
+          errors: isValid ? [] : [ALIAS_RULE_MESSAGE]
         };
       })
     );

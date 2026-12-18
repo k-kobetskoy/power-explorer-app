@@ -24,9 +24,13 @@ export const API_ENDPOINTS = {
     },
     attributes: {
         attributeParameters: ['LogicalName', 'DisplayName', 'AttributeType'],
-        getResourceUrl(apiUrl: string, entityLogicalName: string) { 
-            // Simple standard approach for all entities
-            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes?$select=${this.attributeParameters.join(',')}&$filter=(IsValidForForm eq true and AttributeType ne 'Virtual' and AttributeType ne 'EntityName')`; 
+        // Extra fields the client needs to drop companion columns (see toAttributeModels)
+        columnParameters: ['IsValidForForm', 'IsValidForRead', 'AttributeOf'],
+        getResourceUrl(apiUrl: string, entityLogicalName: string) {
+            // Columns usable in a query: valid for forms or readable. Primary keys, versionnumber and the like
+            // are readable but not valid for forms. Companion columns (AttributeOf set) are dropped on the client.
+            const select = [...this.attributeParameters, ...this.columnParameters].join(',');
+            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes?$select=${select}&$filter=((IsValidForForm eq true or IsValidForRead eq true) and AttributeType ne 'Virtual' and AttributeType ne 'EntityName')`;
         }
     },
     // Columns a link-entity can join on. Not filtered by IsValidForForm: primary keys are not valid for forms

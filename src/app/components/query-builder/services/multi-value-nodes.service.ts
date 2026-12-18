@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { QueryNode } from '../models/query-node';
+import { ValueAttributeData } from '../models/constants/attribute-data';
 import { NodeTreeService } from './node-tree.service';
 
 @Injectable({
@@ -19,8 +20,15 @@ export class MultiValueNodesService {
             .map(val => val.trim())
             .filter(val => val.length > 0);
 
-        // Get unique values to avoid duplicates
-        const uniqueValues = [...new Set(values)];
+        // Skip repeats within this batch and values the condition already has (case-insensitive)
+        const seen = new Set(this.getValueNodes(parentNode).map(node =>
+            (node.attributes$.value.find(a => a.editorName === ValueAttributeData.InnerText.EditorName)?.value$.value ?? '').toLowerCase()));
+        const uniqueValues = values.filter(val => {
+            const key = val.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
 
         this.nodeTreeService.addValueNodes(parentNode, uniqueValues);
     }

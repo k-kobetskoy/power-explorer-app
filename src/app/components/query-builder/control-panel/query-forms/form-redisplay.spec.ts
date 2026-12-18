@@ -31,7 +31,7 @@ describe('Query forms: a node selected again shows its values', () => {
       ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
     const attributeService = TestBed.inject(AttributeEntityService);
     const columns = of([column('name', 'String'), column('statecode', 'State'), column('prioritycode', 'Picklist'),
-      column('donotemail', 'Boolean'), column('primarycontactid', 'Lookup'), column('contactid', 'Uniqueidentifier')]);
+      column('donotemail', 'Boolean'), column('primarycontactid', 'Lookup'), column('contactid', 'Uniqueidentifier'), column('createdon', 'DateTime')]);
     spyOn(attributeService, 'getAttributes').and.returnValue(columns);
     spyOn(attributeService, 'getJoinAttributes').and.returnValue(columns);
     spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
@@ -98,6 +98,23 @@ describe('Query forms: a node selected again shows its values', () => {
   const condition = (attribute: string, operator: string, value: string) => add(QueryNodeData.Condition.NodeName, [
     [AttributeData.Condition.Attribute, attribute], [AttributeData.Condition.Operator, operator], [AttributeData.Condition.Value, value]]);
 
+  it('fetch shows the error of an invalid top under the field', fakeAsync(() => {
+    const fetch = nodeTree.getNodeTree().value.root;
+    fetch.setAttribute(AttributeData.Root.Top, 'abc');
+    select(entity);
+    select(fetch);
+    settle();
+
+    const group = (fixture.nativeElement as HTMLElement).querySelector('#root-top').closest('hlm-input-group');
+    expect(group.getAttribute('aria-invalid')).toBe('true');
+    expect(group.getAttribute('aria-describedby')).toBe('root-top-error');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#root-top-error').textContent)
+      .toContain('Must be a whole number from 1 to 5000 (now "abc").');
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }));
+
   it('entity', fakeAsync(() => {
     expectFields(entity, { 'entity-name': 'account' });
   }));
@@ -137,6 +154,33 @@ describe('Query forms: a node selected again shows its values', () => {
     expectFields(condition('donotemail', 'eq', '1'), { 'condition-attribute': 'donotemail', 'boolean-operator': 'Equal', 'boolean-value': 'Yes (1)' });
   }));
 
+  it('condition with a date value from XML: the input shows it and the node keeps it', fakeAsync(() => {
+    for (const [value, shownValue] of [['2026-01-01', '2026-01-01T00:00'], ['2026-01-01T10:30:00Z', '2026-01-01T10:30'],
+      ['2026-01-01T10:30:00+02:00', '2026-01-01T10:30'], ['2026-01-01T10:30:15', '2026-01-01T10:30:15']]) {
+      const node = condition('createdon', 'eq', value);
+      select(node);
+      expect(shown('scalar-value')).withContext(value).toBe(shownValue);
+      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).withContext(value).toBe(value);
+      nodeTree.removeNode(node);
+    }
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('condition with a date value: a pick in the input is written to the node', fakeAsync(() => {
+    const node = condition('createdon', 'eq', '2026-01-01');
+    select(node);
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#scalar-value');
+    input.value = '2026-02-03T04:05';
+    input.dispatchEvent(new Event('input'));
+    settle();
+    expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).toBe('2026-02-03T04:05');
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }));
+
   it('condition with a lookup value', fakeAsync(() => {
     const id = '00000000-0000-0000-0000-000000000001';
     expectFields(condition('primarycontactid', 'eq', id), { 'condition-attribute': 'primarycontactid', 'scalar-operator': 'Equal', 'scalar-value': id });
@@ -150,7 +194,13 @@ describe('Query forms: a node selected again shows its values', () => {
   it('root', fakeAsync(() => {
     const root = nodeTree.getNodeTree().value.root;
     root.setAttribute(AttributeData.Root.Top, '10');
-    root.setAttribute(AttributeData.Root.DataSource, 'archive');
-    expectFields(root, { 'root-top': '10', 'root-data-source': 'Archive' });
+    root.setAttribute(AttributeData.Root.DataSource, 'retained');
+    expectFields(root, { 'root-top': '10', 'root-data-source': 'Retained (long-term retention)' });
+  }));
+
+  it('root with data source bin', fakeAsync(() => {
+    const root = nodeTree.getNodeTree().value.root;
+    root.setAttribute(AttributeData.Root.DataSource, 'bin');
+    expectFields(root, { 'root-data-source': 'Deleted (recycle bin)' });
   }));
 });
