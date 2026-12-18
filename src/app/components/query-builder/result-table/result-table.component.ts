@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map, takeUntil, Subject, BehaviorSubject } from 'rxjs';
 import { ExecutionState, MatTableRawData, QueryContinuation, XmlExecutorService } from '../services/xml-executor.service';
 import { ResultRow, buildResultModel, headerTooltip, ROW_NUMBER_COLUMN } from '../services/result-table/result-rows';
+import { RAW_PANEL_MAX_WIDTH, rawPanelInitialWidth } from './raw-panel-width';
 import { DEFAULT_PAGE_SIZE_OPTIONS, FALLBACK_PAGE_SIZE, PageSizePreference, fitPageSize } from './page-size';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
@@ -63,6 +64,8 @@ export class ResultTableComponent implements OnInit, OnDestroy {
   readonly rowNumberColumn = ROW_NUMBER_COLUMN;
 
   readonly closedPanel = signal(true);
+  /** Width of the raw panel in pixels, set each time the panel opens */
+  readonly rawPanelSize = signal(RAW_PANEL_MAX_WIDTH);
 
   readonly selectedRow = signal<ResultRow | null>(null);
   readonly selectedOverflowCell = signal<ResultRow | null>(null);
@@ -125,6 +128,7 @@ export class ResultTableComponent implements OnInit, OnDestroy {
   /** Whether more rows can be loaded depends on the active environment */
   readonly canLoadMore = computed(() => this.environmentUrl() === this.continuation()?.environmentUrl);
 
+  @ViewChild('resultSplit', { read: ElementRef }) private resultSplit: ElementRef<HTMLElement>;
   @ViewChild('tableScroll') private tableScroll: ElementRef<HTMLElement>;
 
   private destroy$ = new Subject<void>();
@@ -333,8 +337,29 @@ export class ResultTableComponent implements OnInit, OnDestroy {
 
   setRawPanelOpen(open: boolean) {
     if (this.closedPanel() === !open) return;
+    if (open) {
+      this.fitRawPanelSize();
+    }
     this.closedPanel.set(!open);
     this.emitViewOptions();
+  }
+
+  /**
+   * Sets the width the raw panel opens with: 300 px, at most half of the split.
+   * When the split is not laid out yet (the state is restored on start), 300 is used
+   * and the width is calculated again after the next render.
+   */
+  private fitRawPanelSize() {
+    const width = this.resultSplit?.nativeElement.clientWidth ?? 0;
+    this.rawPanelSize.set(rawPanelInitialWidth(width));
+
+    if (!(width > 0)) {
+      afterNextRender(() => {
+        if (!this.closedPanel()) {
+          this.rawPanelSize.set(rawPanelInitialWidth(this.resultSplit?.nativeElement.clientWidth ?? 0));
+        }
+      }, { injector: this.injector });
+    }
   }
 
   private emitViewOptions() {
