@@ -41,12 +41,45 @@ export function findQueryWarnings(root: QueryNode): QueryWarnings {
   }
 
   const warnings = new Map<QueryNode, string[]>();
+  addAllAttributesWarnings(root, warnings);
   groups.forEach((nodes, key) => {
     if (nodes.length > 1) {
       nodes.forEach(node => warnings.set(node, [...(warnings.get(node) ?? []), messages.get(key)]));
     }
   });
   return warnings;
+}
+
+/**
+ * `<all-attributes/>` twice in one entity, next to explicit attributes, or in an aggregate query. How
+ * Dataverse handles these is not verified, so they are warnings only.
+ */
+function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+  const aggregate = isAggregateQuery(root);
+  const byParent = new Map<QueryNode, QueryNode[]>();
+  const withAttributes = new Set<QueryNode>();
+
+  for (let node = root?.next; node; node = node.next) {
+    if (!node.parent) continue;
+    if (node.tagName === QueryNodeData.AllAttributes.TagName) {
+      add(byParent, node.parent, node);
+    } else if (node.tagName === QueryNodeData.Attribute.TagName) {
+      withAttributes.add(node.parent);
+    }
+  }
+
+  const warn = (node: QueryNode, message: string) => warnings.set(node, [...(warnings.get(node) ?? []), message]);
+
+  byParent.forEach((nodes, parent) => {
+    nodes.forEach(node => {
+      if (nodes.length > 1) warn(node, 'All Attributes is added more than once in this entity');
+      if (aggregate) {
+        warn(node, 'All Attributes does not work in an aggregate query');
+      } else if (withAttributes.has(parent)) {
+        warn(node, 'All Attributes already returns every column, so the explicit attributes of this entity are redundant');
+      }
+    });
+  });
 }
 
 /** Names already taken by the other nodes of the same kind under the same entity, lower case. */
@@ -82,7 +115,7 @@ function nodeKey(parent: QueryNode): number {
   return parentIds.get(parent);
 }
 
-function add(groups: Map<string, QueryNode[]>, key: string, node: QueryNode) {
+function add<K>(groups: Map<K, QueryNode[]>, key: K, node: QueryNode) {
   const group = groups.get(key);
   if (group) group.push(node); else groups.set(key, [node]);
 }
