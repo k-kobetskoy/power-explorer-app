@@ -25,10 +25,11 @@
             <hlm-select-content *hlmSelectPortal>
               @if (!options?.length && (isLoading$ | async) !== true) {
                 <div class="text-muted-foreground flex w-full items-center justify-center py-2 text-center text-sm" data-testid="option-value-empty">
-                  @if (loadFailed$ | async) {
-                    Could not load the options. Reload to try again.
-                  } @else {
-                    This choice has no options.
+                  @switch (emptyReason$ | async) {
+                    @case ('no-environment') { Connect to an environment to load the options. }
+                    @case ('invalid-entity') { Choose a valid entity to load the options. }
+                    @case ('load-failed') { Could not load the options. Reload to try again. }
+                    @default { This choice has no options. }
                   }
                 </div>
               }
