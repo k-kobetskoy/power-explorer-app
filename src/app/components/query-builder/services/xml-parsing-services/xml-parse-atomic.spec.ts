@@ -311,7 +311,8 @@ describe('Execute availability after Parse', () => {
   afterEach(() => view?.destroy());
 
   function createButtonBlock(): QueryTreeButtonBlockComponent {
-    const component = new QueryTreeButtonBlockComponent(nodeTreeService, TestBed.inject(XmlExecutorService), renderService, TestBed.inject(SkipValidationService));
+    const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(
+      nodeTreeService, TestBed.inject(XmlExecutorService), renderService, TestBed.inject(SkipValidationService)));
     component.ngOnInit();
     component.buttonDisabled$.subscribe(result => latest = result);
     return component;
