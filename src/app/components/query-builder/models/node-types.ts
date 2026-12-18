@@ -134,7 +134,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
       },
       { name: 'groupby', order: 4, treeViewName: 'GrpBy', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean', 'groupBy'] },
       { name: 'distinct', order: 5, treeViewName: 'Dst', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
-      { name: 'usertimezone', order: 6, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
+      { name: 'usertimezone', order: 6, treeViewStyle: none, validators: ['boolean'] },
       { name: 'dategrouping', order: 7, treeViewStyle: none, ignoreFalse: true, validators: ['dateGrouping'] },
       { name: 'rowaggregate' },
       { name: 'build' },
