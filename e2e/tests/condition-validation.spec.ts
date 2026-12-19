@@ -29,7 +29,6 @@ test.describe('PER-64 a condition needs a column, a value and the right number o
 
     await conditionRow(window).click();
     const column = window.locator('#condition-attribute');
-    // A part of the name: the option then changes the text, which is what commits the column
     await column.fill('accountnum');
     await window.getByRole('option', { name: /^accountnumber/ }).click();
     await expect(window.locator('#string-value')).toBeVisible({ timeout: METADATA_WAIT });
