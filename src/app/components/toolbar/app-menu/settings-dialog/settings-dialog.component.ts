@@ -13,6 +13,7 @@ import { map } from 'rxjs/operators';
 import { ThemePreference, ThemeService } from 'src/app/services/theme.service';
 import { DefaultTopService, MAX_TOP, MIN_TOP, isValidTop } from 'src/app/services/default-top.service';
 import { DuplicateAttributesMode, DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
+import { SkipValidationExecuteSource, SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
 import { ResultValueFormat, ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
@@ -47,6 +48,7 @@ export class SettingsDialogComponent {
   private readonly defaultTopService = inject(DefaultTopService);
   private readonly valueFormatService = inject(ResultValueFormatService);
   private readonly duplicateAttributesService = inject(DuplicateAttributesService);
+  private readonly executeSourceService = inject(SkipValidationExecuteSourceService);
 
   readonly sections = SETTINGS_SECTIONS;
   section = SETTINGS_SECTIONS[0].id;
@@ -58,6 +60,11 @@ export class SettingsDialogComponent {
   duplicateOptions: { value: DuplicateAttributesMode, label: string }[] = [
     { value: 'mark', label: 'Mark' },
     { value: 'hide', label: 'Hide' }
+  ];
+  executeSource$ = this.executeSourceService.source$;
+  executeSourceOptions: { value: SkipValidationExecuteSource, label: string }[] = [
+    { value: 'tree', label: 'Query tree' },
+    { value: 'editor', label: 'Editor text' }
   ];
   readonly minTop = MIN_TOP;
   readonly maxTop = MAX_TOP;
@@ -108,6 +115,12 @@ export class SettingsDialogComponent {
   onValueFormatChange(value: unknown) {
     if (value === 'formatted' || value === 'raw') {
       this.valueFormatService.setFormat(value);
+    }
+  }
+
+  onExecuteSourceChange(value: unknown) {
+    if (value === 'tree' || value === 'editor') {
+      this.executeSourceService.setSource(value);
     }
   }
 
