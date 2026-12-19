@@ -18,6 +18,7 @@ import { PositiveInteger5000ValidatorService, PositiveIntegerValidatorService } 
 import { TypeBooleanValidatorService } from './validators/attributes/parser/type-boolean-validator.service';
 import { AttributeNodeAggregateRequiredAliasValidatorService } from './validators/nodes/attribute-node-aggregate-required-alias-validator.service';
 import { AttributeNodeRequiredNameValidatorService } from './validators/nodes/attribute-node-required-name-validator.service';
+import { ConditionNodeRequiredPartsValidatorService } from './validators/nodes/condition-node-required-parts-validator.service';
 import { EntityNodeRequiredNameValidatorService } from './validators/nodes/entity-node-required-name-validator.service';
 
 // The registry (models/node-types.ts) names validators by id; this is where an id becomes a class.
@@ -45,6 +46,7 @@ const NODE_VALIDATORS: Record<NodeValidatorId, Type<INodeValidator>> = {
   entityRequiredName: EntityNodeRequiredNameValidatorService,
   attributeRequiredName: AttributeNodeRequiredNameValidatorService,
   attributeAggregateRequiredAlias: AttributeNodeAggregateRequiredAliasValidatorService,
+  conditionRequiredParts: ConditionNodeRequiredPartsValidatorService,
 };
 
 @Injectable({ providedIn: 'root' })
