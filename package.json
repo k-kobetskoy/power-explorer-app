@@ -14,8 +14,9 @@
     "lint": "ng lint",
     "test:ci": "ng test --watch=false --browsers=ChromeHeadless",
     "e2e:login": "node scripts/e2e/login.mjs",
-    "e2e": "node scripts/e2e/ensure-build.mjs && playwright test -c e2e/playwright.config.ts",
-    "test:e2e-hook": "node --test scripts/e2e/agent-env-guard.test.mjs"
+    "e2e": "node scripts/e2e/run.mjs",
+    "test:e2e-hook": "node --test scripts/e2e/agent-env-guard.test.mjs",
+    "test:e2e-lock": "node --test scripts/e2e/e2e-lock.test.mjs"
   },
   "repository": "https://github.com/k-kobetskoy/power-explorer-releases",
   "author": "Kobetskyi Kostiantyn",
