@@ -1,4 +1,4 @@
-import { LinkEntityResponseModel, ManyToManyModel } from 'src/app/models/incoming/link/link-entity-response-model';
+import { LinkEntityResponseModel, ManyToManyModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import {
   JoinCardInput, RelationOption, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, relationOptions, secondHalves
 } from './link-join';
@@ -193,8 +193,9 @@ describe('link-join, N:N (PER-88)', () => {
       LogicalName: 'account',
       OneToManyRelationships: [{
         SchemaName: 'contact_customer_accounts', ReferencingEntityName: 'contact', ReferencingAttribute: 'parentcustomerid',
-        ReferencedEntityName: 'account', ReferencedAttribute: 'accountid', RelationshipType: 'OneToMany'
-      } as any],
+        ReferencedEntityName: 'account', ReferencedAttribute: 'accountid', RelationshipType: RelationshipType.OneToMany,
+        ReferencingEntityNavigationPropertyName: '', ReferencedEntityNavigationPropertyName: ''
+      }],
       ManyToOneRelationships: []
     }, keyOf).oneToMany;
 

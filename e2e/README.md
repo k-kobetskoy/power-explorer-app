@@ -99,6 +99,12 @@ The scenarios for the tasks of the integration branch (PER-165):
 | `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
 
+The scenario for PER-88:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `many-to-many.spec.ts`: picking the N:N relationship of `systemuser` and `team` in the link-entity form writes the pair `teammembership` > `team` (Intersect on the outer link, `outer` on both) and Execute runs it; a pair from pasted XML is recognised by the cards of both links and survives the round trip; clearing the entity of the intersect link takes the pair apart | PER-88 | metadata of `systemuser` and `team`, rows of `systemuser` |
+
 PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
 
 `execute-editor-text.spec.ts` changes the setting "Execute with Skip validation" in the shared test profile. Every test puts the default (Query tree) back when it ends; a run that is killed half-way can leave "Editor text" behind: set it back in Settings, Query builder.

@@ -1168,7 +1168,7 @@ describe('Link entity form', () => {
     it('follows the new parent: the target link is no longer judged against the entity it had', fakeAsync(() => {
       const link = addLink({ name: 'lead', from: 'leadid', to: 'accountid' });
       const linkForm = select(link);
-      let parentNames: string[] = [];
+      const parentNames: string[] = [];
       linkForm.parentName$.subscribe(name => parentNames.push(name));
 
       linkForm.pickRelation(toLead);
