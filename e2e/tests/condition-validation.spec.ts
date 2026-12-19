@@ -29,7 +29,6 @@ test.describe('PER-64 a condition needs a column, a value and the right number o
 
     await conditionRow(window).click();
     const column = window.locator('#condition-attribute');
-    // A part of the name: the option then changes the text, which is what commits the column
     await column.fill('accountnum');
     await window.getByRole('option', { name: /^accountnumber/ }).click();
     await expect(window.locator('#string-value')).toBeVisible({ timeout: METADATA_WAIT });
@@ -100,5 +99,24 @@ test.describe('PER-64 a condition needs a column, a value and the right number o
 
     await setSkipValidation(window, false);
     await expect(execute(window)).toBeDisabled();
+  });
+});
+
+test.describe('PER-168 an empty <value> counts for an operator with two values', () => {
+  test('Between with two filled values and an empty one is an error, removing the empty one clears it', async ({ app, window }) => {
+    await loadQuery(app, window, query(
+      '<condition attribute="numberofemployees" operator="between"><value>1</value><value>2</value><value></value></condition>'));
+
+    await expect(conditionRow(window).locator('.error-icon')).toBeVisible({ timeout: METADATA_WAIT });
+    await expect(execute(window)).toBeDisabled();
+
+    const valueRows = window.locator('.tree-row', { has: window.locator('button[aria-label="Add another value"]') });
+    await expect(valueRows).toHaveCount(3);
+    await valueRows.nth(2).click();
+    await window.locator('app-node-actions').getByRole('button', { name: 'Delete node' }).click();
+
+    await expect(valueRows).toHaveCount(2);
+    await expect(window.locator('.tree-row .error-icon')).toHaveCount(0);
+    await expect(execute(window)).toBeEnabled();
   });
 });

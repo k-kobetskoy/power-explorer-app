@@ -329,4 +329,52 @@ describe('NodeTreeService', () => {
       flush();
     }));
   });
+
+  describe('a filter under a filter (PER-140)', () => {
+    function entityWithFilter(): { entity: QueryNode, filter: QueryNode } {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+      return { entity, filter };
+    }
+
+    it('offers exactly Condition and Filter as the "add" actions of a filter', () => {
+      const { filter } = entityWithFilter();
+
+      expect(filter.actions).toEqual(['Condition', 'Filter']);
+    });
+
+    it('adds the nested filter with the right parent and level, an empty condition, and selects that condition', fakeAsync(() => {
+      const { filter } = entityWithFilter();
+
+      const nested = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, filter);
+
+      expect(nested.parent).toBe(filter);
+      expect(nested.level).toBe(filter.level + 1);
+      expect(nested.findAttribute('type')).toBeFalsy();
+      const nestedCondition = nested.next;
+      expect(nestedCondition.tagName).toBe('condition');
+      expect(nestedCondition.parent).toBe(nested);
+      expect(nestedCondition.level).toBe(nested.level + 1);
+      let selected: QueryNode;
+      nodeTreeService.selectedNode$.subscribe(node => selected = node).unsubscribe();
+      expect(selected).toBe(nestedCondition);
+      flush();
+    }));
+
+    it('puts the nested filter after the conditions of the parent, and a condition added later before it', fakeAsync(() => {
+      const { filter } = entityWithFilter();
+      const first = filter.next;
+      const nested = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, filter);
+
+      const later = nodeTreeService.addNode(QueryNodeData.Condition.NodeName, filter);
+
+      const order = [...nodeTreeService.getNodeTree().value];
+      expect(order.indexOf(first)).toBeLessThan(order.indexOf(later));
+      expect(order.indexOf(later)).toBeLessThan(order.indexOf(nested));
+      expect(later.parent).toBe(filter);
+      expect(later.level).toBe(first.level);
+      expect(nested.parent).toBe(filter);
+      flush();
+    }));
+  });
 });

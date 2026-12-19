@@ -85,7 +85,7 @@ The scenarios for the tasks of the integration branch (PER-160) are grouped by a
 | Spec | Tasks | Needs |
 |---|---|---|
 | `fetchxml-parsing.spec.ts`: Parse, the Fetch form, flags, rejected XML, the editor (cursor, undo, Skip validation, completion) | PER-72, 73, 129, 130, 131, 132, 133 | nothing from the sandbox data |
-| `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, order warnings | PER-102, 136, 137, 138, 139 | metadata of `account` and `contact` |
+| `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, order warnings, a column picked from the list when its name is already typed (click, Enter) | PER-102, 136, 137, 138, 139, 169 | metadata of `account` and `contact` |
 | `metadata-validators.spec.ts`: exact names, primary keys, alias message, Esc, form and tree, metadata that fails to load and is reloaded | PER-74, 94, 95, 100, 134, 135, 139 | metadata of `account` and `contact` |
 | `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities | PER-75, 110, 112 | metadata of `account`, rows of `systemuser` |
 | `main-process-log.spec.ts`: `main.log` has the token line and no token, address or account name | PER-115 | any environment |
@@ -94,10 +94,11 @@ The scenarios for the tasks of the integration branch (PER-165):
 
 | Spec | Tasks | Needs |
 |---|---|---|
-| `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, a value on `null`, Skip validation | PER-64 | metadata of `account` |
+| `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, `between` with two filled values and an empty one, a value on `null`, Skip validation | PER-64, 168 | metadata of `account` |
 | `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, the same attribute twice with one alias: an error icon on every node and Execute off, Skip validation turns it on, a new alias or a deleted node clears the other node; no mark for what Dataverse accepts (an attribute alias equal to a link-entity alias, the entity alias equal to a link-entity alias, the same attribute twice without an alias, aggregate aliases) | PER-69, PER-167 | metadata of `account` |
 | `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
+| `nested-filter.spec.ts`: the quick actions of a filter are Condition and Filter; an `or` filter with a nested filter is built in the tree, shows in the XML and runs | PER-140 | metadata and rows of `systemuser` |
 
 The scenario for PER-88:
 
