@@ -44,6 +44,8 @@ test.describe('PER-68 the column of an order and of a condition is checked again
     await conditionRow(window).click();
     await window.locator('#condition-attribute').fill('accountnum');
     await window.getByRole('option', { name: /^accountnumber/ }).click();
+    // A new column starts without a value, and a condition needs one (PER-64)
+    await window.locator('#string-value').fill('x');
 
     await expect(errorIcon(conditionRow(window))).toHaveCount(0);
     await expect(execute(window)).toBeEnabled();
