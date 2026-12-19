@@ -49,8 +49,7 @@ export class XmlParseService {
     }
 
     if (errors.length > 0 || !root) {
-      const message = errors.length > 1 ? `${errors[0]} (and ${errors.length - 1} more)` : errors[0];
-      this.notificationService.showError(`Parse cancelled. ${message}`);
+      this.notificationService.showError(`Parse cancelled. ${this.withCount(errors)}`);
       return { success: false, errors };
     }
 
@@ -59,7 +58,17 @@ export class XmlParseService {
     this.nodeTreeService.replaceNodeTree(nodeTree);
     this.queryRenderService.renderXmlRequest();
 
+    const dropped = diagnostics.filter(d => d.ignoredText).map(d => d.message);
+
+    if (dropped.length > 0) {
+      this.notificationService.showWarning(`Parsed with a warning. ${this.withCount(dropped)}`);
+    }
+
     return { success: true, errors: [] };
+  }
+
+  private withCount(messages: string[]): string {
+    return messages.length > 1 ? `${messages[0]} (and ${messages.length - 1} more)` : messages[0];
   }
 
   private describe(state: EditorState, diagnostic: FetchXmlDiagnostic): string {

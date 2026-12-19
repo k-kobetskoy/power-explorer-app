@@ -262,6 +262,11 @@ export function findAttributeType(tag: NodeTag, attributeName: string): Attribut
   return NODE_TYPES[tag]?.attributes.find(attribute => attribute.name === attributeName);
 }
 
+/** Whether the element holds text: the registry marks it with an attribute that has `text: true`. */
+export function holdsElementText(tag: NodeTag): boolean {
+  return NODE_TYPES[tag].attributes.some(attribute => attribute.text);
+}
+
 /** Whether `<tag attributeName="...">` is allowed in FetchXML. The element text of a value node is not an attribute. */
 export function isAllowedXmlAttribute(tag: NodeTag, attributeName: string): boolean {
   const attribute = findAttributeType(tag, attributeName);
