@@ -86,6 +86,7 @@ The scenarios for the tasks of the integration branch (PER-165):
 | `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, no warning for different aliases | PER-69 | metadata of `account` |
 | `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
+| `nested-filter.spec.ts`: the quick actions of a filter are Condition and Filter; an `or` filter with a nested filter is built in the tree, shows in the XML and runs | PER-140 | metadata and rows of `systemuser` |
 
 PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
 
