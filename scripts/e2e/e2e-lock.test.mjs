@@ -1,8 +1,9 @@
 // Run with `npm run test:e2e-lock`. Every test uses its own lock name, never the one real runs use.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createConnection } from 'node:net';
 import { describe, it } from 'node:test';
-import { LOCK_TIMEOUT_EXIT_CODE, LockTimeoutError, acquireLock, lockTimeoutMs } from './e2e-lock.mjs';
+import { LOCK_TIMEOUT_EXIT_CODE, LockTimeoutError, acquireLock, endpoint, lockTimeoutMs } from './e2e-lock.mjs';
 
 const LOCK_MODULE = new URL('./e2e-lock.mjs', import.meta.url).href;
 const quiet = () => {};
@@ -80,6 +81,28 @@ describe('e2e lock', () => {
 
     const lock = await acquireLock({ name, holder: holder('after the kill'), timeoutMs: 5000, pollMs: 20, log: quiet });
     await lock.release();
+  });
+  it('keeps the lock when waiters disconnect right after they connect', async () => {
+    const name = uniqueName();
+    const child = await holdInChildProcess(name);
+    let holderExit;
+    child.once('exit', code => (holderExit = code));
+
+    for (let i = 0; i < 300; i++) {
+      await new Promise(done => {
+        const socket = createConnection(endpoint(name));
+        socket.once('connect', () => socket.destroy());
+        socket.once('close', done);
+        socket.once('error', () => {});
+      });
+    }
+
+    assert.equal(holderExit, undefined, 'the holder process ended');
+    await assert.rejects(acquireLock({ name, holder: holder('waiter'), timeoutMs: 0, log: quiet }), LockTimeoutError);
+
+    const gone = exited(child);
+    child.kill('SIGKILL');
+    await gone;
   });
 
   it('gives up with its own error and exit code when the wait is too long', async () => {

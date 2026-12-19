@@ -20,7 +20,7 @@ export class LockTimeoutError extends Error {
   exitCode = LOCK_TIMEOUT_EXIT_CODE;
 }
 
-function endpoint(name) {
+export function endpoint(name) {
   return process.platform === 'win32' ? `\\\\.\\pipe\\${name}` : join(tmpdir(), `${name}.sock`);
 }
 
@@ -53,7 +53,11 @@ function formatHolder(holder) {
 /** Tries to become the holder. Resolves with the server, or with 'busy' when someone else holds it. */
 function tryListen(path, holder) {
   return new Promise((resolve, reject) => {
-    const server = createServer(socket => socket.end(JSON.stringify(holder)));
+    const server = createServer(socket => {
+      // A waiter that disconnects at once makes the write fail with EPIPE. That must not stop the holder.
+      socket.on('error', () => {});
+      socket.end(JSON.stringify(holder));
+    });
     server.once('error', error => (error.code === 'EADDRINUSE' ? resolve('busy') : reject(error)));
     server.listen(path, () => {
       server.removeAllListeners('error');
