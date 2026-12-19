@@ -40,12 +40,14 @@ export class ConditionNodeRequiredPartsValidatorService implements INodeValidato
     }
 
     if (FilterStaticData.isMultiValueOperator(operator)) {
-      const count = multiValueNodes.getValueNodes(node)
+      const valueNodes = multiValueNodes.getValueNodes(node);
+      const filledCount = valueNodes
         .filter(valueNode => this.textOf(valueNode, ValueAttributeData.InnerText.EditorName)).length;
 
       if (FilterStaticData.isTwoValueOperator(operator)) {
-        if (count !== 2) errors.push(`Operator '${operator}' needs exactly two values.`);
-      } else if (count === 0) {
+        // An empty <value> still goes into the XML, and Dataverse counts it
+        if (valueNodes.length !== 2 || filledCount !== 2) errors.push(`Operator '${operator}' needs exactly two values.`);
+      } else if (filledCount === 0) {
         errors.push(`Operator '${operator}' needs at least one value.`);
       }
     } else if (!FilterStaticData.isValuelessOperator(operator)
