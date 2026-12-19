@@ -85,7 +85,7 @@ export class SessionService {
       finalize(() => this.signInsInProgress--),
       tap(result => {
         if (result.success) {
-          this.store.setAccount(result.account);
+          this.store.setAccount(result.account ?? null);
           // The requests that were waiting for a sign-in send themselves again
           this.store.announceSignInCompleted();
         }
@@ -134,7 +134,7 @@ export class SessionService {
       finalize(() => this.signInsInProgress--),
       tap(result => {
         if (result.success) {
-          this.store.setAccount(result.account);
+          this.store.setAccount(result.account ?? null);
           // The requests that were waiting for this sign-in send themselves again. If the user moved
           // to another environment or logged out meanwhile, they follow that instead
           this.store.announceSignInCompleted();
