@@ -2,10 +2,11 @@
 // to the sandbox by hand. No tests run.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { E2E_ENV_FLAG, REPO_ROOT, ensureBuild, fail, requireConfigFile } from './e2e-common.mjs';
+import { E2E_ENV_FLAG, REPO_ROOT, ensureBuild, fail, holdE2eLock, requireConfigFile } from './e2e-common.mjs';
 
 requireConfigFile();
 ensureBuild();
+await holdE2eLock('npm run e2e:login');
 
 const electronPath = createRequire(import.meta.url)('electron');
 const env = { ...process.env, [E2E_ENV_FLAG]: '1' };
