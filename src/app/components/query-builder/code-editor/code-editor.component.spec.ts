@@ -8,6 +8,7 @@ import { lucideArrowLeftRight } from '@ng-icons/lucide';
 import { CodeEditorComponent } from './code-editor.component';
 import { NodeTreeService } from '../services/node-tree.service';
 import { SkipValidationService } from '../services/skip-validation.service';
+import { EditorTextService } from '../services/editor-text.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 
 describe('CodeEditorComponent', () => {
@@ -52,6 +53,17 @@ describe('CodeEditorComponent', () => {
   });
 
   afterEach(() => fixture.destroy());
+
+  it('publishes its text for the code that runs the text, and clears it when destroyed', () => {
+    const editorText = TestBed.inject(EditorTextService);
+
+    render('<fetch />');
+    type('<!-- note -->', 0);
+    expect(editorText.text).toBe('<!-- note --><fetch />');
+
+    fixture.destroy();
+    expect(editorText.text).toBe('');
+  });
 
   it('keeps the selection when the tree renders the same text', () => {
     const text = '<fetch>\n  <entity name="account" />\n</fetch>';

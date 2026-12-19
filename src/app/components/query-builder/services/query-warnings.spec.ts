@@ -99,6 +99,57 @@ describe('query warnings', () => {
     flush();
   }));
 
+  describe('values of an operator that takes none', () => {
+    const conditionWarnings = (condition: string) =>
+      findQueryWarnings(parse(`<fetch><entity name="account"><filter>${condition}</filter></entity></fetch>`));
+
+    it('flags a value attribute, a valueof and a <value> child', fakeAsync(() => {
+      const warnings = conditionWarnings(`
+        <condition attribute="name" operator="null" value="x" />
+        <condition attribute="name" operator="not-null" valueof="city" />
+        <condition attribute="name" operator="today"><value>x</value></condition>`);
+
+      expect(warned(warnings, 'condition')).toEqual([true, true, true]);
+      expect(warnings.get(nodes('condition')[0])).toEqual([`The operator 'null' takes no value, but this condition has one`]);
+      flush();
+    }));
+
+    it('ignores the case of the operator', fakeAsync(() => {
+      const warnings = conditionWarnings(`<condition attribute="name" operator="NULL" value="x" />`);
+
+      expect(warned(warnings, 'condition')).toEqual([true]);
+      flush();
+    }));
+
+    it('does not flag a condition without a value, or a blank one', fakeAsync(() => {
+      const warnings = conditionWarnings(`
+        <condition attribute="name" operator="null" />
+        <condition attribute="name" operator="null" value="  " />
+        <condition attribute="name" operator="null"><value></value></condition>`);
+
+      expect(warnings.size).toBe(0);
+      flush();
+    }));
+
+    it('does not flag operators that take a value', fakeAsync(() => {
+      const warnings = conditionWarnings(`
+        <condition attribute="name" operator="eq" value="x" />
+        <condition attribute="name" operator="in"><value>x</value></condition>`);
+
+      expect(warnings.size).toBe(0);
+      flush();
+    }));
+
+    it('does not block Execute: the tree stays valid', fakeAsync(() => {
+      let result;
+      nodeTreeService.validationResult$.subscribe(r => result = r);
+      conditionWarnings(`<condition attribute="name" operator="null" value="x" />`);
+
+      expect(result.isValid).toBeTrue();
+      flush();
+    }));
+  });
+
   it('keeps a column selectable when only an order of another entityname uses it', fakeAsync(() => {
     parse(`
       <fetch><entity name="account"><order entityname="p" attribute="accountnumber" /><order /><link-entity name="contact" from="a" to="b" alias="p" /></entity></fetch>`);
@@ -114,6 +165,105 @@ describe('query warnings', () => {
     expect(warnings.size).toBe(0);
     flush();
   }));
+
+  describe('alias collisions (PER-69)', () => {
+    const link = (attributes: string, alias = '', children = '') =>
+      `<link-entity name="contact" from="parentcustomerid" to="accountid"${alias ? ` alias="${alias}"` : ''}>${attributes}${children}</link-entity>`;
+    const query = (body: string, fetchAttributes = '') =>
+      `<fetch${fetchAttributes}><entity name="account">${body}</entity></fetch>`;
+
+    it('flags two link-entities with the same alias, anywhere in the tree', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query(link('', 'c') + link('', 'other', link('', 'c')))));
+      expect(warned(warnings, 'link-entity')).toEqual([true, false, true]);
+      expect(warnings.get(nodes('link-entity')[0])[0]).toContain(`The alias 'c' is already used`);
+      flush();
+    }));
+
+    it('flags a link-entity alias equal to the alias of the main entity', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(
+        `<fetch><entity name="account" alias="a">${link('', 'A')}</entity></fetch>`));
+      expect(warned(warnings, 'entity')).toEqual([true]);
+      expect(warned(warnings, 'link-entity')).toEqual([true]);
+      flush();
+    }));
+
+    it('flags the same alias on attributes under different entities', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query(
+        '<attribute name="name" alias="x" />' + link('<attribute name="city" alias="x" />'))));
+      expect(warned(warnings, 'attribute')).toEqual([true, true]);
+      expect(warnings.get(nodes('attribute')[0])[0]).toContain(`The column name 'x' is used by another attribute`);
+      flush();
+    }));
+
+    it('flags an alias equal to the name of another column', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query(
+        '<attribute name="city" alias="name" /><attribute name="name" />')));
+      expect(warned(warnings, 'attribute')).toEqual([true, true]);
+      flush();
+    }));
+
+    it('flags an aliased link-entity attribute named like a main entity column', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query(
+        '<attribute name="name" />' + link('<attribute name="fullname" alias="name" />'))));
+      expect(warned(warnings, 'attribute')).toEqual([true, true]);
+      flush();
+    }));
+
+    it('ignores case', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query(
+        '<attribute name="name" alias="X" /><attribute name="city" alias="x" />')));
+      expect(warned(warnings, 'attribute')).toEqual([true, true]);
+      flush();
+    }));
+
+    it('flags collisions in an aggregate query too', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query(
+        '<attribute name="revenue" alias="t" aggregate="sum" /><attribute name="cost" alias="t" aggregate="sum" />',
+        ' aggregate="true"')));
+      expect(warned(warnings, 'attribute')).toEqual([true, true]);
+      flush();
+    }));
+
+    it('does not flag different aliases of the same column', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query(
+        '<attribute name="name" alias="a" /><attribute name="name" alias="b" />')));
+      expect(warnings.size).toBe(0);
+      flush();
+    }));
+
+    it('does not flag unaliased attributes of different entities', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query('<attribute name="name" />' + link('<attribute name="name" />'))));
+      expect(warnings.size).toBe(0);
+      flush();
+    }));
+
+    it('does not flag unaliased link-entity attributes of two links', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query(
+        link('<attribute name="name" />', 'a') + link('<attribute name="name" />', 'b'))));
+      expect(warnings.size).toBe(0);
+      flush();
+    }));
+
+    it('does not flag an attribute alias equal to a link-entity alias', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query('<attribute name="name" alias="c" />' + link('', 'c'))));
+      expect(warnings.size).toBe(0);
+      flush();
+    }));
+
+    it('adds no second message for the same name and alias in one entity', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query(
+        '<attribute name="name" alias="x" /><attribute name="name" alias="x" />')));
+      nodes('attribute').forEach(node => expect(warnings.get(node).length).toBe(1));
+      flush();
+    }));
+
+    it('adds both messages when a duplicate pair also collides with another column', fakeAsync(() => {
+      const warnings = findQueryWarnings(parse(query(
+        '<attribute name="name" alias="x" /><attribute name="name" alias="x" /><attribute name="city" alias="x" />')));
+      expect(nodes('attribute').map(node => warnings.get(node).length)).toEqual([2, 2, 1]);
+      flush();
+    }));
+  });
 
   describe('warnings$', () => {
     let latest: QueryWarnings;

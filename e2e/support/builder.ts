@@ -1,4 +1,4 @@
-import { ElectronApplication, Locator, Page } from '@playwright/test';
+import { ElectronApplication, Locator, Page, expect } from '@playwright/test';
 import { parse, setEditorText } from './editor';
 
 /** Puts FetchXML into the editor and loads it into the query tree. */
@@ -47,4 +47,21 @@ export function field(window: Page, id: string): Locator {
 /** Closes the "Request Failed" style dialog when one is open; the load that failed on purpose opens it. */
 export async function dismissErrorDialog(window: Page): Promise<void> {
   await window.getByRole('dialog').getByRole('button', { name: 'Close' }).click({ timeout: 3_000 }).catch(() => undefined);
+}
+
+/** Opens the Settings dialog from the application menu and shows one of its sections. */
+export async function openSettings(window: Page, section: 'Appearance' | 'Query builder' | 'Result table' | 'Metadata'): Promise<Locator> {
+  await window.getByRole('button', { name: 'Application menu' }).click();
+  await window.getByRole('menuitem', { name: /^Settings/ }).click();
+  const dialog = window.getByRole('dialog');
+  await dialog.getByRole('tab', { name: section }).click();
+  return dialog;
+}
+
+/** Sets what Execute runs while Skip validation is on, through the Settings dialog. */
+export async function setExecuteSource(window: Page, source: 'Query tree' | 'Editor text'): Promise<void> {
+  const dialog = await openSettings(window, 'Query builder');
+  await dialog.getByRole('group', { name: 'Execute with Skip validation' }).getByRole('button', { name: source }).click();
+  await window.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
 }
