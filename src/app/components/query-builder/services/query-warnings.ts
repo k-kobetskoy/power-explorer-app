@@ -13,8 +13,8 @@ export type QueryWarnings = ReadonlyMap<QueryNode, string[]>;
 
 /**
  * Finds attributes selected twice (same name and alias), order columns used twice in one entity or
- * link-entity, values on a condition whose operator takes none, and alias or column name collisions across
- * the query. Every node of such a group is reported, not only the later ones.
+ * link-entity and values on a condition whose operator takes none. Every node of a group is reported, not
+ * only the later ones. Alias and column name collisions are errors, not warnings: see findAliasCollisions.
  */
 export function findQueryWarnings(root: QueryNode): QueryWarnings {
   const groups = new Map<string, QueryNode[]>();
@@ -51,25 +51,29 @@ export function findQueryWarnings(root: QueryNode): QueryWarnings {
       nodes.forEach(node => warnings.set(node, [...(warnings.get(node) ?? []), messages.get(key)]));
     }
   });
-  addAliasCollisionWarnings(root, warnings);
   return warnings;
 }
 
 /**
- * Names that end up as one key in the result table: the alias of an entity or link-entity used twice, and
- * result columns with the same name. The table keeps only the first column of a key. Every node of a group is
- * reported. A group that is only the "same name and alias" duplicate is left to that warning.
+ * Alias and column name collisions. Dataverse rejects the whole query for them, so they are errors of the
+ * nodes (AliasCollisionNodeValidatorService), not warnings. Every node of a group gets the message, and a node
+ * is in one group only: link-entities by alias, attributes by result column name, ignoring case.
+ *
+ * Only link-entity aliases count: Dataverse accepts an entity alias, even one equal to a link-entity alias.
+ * The same attribute twice without an alias is accepted too, so it stays a duplicate warning above.
+ * An attribute alias equal to a link-entity alias, or to the name of another attribute that has its own
+ * alias, is accepted as well.
  */
-function addAliasCollisionWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+export function findAliasCollisions(root: QueryNode): ReadonlyMap<QueryNode, string> {
   const linkAliases = new Map<string, QueryNode[]>();
   const columns = new Map<string, QueryNode[]>();
   const columnNames = new Map<QueryNode, string>();
-  const duplicateKeys = new Map<QueryNode, string>();
+  const bareDuplicateKeys = new Map<QueryNode, string>();
 
   for (let node = root?.next; node; node = node.next) {
     if (!node.parent) continue;
 
-    if (node.tagName === QueryNodeData.Entity.TagName || node.tagName === QueryNodeData.Link.TagName) {
+    if (node.tagName === QueryNodeData.Link.TagName) {
       const alias = valueOf(node, AttributeNames.linkAlias);
       if (alias) add(linkAliases, alias.toLowerCase(), node);
     } else if (node.tagName === QueryNodeData.Attribute.TagName) {
@@ -80,24 +84,27 @@ function addAliasCollisionWarnings(root: QueryNode, warnings: Map<QueryNode, str
       if (!name || !column) continue;
       add(columns, column.toLowerCase(), node);
       columnNames.set(node, column);
-      duplicateKeys.set(node, `${nodeKey(node.parent)}|${name.toLowerCase()}|${alias.toLowerCase()}`);
+      bareDuplicateKeys.set(node, alias ? null : `${nodeKey(node.parent)}|${name.toLowerCase()}`);
     }
   }
 
-  const warn = (node: QueryNode, message: string) => warnings.set(node, [...(warnings.get(node) ?? []), message]);
+  const collisions = new Map<QueryNode, string>();
 
   linkAliases.forEach(nodes => {
     if (nodes.length < 2) return;
-    nodes.forEach(node => warn(node,
+    nodes.forEach(node => collisions.set(node,
       `The alias '${valueOf(node, AttributeNames.linkAlias)}' is already used by another entity or link-entity`));
   });
 
   columns.forEach(nodes => {
     if (nodes.length < 2) return;
-    if (new Set(nodes.map(node => duplicateKeys.get(node))).size === 1) return;
-    nodes.forEach(node => warn(node,
-      `The column name '${columnNames.get(node)}' is used by another attribute; only one of them will be shown`));
+    const keys = new Set(nodes.map(node => bareDuplicateKeys.get(node)));
+    if (keys.size === 1 && !keys.has(null)) return;
+    nodes.forEach(node => collisions.set(node,
+      `The column name '${columnNames.get(node)}' is used by another attribute; column names must be unique in the query`));
   });
+
+  return collisions;
 }
 
 /**
