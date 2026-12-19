@@ -1,4 +1,4 @@
-import { LinkEntityResponseModel, RelationshipModel } from 'src/app/models/incoming/link/link-entity-response-model';
+import { LinkEntityResponseModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 
 /** Which list the Entity field offers. Form state only, never written to the node or the XML. */
 export type EntityListMode = 'relationships' | 'all';
@@ -6,20 +6,61 @@ export type EntityListMode = 'relationships' | 'all';
 /** What the form last did to From and To, until the user edits them or another node is selected. */
 export type JoinNote = 'filled' | 'restored' | 'cleared' | 'changed' | null;
 
+/** What leaving an N:N pair did to it: Intersect was cleared, and the link to the target was removed or kept. */
+export interface PairDissolved {
+  target: string;
+  removedEmptyLink: boolean;
+  keptLink: boolean;
+}
+
+/**
+ * `N:N` is a pair of links: the intersect link (`junction`) with the link to the target under it.
+ * `N:N half` is the target link alone, offered to a link that already sits under the intersect link.
+ */
+export type RelationKind = '1:N' | 'N:1' | 'N:N' | 'N:N half';
+
+/** The name, from and to of one link-entity. */
+export interface JoinColumns {
+  entity: string;
+  from: string;
+  to: string;
+}
+
 /** A relationship of the parent entity, as the link-entity attributes it would fill. */
 export interface RelationOption {
   relation: RelationshipModel;
-  kind: '1:N' | 'N:1';
+  kind: RelationKind;
   /** The entity on the linked side: the `name` of the link-entity. */
   entity: string;
   /** Column of the linked entity. */
   from: string;
   /** Column of the parent entity. */
   to: string;
+  /** N:N only: the intersect link, whose `to` is the primary key of the parent entity. */
+  junction?: JoinColumns;
 }
 
-export function relationOptions(relationships: LinkEntityResponseModel): { oneToMany: RelationOption[]; manyToOne: RelationOption[] } {
+/** The primary key column of an entity, when it is known. */
+export type PrimaryKeyOf = (entityName: string) => string | undefined;
+
+/** The join of the link the option belongs to: the intersect link for N:N, the link itself for the others. */
+export function nodeJoin(option: RelationOption): JoinColumns {
+  return option.kind === 'N:N' ? option.junction : { entity: option.entity, from: option.from, to: option.to };
+}
+
+/** The join of the link to the target, the one under the intersect link. */
+export function targetJoin(option: RelationOption): JoinColumns {
+  return { entity: option.entity, from: option.from, to: option.to };
+}
+
+/**
+ * The options a parent entity offers. An N:N option needs the primary keys of both entities: without them
+ * the pair cannot be written, so the option is not offered.
+ */
+export function relationOptions(relationships: LinkEntityResponseModel, primaryKeyOf: PrimaryKeyOf = () => undefined):
+  { oneToMany: RelationOption[]; manyToOne: RelationOption[]; manyToMany: RelationOption[] } {
   return {
+    manyToMany: manyToManyOptions(relationships, primaryKeyOf),
     oneToMany: (relationships?.OneToManyRelationships ?? []).map(relation => ({
       relation, kind: '1:N' as const,
       entity: relation.ReferencingEntityName, from: relation.ReferencingAttribute ?? '', to: relation.ReferencedAttribute ?? ''
@@ -33,9 +74,82 @@ export function relationOptions(relationships: LinkEntityResponseModel): { oneTo
 
 const same = (a: string, b: string) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
 
+/**
+ * How many options of each group fit a limit: the groups share it equally, and a group that has less than
+ * its share leaves the rest to the others, in the order of the groups.
+ */
+export function distributeLimit(counts: number[], limit: number): number[] {
+  const taken = counts.map(() => 0);
+  let remaining = limit;
+  let open = counts.map((count, index) => index).filter(index => counts[index] > 0);
+
+  while (remaining > 0 && open.length) {
+    const share = Math.max(1, Math.floor(remaining / open.length));
+    for (const index of open) {
+      const amount = Math.min(share, counts[index] - taken[index], remaining);
+      taken[index] += amount;
+      remaining -= amount;
+    }
+    open = open.filter(index => taken[index] < counts[index]);
+  }
+
+  return taken;
+}
+
+/** One option per direction: a relationship of an entity with itself gives two. */
+function manyToManyOptions(relationships: LinkEntityResponseModel, primaryKeyOf: PrimaryKeyOf): RelationOption[] {
+  const parent = relationships?.LogicalName ?? '';
+  const parentKey = parent ? primaryKeyOf(parent) : undefined;
+  const options: RelationOption[] = [];
+
+  for (const relation of relationships?.ManyToManyRelationships ?? []) {
+    const sides = [
+      { own: relation.Entity1LogicalName, ownColumn: relation.Entity1IntersectAttribute, other: relation.Entity2LogicalName, otherColumn: relation.Entity2IntersectAttribute },
+      { own: relation.Entity2LogicalName, ownColumn: relation.Entity2IntersectAttribute, other: relation.Entity1LogicalName, otherColumn: relation.Entity1IntersectAttribute }
+    ];
+
+    for (const side of sides) {
+      const targetKey = primaryKeyOf(side.other);
+      if (!parentKey || !targetKey || !same(side.own, parent)) {
+        continue;
+      }
+
+      options.push({
+        relation: {
+          SchemaName: relation.SchemaName, RelationshipType: RelationshipType.ManyToMany,
+          ReferencingEntityName: relation.IntersectEntityName, ReferencingAttribute: side.ownColumn,
+          ReferencingEntityNavigationPropertyName: '',
+          ReferencedEntityName: parent, ReferencedAttribute: parentKey,
+          ReferencedEntityNavigationPropertyName: ''
+        },
+        kind: 'N:N',
+        entity: side.other, from: targetKey, to: side.otherColumn,
+        junction: { entity: relation.IntersectEntityName, from: side.ownColumn, to: parentKey }
+      });
+    }
+  }
+
+  return options;
+}
+
+/**
+ * What a link under an intersect link can pick: the target side of the N:N relationships of the entity
+ * above the intersect link that go through it. `grandparentOptions` are the N:N options of that entity,
+ * `intersect` is the intersect link as the node holds it.
+ */
+export function secondHalves(grandparentOptions: RelationOption[], intersect: JoinColumns): RelationOption[] {
+  return grandparentOptions
+    .filter(option => option.kind === 'N:N' && matches(option.junction, intersect.entity, intersect.from, intersect.to))
+    .map(option => ({ ...option, kind: 'N:N half' as const }));
+}
+
+function matches(join: JoinColumns, name: string, from: string, to: string): boolean {
+  return same(join.entity, name) && same(join.from, from) && same(join.to, to);
+}
+
 /** The relationship that gives exactly this name, from and to; null when there is none. */
 export function findMatch(options: RelationOption[], name: string, from: string, to: string): RelationOption | null {
-  return name ? options.find(option => same(option.entity, name) && same(option.from, from) && same(option.to, to)) ?? null : null;
+  return name ? options.find(option => matches(nodeJoin(option), name, from, to)) ?? null : null;
 }
 
 /**
@@ -43,8 +157,8 @@ export function findMatch(options: RelationOption[], name: string, from: string,
  * the parent still offers it (another parent entity does not).
  */
 export function offeredRelation(options: RelationOption[], remembered: RelationOption | null, name: string): RelationOption | null {
-  const offered = remembered && same(remembered.entity, name) && options.some(option => option.kind === remembered.kind
-    && option.relation.SchemaName === remembered.relation.SchemaName && same(option.entity, remembered.entity));
+  const offered = remembered && same(nodeJoin(remembered).entity, name) && options.some(option => option.kind === remembered.kind
+    && option.relation.SchemaName === remembered.relation.SchemaName && same(nodeJoin(option).entity, nodeJoin(remembered).entity));
   return offered ? remembered : null;
 }
 
@@ -69,6 +183,10 @@ export interface JoinCardInput {
   note: JoinNote;
   /** The relationship the node was last on, see LinkRelationMemory. */
   remembered?: RelationOption | null;
+  /** The link to the target of an N:N option sits under this link. Read when the node is the intersect link. */
+  targetLinkPresent?: boolean;
+  /** What the last change did to the pair this node was the intersect link of. */
+  dissolved?: PairDissolved | null;
 }
 
 export interface JoinCard {
@@ -81,6 +199,8 @@ export interface JoinCard {
   spinner: boolean;
   /** Puts From and To back to the remembered relationship; present on the broken-relationship card only. */
   restore: { option: RelationOption; ariaLabel: string; tooltip: string } | null;
+  /** Adds the missing link to the target under an intersect link; present on that card only. */
+  add: { option: RelationOption; ariaLabel: string; tooltip: string } | null;
 }
 
 /** What the card under the Entity field says about the state of the join. */
@@ -92,14 +212,19 @@ export function describeJoin(input: JoinCardInput): JoinCard {
     left: { entity: name, column: from },
     right: { entity: parent, column: to }
   } : null;
-  const card = (icon: string, text: string, spinner = false): JoinCard => ({ tone: 'muted', icon, text, join, spinner, restore: null });
+  const card = (icon: string, text: string, spinner = false): JoinCard => ({ tone: 'muted', icon, text, join, spinner, restore: null, add: null });
+
+  const dissolved = input.dissolved;
+  const columns = dissolved ? 'From, To and Intersect' : 'From and To';
+  const aboutTarget = dissolved ? (dissolved.removedEmptyLink ? ` The empty link to ${dissolved.target} was removed.`
+    : dissolved.keptLink ? ` The link to ${dissolved.target} under it is kept.` : '') : '';
 
   if (note === 'cleared') {
-    return card('lucideRotateCcw', 'Entity cleared, so From and To were cleared too. Alias, link type and the nodes under this link are kept.');
+    return card('lucideRotateCcw', `Entity cleared, so ${columns} were cleared too. Alias, link type and the nodes under this link are kept.${aboutTarget}`);
   }
 
   if (note === 'changed') {
-    return card('lucideRotateCcw', 'Entity changed, so From and To were cleared.');
+    return card('lucideRotateCcw', `Entity changed, so ${columns} were cleared.${aboutTarget}`);
   }
 
   if (!input.parentIsValid) {
@@ -119,8 +244,16 @@ export function describeJoin(input: JoinCardInput): JoinCard {
   }
 
   const match = findMatch(input.options, name, from, to);
+  if (match?.kind === 'N:N') {
+    return manyToManyCard(match, input.targetLinkPresent, name, parent, card);
+  }
+
   if (match) {
-    return card('lucideLink2', `${match.relation.SchemaName} · ${match.kind}${note === 'filled' ? ' · filled From and To' : note === 'restored' ? ' · restored From and To' : ''}`);
+    const bothLinks = match.kind === 'N:N half';
+    const filled = bothLinks ? ' · filled both links' : ' · filled From and To';
+    const kind = bothLinks ? `N:N via ${match.junction.entity}` : match.kind;
+    const removed = dissolved?.removedEmptyLink ? `, removed the empty link to ${dissolved.target}` : dissolved?.keptLink ? `, the link to ${dissolved.target} under it is kept` : '';
+    return card('lucideLink2', `${match.relation.SchemaName} · ${kind}${note === 'filled' ? filled + removed : note === 'restored' ? ' · restored From and To' : ''}`);
   }
 
   // The user picked a relationship of this entity and then changed From or To. A relationship the parent
@@ -128,20 +261,39 @@ export function describeJoin(input: JoinCardInput): JoinCard {
   const remembered = offeredRelation(input.options, input.remembered, name);
   if (remembered) {
     const schemaName = remembered.relation.SchemaName;
+    const rememberedJoin = nodeJoin(remembered);
     return {
       ...card('peIconWarning', `From and To no longer match ${schemaName}.`),
       tone: 'warning',
       restore: {
         option: remembered,
         ariaLabel: `Restore From and To of ${schemaName}`,
-        tooltip: `Back to ${remembered.entity}.${remembered.from} = ${parent}.${remembered.to}`
+        tooltip: `Back to ${rememberedJoin.entity}.${rememberedJoin.from} = ${parent}.${rememberedJoin.to}`
       }
     };
   }
 
-  if (!input.options.some(option => same(option.entity, name))) {
+  if (!input.options.some(option => same(nodeJoin(option).entity, name))) {
     return card('lucideUnlink2', `No relationship between ${name} and ${input.parentName}. Set From and To yourself.`);
   }
 
   return card('lucideUnlink2', `No relationship of ${name} uses these columns.`);
+}
+
+/** The card of the intersect link of an N:N pair. */
+function manyToManyCard(match: RelationOption, targetLinkPresent: boolean, name: string, parent: string,
+  card: (icon: string, text: string, spinner?: boolean) => JoinCard): JoinCard {
+  const schemaName = match.relation.SchemaName;
+  if (targetLinkPresent) {
+    return card('lucideLink2', `${schemaName} · N:N · intersect table of ${parent} and ${match.entity}`);
+  }
+
+  return {
+    ...card('lucideLink2', `${schemaName} · N:N · no link to ${match.entity} under this table`),
+    add: {
+      option: match,
+      ariaLabel: `Add the link to ${match.entity} under ${name}`,
+      tooltip: `Adds ${match.entity}.${match.from} = ${name}.${match.to}`
+    }
+  };
 }

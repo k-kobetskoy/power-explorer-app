@@ -6,7 +6,7 @@ import { xml } from '@codemirror/lang-xml';
 import { Subject, of } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
-import { RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
+import { ManyToManyModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { QueryNode } from '../../../models/query-node';
@@ -19,8 +19,8 @@ import { renderFetchXml } from '../../../services/query-render.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { AttributeFormComponent } from '../attribute-form/attribute-form.component';
-import { LinkEntityFormComponent } from './link-entity-form.component';
-import { JoinCard, defaultMode, describeJoin, findMatch, offeredRelation, relationOptions } from './link-join';
+import { FilteredRelations, LinkEntityFormComponent } from './link-entity-form.component';
+import { JoinCard, RelationOption, defaultMode, describeJoin, findMatch, offeredRelation, relationOptions } from './link-join';
 
 describe('Link entity form', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
@@ -785,4 +785,397 @@ describe('Link entity form', () => {
     view.destroy();
     finish();
   }));
+
+  describe('many-to-many (PER-88)', () => {
+    const accountLead: ManyToManyModel = {
+      SchemaName: 'accountleads_association', IntersectEntityName: 'accountleads',
+      Entity1LogicalName: 'account', Entity1IntersectAttribute: 'accountid',
+      Entity2LogicalName: 'lead', Entity2IntersectAttribute: 'leadid'
+    };
+    const accountContact: ManyToManyModel = {
+      SchemaName: 'accountcontacts_association', IntersectEntityName: 'accountcontacts',
+      Entity1LogicalName: 'account', Entity1IntersectAttribute: 'accountid',
+      Entity2LogicalName: 'contact', Entity2IntersectAttribute: 'contactid'
+    };
+    const keys: { [entity: string]: string } = { account: 'accountid', contact: 'contactid', lead: 'leadid', systemuser: 'systemuserid' };
+    let toLead: RelationOption;
+    let toContact: RelationOption;
+
+    beforeEach(() => {
+      columns['lead'] = [column('leadid'), column('subject')];
+      columns['accountleads'] = [column('accountid'), column('leadid')];
+      columns['accountcontacts'] = [column('accountid'), column('contactid')];
+      (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(of(
+        Object.keys(keys).map(logicalName => ({ logicalName, displayName: logicalName, entitySetName: logicalName + 's', primaryIdAttribute: keys[logicalName] }))));
+      (TestBed.inject(LinkEntityService).getLinkEntities as jasmine.Spy).and.callFake((name: string) => of(name === 'account'
+        ? { LogicalName: 'account', ...linkEntities, ManyToManyRelationships: [accountLead, accountContact] }
+        : { LogicalName: name, OneToManyRelationships: [], ManyToOneRelationships: [], ManyToManyRelationships: [accountLead, accountContact] }));
+
+      const { manyToMany } = relationOptions({ LogicalName: 'account', ...linkEntities, ManyToManyRelationships: [accountLead, accountContact] }, name => keys[name]);
+      [toLead, toContact] = manyToMany;
+    });
+
+    const flat = () => xmlText().replace(/\s+/g, ' ');
+    const selected = () => {
+      let node: QueryNode;
+      nodeTree.selectedNode$.pipe(take(1)).subscribe(current => node = current);
+      return node;
+    };
+    const leadPair = '<link-entity name="accountleads" from="accountid" to="accountid" intersect="true"> <link-entity name="lead" from="leadid" to="leadid" /> </link-entity>';
+
+    function pickLead(values: { [name: string]: string } = {}) {
+      const link = addLink(values);
+      const linkForm = select(link);
+      linkForm.pickRelation(toLead);
+      settle();
+      return { link, linkForm, intersect: link.parent };
+    }
+
+    it('offers the relationship in a group of its own, after 1:N and N:1', fakeAsync(() => {
+      const linkForm = select(addLink());
+      let relations: FilteredRelations;
+      linkForm.filteredRelations$.subscribe(result => relations = result);
+      linkForm.entityNameFormControl.setValue('');
+      tick(100);
+
+      expect(relations.groups.map(group => group.kind)).toEqual(['1:N', 'N:1', 'N:N']);
+      expect(relations.manyToMany.map(option => option.entity)).toEqual(['lead', 'contact']);
+      expect(linkForm.groupLabel(relations.groups[2], 'account')).toBe('N:N · entities linked to account through a table');
+      finish();
+    }));
+
+    it('finds it by the target, the schema name, the intersect table or its column', fakeAsync(() => {
+      const linkForm = select(addLink());
+      let relations: FilteredRelations;
+      linkForm.filteredRelations$.subscribe(result => relations = result);
+
+      for (const [text, expected] of [['lead', 'lead'], ['accountcontacts_assoc', 'contact'], ['accountleads', 'lead'], ['contactid', 'contact']]) {
+        linkForm.entityNameFormControl.setValue(text);
+        tick(100);
+        expect(relations.manyToMany.map(option => option.entity)).toContain(expected);
+      }
+      finish();
+    }));
+
+    it('writes the pair of the brief: the intersect link outside, the link to the target inside', fakeAsync(() => {
+      pickLead();
+
+      expect(flat()).toContain(leadPair);
+      finish();
+    }));
+
+    it('leaves the target link selected and says that both links were filled', fakeAsync(() => {
+      const { link, linkForm } = pickLead();
+
+      expect(selected()).toBe(link);
+      expect(linkForm.entityNameFormControl.value).toBe('lead');
+      expect(card(linkForm).text).toBe('accountleads_association · N:N via accountleads · filled both links');
+      expect(card(linkForm).join.left).toEqual({ entity: 'lead', column: 'leadid' });
+      expect(card(linkForm).join.right).toEqual({ entity: 'accountleads', column: 'leadid' });
+      finish();
+    }));
+
+    it('keeps what hangs under a link to the same entity: attributes, alias and the nodes stay with the target', fakeAsync(() => {
+      const link = addLink({ name: 'lead', from: 'leadid', to: 'primarycontactid', alias: 'l' });
+      nodeTree.addNode(QueryNodeData.Attribute.NodeName, link).setAttribute(AttributeData.Attribute.Name, 'subject');
+      select(link).pickRelation(toLead);
+      settle();
+
+      expect(flat()).toContain('<link-entity name="accountleads" from="accountid" to="accountid" intersect="true">'
+        + ' <link-entity name="lead" from="leadid" to="leadid" alias="l"> <attribute name="subject" /> </link-entity> </link-entity>');
+      expect(selected()).toBe(link);
+      finish();
+    }));
+
+    it('keeps the nodes of a link to another entity under the target, like a change of the entity', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'contactid', to: 'primarycontactid' });
+      nodeTree.addNode(QueryNodeData.Attribute.NodeName, link).setAttribute(AttributeData.Attribute.Name, 'fullname');
+      select(link).pickRelation(toLead);
+      settle();
+
+      expect(flat()).toContain('<link-entity name="lead" from="leadid" to="leadid"> <attribute name="fullname" /> </link-entity>');
+      finish();
+    }));
+
+    it('keeps the type outer on both links', fakeAsync(() => {
+      pickLead({ 'link-type': 'outer' });
+
+      expect(flat()).toContain('<link-entity name="accountleads" from="accountid" to="accountid" link-type="outer" intersect="true">'
+        + ' <link-entity name="lead" from="leadid" to="leadid" link-type="outer" />');
+      finish();
+    }));
+
+    it('moves another link type to the intersect link only', fakeAsync(() => {
+      pickLead({ 'link-type': 'exists' });
+
+      expect(flat()).toContain('<link-entity name="accountleads" from="accountid" to="accountid" link-type="exists" intersect="true">'
+        + ' <link-entity name="lead" from="leadid" to="leadid" />');
+      finish();
+    }));
+
+    it('moves a ticked Intersect to the intersect link and keeps it off the target', fakeAsync(() => {
+      pickLead({ intersect: 'true' });
+
+      expect(flat()).toContain(leadPair);
+      expect(flat().match(/intersect=/g).length).toBe(1);
+      finish();
+    }));
+
+    it('reads the pair back from its XML, and the cards of both links know it', fakeAsync(() => {
+      pickLead();
+      const built = xmlText();
+      const view = new EditorView({ state: EditorState.create({ extensions: [xml()], doc: built }) });
+      TestBed.inject(XmlParseService).parseXmlManually(view);
+      tick(50);
+
+      expect(nodeTree.xmlRequest$.value).toBe(built);
+      const intersect = nodeTree.getNodeTree().value.root.next.next;
+      const target = intersect.next;
+      expect(value(intersect, 'name')).toBe('accountleads');
+      expect(value(target, 'name')).toBe('lead');
+
+      expect(card(select(intersect)).text).toBe('accountleads_association · N:N · intersect table of account and lead');
+      expect(card(select(target)).text).toBe('accountleads_association · N:N via accountleads');
+      view.destroy();
+      finish();
+    }));
+
+    it('knows a pair that was typed in the editor without Intersect', fakeAsync(() => {
+      const typed = '<fetch top="10">\n  <entity name="account">\n    <link-entity name="accountleads" from="accountid" to="accountid">\n'
+        + '      <link-entity name="lead" from="leadid" to="leadid" />\n    </link-entity>\n  </entity>\n</fetch>';
+      const view = new EditorView({ state: EditorState.create({ extensions: [xml()], doc: typed }) });
+      TestBed.inject(XmlParseService).parseXmlManually(view);
+      tick(50);
+
+      const intersect = nodeTree.getNodeTree().value.root.next.next;
+      expect(card(select(intersect)).text).toBe('accountleads_association · N:N · intersect table of account and lead');
+      expect(card(select(intersect.next)).text).toBe('accountleads_association · N:N via accountleads');
+      view.destroy();
+      finish();
+    }));
+
+    it('offers the target link the other half of the pair, filling only its own node', fakeAsync(() => {
+      const { link, linkForm, intersect } = pickLead();
+      link.setAttribute(AttributeData.Link.Entity, 'contact');
+      link.setAttribute(AttributeData.Link.From, '');
+      link.setAttribute(AttributeData.Link.To, '');
+      settle();
+      let relations: FilteredRelations;
+      linkForm.filteredRelations$.subscribe(result => relations = result);
+      linkForm.entityNameFormControl.setValue('');
+      tick(100);
+      const before = xmlText().split('<link-entity').length;
+
+      expect(relations.groups.map(group => group.kind)).toContain('N:N half');
+      const half = relations.secondHalves[0];
+      expect(half.entity).toBe('lead');
+      expect(linkForm.groupLabel({ kind: 'N:N half', options: [half] }, 'accountleads')).toBe('N:N · entities linked to account through accountleads');
+
+      linkForm.pickRelation(half);
+      settle();
+
+      expect(flat()).toContain(leadPair);
+      expect(xmlText().split('<link-entity').length).toBe(before);
+      expect(link.parent).toBe(intersect);
+      finish();
+    }));
+
+    it('offers the other half only to the link under the right intersect link', fakeAsync(() => {
+      const { link } = pickLead();
+      link.parent.setAttribute(AttributeData.Link.From, 'leadid');
+      settle();
+      let relations: FilteredRelations;
+      form().filteredRelations$.subscribe(result => relations = result);
+      form().entityNameFormControl.setValue('');
+      tick(100);
+
+      expect(relations.secondHalves).toEqual([]);
+      finish();
+    }));
+
+    describe('changing the pair on the intersect link', () => {
+      it('turns it into another pair: the link under it follows and keeps its nodes and alias, and gets the selection', fakeAsync(() => {
+        const { link, intersect } = pickLead({ alias: 'l' });
+        nodeTree.addNode(QueryNodeData.Attribute.NodeName, link).setAttribute(AttributeData.Attribute.Name, 'subject');
+        const outerForm = select(intersect);
+
+        outerForm.pickRelation(toContact);
+        settle();
+
+        expect(flat()).toContain('<link-entity name="accountcontacts" from="accountid" to="accountid" intersect="true">'
+          + ' <link-entity name="contact" from="contactid" to="contactid" alias="l"> <attribute name="subject" /> </link-entity> </link-entity>');
+        expect(selected()).toBe(link);
+        expect(card(form()).text).toBe('accountcontacts_association · N:N via accountcontacts');
+        finish();
+      }));
+
+      it('adds the link to the target when there is none', fakeAsync(() => {
+        const { link, intersect } = pickLead();
+        nodeTree.removeNode(link);
+        select(intersect).pickRelation(toContact);
+        settle();
+
+        expect(flat()).toContain('<link-entity name="accountcontacts" from="accountid" to="accountid" intersect="true"> <link-entity name="contact" from="contactid" to="contactid" /> </link-entity>');
+        finish();
+      }));
+
+      it('does not change a pair that is picked again', fakeAsync(() => {
+        const { intersect } = pickLead();
+        const before = xmlText();
+        select(intersect).pickRelation(toLead);
+        settle();
+
+        expect(xmlText()).toBe(before);
+        finish();
+      }));
+
+      it('shows the intersect entity in the Entity field', fakeAsync(() => {
+        const { intersect } = pickLead();
+        const outerForm = select(intersect);
+
+        expect(outerForm.entityNameFormControl.value).toBe('accountleads');
+        expect(outerForm.itemToString(toContact)).toBe('accountcontacts');
+        expect(outerForm.isChosen(toLead)).toBeTrue();
+        expect(outerForm.isChosen(toContact)).toBeFalse();
+        expect(outerForm.intersectFormControl.value).toBeTrue();
+        finish();
+      }));
+    });
+
+    describe('leaving the pair on the intersect link', () => {
+      it('clears Intersect and removes the empty link under it when the entity is cleared', fakeAsync(() => {
+        const { intersect } = pickLead();
+        const outerForm = select(intersect);
+
+        outerForm.clearEntity();
+        settle();
+
+        expect(flat()).not.toContain('intersect');
+        expect(flat()).not.toContain('name="lead"');
+        expect(card(outerForm).text).toBe('Entity cleared, so From, To and Intersect were cleared too. Alias, link type and the nodes under this link are kept. The empty link to lead was removed.');
+        finish();
+      }));
+
+      it('keeps a link that holds something and says so', fakeAsync(() => {
+        const { link, intersect } = pickLead({ alias: 'l' });
+        const outerForm = select(intersect);
+
+        outerForm.entityNameFormControl.setValue('contact');
+        outerForm.onEntityBlur();
+        settle();
+
+        expect(flat()).not.toContain('intersect');
+        expect(flat()).toContain('<link-entity name="contact"> <link-entity name="lead" from="leadid" to="leadid" alias="l" /> </link-entity>');
+        expect(link.parent).toBe(intersect);
+        expect(card(outerForm).text).toBe('Entity changed, so From, To and Intersect were cleared. The link to lead under it is kept.');
+        finish();
+      }));
+
+      it('never removes a link with nodes under it', fakeAsync(() => {
+        const { link, intersect } = pickLead();
+        nodeTree.addNode(QueryNodeData.Attribute.NodeName, link).setAttribute(AttributeData.Attribute.Name, 'subject');
+
+        select(intersect).clearEntity();
+        settle();
+
+        expect(flat()).toContain('<attribute name="subject" />');
+        finish();
+      }));
+
+      it('does the same when a 1:N relationship is picked, and says so', fakeAsync(() => {
+        const { intersect } = pickLead();
+        const outerForm = select(intersect);
+
+        outerForm.pickRelation(options.oneToMany[0]);
+        settle();
+
+        expect(flat()).toContain('<link-entity name="contact" from="parentcustomerid" to="accountid" />');
+        expect(flat()).not.toContain('intersect');
+        expect(card(outerForm).text).toBe('contact_customer_accounts · 1:N · filled From and To, removed the empty link to lead');
+        finish();
+      }));
+
+      it('leaves a link alone that was not a pair', fakeAsync(() => {
+        const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', intersect: 'true' });
+        select(link).clearEntity();
+        settle();
+
+        expect(xmlText()).toContain('intersect="true"');
+        finish();
+      }));
+    });
+
+    describe('Add', () => {
+      it('puts the link to the target back under the intersect link and selects it', fakeAsync(() => {
+        const { link, intersect } = pickLead({ 'link-type': 'outer' });
+        nodeTree.removeNode(link);
+        const outerForm = select(intersect);
+
+        expect(card(outerForm).text).toBe('accountleads_association · N:N · no link to lead under this table');
+        expect(card(outerForm).tone).toBe('muted');
+        outerForm.addTargetLink(card(outerForm).add.option);
+        settle();
+
+        expect(flat()).toContain('<link-entity name="accountleads" from="accountid" to="accountid" link-type="outer" intersect="true">'
+          + ' <link-entity name="lead" from="leadid" to="leadid" link-type="outer" /> </link-entity>');
+        expect(selected().parent).toBe(intersect);
+        expect(card(form()).text).toBe('accountleads_association · N:N via accountleads');
+        finish();
+      }));
+
+      it('is offered again when the link under the intersect link changes away from the target', fakeAsync(() => {
+        const { link, intersect } = pickLead();
+        link.setAttribute(AttributeData.Link.Entity, 'contact');
+        const outerForm = select(intersect);
+
+        expect(card(outerForm).add.option.entity).toBe('lead');
+        finish();
+      }));
+    });
+
+    describe('Restore', () => {
+      it('puts From and To of the target link back, and only its own', fakeAsync(() => {
+        const { link, linkForm } = pickLead();
+        linkForm.toAttributeFormControl.setValue('subject');
+        settle();
+        expect(card(linkForm).restore.tooltip).toBe('Back to lead.leadid = accountleads.leadid');
+
+        linkForm.restoreRelation(card(linkForm).restore.option);
+        settle();
+
+        expect(flat()).toContain(leadPair);
+        expect(card(linkForm).text).toBe('accountleads_association · N:N via accountleads · restored From and To');
+        expect(link.parent.findAttribute('intersect').value$.value).toBe('true');
+        finish();
+      }));
+
+      it('puts From and To of the intersect link back, and keeps Intersect and the link under it', fakeAsync(() => {
+        const { intersect } = pickLead();
+        const outerForm = select(intersect);
+        outerForm.fromAttributeFormControl.setValue('leadid');
+        settle();
+        expect(card(outerForm).tone).toBe('warning');
+        expect(card(outerForm).restore.tooltip).toBe('Back to accountleads.accountid = account.accountid');
+
+        outerForm.restoreRelation(card(outerForm).restore.option);
+        settle();
+
+        expect(flat()).toContain(leadPair);
+        finish();
+      }));
+    });
+
+    it('follows the new parent: the target link is no longer judged against the entity it had', fakeAsync(() => {
+      const link = addLink({ name: 'lead', from: 'leadid', to: 'accountid' });
+      const linkForm = select(link);
+      let parentNames: string[] = [];
+      linkForm.parentName$.subscribe(name => parentNames.push(name));
+
+      linkForm.pickRelation(toLead);
+      settle();
+
+      expect(parentNames).toEqual(['account', 'accountleads']);
+      finish();
+    }));
+  });
 });
