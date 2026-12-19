@@ -18,6 +18,7 @@ import { PositiveInteger5000ValidatorService, PositiveIntegerValidatorService } 
 import { TypeBooleanValidatorService } from './validators/attributes/parser/type-boolean-validator.service';
 import { NodeEntityNameValidatorService } from './validators/attributes/node-entity-name-validator.service';
 import { NodeColumnNameServerValidatorService } from './validators/attributes/node-column-name-server-validator.service';
+import { AliasCollisionNodeValidatorService } from './validators/nodes/alias-collision-node-validator.service';
 import { AttributeNodeAggregateRequiredAliasValidatorService } from './validators/nodes/attribute-node-aggregate-required-alias-validator.service';
 import { AttributeNodeRequiredNameValidatorService } from './validators/nodes/attribute-node-required-name-validator.service';
 import { ConditionNodeRequiredPartsValidatorService } from './validators/nodes/condition-node-required-parts-validator.service';
@@ -53,6 +54,7 @@ const NODE_VALIDATORS: Record<NodeValidatorId, Type<INodeValidator>> = {
   attributeAggregateRequiredAlias: AttributeNodeAggregateRequiredAliasValidatorService,
   conditionRequiredParts: ConditionNodeRequiredPartsValidatorService,
   orderRequiredAttribute: OrderNodeRequiredAttributeValidatorService,
+  aliasCollision: AliasCollisionNodeValidatorService,
 };
 
 @Injectable({ providedIn: 'root' })

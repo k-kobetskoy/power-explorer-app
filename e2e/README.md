@@ -95,9 +95,10 @@ The scenarios for the tasks of the integration branch (PER-165):
 | Spec | Tasks | Needs |
 |---|---|---|
 | `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, a value on `null`, Skip validation | PER-64 | metadata of `account` |
-| `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, no warning for different aliases | PER-69 | metadata of `account` |
+| `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, the same attribute twice with one alias: an error icon on every node and Execute off, Skip validation turns it on, a new alias or a deleted node clears the other node; no mark for what Dataverse accepts (an attribute alias equal to a link-entity alias, the entity alias equal to a link-entity alias, the same attribute twice without an alias, aggregate aliases) | PER-69, PER-167 | metadata of `account` |
 | `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
+| `nested-filter.spec.ts`: the quick actions of a filter are Condition and Filter; an `or` filter with a nested filter is built in the tree, shows in the XML and runs | PER-140 | metadata and rows of `systemuser` |
 
 The scenarios for PER-68:
 
