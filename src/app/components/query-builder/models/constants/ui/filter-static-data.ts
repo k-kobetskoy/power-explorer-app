@@ -25,6 +25,12 @@ export class FilterStaticData {
         'contain-values', 'not-contain-values',
     ];
 
+    /** Multi-value operators that take exactly two values. */
+    static readonly TwoValueOperators: readonly string[] = [
+        'between', 'not-between',
+        'in-fiscal-period-and-year', 'in-or-after-fiscal-period-and-year', 'in-or-before-fiscal-period-and-year',
+    ];
+
     /** Operators whose value is a whole number (a count, a year, a fiscal period), whatever the column type. */
     static readonly IntegerOperators: readonly string[] = [
         'last-x-hours', 'last-x-days', 'last-x-weeks', 'last-x-months', 'last-x-years',
@@ -39,6 +45,10 @@ export class FilterStaticData {
 
     static isMultiValueOperator(operator: string): boolean {
         return FilterStaticData.MultiValueOperators.includes(operator?.toLowerCase());
+    }
+
+    static isTwoValueOperator(operator: string): boolean {
+        return FilterStaticData.TwoValueOperators.includes(operator?.toLowerCase());
     }
 
     static isValuelessOperator(operator: string): boolean {
