@@ -36,7 +36,9 @@ export type AttributeValidatorId =
 export type NodeValidatorId =
   | 'entityRequiredName'
   | 'attributeRequiredName'
-  | 'attributeAggregateRequiredAlias';
+  | 'attributeAggregateRequiredAlias'
+  | 'conditionRequiredParts'
+  | 'aliasCollision';
 
 export interface AttributeType {
   /** The XML attribute name. Case-sensitive. */
@@ -63,6 +65,12 @@ export interface NodeType {
   order: number;
   /** The elements that can be added under this one, in the order of the "add" actions. */
   children: NodeTag[];
+  /**
+   * The elements FetchXML allows under this one, when that is more than `children`: the XML can nest
+   * a filter or a link-entity in a filter (any, all), which the tree has no "add" action for.
+   * Default: `children`.
+   */
+  xmlChildren?: NodeTag[];
   validators: NodeValidatorId[];
   /**
    * Every attribute FetchXML allows on the element, including the ones without a form field: those are
@@ -136,7 +144,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Attribute',
     order: 3,
     children: [],
-    validators: ['attributeRequiredName', 'attributeAggregateRequiredAlias'],
+    validators: ['attributeRequiredName', 'attributeAggregateRequiredAlias', 'aliasCollision'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'AttributeName', treeViewStyle: onlyValue, validators: ['attributeName'] },
       { name: 'alias', order: 2, treeViewName: 'Alias', treeViewStyle: alias, validators: ['alias'] },
@@ -158,7 +166,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Link Entity',
     order: 5,
     children: ['all-attributes', 'attribute', 'filter', 'order', 'link-entity'],
-    validators: ['entityRequiredName'],
+    validators: ['entityRequiredName', 'aliasCollision'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'LinkEntity', treeViewStyle: onlyValue, validators: ['entityName'] },
       { name: 'from', order: 2, treeViewStyle: none, validators: ['linkFromAttribute'] },
@@ -176,6 +184,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Filter',
     order: 6,
     children: ['condition'],
+    xmlChildren: ['condition', 'filter', 'link-entity'],
     validators: [],
     attributes: [
       { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true, validators: ['filterType'] },
@@ -190,7 +199,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Condition',
     order: 2,
     children: ['value'],
-    validators: [],
+    validators: ['conditionRequiredParts'],
     attributes: [
       { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue },
       { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue },
@@ -237,6 +246,11 @@ export const NODE_TAGS = Object.keys(NODE_TYPES) as NodeTag[];
 
 export function isNodeTag(tag: string): tag is NodeTag {
   return Object.prototype.hasOwnProperty.call(NODE_TYPES, tag);
+}
+
+/** The elements FetchXML allows directly under the element. */
+export function allowedXmlChildren(tag: NodeTag): NodeTag[] {
+  return NODE_TYPES[tag].xmlChildren ?? NODE_TYPES[tag].children;
 }
 
 /** Finds a node type by its label. "Link" (the name of the add action) is accepted for "Link Entity". */

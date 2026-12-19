@@ -2,6 +2,8 @@ import { AttributeNames } from '../models/constants/attribute-names';
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryNode } from '../models/query-node';
+import { ValueAttributeData } from '../models/constants/attribute-data';
+import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 
 /**
  * Things worth a second look that do not make the query invalid: they never block Execute.
@@ -10,8 +12,9 @@ import { QueryNode } from '../models/query-node';
 export type QueryWarnings = ReadonlyMap<QueryNode, string[]>;
 
 /**
- * Finds attributes selected twice (same name and alias) and order columns used twice in one entity or
- * link-entity. Every node of such a group is reported, not only the later ones.
+ * Finds attributes selected twice (same name and alias), order columns used twice in one entity or
+ * link-entity and values on a condition whose operator takes none. Every node of a group is reported, not
+ * only the later ones. Alias and column name collisions are errors, not warnings: see findAliasCollisions.
  */
 export function findQueryWarnings(root: QueryNode): QueryWarnings {
   const groups = new Map<string, QueryNode[]>();
@@ -42,12 +45,66 @@ export function findQueryWarnings(root: QueryNode): QueryWarnings {
 
   const warnings = new Map<QueryNode, string[]>();
   addAllAttributesWarnings(root, warnings);
+  addValuelessConditionWarnings(root, warnings);
   groups.forEach((nodes, key) => {
     if (nodes.length > 1) {
       nodes.forEach(node => warnings.set(node, [...(warnings.get(node) ?? []), messages.get(key)]));
     }
   });
   return warnings;
+}
+
+/**
+ * Alias and column name collisions. Dataverse rejects the whole query for them, so they are errors of the
+ * nodes (AliasCollisionNodeValidatorService), not warnings. Every node of a group gets the message, and a node
+ * is in one group only: link-entities by alias, attributes by result column name, ignoring case.
+ *
+ * Only link-entity aliases count: Dataverse accepts an entity alias, even one equal to a link-entity alias.
+ * The same attribute twice without an alias is accepted too, so it stays a duplicate warning above.
+ * An attribute alias equal to a link-entity alias, or to the name of another attribute that has its own
+ * alias, is accepted as well.
+ */
+export function findAliasCollisions(root: QueryNode): ReadonlyMap<QueryNode, string> {
+  const linkAliases = new Map<string, QueryNode[]>();
+  const columns = new Map<string, QueryNode[]>();
+  const columnNames = new Map<QueryNode, string>();
+  const bareDuplicateKeys = new Map<QueryNode, string>();
+
+  for (let node = root?.next; node; node = node.next) {
+    if (!node.parent) continue;
+
+    if (node.tagName === QueryNodeData.Link.TagName) {
+      const alias = valueOf(node, AttributeNames.linkAlias);
+      if (alias) add(linkAliases, alias.toLowerCase(), node);
+    } else if (node.tagName === QueryNodeData.Attribute.TagName) {
+      const name = valueOf(node, AttributeNames.attributeName);
+      const alias = valueOf(node, AttributeNames.attributeAlias);
+      // Without an alias a link-entity column is named "<prefix>.<name>" and cannot collide
+      const column = node.parent.tagName === QueryNodeData.Link.TagName ? alias : alias || name;
+      if (!name || !column) continue;
+      add(columns, column.toLowerCase(), node);
+      columnNames.set(node, column);
+      bareDuplicateKeys.set(node, alias ? null : `${nodeKey(node.parent)}|${name.toLowerCase()}`);
+    }
+  }
+
+  const collisions = new Map<QueryNode, string>();
+
+  linkAliases.forEach(nodes => {
+    if (nodes.length < 2) return;
+    nodes.forEach(node => collisions.set(node,
+      `The alias '${valueOf(node, AttributeNames.linkAlias)}' is already used by another entity or link-entity`));
+  });
+
+  columns.forEach(nodes => {
+    if (nodes.length < 2) return;
+    const keys = new Set(nodes.map(node => bareDuplicateKeys.get(node)));
+    if (keys.size === 1 && !keys.has(null)) return;
+    nodes.forEach(node => collisions.set(node,
+      `The column name '${columnNames.get(node)}' is used by another attribute; column names must be unique in the query`));
+  });
+
+  return collisions;
 }
 
 /**
@@ -80,6 +137,30 @@ function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, stri
       }
     });
   });
+}
+
+/**
+ * A condition with an operator that takes no value, but with a value, a valueof or a <value> child (the XML
+ * editor allows `operator="null" value="x"`). How Dataverse handles it is not verified, so it is a warning only.
+ */
+function addValuelessConditionWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+  const withValueNodes = new Set<QueryNode>();
+
+  for (let node = root?.next; node; node = node.next) {
+    if (node.tagName === QueryNodeData.Value.TagName && valueOf(node, ValueAttributeData.InnerText.EditorName)) {
+      withValueNodes.add(node.parent);
+    }
+  }
+
+  for (let node = root?.next; node; node = node.next) {
+    if (node.tagName !== QueryNodeData.Condition.TagName) continue;
+
+    const operator = valueOf(node, AttributeNames.conditionOperator);
+    const hasValue = valueOf(node, AttributeNames.conditionValue) || valueOf(node, AttributeNames.conditionValueOf) || withValueNodes.has(node);
+    if (FilterStaticData.isValuelessOperator(operator) && hasValue) {
+      warnings.set(node, [...(warnings.get(node) ?? []), `The operator '${operator}' takes no value, but this condition has one`]);
+    }
+  }
 }
 
 /** Names already taken by the other nodes of the same kind under the same entity, lower case. */

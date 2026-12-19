@@ -18,6 +18,18 @@ Playwright starts the built Electron app (`_electron.launch`) against one Datave
 
 Repeat step 2 when the sign-in expires.
 
+## One run at a time
+
+`npm run e2e` and `npm run e2e:login` share one profile, and the app allows one instance per profile. Both therefore take a lock that is shared by the whole machine (`scripts/e2e/e2e-lock.mjs`) after the build, and hold it until they end. The build is per working folder and runs before the lock.
+
+- A run that finds the lock taken waits, and every 30 seconds prints who holds it: command, working folder, branch, PID and start time. The order of arrival is not guaranteed.
+- The lock is a named pipe on Windows and a unix socket in the temp folder elsewhere. The OS frees it when the holding process ends, so a success, failed tests, Ctrl+C or a killed process all leave the lock free. There is no lock file to clean up.
+- The wait is limited to 60 minutes. Set `E2E_LOCK_TIMEOUT_MINUTES` to change it (`0` means do not wait). When the limit is reached the run prints the holder and exits with code **75**. Code 1 stays what Playwright returns for failed tests.
+- Arguments after `--` go to Playwright: `npm run e2e -- tests/connection.spec.ts`. Its output and exit code are passed through.
+- Tests of the lock: `npm run test:e2e-lock`.
+
+If only the top process is killed, its Playwright child may keep running while the lock is already free. Stop the whole process tree.
+
 ## The e2e mode
 
 The app runs in the e2e mode when the environment variable `POWER_EXPLORER_E2E` is `1`. `npm run e2e:login` and the Playwright fixtures set it. In this mode `electron/main.ts`:
@@ -78,12 +90,25 @@ The scenarios for the tasks of the integration branch (PER-160) are grouped by a
 | `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities | PER-75, 110, 112 | metadata of `account`, rows of `systemuser` |
 | `main-process-log.spec.ts`: `main.log` has the token line and no token, address or account name | PER-115 | any environment |
 
+The scenarios for the tasks of the integration branch (PER-165):
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, a value on `null`, Skip validation | PER-64 | metadata of `account` |
+| `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, the same attribute twice with one alias: an error icon on every node and Execute off, Skip validation turns it on, a new alias or a deleted node clears the other node; no mark for what Dataverse accepts (an attribute alias equal to a link-entity alias, the entity alias equal to a link-entity alias, the same attribute twice without an alias, aggregate aliases) | PER-69, PER-167 | metadata of `account` |
+| `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
+| `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
+
+PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
+
+`execute-editor-text.spec.ts` changes the setting "Execute with Skip validation" in the shared test profile. Every test puts the default (Query tree) back when it ends; a run that is killed half-way can leave "Editor text" behind: set it back in Settings, Query builder.
+
 No task of this list has a scenario for: PER-99 (`.gitignore`), PER-113 (strict compiler option, build only), PER-114 (the sign-in pages and the sign-out paths need an interactive sign-in), PER-116 (lint limit). No table from `scripts/test-schema/` is needed yet.
 
 A scenario that needs a failing request fakes it with `window.route(...)` (cancel or fulfil). The request never reaches the sandbox, so the rule of the guard that nothing leaves for another host still holds. The scenarios only read: none of them creates or changes a record.
 
 ## Writing a test
 
-Import `test` and `expect` from `e2e/support/fixtures.ts`. The fixtures `app` (the Electron application), `window` (its page), `sandbox` (the validated config) and the automatic `network` check are available. `e2e/support/editor.ts` pastes FetchXML into the editor; typing would make the editor close quotes and brackets.
+Import `test` and `expect` from `e2e/support/fixtures.ts`. The fixtures `app` (the Electron application), `window` (its page), `sandbox` (the validated config) and the automatic `network` check are available. `e2e/support/editor.ts` pastes FetchXML into the editor; typing would make the editor close quotes and brackets. A test that has to restart the app calls `network.closeApp()` and starts the next one with `launchApp()` (see `execute-editor-text.spec.ts`).
 
 Never write a real environment address, tenant or account name into a test, a comment or an example. Take the sandbox from `sandbox`.
