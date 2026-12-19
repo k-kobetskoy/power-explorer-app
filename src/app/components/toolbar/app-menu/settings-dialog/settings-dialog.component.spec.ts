@@ -5,6 +5,7 @@ import { METADATA_CACHE_STORAGE_KEY, MetadataCacheSettingsService } from 'src/ap
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 import { DEFAULT_TOP_STORAGE_KEY, DefaultTopService } from 'src/app/services/default-top.service';
 import { DUPLICATE_ATTRIBUTES_STORAGE_KEY, DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
+import { SKIP_VALIDATION_EXECUTE_SOURCE_STORAGE_KEY, SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
 import { RESULT_VALUE_FORMAT_STORAGE_KEY, ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { SettingsDialogComponent } from './settings-dialog.component';
 
@@ -18,6 +19,7 @@ describe('SettingsDialogComponent', () => {
     localStorage.removeItem(DEFAULT_TOP_STORAGE_KEY);
     localStorage.removeItem(DUPLICATE_ATTRIBUTES_STORAGE_KEY);
     localStorage.removeItem(RESULT_VALUE_FORMAT_STORAGE_KEY);
+    localStorage.removeItem(SKIP_VALIDATION_EXECUTE_SOURCE_STORAGE_KEY);
     document.documentElement.classList.remove('dark');
     document.documentElement.style.colorScheme = '';
   };
@@ -134,6 +136,19 @@ describe('SettingsDialogComponent', () => {
 
     expect(TestBed.inject(DuplicateAttributesService).mode).toBe('hide');
     expect(button('Hide').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('sets what Execute runs with Skip validation from the Query builder toggle', () => {
+    button('Query builder').click();
+    fixture.detectChanges();
+    expect(button('Query tree').getAttribute('aria-pressed')).toBe('true');
+
+    button('Editor text').click();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(SkipValidationExecuteSourceService).source).toBe('editor');
+    expect(localStorage.getItem(SKIP_VALIDATION_EXECUTE_SOURCE_STORAGE_KEY)).toBe('editor');
+    expect(button('Editor text').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('sets the default values from the Result table toggle', () => {
