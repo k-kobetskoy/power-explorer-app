@@ -70,6 +70,8 @@ const SYSTEM_USER_QUERY = '<fetch top="3"><entity name="systemuser"><attribute n
 
 /** Runs a base query on `systemuser`, which every environment has, and waits for rows in the result table. */
 export async function runSystemUserQuery(app: ElectronApplication, window: Page): Promise<void> {
+  // A query run before leaves the Result tab open, and the editor is not visible there
+  await window.locator('button.view-tab', { hasText: 'Xml' }).click();
   await loadQuery(app, window, SYSTEM_USER_QUERY);
   await window.getByRole('button', { name: 'Execute' }).click();
   await window.locator('button.view-tab', { hasText: 'Result' }).click();

@@ -62,10 +62,9 @@ test.describe('PER-170 switching between two environments', () => {
     test.skip(!sandbox.secondEnvironmentUrl, 'The e2e config has no "secondEnvironmentUrl".');
     const first = sandbox.environmentOrigins;
     const second = sandbox.secondEnvironmentOrigins;
-    const wentOnlyTo = (origins: string[]) => {
-      const requested = network.requestedOrigins();
-      expect(requested.length, 'no request reached Dataverse').toBeGreaterThan(0);
-      expect(requested.filter(origin => !origins.includes(origin)), 'a request went to the other environment').toEqual([]);
+    const wentOnlyTo = async (origins: string[]) => {
+      await expect.poll(() => network.requestedOrigins().length, { message: 'no request reached Dataverse' }).toBeGreaterThan(0);
+      expect(network.requestedOrigins().filter(origin => !origins.includes(origin)), 'a request went to the other environment').toEqual([]);
     };
 
     await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
@@ -73,21 +72,21 @@ test.describe('PER-170 switching between two environments', () => {
 
     network.forgetRequests();
     await runSystemUserQuery(app, window);
-    wentOnlyTo(first);
+    await wentOnlyTo(first);
 
     await connectTo(window, sandbox.secondEnvironmentUrl, 'second environment');
     await expect(toolbarName(window)).not.toHaveText(firstName);
 
     network.forgetRequests();
     await runSystemUserQuery(app, window);
-    wentOnlyTo(second);
+    await wentOnlyTo(second);
 
     await connectTo(window, sandbox.environmentUrl, 'first environment');
     await expect(toolbarName(window)).toHaveText(firstName);
 
     network.forgetRequests();
     await runSystemUserQuery(app, window);
-    wentOnlyTo(first);
+    await wentOnlyTo(first);
 
     expect(await refusedExternalLinks(app), 'The app asked for an interactive sign-in').toBe(0);
   });
