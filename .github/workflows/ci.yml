@@ -38,6 +38,9 @@ jobs:
       - name: Build extension
         run: npm run build:extension
 
+      - name: Strict null checks
+        run: npm run check:strict
+
       - name: Lint
         run: npm run lint
 
