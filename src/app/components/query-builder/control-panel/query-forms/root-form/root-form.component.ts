@@ -52,10 +52,14 @@ export class RootFormComponent implements OnInit {
     aggregateFormControl = new FormControl(false);
     totalRecordsCountFormControl = new FormControl(false);
     lateMaterializeFormControl = new FormControl(false);
+    useRawOrderByFormControl = new FormControl(false);
     recordsPerPageFormControl = new FormControl('');
     pageFormControl = new FormControl('');
     pagingCookieFormControl = new FormControl('');
     dataSourceFormControl = new FormControl('');
+
+    /** Opens the Advanced Options when a node arrives with a value there. */
+    advancedOpened = false;
 
     topError$: Observable<string>;
     recordsPerPageError$: Observable<string>;
@@ -75,6 +79,9 @@ export class RootFormComponent implements OnInit {
         this.bindCheckbox(this.aggregateFormControl, AttributeData.Root.Aggregate);
         this.bindCheckbox(this.totalRecordsCountFormControl, AttributeData.Root.TotalRecordsCount);
         this.bindCheckbox(this.lateMaterializeFormControl, AttributeData.Root.LateMaterialize);
+        this.bindCheckbox(this.useRawOrderByFormControl, AttributeData.Root.UseRawOrderBy);
+
+        this.advancedOpened = !!this.pagingCookieFormControl.value || !!this.dataSourceFormControl.value || this.useRawOrderByFormControl.value;
     }
 
     // A number input holds a number while the node holds its text: the same number is not a change

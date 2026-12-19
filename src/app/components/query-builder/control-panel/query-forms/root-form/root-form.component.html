@@ -68,11 +68,16 @@
 
                     <!-- Advanced options in expansion panel -->
                     <hlm-accordion class="input-full-width">
-<hlm-accordion-item>
+<hlm-accordion-item [isOpened]="advancedOpened">
                         <hlm-accordion-trigger>Advanced Options</hlm-accordion-trigger>
 <hlm-accordion-content>
 
                         <div class="form-flex">
+                            <div class="flex items-center gap-2">
+                              <hlm-checkbox inputId="use-raw-order-by-checkbox" [formControl]="useRawOrderByFormControl" />
+                              <label hlmLabel for="use-raw-order-by-checkbox">Sort choices by number</label>
+                            </div>
+
                             <div class="flex flex-col gap-1.5 ">
                               <app-float-field label="Paging cookie" for="root-paging-cookie">
                                 <hlm-input-group>

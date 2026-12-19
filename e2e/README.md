@@ -100,6 +100,12 @@ The scenarios for the tasks of the integration branch (PER-165):
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
 | `nested-filter.spec.ts`: the quick actions of a filter are Condition and Filter; an `or` filter with a nested filter is built in the tree, shows in the XML and runs | PER-140 | metadata and rows of `systemuser` |
 
+The scenarios for PER-150:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `total-count-advanced.spec.ts`: the footer shows `2 of N rows` for a query with `returntotalrecordcount` (`true` and `1`) and only the loaded rows without it; the Advanced Options of the Fetch form are open for a data source or `useraworderby` and closed otherwise; "Sort choices by number" writes and reads `useraworderby` | PER-150 | rows of `systemuser` |
+
 PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
 
 `execute-editor-text.spec.ts` changes the setting "Execute with Skip validation" in the shared test profile. Every test puts the default (Query tree) back when it ends; a run that is killed half-way can leave "Editor text" behind: set it back in Settings, Query builder.

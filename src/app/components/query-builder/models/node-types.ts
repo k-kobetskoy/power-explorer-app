@@ -113,7 +113,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
       { name: 'min-active-row-version' },
       { name: 'output-format' },
       { name: 'no-lock' },
-      { name: 'useraworderby' },
+      { name: 'useraworderby', ignoreFalse: true },
       { name: 'aggregatelimit' },
     ],
   },

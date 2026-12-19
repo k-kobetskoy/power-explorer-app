@@ -90,6 +90,7 @@ export class FetchAttributeData {
     static readonly RecordsPerPage = view('fetch', 'count');
     static readonly Page = view('fetch', 'page');
     static readonly LateMaterialize = view('fetch', 'latematerialize');
+    static readonly UseRawOrderBy = view('fetch', 'useraworderby');
     static readonly PagingCookie = view('fetch', 'paging-cookie');
     static readonly DataSource = view('fetch', 'datasource');
     static readonly Options = view('fetch', 'options');
