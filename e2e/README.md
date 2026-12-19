@@ -28,7 +28,7 @@ Repeat step 2 when the sign-in expires.
 - Arguments after `--` go to Playwright: `npm run e2e -- tests/connection.spec.ts`. Its output and exit code are passed through.
 - Tests of the lock: `npm run test:e2e-lock`.
 
-If the holding process is killed but its Playwright child survives, the lock is already free while that child still runs. Stop the whole process tree, not only the top process.
+If only the top process is killed, its Playwright child may keep running while the lock is already free. Stop the whole process tree.
 
 ## The e2e mode
 
