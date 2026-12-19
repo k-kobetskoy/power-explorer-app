@@ -18,6 +18,18 @@ Playwright starts the built Electron app (`_electron.launch`) against one Datave
 
 Repeat step 2 when the sign-in expires.
 
+## One run at a time
+
+`npm run e2e` and `npm run e2e:login` share one profile, and the app allows one instance per profile. Both therefore take a lock that is shared by the whole machine (`scripts/e2e/e2e-lock.mjs`) after the build, and hold it until they end. The build is per working folder and runs before the lock.
+
+- A run that finds the lock taken waits, and every 30 seconds prints who holds it: command, working folder, branch, PID and start time. The order of arrival is not guaranteed.
+- The lock is a named pipe on Windows and a unix socket in the temp folder elsewhere. The OS frees it when the holding process ends, so a success, failed tests, Ctrl+C or a killed process all leave the lock free. There is no lock file to clean up.
+- The wait is limited to 60 minutes. Set `E2E_LOCK_TIMEOUT_MINUTES` to change it (`0` means do not wait). When the limit is reached the run prints the holder and exits with code **75**. Code 1 stays what Playwright returns for failed tests.
+- Arguments after `--` go to Playwright: `npm run e2e -- tests/connection.spec.ts`. Its output and exit code are passed through.
+- Tests of the lock: `npm run test:e2e-lock`.
+
+If only the top process is killed, its Playwright child may keep running while the lock is already free. Stop the whole process tree.
+
 ## The e2e mode
 
 The app runs in the e2e mode when the environment variable `POWER_EXPLORER_E2E` is `1`. `npm run e2e:login` and the Playwright fixtures set it. In this mode `electron/main.ts`:
