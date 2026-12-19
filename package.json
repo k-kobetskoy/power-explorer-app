@@ -12,6 +12,7 @@
     "build:electron": "npx tsc -p electron/tsconfig.electron.json",
     "package": "npm run build && npm run build:electron && electron-builder build --win --publish never",
     "lint": "ng lint",
+    "check:strict": "node scripts/check-strict.js",
     "test:ci": "ng test --watch=false --browsers=ChromeHeadless",
     "e2e:login": "node scripts/e2e/login.mjs",
     "e2e": "node scripts/e2e/run.mjs",

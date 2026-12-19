@@ -15,6 +15,23 @@ export interface NetworkWatch {
   blockedByApp(): Promise<BlockedRequest[]>;
   /** The origins that the test expects to be blocked. They do not fail the test. */
   expectBlocked(origin: string): void;
+  /** Closes the app as a restart does. Its blocked requests are read first and still checked when the test ends. */
+  closeApp(): Promise<void>;
+}
+
+/** Starts the built app with the test profile. Both the fixture and a test that restarts the app use it. */
+export async function launchApp(): Promise<ElectronApplication> {
+  const env = { ...process.env, [E2E_ENV_FLAG]: '1' } as Record<string, string>;
+  // Either of these would make the app load a dev server or run as plain Node
+  delete env.ELECTRON_START_URL;
+  delete env.ELECTRON_RUN_AS_NODE;
+
+  return electron.launch({ args: ['.'], cwd: REPO_ROOT, env });
+}
+
+/** The requests that the main process of the app cancelled, as it reports them. */
+export function blockedRequests(app: ElectronApplication): Promise<BlockedRequest[]> {
+  return app.evaluate(() => (globalThis as { __powerExplorerE2e?: { blocked: BlockedRequest[] } }).__powerExplorerE2e?.blocked ?? []);
 }
 
 interface Fixtures {
@@ -30,12 +47,7 @@ export const test = base.extend<Fixtures>({
   },
 
   app: async ({}, use) => {
-    const env = { ...process.env, [E2E_ENV_FLAG]: '1' } as Record<string, string>;
-    // Either of these would make the app load a dev server or run as plain Node
-    delete env.ELECTRON_START_URL;
-    delete env.ELECTRON_RUN_AS_NODE;
-
-    const app = await electron.launch({ args: ['.'], cwd: REPO_ROOT, env });
+    const app = await launchApp();
     await use(app);
     await app.close();
   },
@@ -56,11 +68,18 @@ export const test = base.extend<Fixtures>({
     window.on('request', request => rendererRequests.push(request.url()));
     window.on('requestfailed', request => rendererRequests.push(request.url()));
 
-    const blockedByApp = (): Promise<BlockedRequest[]> =>
-      app.evaluate(() => (globalThis as { __powerExplorerE2e?: { blocked: BlockedRequest[] } }).__powerExplorerE2e?.blocked ?? []);
+    let blockedBeforeClose: BlockedRequest[] | null = null;
+    const blockedByApp = async (): Promise<BlockedRequest[]> => blockedBeforeClose ?? blockedRequests(app);
     const expected = new Set<string>();
 
-    await use({ blockedByApp, expectBlocked: origin => { expected.add(origin); } });
+    await use({
+      blockedByApp,
+      expectBlocked: origin => { expected.add(origin); },
+      closeApp: async () => {
+        blockedBeforeClose = await blockedRequests(app);
+        await app.close();
+      }
+    });
 
     const violations = new Set([
       ...forbiddenOrigins(rendererRequests, sandbox.policy),

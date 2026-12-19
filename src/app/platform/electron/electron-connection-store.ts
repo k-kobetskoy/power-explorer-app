@@ -26,7 +26,7 @@ export class ElectronConnectionStore extends ConnectionStore {
       return [];
     }
     const result = await api.environment.getModels();
-    return result.environments;
+    return result.environments ?? [];
   }
 
   async connect(environment: EnvironmentModel): Promise<ConnectResult> {
