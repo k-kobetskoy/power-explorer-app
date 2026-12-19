@@ -1,0 +1,262 @@
+import { TestBed, fakeAsync, flush } from '@angular/core/testing';
+import { AttributeData } from 'src/app/components/query-builder/models/constants/attribute-data';
+import { QueryNodeData } from 'src/app/components/query-builder/models/constants/query-node-data';
+import { QueryNode } from 'src/app/components/query-builder/models/query-node';
+import { FilterStaticData } from 'src/app/components/query-builder/models/constants/ui/filter-static-data';
+import { MultiValueNodesService } from '../../../multi-value-nodes.service';
+import { NodeTreeService } from '../../../node-tree.service';
+import { provideQueryBuilderTesting } from '../../../query-builder-test-providers';
+import { ValidationResult } from '../../../validation.service';
+
+describe('ConditionNodeRequiredPartsValidatorService', () => {
+  let nodeTree: NodeTreeService;
+  let multiValues: MultiValueNodesService;
+  let condition: QueryNode;
+  let conditionResult: ValidationResult;
+  let treeResult: ValidationResult;
+
+  const errors = () => conditionResult.errors;
+
+  function configure(operator: string, attribute: string | null = 'name') {
+    if (attribute !== null) condition.setAttribute(AttributeData.Condition.Attribute, attribute);
+    condition.setAttribute(AttributeData.Condition.Operator, operator);
+  }
+
+  function addValue(text: string): QueryNode {
+    const valueNode = nodeTree.addValueNode(condition, '');
+    if (text) valueNode.setAttribute(AttributeData.Value.InnerText, text);
+    return valueNode;
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
+    nodeTree = TestBed.inject(NodeTreeService);
+    multiValues = TestBed.inject(MultiValueNodesService);
+    nodeTree.validationResult$.subscribe(result => treeResult = result);
+
+    const entity = nodeTree.getNodeTree().value.root.next;
+    entity.setAttribute(AttributeData.Entity.Name, 'account');
+    // A new filter comes with a condition under it
+    condition = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity).next;
+    condition.validationResult$.subscribe(result => conditionResult = result);
+  });
+
+  it('asks for a column and a value from a new condition, and blocks the query', fakeAsync(() => {
+    expect(conditionResult.isValid).toBeFalse();
+    expect(errors()).toEqual([`Attribute 'attribute' is required.`, `Operator 'eq' needs a value.`]);
+    expect(treeResult.isValid).toBeFalse();
+    flush();
+  }));
+
+  it('accepts a column with an operator and a value', fakeAsync(() => {
+    configure('eq');
+    condition.setAttribute(AttributeData.Condition.Value, 'x');
+
+    expect(conditionResult.isValid).toBeTrue();
+    expect(treeResult.isValid).toBeTrue();
+    flush();
+  }));
+
+  it('treats an empty attribute as missing', fakeAsync(() => {
+    configure('null', '  ');
+
+    expect(errors()).toEqual([`Attribute 'attribute' is required.`]);
+    flush();
+  }));
+
+  it('does not take a blank value for a value', fakeAsync(() => {
+    configure('eq');
+    condition.setAttribute(AttributeData.Condition.Value, '   ');
+
+    expect(errors()).toEqual([`Operator 'eq' needs a value.`]);
+    flush();
+  }));
+
+  it('takes valueof, a comparison with another column, for a value', fakeAsync(() => {
+    configure('eq');
+    expect(conditionResult.isValid).toBeFalse();
+
+    condition.setAttribute(AttributeData.Condition.ValueOf, 'revenue');
+
+    expect(conditionResult.isValid).toBeTrue();
+    flush();
+  }));
+
+  it('does not ask for a value when the operator takes none, whatever its case', fakeAsync(() => {
+    configure('null');
+    expect(conditionResult.isValid).toBeTrue();
+
+    condition.setAttribute(AttributeData.Condition.Operator, 'NOT-NULL');
+    expect(conditionResult.isValid).toBeTrue();
+
+    condition.setAttribute(AttributeData.Condition.Operator, 'This-Month');
+    expect(conditionResult.isValid).toBeTrue();
+    flush();
+  }));
+
+  it('follows the operator: a value is asked for again when it changes to eq', fakeAsync(() => {
+    configure('null');
+    expect(conditionResult.isValid).toBeTrue();
+
+    condition.setAttribute(AttributeData.Condition.Operator, 'eq');
+
+    expect(errors()).toEqual([`Operator 'eq' needs a value.`]);
+    flush();
+  }));
+
+  describe('operators with several values', () => {
+    it('asks for at least one value, whatever the case of the operator', fakeAsync(() => {
+      configure('IN');
+      expect(errors()).toEqual([`Operator 'IN' needs at least one value.`]);
+
+      condition.setAttribute(AttributeData.Condition.Operator, 'not-in');
+      expect(errors()).toEqual([`Operator 'not-in' needs at least one value.`]);
+      flush();
+    }));
+
+    it('does not take the value attribute for a <value> element', fakeAsync(() => {
+      configure('in');
+      condition.setAttribute(AttributeData.Condition.Value, 'x');
+
+      expect(errors()).toEqual([`Operator 'in' needs at least one value.`]);
+      flush();
+    }));
+
+    it('does not count a <value> without text, and follows its text', fakeAsync(() => {
+      configure('in');
+      const valueNode = addValue('');
+      expect(conditionResult.isValid).toBeFalse();
+
+      valueNode.setAttribute(AttributeData.Value.InnerText, 'a');
+      expect(conditionResult.isValid).toBeTrue();
+
+      valueNode.setAttribute(AttributeData.Value.InnerText, '  ');
+      expect(conditionResult.isValid).toBeFalse();
+      flush();
+    }));
+
+    it('clears the error when a value is added and brings it back when the last one is removed', fakeAsync(() => {
+      configure('in');
+      expect(conditionResult.isValid).toBeFalse();
+
+      const valueNode = addValue('a');
+      expect(conditionResult.isValid).toBeTrue();
+      expect(treeResult.isValid).toBeTrue();
+
+      nodeTree.removeNode(valueNode);
+      expect(errors()).toEqual([`Operator 'in' needs at least one value.`]);
+      expect(treeResult.isValid).toBeFalse();
+      flush();
+    }));
+
+    it('clears the error when values are typed with commas', fakeAsync(() => {
+      configure('in');
+
+      multiValues.processMultiValues(condition, 'a, b');
+
+      expect(conditionResult.isValid).toBeTrue();
+      flush();
+    }));
+
+    it('counts the values the same way after the operator changes', fakeAsync(() => {
+      configure('eq');
+      addValue('a');
+      expect(errors()).toEqual([`Operator 'eq' needs a value.`]);
+
+      condition.setAttribute(AttributeData.Condition.Operator, 'in');
+      expect(conditionResult.isValid).toBeTrue();
+      flush();
+    }));
+  });
+
+  describe('operators with exactly two values', () => {
+    const operators = [
+      'between', 'not-between',
+      'in-fiscal-period-and-year', 'in-or-after-fiscal-period-and-year', 'in-or-before-fiscal-period-and-year',
+    ];
+
+    it('is every one of the operators the form treats so', () => {
+      expect(operators.every(operator => FilterStaticData.isTwoValueOperator(operator))).toBeTrue();
+      expect([...FilterStaticData.TwoValueOperators].sort()).toEqual([...operators].sort());
+      expect(FilterStaticData.TwoValueOperators.every(operator => FilterStaticData.isMultiValueOperator(operator))).toBeTrue();
+    });
+
+    operators.forEach(operator => {
+      it(`${operator}: accepts two values and refuses none, one or three`, fakeAsync(() => {
+        const message = `Operator '${operator}' needs exactly two values.`;
+        configure(operator);
+        expect(errors()).toEqual([message]);
+
+        const first = addValue('1');
+        expect(errors()).toEqual([message]);
+
+        addValue('2');
+        expect(conditionResult.isValid).toBeTrue();
+
+        const third = addValue('3');
+        expect(errors()).toEqual([message]);
+
+        nodeTree.removeNode(third);
+        expect(conditionResult.isValid).toBeTrue();
+
+        nodeTree.removeNode(first);
+        expect(errors()).toEqual([message]);
+        flush();
+      }));
+    });
+
+    it('ignores the case of the operator and the blank values', fakeAsync(() => {
+      configure('Between');
+      addValue('1');
+      addValue('2');
+      addValue('');
+      expect(conditionResult.isValid).toBeTrue();
+
+      condition.setAttribute(AttributeData.Condition.Operator, 'NOT-BETWEEN');
+      expect(conditionResult.isValid).toBeTrue();
+      flush();
+    }));
+
+    it('follows the text of the values', fakeAsync(() => {
+      configure('between');
+      const first = addValue('1');
+      const second = addValue('2');
+      expect(conditionResult.isValid).toBeTrue();
+
+      second.setAttribute(AttributeData.Value.InnerText, '');
+      expect(conditionResult.isValid).toBeFalse();
+
+      second.setAttribute(AttributeData.Value.InnerText, '5');
+      first.setAttribute(AttributeData.Value.InnerText, '1');
+      expect(conditionResult.isValid).toBeTrue();
+      flush();
+    }));
+
+    it('clears the error when the second value is typed with a comma', fakeAsync(() => {
+      configure('between');
+      addValue('1');
+      expect(conditionResult.isValid).toBeFalse();
+
+      multiValues.processMultiValues(condition, '2');
+
+      expect(conditionResult.isValid).toBeTrue();
+      flush();
+    }));
+  });
+
+  it('keeps the other conditions of the tree apart', fakeAsync(() => {
+    const filter = condition.parent;
+    const second = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
+    let secondResult: ValidationResult;
+    second.validationResult$.subscribe(result => secondResult = result);
+    second.setAttribute(AttributeData.Condition.Attribute, 'name');
+    second.setAttribute(AttributeData.Condition.Value, 'x');
+    configure('in');
+
+    nodeTree.addValueNode(condition, 'a');
+
+    expect(secondResult.isValid).toBeTrue();
+    expect(conditionResult.isValid).toBeTrue();
+    flush();
+  }));
+});

@@ -99,6 +99,57 @@ describe('query warnings', () => {
     flush();
   }));
 
+  describe('values of an operator that takes none', () => {
+    const conditionWarnings = (condition: string) =>
+      findQueryWarnings(parse(`<fetch><entity name="account"><filter>${condition}</filter></entity></fetch>`));
+
+    it('flags a value attribute, a valueof and a <value> child', fakeAsync(() => {
+      const warnings = conditionWarnings(`
+        <condition attribute="name" operator="null" value="x" />
+        <condition attribute="name" operator="not-null" valueof="city" />
+        <condition attribute="name" operator="today"><value>x</value></condition>`);
+
+      expect(warned(warnings, 'condition')).toEqual([true, true, true]);
+      expect(warnings.get(nodes('condition')[0])).toEqual([`The operator 'null' takes no value, but this condition has one`]);
+      flush();
+    }));
+
+    it('ignores the case of the operator', fakeAsync(() => {
+      const warnings = conditionWarnings(`<condition attribute="name" operator="NULL" value="x" />`);
+
+      expect(warned(warnings, 'condition')).toEqual([true]);
+      flush();
+    }));
+
+    it('does not flag a condition without a value, or a blank one', fakeAsync(() => {
+      const warnings = conditionWarnings(`
+        <condition attribute="name" operator="null" />
+        <condition attribute="name" operator="null" value="  " />
+        <condition attribute="name" operator="null"><value></value></condition>`);
+
+      expect(warnings.size).toBe(0);
+      flush();
+    }));
+
+    it('does not flag operators that take a value', fakeAsync(() => {
+      const warnings = conditionWarnings(`
+        <condition attribute="name" operator="eq" value="x" />
+        <condition attribute="name" operator="in"><value>x</value></condition>`);
+
+      expect(warnings.size).toBe(0);
+      flush();
+    }));
+
+    it('does not block Execute: the tree stays valid', fakeAsync(() => {
+      let result;
+      nodeTreeService.validationResult$.subscribe(r => result = r);
+      conditionWarnings(`<condition attribute="name" operator="null" value="x" />`);
+
+      expect(result.isValid).toBeTrue();
+      flush();
+    }));
+  });
+
   it('keeps a column selectable when only an order of another entityname uses it', fakeAsync(() => {
     parse(`
       <fetch><entity name="account"><order entityname="p" attribute="accountnumber" /><order /><link-entity name="contact" from="a" to="b" alias="p" /></entity></fetch>`);
