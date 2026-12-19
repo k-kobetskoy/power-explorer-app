@@ -16,10 +16,12 @@ import { AttributeAggregateFunctionNameValidatorService } from './validators/att
 import { AttributeDateGroupingNameValidatorService } from './validators/attributes/parser/attribute-dategrouping-name-validator.service';
 import { PositiveInteger5000ValidatorService, PositiveIntegerValidatorService } from './validators/attributes/parser/type-whole-number-validator.service';
 import { TypeBooleanValidatorService } from './validators/attributes/parser/type-boolean-validator.service';
+import { NodeColumnNameServerValidatorService } from './validators/attributes/node-column-name-server-validator.service';
 import { AttributeNodeAggregateRequiredAliasValidatorService } from './validators/nodes/attribute-node-aggregate-required-alias-validator.service';
 import { AttributeNodeRequiredNameValidatorService } from './validators/nodes/attribute-node-required-name-validator.service';
 import { ConditionNodeRequiredPartsValidatorService } from './validators/nodes/condition-node-required-parts-validator.service';
 import { EntityNodeRequiredNameValidatorService } from './validators/nodes/entity-node-required-name-validator.service';
+import { OrderNodeRequiredAttributeValidatorService } from './validators/nodes/order-node-required-attribute-validator.service';
 
 // The registry (models/node-types.ts) names validators by id; this is where an id becomes a class.
 // A new validator is an id there and a line here; the compiler checks that none is missing.
@@ -28,6 +30,7 @@ const ATTRIBUTE_VALIDATORS: Record<AttributeValidatorId, Type<IAttributeValidato
   entityName: EntityNameServerValidatorService,
   alias: AttributeAliasValueValidatorService,
   attributeName: AttributeNameWithParentEntityServerValidatorService,
+  nodeColumnName: NodeColumnNameServerValidatorService,
   aggregateFunction: AttributeAggregateFunctionNameValidatorService,
   conditionOperator: AttributeConditionOperatorValidatorService,
   aggregateWithFetchAggregate: AttributeAggregateConditionFetchAggregateValidatorService,
@@ -47,6 +50,7 @@ const NODE_VALIDATORS: Record<NodeValidatorId, Type<INodeValidator>> = {
   attributeRequiredName: AttributeNodeRequiredNameValidatorService,
   attributeAggregateRequiredAlias: AttributeNodeAggregateRequiredAliasValidatorService,
   conditionRequiredParts: ConditionNodeRequiredPartsValidatorService,
+  orderRequiredAttribute: OrderNodeRequiredAttributeValidatorService,
 };
 
 @Injectable({ providedIn: 'root' })

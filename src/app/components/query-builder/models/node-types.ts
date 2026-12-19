@@ -19,6 +19,7 @@ export type AttributeValidatorId =
   | 'entityName'
   | 'alias'
   | 'attributeName'
+  | 'nodeColumnName'
   | 'aggregateFunction'
   | 'conditionOperator'
   | 'aggregateWithFetchAggregate'
@@ -37,7 +38,8 @@ export type NodeValidatorId =
   | 'entityRequiredName'
   | 'attributeRequiredName'
   | 'attributeAggregateRequiredAlias'
-  | 'conditionRequiredParts';
+  | 'conditionRequiredParts'
+  | 'orderRequiredAttribute';
 
 export interface AttributeType {
   /** The XML attribute name. Case-sensitive. */
@@ -201,7 +203,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     validators: ['conditionRequiredParts'],
     attributes: [
       { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue },
-      { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue },
+      { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
       { name: 'operator', order: 3, treeViewName: 'Operator', treeViewStyle: onlyValue, validators: ['conditionOperator'] },
       { name: 'value', order: 4, treeViewName: 'Value', treeViewStyle: onlyValue },
       { name: 'valueof', order: 5, treeViewName: 'ValueOf', treeViewStyle: onlyValue },
@@ -231,9 +233,9 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Order',
     order: 2,
     children: [],
-    validators: [],
+    validators: ['orderRequiredAttribute'],
     attributes: [
-      { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue },
+      { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
       { name: 'alias', order: 2, treeViewName: 'OrderAlias', treeViewStyle: alias },
       { name: 'descending', order: 3, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
       { name: 'entityname' },
