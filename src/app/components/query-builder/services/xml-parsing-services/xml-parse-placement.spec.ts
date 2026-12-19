@@ -204,9 +204,9 @@ describe('Parse: where an element may stand', () => {
       }
     });
 
-    it('allows exactly a condition, a filter and a link-entity under a filter, and the "add" actions stay as they are', () => {
+    it('allows exactly a condition, a filter and a link-entity under a filter, and the "add" actions are a condition and a filter', () => {
       expect(allowedXmlChildren('filter')).toEqual(['condition', 'filter', 'link-entity']);
-      expect(NODE_TYPES['filter'].children).toEqual(['condition']);
+      expect(NODE_TYPES['filter'].children).toEqual(['condition', 'filter']);
     });
 
     it('allows no <fetch> under any element', () => {
