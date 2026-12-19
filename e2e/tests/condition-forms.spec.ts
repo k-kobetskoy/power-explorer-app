@@ -172,3 +172,37 @@ test.describe('PER-139 order warnings respect entityname', () => {
     await expect(window.locator('.tree-row .warning-icon').first()).toBeVisible();
   });
 });
+
+test.describe('PER-169 a column picked from the list is taken even when its name is already typed', () => {
+  async function newCondition(app: Parameters<typeof loadQuery>[0], window: Page): Promise<void> {
+    await loadQuery(app, window, '<fetch top="5"><entity name="account"><attribute name="name"/></entity></fetch>');
+    await treeRow(window, 'account').first().click();
+    await window.getByRole('button', { name: 'Add filter' }).click();
+    await nodeRow(window, 'condition').click();
+  }
+
+  test('a click on the option that equals the typed name shows the operator and the value without leaving the field', async ({ app, window }) => {
+    await newCondition(app, window);
+    await expect(field(window, 'string-operator')).toHaveCount(0);
+
+    await field(window, 'condition-attribute').fill('name');
+    await window.locator('hlm-autocomplete-item', { has: window.locator('.logical-name', { hasText: /^name$/ }) }).click({ timeout: METADATA_WAIT });
+
+    await expect(field(window, 'condition-attribute')).toBeFocused();
+    await expect(field(window, 'string-operator')).toBeVisible();
+    await expect(field(window, 'string-value')).toBeVisible();
+    await expect.poll(() => renderedXml(window)).toContain('attribute="name"');
+  });
+
+  test('Enter after the full name shows the operator and the value', async ({ app, window }) => {
+    await newCondition(app, window);
+
+    const column = field(window, 'condition-attribute');
+    await column.fill('name');
+    await expect(window.locator('hlm-autocomplete-item').first()).toBeVisible({ timeout: METADATA_WAIT });
+    await column.press('Enter');
+
+    await expect(field(window, 'string-operator')).toBeVisible();
+    await expect(field(window, 'string-value')).toBeVisible();
+  });
+});
