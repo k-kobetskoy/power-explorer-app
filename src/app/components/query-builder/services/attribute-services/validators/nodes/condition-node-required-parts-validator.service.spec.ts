@@ -205,15 +205,54 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
       }));
     });
 
-    it('ignores the case of the operator and the blank values', fakeAsync(() => {
+    it('ignores the case of the operator', fakeAsync(() => {
       configure('Between');
       addValue('1');
       addValue('2');
-      addValue('');
       expect(conditionResult.isValid).toBeTrue();
 
       condition.setAttribute(AttributeData.Condition.Operator, 'NOT-BETWEEN');
       expect(conditionResult.isValid).toBeTrue();
+
+      addValue('');
+      expect(errors()).toEqual([`Operator 'NOT-BETWEEN' needs exactly two values.`]);
+      flush();
+    }));
+
+    operators.forEach(operator => {
+      it(`${operator}: refuses two filled values and an empty one, and clears the error when the empty one is removed`, fakeAsync(() => {
+        const message = `Operator '${operator}' needs exactly two values.`;
+        configure(operator);
+        addValue('1');
+        addValue('2');
+        const empty = addValue('');
+        expect(errors()).toEqual([message]);
+
+        nodeTree.removeNode(empty);
+        expect(conditionResult.isValid).toBeTrue();
+        flush();
+      }));
+    });
+
+    it('keeps the error when the empty third value is filled, as there are three values', fakeAsync(() => {
+      configure('between');
+      addValue('1');
+      addValue('2');
+      const third = addValue('');
+      expect(conditionResult.isValid).toBeFalse();
+
+      third.setAttribute(AttributeData.Value.InnerText, '3');
+      expect(errors()).toEqual([`Operator 'between' needs exactly two values.`]);
+      flush();
+    }));
+
+    it('counts a blank value as an empty one', fakeAsync(() => {
+      configure('between');
+      addValue('1');
+      addValue('2');
+      addValue('   ');
+
+      expect(conditionResult.isValid).toBeFalse();
       flush();
     }));
 
