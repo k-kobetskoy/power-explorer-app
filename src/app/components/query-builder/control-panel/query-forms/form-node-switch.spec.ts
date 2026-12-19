@@ -251,7 +251,7 @@ describe('Query forms when the selected node changes', () => {
     }));
   });
 
-  it('shows an empty type for an empty filter after a filter with "or"', fakeAsync(() => {
+  it('shows the default type for an empty filter after a filter with "or"', fakeAsync(() => {
     const orFilter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     orFilter.setAttribute(AttributeData.Filter.Type, 'or');
     orFilter.setAttribute(AttributeData.Filter.IsQuickFind, 'true');
@@ -264,7 +264,7 @@ describe('Query forms when the selected node changes', () => {
 
     const next = find(FilterFormComponent);
     expect(next).not.toBe(form);
-    expect(next.filterTypeFormControl.value).toBe('');
+    expect(next.filterTypeFormControl.value).toBe('and');
     expect(next.isQuickFindFieldsFormControl.value).toBeFalse();
     expect(empty.attributes$.value).toEqual([]);
     finish();

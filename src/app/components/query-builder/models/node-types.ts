@@ -55,6 +55,8 @@ export interface AttributeType {
   /** The element text, not an XML attribute: Parse does not accept it as an attribute. */
   text?: boolean;
   validators?: AttributeValidatorId[];
+  /** What FetchXML does when the attribute is missing or empty. Forms and the tree show it; it is never written. */
+  defaultValue?: string;
 }
 
 export interface NodeType {
@@ -187,7 +189,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     xmlChildren: ['condition', 'filter', 'link-entity'],
     validators: [],
     attributes: [
-      { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true, validators: ['filterType'] },
+      { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true, defaultValue: 'and', validators: ['filterType'] },
       { name: 'isquickfindfields', order: 2, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
       { name: 'overridequickfindrecordlimitenabled', order: 3, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
       { name: 'overridequickfindrecordlimitdisabled', order: 4, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
