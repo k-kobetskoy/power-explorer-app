@@ -20,6 +20,7 @@ export type AttributeValidatorId =
   | 'alias'
   | 'attributeName'
   | 'nodeColumnName'
+  | 'nodeEntityName'
   | 'aggregateFunction'
   | 'conditionOperator'
   | 'aggregateWithFetchAggregate'
@@ -202,7 +203,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     children: ['value'],
     validators: ['conditionRequiredParts'],
     attributes: [
-      { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue },
+      { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['nodeEntityName'] },
       { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
       { name: 'operator', order: 3, treeViewName: 'Operator', treeViewStyle: onlyValue, validators: ['conditionOperator'] },
       { name: 'value', order: 4, treeViewName: 'Value', treeViewStyle: onlyValue },
@@ -238,7 +239,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
       { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
       { name: 'alias', order: 2, treeViewName: 'OrderAlias', treeViewStyle: alias },
       { name: 'descending', order: 3, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
-      { name: 'entityname' },
+      { name: 'entityname', validators: ['nodeEntityName'] },
     ],
   },
 };

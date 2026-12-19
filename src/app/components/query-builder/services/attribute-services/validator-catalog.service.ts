@@ -16,6 +16,7 @@ import { AttributeAggregateFunctionNameValidatorService } from './validators/att
 import { AttributeDateGroupingNameValidatorService } from './validators/attributes/parser/attribute-dategrouping-name-validator.service';
 import { PositiveInteger5000ValidatorService, PositiveIntegerValidatorService } from './validators/attributes/parser/type-whole-number-validator.service';
 import { TypeBooleanValidatorService } from './validators/attributes/parser/type-boolean-validator.service';
+import { NodeEntityNameValidatorService } from './validators/attributes/node-entity-name-validator.service';
 import { NodeColumnNameServerValidatorService } from './validators/attributes/node-column-name-server-validator.service';
 import { AttributeNodeAggregateRequiredAliasValidatorService } from './validators/nodes/attribute-node-aggregate-required-alias-validator.service';
 import { AttributeNodeRequiredNameValidatorService } from './validators/nodes/attribute-node-required-name-validator.service';
@@ -31,6 +32,7 @@ const ATTRIBUTE_VALIDATORS: Record<AttributeValidatorId, Type<IAttributeValidato
   alias: AttributeAliasValueValidatorService,
   attributeName: AttributeNameWithParentEntityServerValidatorService,
   nodeColumnName: NodeColumnNameServerValidatorService,
+  nodeEntityName: NodeEntityNameValidatorService,
   aggregateFunction: AttributeAggregateFunctionNameValidatorService,
   conditionOperator: AttributeConditionOperatorValidatorService,
   aggregateWithFetchAggregate: AttributeAggregateConditionFetchAggregateValidatorService,

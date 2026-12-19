@@ -5,27 +5,28 @@ import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
 import { NodeTreeService } from '../../../node-tree.service';
 import { AttributeNames } from '../../../../models/constants/attribute-names';
 import { NodeAttribute } from '../../../../models/node-attribute';
-import { QueryNodeData } from '../../../../models/constants/query-node-data';
 import { QueryNode } from '../../../../models/query-node';
-import { findLinkEntityByEntityName } from '../../../../control-panel/query-forms/helpers/entity-metadata';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
 import { IAttributeValidator } from '../../abstract/i-attribute-validator';
 import { columnNameCheck$ } from './column-name-check';
+import { findEntityNamedBy } from './column-owner';
 
 /** The entity a column belongs to: the one `entityname` names, or the parent entity when there is no `entityname`. */
 interface ColumnOwner {
   entity: QueryNode | null;
-  /** The `entityname` that no link-entity answers to. */
+  /** The `entityname` that no entity answers to. */
   unknownName?: string;
 }
 
 type OwnerState =
   | { problem: string }
+  | { unresolved: true }
   | { isValid: boolean; entityLogicalName: string };
 
 /**
  * Checks the column named by `attribute` of a condition or an order against the metadata of its entity.
- * An empty column is valid here: the node validators of condition and order ask for it.
+ * An empty column is valid here: the node validators of condition and order ask for it. So is a column
+ * of an `entityname` that nothing answers to: the error is on `entityname` (NodeEntityNameValidatorService).
  */
 @Injectable({ providedIn: 'root' })
 export class NodeColumnNameServerValidatorService implements IAttributeValidator {
@@ -44,6 +45,9 @@ export class NodeColumnNameServerValidatorService implements IAttributeValidator
     ]).pipe(
       switchMap(([column, owner]): Observable<ValidationResult> => {
         if (!column.trim()) {
+          return of(VALID_RESULT);
+        }
+        if ('unresolved' in owner) {
           return of(VALID_RESULT);
         }
         if ('problem' in owner) {
@@ -80,24 +84,13 @@ export class NodeColumnNameServerValidatorService implements IAttributeValidator
     if (!entityName) {
       return { entity: node.getParentEntity() };
     }
-    const entity = findLinkEntityByEntityName(node, entityName) ?? this.findEntityByName(node, entityName);
+    const entity = findEntityNamedBy(node, entityName);
     return entity ? { entity } : { entity: null, unknownName: entityName };
-  }
-
-  /** Dataverse also runs an `entityname` that is the name of the main entity, or of a link-entity that has an alias. */
-  private findEntityByName(node: QueryNode, entityName: string): QueryNode | null {
-    for (let candidate = node.getRootNode(); candidate; candidate = candidate.next) {
-      const isEntity = candidate.nodeName === QueryNodeData.Entity.NodeName || candidate.nodeName === QueryNodeData.Link.NodeName;
-      if (isEntity && candidate.findAttribute(AttributeNames.entityName)?.value$.value === entityName) {
-        return candidate;
-      }
-    }
-    return null;
   }
 
   private stateOf$(owner: ColumnOwner): Observable<OwnerState> {
     if (owner.unknownName !== undefined) {
-      return of({ problem: `No link-entity with alias or name '${owner.unknownName}'.` });
+      return of({ unresolved: true });
     }
     if (!owner.entity) {
       return of({ problem: 'Please setup a parent entity' });
