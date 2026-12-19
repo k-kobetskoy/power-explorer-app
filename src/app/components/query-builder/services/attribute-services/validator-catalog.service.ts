@@ -16,6 +16,7 @@ import { AttributeAggregateFunctionNameValidatorService } from './validators/att
 import { AttributeDateGroupingNameValidatorService } from './validators/attributes/parser/attribute-dategrouping-name-validator.service';
 import { PositiveInteger5000ValidatorService, PositiveIntegerValidatorService } from './validators/attributes/parser/type-whole-number-validator.service';
 import { TypeBooleanValidatorService } from './validators/attributes/parser/type-boolean-validator.service';
+import { AliasCollisionNodeValidatorService } from './validators/nodes/alias-collision-node-validator.service';
 import { AttributeNodeAggregateRequiredAliasValidatorService } from './validators/nodes/attribute-node-aggregate-required-alias-validator.service';
 import { AttributeNodeRequiredNameValidatorService } from './validators/nodes/attribute-node-required-name-validator.service';
 import { ConditionNodeRequiredPartsValidatorService } from './validators/nodes/condition-node-required-parts-validator.service';
@@ -47,6 +48,7 @@ const NODE_VALIDATORS: Record<NodeValidatorId, Type<INodeValidator>> = {
   attributeRequiredName: AttributeNodeRequiredNameValidatorService,
   attributeAggregateRequiredAlias: AttributeNodeAggregateRequiredAliasValidatorService,
   conditionRequiredParts: ConditionNodeRequiredPartsValidatorService,
+  aliasCollision: AliasCollisionNodeValidatorService,
 };
 
 @Injectable({ providedIn: 'root' })
