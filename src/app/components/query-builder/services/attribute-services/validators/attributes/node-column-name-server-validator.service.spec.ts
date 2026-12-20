@@ -270,23 +270,23 @@ describe('NodeColumnNameServerValidatorService', () => {
     }));
 
     it('loads the columns again only when the entity it reads from changes', fakeAsync(() => {
-      // No other node loads columns of contact: the loads below are the ones of this validator
+      // The name check and the value format check of the condition each load them once (the loader caches the answer)
       parse(`<fetch><entity name="account">${condition('entityname="c" attribute="fullname"')}<link-entity name="contact" from="contactid" to="primarycontactid" alias="c"/></entity></fetch>`);
       const result = columnResult('condition');
       expect(result().isValid).toBeTrue();
       const contactLoads = () => columnLoads.filter(entity => entity === 'contact').length;
-      expect(contactLoads()).toBe(1);
+      expect(contactLoads()).toBe(2);
 
       // Unrelated edits: the tree reports each of them
       first('condition').setAttribute(AttributeData.Condition.Value, 'y');
       first('entity').setAttribute(AttributeData.Entity.Alias, 'a');
       first('link-entity').setAttribute(AttributeData.Link.Alias, 'c');
       first('condition').setAttribute(AttributeData.Condition.Attribute, 'contactid');
-      expect(contactLoads()).toBe(1);
+      expect(contactLoads()).toBe(2);
 
       first('link-entity').setAttribute(AttributeData.Link.Alias, 'other');
       first('link-entity').setAttribute(AttributeData.Link.Alias, 'c');
-      expect(contactLoads()).toBe(1);
+      expect(contactLoads()).toBe(2);
       expect(result().isValid).toBeTrue();
       flush();
     }));
