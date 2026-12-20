@@ -1,4 +1,5 @@
-import { Component, ViewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { Component, DestroyRef, ViewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { AngularSplitModule } from 'angular-split';
 import { FormsModule } from '@angular/forms';
@@ -12,6 +13,7 @@ import { SettingsComponent } from '../toolbar/settings/settings.component';
 import { AppMenuComponent } from '../toolbar/app-menu/app-menu.component';
 import { BrnTabsImports } from '@spartan-ng/brain/tabs';
 import { ResultValueFormatService } from 'src/app/services/result-value-format.service';
+import { UnparsedEditsService } from './services/unparsed-edits.service';
 import { BrnToggle } from '@spartan-ng/brain/toggle';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBraces, lucideSquare, lucideSquareCheck, lucideX } from '@ng-icons/lucide';
@@ -52,7 +54,10 @@ export class QueryBuilderComponent {
   constructor(
     private cdr: ChangeDetectorRef,
     private valueFormatService: ResultValueFormatService
-  ) { }
+  ) {
+    // The text a failed Parse points to is on the Xml tab
+    inject(UnparsedEditsService).showEditor$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => this.switchToTab(0));
+  }
 
   switchToTab(tabIndex: number) {
     if (this.selectedTabIndex === tabIndex) return;

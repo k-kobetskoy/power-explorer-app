@@ -1,5 +1,6 @@
 // TreePanelComponent - Added to fix component declaration issue
-import { ChangeDetectionStrategy, Component, OnInit, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, ViewEncapsulation, inject, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 
 import { QueryNodeTree } from 'src/app/components/query-builder/models/query-node-tree';
@@ -9,6 +10,7 @@ import { QueryWarnings } from '../services/query-warnings';
 import { CommonModule } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { STATUS_ICONS } from '../../shared/status-icons';
+import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { canAddSiblingNode } from '../control-panel/query-forms/helpers/condition-operator';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 // Lucide icon names, registered in app.module.ts
@@ -40,10 +42,17 @@ dataSource$: Observable<QueryNodeTree>
 selectedNode$: Observable<QueryNode>
 warnings$: Observable<QueryWarnings>
 
+private readonly unparsedEdits = inject(UnparsedEditsService)
+private readonly destroyRef = inject(DestroyRef)
+private readonly treeElement = viewChild<ElementRef<HTMLElement>>('tree')
+
 constructor(
   private nodeTreeProcessor: NodeTreeService) { }
 
 ngOnInit() {
+  // After a Parse the form that had the focus is gone
+  this.unparsedEdits.focusTree$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.treeElement()?.nativeElement.focus())
+
   this.dataSource$ = this.nodeTreeProcessor.getNodeTree()
   this.selectedNode$ = this.nodeTreeProcessor.selectedNode$
   this.warnings$ = this.nodeTreeProcessor.warnings$
@@ -64,11 +73,11 @@ canAddSibling(node: QueryNode): boolean {
 
 // Adds an empty node of the same type, not a copy
 addSiblingNode(node: QueryNode) {
-  this.nodeTreeProcessor.addNode(node.nodeName, node.parent)
+  this.unparsedEdits.run(() => this.nodeTreeProcessor.addNode(node.nodeName, node.parent))
 }
 
 removeNode(node: QueryNode) {
-  this.nodeTreeProcessor.removeNode(node)
+  this.unparsedEdits.run(() => this.nodeTreeProcessor.removeNode(node))
 }
 
 // Types the untyped context of the row template

@@ -27,6 +27,7 @@ import { FieldErrorComponent } from '../shared/field-error.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 /** What the list of entities says when it has nothing to show. */
 export type EmptyEntitiesReason = 'no-environment' | 'loading' | 'load-failed' | 'no-match';
 
@@ -63,6 +64,7 @@ export class EntityFormComponent implements OnInit, OnDestroy {
     private formErrors = inject(FormErrorsFactory);
     private session = inject(SessionStore);
     private hostElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    private unparsedEdits = inject(UnparsedEditsService);
 
     errors: FormErrors;
 
@@ -92,6 +94,9 @@ export class EntityFormComponent implements OnInit, OnDestroy {
         this.entityForm = this.fb.group({
             [this.nameInputName]: ['']
         });
+
+        // The question comes with the first typed character, not when the field is left
+        this.unparsedEdits.guardControls(this.nameControl);
 
         // The node follows the field only when the name is committed; here the field follows the node
         bindControlToAttribute(this.nameControl, this.selectedNode(), this.nameAttributeData, this.destroyRef, { canWrite: () => false, changeDetector: this.cdr });
@@ -147,8 +152,10 @@ export class EntityFormComponent implements OnInit, OnDestroy {
     }
 
     pick(entity: string) {
-        this.nameControl.setValue(entity);
-        this.commitName(entity);
+        this.unparsedEdits.run(() => {
+            this.nameControl.setValue(entity);
+            this.commitName(entity);
+        });
     }
 
     // There is no event of a pick in the autocomplete: typing and picking both change its value. Enter is read
@@ -159,7 +166,8 @@ export class EntityFormComponent implements OnInit, OnDestroy {
             return;
         }
         this.errors.field(this.nameInputName).enter();
-        this.commitName(highlightedOption(input, 'data-entity-option') ?? this.nameControl.value);
+        const name = highlightedOption(input, 'data-entity-option') ?? this.nameControl.value;
+        this.unparsedEdits.run(() => this.commitName(name));
     };
 
     /** The first reason that holds wins: no environment, a load in progress, a failed load. */
