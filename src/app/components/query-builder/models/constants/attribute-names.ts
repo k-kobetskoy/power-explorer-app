@@ -35,6 +35,7 @@ export const AttributeNames = {
     rootAggregate: 'aggregate',
     rootTotalRecordsCount: 'returntotalrecordcount',
     rootLateMaterialize: 'latematerialize',
+    rootUseRawOrderBy: 'useraworderby',
     rootRecordsPerPage: 'count',
     rootPage: 'page',
     rootPagingCookie: 'paging-cookie',

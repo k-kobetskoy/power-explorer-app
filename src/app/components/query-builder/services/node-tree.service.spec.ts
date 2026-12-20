@@ -7,6 +7,7 @@ import { AttributeFactoryService } from './attribute-services/attribute-factory.
 import { DefaultTopService } from 'src/app/services/default-top.service';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
+import { renderFetchXml } from './query-render.service';
 
 describe('NodeTreeService', () => {
   let nodeTreeService: NodeTreeService;
@@ -223,6 +224,156 @@ describe('NodeTreeService', () => {
       expect(emissions.count()).toBe(1);
       expect(entity.next).toBeNull();
       emissions.stop();
+      flush();
+    }));
+  });
+
+  describe('insertLinkAbove (PER-88)', () => {
+    function link(parent: QueryNode, name: string): QueryNode {
+      const node = nodeTreeService.addNode(QueryNodeData.Link.NodeName, parent);
+      node.setAttribute(AttributeData.Link.Entity, name);
+      return node;
+    }
+
+    function levels(): number[] {
+      const result: number[] = [];
+      for (let node = nodeTreeService.getNodeTree().value.root; node; node = node.next) {
+        result.push(node.level);
+      }
+      return result;
+    }
+
+    it('puts the new link between the link and its parent and moves the whole subtree one level down', fakeAsync(() => {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const first = link(entity, 'contact');
+      const target = link(entity, 'lead');
+      const attribute = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, target);
+      const nested = nodeTreeService.addNode(QueryNodeData.Link.NodeName, target);
+      const last = link(entity, 'task');
+
+      const intersect = nodeTreeService.insertLinkAbove(target, [[AttributeData.Link.Entity, 'accountleads']]);
+
+      expect(first.next).toBe(intersect);
+      expect(intersect.next).toBe(target);
+      expect(target.next).toBe(attribute);
+      expect(nested.next).toBe(last);
+      expect(intersect.parent).toBe(entity);
+      expect(target.parent).toBe(intersect);
+      expect(attribute.parent).toBe(target);
+      expect(levels()).toEqual([0, 1, 2, 2, 3, 4, 4, 2]);
+      expect(intersect.expandable).toBeTrue();
+      expect(intersect.attributes$.value.map(a => a.value$.value)).toEqual(['accountleads']);
+      flush();
+    }));
+
+    it('emits the tree once and tells that the query changed, like addNode', fakeAsync(() => {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const target = link(entity, 'lead');
+      let emissions = 0;
+      let changes = 0;
+      const trees = nodeTreeService.getNodeTree().subscribe(() => emissions++);
+      const treeChanges = nodeTreeService.treeChanged$.subscribe(() => changes++);
+      emissions = 0;
+
+      nodeTreeService.insertLinkAbove(target, [[AttributeData.Link.Entity, 'accountleads'], [AttributeData.Link.Intersect, 'true']]);
+
+      expect(emissions).toBe(1);
+      // One for each attribute of the new link and one for the insert itself
+      expect(changes).toBeGreaterThanOrEqual(1);
+      trees.unsubscribe();
+      treeChanges.unsubscribe();
+      flush();
+    }));
+
+    it('keeps the selection on the link and tells whoever follows its parent entity', fakeAsync(() => {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const target = link(entity, 'lead');
+      nodeTreeService.selectedNode$ = target;
+      let selected: QueryNode;
+      const selection = nodeTreeService.selectedNode$.subscribe(node => selected = node);
+      const parents: QueryNode[] = [];
+      const parentSubscription = target.parentEntity$().subscribe(parent => parents.push(parent));
+
+      const intersect = nodeTreeService.insertLinkAbove(target, [[AttributeData.Link.Entity, 'accountleads']]);
+
+      expect(selected).toBe(target);
+      expect(parents).toEqual([entity, intersect]);
+      selection.unsubscribe();
+      parentSubscription.unsubscribe();
+      flush();
+    }));
+
+    it('renders the pair with the children under the link they belonged to', fakeAsync(() => {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const target = link(entity, 'lead');
+      nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, target).setAttribute(AttributeData.Attribute.Name, 'subject');
+
+      nodeTreeService.insertLinkAbove(target, [[AttributeData.Link.Entity, 'accountleads'], [AttributeData.Link.Intersect, 'true']]);
+
+      const xml = renderFetchXml(nodeTreeService.getNodeTree().value.root).replace(/\s+/g, ' ');
+      expect(xml).toContain('<link-entity name="accountleads" intersect="true"> <link-entity name="lead"> <attribute name="subject" /> </link-entity> </link-entity>');
+      flush();
+    }));
+
+    it('works for a link under a filter, which takes the intersect link in its place', fakeAsync(() => {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+      const target = link(filter, 'lead');
+
+      const intersect = nodeTreeService.insertLinkAbove(target, [[AttributeData.Link.Entity, 'accountleads']]);
+
+      expect(intersect.parent).toBe(filter);
+      expect(target.parent).toBe(intersect);
+      expect(target.getParentEntity()).toBe(intersect);
+      expect(filter.next.next).toBe(intersect);
+      flush();
+    }));
+  });
+
+  describe('a filter under a filter (PER-140)', () => {
+    function entityWithFilter(): { entity: QueryNode, filter: QueryNode } {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+      return { entity, filter };
+    }
+
+    it('offers exactly Condition and Filter as the "add" actions of a filter', () => {
+      const { filter } = entityWithFilter();
+
+      expect(filter.actions).toEqual(['Condition', 'Filter']);
+    });
+
+    it('adds the nested filter with the right parent and level, an empty condition, and selects that condition', fakeAsync(() => {
+      const { filter } = entityWithFilter();
+
+      const nested = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, filter);
+
+      expect(nested.parent).toBe(filter);
+      expect(nested.level).toBe(filter.level + 1);
+      expect(nested.findAttribute('type')).toBeFalsy();
+      const nestedCondition = nested.next;
+      expect(nestedCondition.tagName).toBe('condition');
+      expect(nestedCondition.parent).toBe(nested);
+      expect(nestedCondition.level).toBe(nested.level + 1);
+      let selected: QueryNode;
+      nodeTreeService.selectedNode$.subscribe(node => selected = node).unsubscribe();
+      expect(selected).toBe(nestedCondition);
+      flush();
+    }));
+
+    it('puts the nested filter after the conditions of the parent, and a condition added later before it', fakeAsync(() => {
+      const { filter } = entityWithFilter();
+      const first = filter.next;
+      const nested = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, filter);
+
+      const later = nodeTreeService.addNode(QueryNodeData.Condition.NodeName, filter);
+
+      const order = [...nodeTreeService.getNodeTree().value];
+      expect(order.indexOf(first)).toBeLessThan(order.indexOf(later));
+      expect(order.indexOf(later)).toBeLessThan(order.indexOf(nested));
+      expect(later.parent).toBe(filter);
+      expect(later.level).toBe(first.level);
+      expect(nested.parent).toBe(filter);
       flush();
     }));
   });

@@ -19,7 +19,7 @@ const OPTION_SET_TYPES: { [attributeType: string]: string } = {
 
 export const API_ENDPOINTS = {
     entities: {
-        entityParameters: ['LogicalName', 'DisplayName', 'EntitySetName'],
+        entityParameters: ['LogicalName', 'DisplayName', 'EntitySetName', 'PrimaryIdAttribute'],
         getResourceUrl(apiUrl: string) { return `${apiUrl}/api/data/v9.2/EntityDefinitions?$select=${this.entityParameters.join(',')}`; }
     },
     attributes: {
@@ -62,7 +62,7 @@ export const API_ENDPOINTS = {
     },
     link: {
         getResourceUrl(apiUrl: string, entityLogicalName: string) {
-            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}?$select=LogicalName&$expand=OneToManyRelationships,ManyToOneRelationships`;
+            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}?$select=LogicalName&$expand=OneToManyRelationships,ManyToOneRelationships,ManyToManyRelationships`;
         }
     },
     execute: {
