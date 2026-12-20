@@ -1,5 +1,5 @@
 import { Locator, Page } from '@playwright/test';
-import { loadQuery } from '../support/builder';
+import { expectWarning, loadQuery } from '../support/builder';
 import { expect, test } from '../support/fixtures';
 
 const METADATA_WAIT = 60_000;
@@ -16,22 +16,15 @@ const businessUnitLink = (attributes = '', extra = '') =>
 const systemUserQuery = (children: string) =>
   `<fetch top="3"><entity name="systemuser"><attribute name="fullname"/>${children}</entity></fetch>`;
 
-async function expectWarning(row: Locator, text: string): Promise<void> {
-  await expect(row.locator('.warning-icon')).toBeVisible({ timeout: METADATA_WAIT });
-  await row.locator('.warning-icon').hover();
-  await expect(row.page().getByRole('tooltip').filter({ hasText: text })).toBeVisible();
-  await row.page().mouse.move(5, 5);
-}
-
 test.describe('PER-149 link-entity types, empty From and To, and the limit of 15', () => {
   test('a column of an exists link and a link without From and To are warned about, and Execute stays on', async ({ app, window }) => {
     await loadQuery(app, window, systemUserQuery(
       businessUnitLink('<attribute name="name"/>', ' link-type="exists"') + '<link-entity name="team"/>'));
 
     await expect(linkRows(window)).toHaveCount(2);
-    await expectWarning(attributeRows(window).nth(1),
+    await expectWarning(window, attributeRows(window).nth(1),
       "A link-entity of type 'exists' cannot return columns: Dataverse rejects a query that selects them");
-    await expectWarning(linkRows(window).nth(1),
+    await expectWarning(window, linkRows(window).nth(1),
       'From and To are empty: this works only when a system many-to-many relationship links the two tables');
     await expect(attributeRows(window).nth(0).locator('.warning-icon')).toHaveCount(0);
     await expect(linkRows(window).nth(0).locator('.warning-icon')).toHaveCount(0);
@@ -44,7 +37,7 @@ test.describe('PER-149 link-entity types, empty From and To, and the limit of 15
     await loadQuery(app, window, systemUserQuery(links));
 
     await expect(linkRows(window)).toHaveCount(16);
-    await expectWarning(linkRows(window).nth(15), 'The query has 16 link-entities; Dataverse allows at most 15');
+    await expectWarning(window, linkRows(window).nth(15), 'The query has 16 link-entities; Dataverse allows at most 15');
     await expect(window.locator('.tree-row .warning-icon')).toHaveCount(1);
     await expect(execute(window)).toBeEnabled();
 

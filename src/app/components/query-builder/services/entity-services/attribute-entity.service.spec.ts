@@ -1,6 +1,6 @@
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { AttributeDefinitionModel } from 'src/app/models/incoming/attrubute/attribute-definition-model';
-import { isQueryableAttribute } from './attribute-entity.service';
+import { isQueryableAttribute, toHierarchyKeys, toLookupTargets } from './attribute-entity.service';
 
 describe('column list filter', () => {
   const column = (extra: Partial<AttributeDefinitionModel>): AttributeDefinitionModel =>
@@ -30,5 +30,44 @@ describe('column list filter', () => {
     const url = API_ENDPOINTS.attributes.getResourceUrl('https://test.example.invalid', 'account');
     expect(url).toContain('IsValidForForm,IsValidForRead,AttributeOf');
     expect(decodeURIComponent(url)).toContain('(IsValidForForm eq true or IsValidForRead eq true)');
+  });
+});
+
+describe('lookup targets', () => {
+  it('reads the tables of each lookup under the lower case name of the column', () => {
+    expect(toLookupTargets({
+      value: [
+        { LogicalName: 'CreatedBy', Targets: ['systemuser'] },
+        { LogicalName: 'customerid', Targets: ['account', 'contact'] },
+        { LogicalName: 'nothing', Targets: null },
+        { LogicalName: 'missing' }
+      ]
+    })).toEqual({ createdby: ['systemuser'], customerid: ['account', 'contact'], nothing: [], missing: [] });
+  });
+
+  it('survives an answer without a body', () => {
+    expect(toLookupTargets(null)).toEqual({});
+    expect(toLookupTargets({} as never)).toEqual({});
+  });
+
+  it('asks the lookup columns of the entity for their targets, with the entity name encoded', () => {
+    const url = API_ENDPOINTS.lookupTargets.getResourceUrl('https://test.example.invalid', "a'b");
+    expect(url).toBe("https://test.example.invalid/api/data/v9.2/EntityDefinitions(LogicalName='a''b')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets");
+  });
+});
+
+describe('hierarchy keys', () => {
+  it('reads the referenced columns in lower case, once each', () => {
+    expect(toHierarchyKeys({ value: [{ ReferencedAttribute: 'AccountId' }, { ReferencedAttribute: 'accountid' }, { ReferencedAttribute: null }, {}] })).toEqual(['accountid']);
+  });
+
+  it('gives an empty list, which is an answer, when there is no hierarchy or no body', () => {
+    expect(toHierarchyKeys({ value: [] })).toEqual([]);
+    expect(toHierarchyKeys(null)).toEqual([]);
+  });
+
+  it('asks the one-to-many relationships of the entity for the hierarchical ones, with the entity name encoded', () => {
+    const url = API_ENDPOINTS.hierarchyKeys.getResourceUrl('https://test.example.invalid', "a'b");
+    expect(url).toBe("https://test.example.invalid/api/data/v9.2/EntityDefinitions(LogicalName='a''b')/OneToManyRelationships?$select=ReferencedAttribute&$filter=IsHierarchical eq true");
   });
 });

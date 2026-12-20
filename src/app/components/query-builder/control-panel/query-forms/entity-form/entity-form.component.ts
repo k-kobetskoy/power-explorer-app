@@ -7,6 +7,8 @@ import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
 import { debounceTime, distinctUntilChanged, map, tap } from 'rxjs/operators';
 import { SessionStore } from 'src/app/services/session-store';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
+import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
+import { NodeTreeService } from '../../../services/node-tree.service';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
 import { CommonModule } from '@angular/common';
@@ -17,6 +19,7 @@ import { suggestions$, warm$ } from '../helpers/suggestions';
 import { clearAndFocus } from '../helpers/clear-field';
 import { resolveEntityName, highlightedOption } from '../helpers/entity-name';
 import { listOrEmpty$ } from '../helpers/entity-metadata';
+import { EntityColumnsNote, columnListSourceOf, entityColumnsNote$ } from '../helpers/entity-columns-note';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
@@ -24,9 +27,11 @@ import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 import { FieldErrorComponent } from '../shared/field-error.component';
+import { EntityColumnsNoteComponent } from '../shared/entity-columns-note.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 /** What the list of entities says when it has nothing to show. */
 export type EmptyEntitiesReason = 'no-environment' | 'loading' | 'load-failed' | 'no-match';
 
@@ -37,6 +42,7 @@ const ENTITY_INPUT_ID = 'entity-name';
         FloatFieldComponent,
         AutocompleteFieldDirective,
         FieldErrorComponent,
+        EntityColumnsNoteComponent,
         FieldErrorsDirective,
         UnplacedErrorsComponent,
         NgIcon,
@@ -62,7 +68,10 @@ export class EntityFormComponent implements OnInit, OnDestroy {
     private cdr = inject(ChangeDetectorRef);
     private formErrors = inject(FormErrorsFactory);
     private session = inject(SessionStore);
+    private nodeTree = inject(NodeTreeService);
+    private attributeService = inject(AttributeEntityService);
     private hostElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    private unparsedEdits = inject(UnparsedEditsService);
 
     errors: FormErrors;
 
@@ -73,6 +82,7 @@ export class EntityFormComponent implements OnInit, OnDestroy {
     readonly isLoading$ = new BehaviorSubject<boolean>(false);
     private readonly loadFailed$ = new BehaviorSubject<boolean>(false);
     emptyReason$: Observable<EmptyEntitiesReason>;
+    columnsNote$: Observable<EntityColumnsNote | null>;
 
     /** The latest list of entities of the environment: a snapshot for matching typed names. */
     private knownEntities: EntityModel[] = [];
@@ -93,6 +103,9 @@ export class EntityFormComponent implements OnInit, OnDestroy {
             [this.nameInputName]: ['']
         });
 
+        // The question comes with the first typed character, not when the field is left
+        this.unparsedEdits.guardControls(this.nameControl);
+
         // The node follows the field only when the name is committed; here the field follows the node
         bindControlToAttribute(this.nameControl, this.selectedNode(), this.nameAttributeData, this.destroyRef, { canWrite: () => false, changeDetector: this.cdr });
 
@@ -105,6 +118,7 @@ export class EntityFormComponent implements OnInit, OnDestroy {
 
         this.setupEntityAutocomplete();
         this.setupEmptyReason();
+        this.columnsNote$ = entityColumnsNote$(this.selectedNode(), this.nodeTree, columnListSourceOf(this.attributeService));
     }
 
     ngOnDestroy() {
@@ -147,8 +161,10 @@ export class EntityFormComponent implements OnInit, OnDestroy {
     }
 
     pick(entity: string) {
-        this.nameControl.setValue(entity);
-        this.commitName(entity);
+        this.unparsedEdits.run(() => {
+            this.nameControl.setValue(entity);
+            this.commitName(entity);
+        });
     }
 
     // There is no event of a pick in the autocomplete: typing and picking both change its value. Enter is read
@@ -159,7 +175,8 @@ export class EntityFormComponent implements OnInit, OnDestroy {
             return;
         }
         this.errors.field(this.nameInputName).enter();
-        this.commitName(highlightedOption(input, 'data-entity-option') ?? this.nameControl.value);
+        const name = highlightedOption(input, 'data-entity-option') ?? this.nameControl.value;
+        this.unparsedEdits.run(() => this.commitName(name));
     };
 
     /** The first reason that holds wins: no environment, a load in progress, a failed load. */

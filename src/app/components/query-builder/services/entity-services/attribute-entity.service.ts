@@ -46,6 +46,58 @@ export class AttributeEntityService {
       loading
     });
   }
+
+  /**
+   * The tables the lookup columns of an entity point to. The list of columns does not wait for this request
+   * and does not fail with it.
+   */
+  getLookupTargets(entityLogicalName: string, loading?: Subject<boolean>): Observable<LookupTargets> {
+    return this.loader.load<LookupTargetsResponse, LookupTargets>({
+      kind: CacheKeys.LookupTargets,
+      parts: [entityLogicalName],
+      url: envUrl => API_ENDPOINTS.lookupTargets.getResourceUrl(envUrl, entityLogicalName),
+      map: toLookupTargets,
+      empty: {},
+      loading
+    });
+  }
+
+  /**
+   * The columns the hierarchical relationships of an entity point to, in lower case. An entity without a hierarchy gives
+   * an empty list: a list is kept by the loader, while a missing answer (`undefined`) is asked for again.
+   */
+  getHierarchyKeys(entityLogicalName: string, loading?: Subject<boolean>): Observable<HierarchyKeys> {
+    return this.loader.load<HierarchyKeysResponse, HierarchyKeys>({
+      kind: CacheKeys.HierarchyKeys,
+      parts: [entityLogicalName],
+      url: envUrl => API_ENDPOINTS.hierarchyKeys.getResourceUrl(envUrl, entityLogicalName),
+      map: toHierarchyKeys,
+      empty: undefined,
+      loading
+    });
+  }
+}
+
+/** The tables of each lookup column, under the logical name of the column in lower case. */
+export type LookupTargets = Record<string, string[]>;
+
+interface LookupTargetsResponse {
+  value: { LogicalName: string; Targets?: string[] | null }[];
+}
+
+export function toLookupTargets(response: LookupTargetsResponse): LookupTargets {
+  return Object.fromEntries((response?.value ?? []).map(column => [column.LogicalName.toLowerCase(), column.Targets ?? []]));
+}
+
+/** The columns of an entity that its hierarchical relationships point to; undefined while they are not known. */
+export type HierarchyKeys = string[] | undefined;
+
+interface HierarchyKeysResponse {
+  value: { ReferencedAttribute?: string | null }[];
+}
+
+export function toHierarchyKeys(response: HierarchyKeysResponse): string[] {
+  return [...new Set((response?.value ?? []).flatMap(relationship => relationship.ReferencedAttribute ? [relationship.ReferencedAttribute.toLowerCase()] : []))];
 }
 
 /** A column is usable if it is valid for forms, or readable and not a companion (`AttributeOf` unset). */

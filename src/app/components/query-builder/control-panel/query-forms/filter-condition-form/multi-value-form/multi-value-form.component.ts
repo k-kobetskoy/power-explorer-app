@@ -11,6 +11,7 @@ import { AsyncPipe } from '@angular/common';
 import { FieldErrorComponent } from '../../shared/field-error.component';
 import { FieldErrorsDirective } from '../../shared/field-errors.directive';
 import { FormErrors } from '../../shared/form-errors';
+import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
 
 /** Input for the values of In, Between and the like; each value becomes a value node of the condition. */
 @Component({
@@ -31,11 +32,16 @@ import { FormErrors } from '../../shared/form-errors';
 })
 export class MultiValueFormComponent {
     private multiValueNodesService = inject(MultiValueNodesService);
+    private unparsedEdits = inject(UnparsedEditsService);
 
     readonly selectedNode = input<QueryNode>(undefined);
     readonly errors = input.required<FormErrors>();
 
     multiValueControl = new FormControl('');
+
+    constructor() {
+        this.unparsedEdits.guardControls(this.multiValueControl);
+    }
 
     onMultiValueBlur(): void {
         this.processMultiValues();
@@ -47,7 +53,8 @@ export class MultiValueFormComponent {
     }
 
     private processMultiValues(): void {
-        this.multiValueNodesService.processMultiValues(this.selectedNode(), this.multiValueControl.value);
+        const values = this.multiValueControl.value;
         this.multiValueControl.setValue('', { emitEvent: false });
+        this.unparsedEdits.run(() => this.multiValueNodesService.processMultiValues(this.selectedNode(), values));
     }
 }
