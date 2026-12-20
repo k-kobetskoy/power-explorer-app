@@ -76,6 +76,22 @@ export class AttributeEntityService {
       loading
     });
   }
+
+  /**
+   * The format and the behavior of the date columns of an entity, under the logical name of the column in lower case.
+   * An entity without a date column gives an empty object: a value is kept by the loader, while a missing answer
+   * (`undefined`) is asked for again.
+   */
+  getDateColumns(entityLogicalName: string, loading?: Subject<boolean>): Observable<DateColumns> {
+    return this.loader.load<DateColumnsResponse, DateColumns>({
+      kind: CacheKeys.DateColumns,
+      parts: [entityLogicalName],
+      url: envUrl => API_ENDPOINTS.dateColumns.getResourceUrl(envUrl, entityLogicalName),
+      map: toDateColumns,
+      empty: undefined,
+      loading
+    });
+  }
 }
 
 /** The tables of each lookup column, under the logical name of the column in lower case. */
@@ -98,6 +114,31 @@ interface HierarchyKeysResponse {
 
 export function toHierarchyKeys(response: HierarchyKeysResponse): string[] {
   return [...new Set((response?.value ?? []).flatMap(relationship => relationship.ReferencedAttribute ? [relationship.ReferencedAttribute.toLowerCase()] : []))];
+}
+
+/** What Dataverse says of a date column: `Format` (`DateOnly` or `DateAndTime`) and `DateTimeBehavior` (`DateOnly`, `UserLocal` or `TimeZoneIndependent`). */
+export interface DateColumn {
+  format: string | undefined;
+  behavior: string | undefined;
+}
+
+/** Whether a column holds only a day. Undefined when the answer has no such column. */
+export function isDateOnly(column: DateColumn | undefined): boolean | undefined {
+  return column && column.behavior === 'DateOnly';
+}
+
+/** The date columns of an entity by the logical name in lower case; undefined while they are not known. */
+export type DateColumns = Record<string, DateColumn> | undefined;
+
+interface DateColumnsResponse {
+  value: { LogicalName: string; Format?: string | null; DateTimeBehavior?: { Value?: string | null } | null }[];
+}
+
+export function toDateColumns(response: DateColumnsResponse): Record<string, DateColumn> {
+  return Object.fromEntries((response?.value ?? []).map(column => [
+    column.LogicalName.toLowerCase(),
+    { format: column.Format ?? undefined, behavior: column.DateTimeBehavior?.Value ?? undefined }
+  ]));
 }
 
 /** A column is usable if it is valid for forms, or readable and not a companion (`AttributeOf` unset). */

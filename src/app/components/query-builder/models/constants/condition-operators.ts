@@ -30,6 +30,8 @@ export interface OperatorColumn {
   readonly targets?: readonly string[];
   /** The columns the hierarchical relationships of the table point to, in lower case. Empty: no hierarchy. Unknown while the metadata is not loaded. */
   readonly hierarchyKeys?: readonly string[];
+  /** A date column that holds a day, not a time. Unknown while the metadata is not loaded. */
+  readonly dateOnly?: boolean;
 }
 
 export interface OperatorDefinition {
@@ -94,6 +96,11 @@ function isHierarchyKey({ type, name, hierarchyKeys }: OperatorColumn): boolean 
   return true;
 }
 
+// Dataverse rejects the operators of hours and minutes on a column that holds only a day
+function holdsTime({ dateOnly }: OperatorColumn): boolean {
+  return !dateOnly;
+}
+
 const HOLDS_USER_ID = holdsIdOf('systemuser', 'systemuserid');
 const HOLDS_BUSINESS_UNIT_ID = holdsIdOf('businessunit', 'businessunitid');
 
@@ -128,7 +135,7 @@ export const CONDITION_OPERATORS: readonly OperatorDefinition[] = [
   operator('last-x-days', 'Last X Days', 'one', DATES, 'count'),
   operator('last-x-fiscal-periods', 'Last X Fiscal Periods', 'one', DATES, 'fiscalCount'),
   operator('last-x-fiscal-years', 'Last X Fiscal Years', 'one', DATES, 'fiscalCount'),
-  operator('last-x-hours', 'Last X Hours', 'one', DATES, 'count'),
+  operator('last-x-hours', 'Last X Hours', 'one', DATES, 'count', holdsTime),
   operator('last-x-months', 'Last X Months', 'one', DATES, 'count'),
   operator('last-x-weeks', 'Last X Weeks', 'one', DATES, 'count'),
   operator('last-x-years', 'Last X Years', 'one', DATES, 'count'),
@@ -141,7 +148,7 @@ export const CONDITION_OPERATORS: readonly OperatorDefinition[] = [
   operator('next-x-days', 'Next X Days', 'one', DATES, 'count'),
   operator('next-x-fiscal-periods', 'Next X Fiscal Periods', 'one', DATES, 'fiscalCount'),
   operator('next-x-fiscal-years', 'Next X Fiscal Years', 'one', DATES, 'fiscalCount'),
-  operator('next-x-hours', 'Next X Hours', 'one', DATES, 'count'),
+  operator('next-x-hours', 'Next X Hours', 'one', DATES, 'count', holdsTime),
   operator('next-x-months', 'Next X Months', 'one', DATES, 'count'),
   operator('next-x-weeks', 'Next X Weeks', 'one', DATES, 'count'),
   operator('next-x-years', 'Next X Years', 'one', DATES, 'count'),
@@ -150,8 +157,8 @@ export const CONDITION_OPERATORS: readonly OperatorDefinition[] = [
   operator('olderthan-x-months', 'Older Than X Months', 'one', DATES, 'count'),
   operator('olderthan-x-weeks', 'Older Than X Weeks', 'one', DATES, 'count'),
   operator('olderthan-x-days', 'Older Than X Days', 'one', DATES, 'count'),
-  operator('olderthan-x-hours', 'Older Than X Hours', 'one', DATES, 'count'),
-  operator('olderthan-x-minutes', 'Older Than X Minutes', 'one', DATES, 'count'),
+  operator('olderthan-x-hours', 'Older Than X Hours', 'one', DATES, 'count', holdsTime),
+  operator('olderthan-x-minutes', 'Older Than X Minutes', 'one', DATES, 'count', holdsTime),
   operator('on', 'On', 'one', DATES, 'day'),
   operator('on-or-after', 'On Or After', 'one', DATES, 'day'),
   operator('on-or-before', 'On Or Before', 'one', DATES, 'day'),

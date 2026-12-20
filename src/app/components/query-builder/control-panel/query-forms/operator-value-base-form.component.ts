@@ -14,7 +14,7 @@ import { bindControlToAttribute } from './helpers/attribute-binding';
 import { FormErrors } from './shared/form-errors';
 import { VALUES_FIELD } from '../../models/node-errors';
 import { UnparsedEditsService } from '../../services/unparsed-edits.service';
-import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
+import { AttributeEntityService, isDateOnly } from '../../services/entity-services/attribute-entity.service';
 import { conditionEntityMetadata$ } from './helpers/entity-metadata';
 
 /**
@@ -47,11 +47,13 @@ export class OperatorValueBaseFormComponent implements OnInit {
     /** The single value input: neither the operator takes several values nor none. */
     showValueInput$ = new BehaviorSubject<boolean>(true);
 
-    /** The operators of the select: those of the attribute, by its type, its targets (a lookup) or the hierarchy of its table (an id). */
+    /** The operators of the select: those of the attribute, by its type, its targets (a lookup), the hierarchy of its table (an id) or what its date holds. */
     operators: UiInputProperty[] = [];
 
     private targets: readonly string[] | undefined;
     private hierarchyKeys: readonly string[] | undefined;
+    /** The column holds a day, not a time. Undefined while the metadata is not loaded. */
+    protected dateOnly: boolean | undefined;
 
     ngOnInit() {
         this.showOperators();
@@ -61,7 +63,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
 
     private showOperators() {
         this.operators = FilterStaticData.operatorOptions(this.attributeType(), {
-            name: this.attributeValue(), targets: this.targets, hierarchyKeys: this.hierarchyKeys
+            name: this.attributeValue(), targets: this.targets, hierarchyKeys: this.hierarchyKeys, dateOnly: this.dateOnly
         });
     }
 
@@ -77,6 +79,10 @@ export class OperatorValueBaseFormComponent implements OnInit {
             this.followOperatorFacts(
                 (entityName, loading) => this.attributeService.getHierarchyKeys(entityName, loading),
                 hierarchyKeys => this.hierarchyKeys = hierarchyKeys);
+        } else if (type === AttributeType.DATE_TIME) {
+            this.followOperatorFacts(
+                (entityName, loading) => this.attributeService.getDateColumns(entityName, loading).pipe(map(columns => columns && isDateOnly(columns[column]))),
+                dateOnly => this.dateOnly = dateOnly);
         }
     }
 
