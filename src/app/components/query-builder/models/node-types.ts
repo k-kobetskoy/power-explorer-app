@@ -235,10 +235,10 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     children: [],
     validators: ['orderRequiredAttribute', 'filteringLinkColumns'],
     attributes: [
-      { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
-      { name: 'alias', order: 2, treeViewName: 'OrderAlias', treeViewStyle: alias },
-      { name: 'descending', order: 3, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
-      { name: 'entityname', validators: ['nodeEntityName'] },
+      { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['nodeEntityName'] },
+      { name: 'attribute', order: 2, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
+      { name: 'alias', order: 3, treeViewName: 'OrderAlias', treeViewStyle: alias },
+      { name: 'descending', order: 4, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
     ],
   },
 };

@@ -19,7 +19,7 @@ import { FormsModule } from '@angular/forms';
 import { MultiValueNodesService } from '../../../services/multi-value-nodes.service';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
-import { conditionEntityMetadata$ } from '../helpers/entity-metadata';
+import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
@@ -34,6 +34,8 @@ import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { VALUES_FIELD } from '../../../models/node-errors';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { EntityFieldComponent } from '../shared/entity-field.component';
+import { EntityHintComponent } from '../shared/entity-hint.component';
 
 @Component({
     imports: [
@@ -41,6 +43,8 @@ import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
         AutocompleteFieldDirective,
         FieldErrorComponent,
         FieldErrorsDirective,
+        EntityFieldComponent,
+        EntityHintComponent,
         UnplacedErrorsComponent,
         NgIcon,
         HlmSpinner,
@@ -117,6 +121,7 @@ export class FilterConditionFormComponent implements OnInit {
     const operator = this.conditionOperator.EditorName;
     const value = this.conditionValue.EditorName;
     this.errors = this.formErrors.create(this.selectedNode(), {
+      [AttributeData.Condition.Entity.EditorName]: 'immediately',
       [this.conditionAttribute.EditorName]: 'afterLeave',
       [operator]: 'immediately',
       [value]: 'afterLeave',
@@ -135,7 +140,7 @@ export class FilterConditionFormComponent implements OnInit {
   }
 
   setupAttributesSubscription() {
-    this.attributes$ = conditionEntityMetadata$<AttributeModel[]>(this.selectedNode(), {
+    this.attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.selectedNode(), {
       load: (entityName, loading) => this.attributeEntityService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,

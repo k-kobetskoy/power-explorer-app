@@ -21,11 +21,13 @@ import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { EntityHintComponent } from '../shared/entity-hint.component';
 
 @Component({
     imports: [
         FieldErrorComponent,
         FieldErrorsDirective,
+        EntityHintComponent,
         UnplacedErrorsComponent,
         FloatFieldComponent,
         OptionLabelPipe,
