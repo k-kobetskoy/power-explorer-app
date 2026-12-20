@@ -5,7 +5,7 @@ import { forceLinting, forEachDiagnostic } from '@codemirror/lint';
 import { EditorView } from '@codemirror/view';
 import { provideIcons } from '@ng-icons/core';
 import { lucideArrowLeftRight } from '@ng-icons/lucide';
-import { CodeEditorComponent } from './code-editor.component';
+import { CodeEditorComponent, fetchXmlElementSpecs } from './code-editor.component';
 import { NodeTreeService } from '../services/node-tree.service';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { EditorTextService } from '../services/editor-text.service';
@@ -143,5 +143,13 @@ describe('CodeEditorComponent', () => {
 
     expect(await complete('<fetch><entity name="account"><filter type="')).toEqual(['and', 'or']);
     expect(await complete('<fetch><entity alias="')).toEqual([]);
+  });
+});
+
+describe('fetchXmlElementSpecs (PER-70)', () => {
+  it('lets the editor complete a link-entity inside a filter, next to a condition and a filter', () => {
+    const filter = fetchXmlElementSpecs().find(spec => spec.name === 'filter');
+
+    expect(filter.children).toEqual(['condition', 'filter', 'link-entity']);
   });
 });

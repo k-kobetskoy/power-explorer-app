@@ -7,7 +7,7 @@ import { lintFetchXml } from './linter-provider.service';
 import { NodeTreeService } from '../node-tree.service';
 import { QueryRenderService } from '../query-render.service';
 import { SkipValidationService } from '../skip-validation.service';
-import { NODE_TAGS, NODE_TYPES, NodeTag, allowedXmlChildren } from '../../models/node-types';
+import { NODE_TAGS, NODE_TYPES, NodeTag } from '../../models/node-types';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 
@@ -198,20 +198,13 @@ describe('Parse: where an element may stand', () => {
   });
 
   describe('the registry', () => {
-    it('lets every "add" action of the tree stand in the XML too', () => {
-      for (const tag of NODE_TAGS) {
-        expect(allowedXmlChildren(tag)).toEqual(jasmine.arrayContaining(NODE_TYPES[tag].children));
-      }
-    });
-
-    it('allows exactly a condition, a filter and a link-entity under a filter, and the "add" actions are a condition and a filter', () => {
-      expect(allowedXmlChildren('filter')).toEqual(['condition', 'filter', 'link-entity']);
-      expect(NODE_TYPES['filter'].children).toEqual(['condition', 'filter']);
+    it('allows exactly a condition, a filter and a link-entity under a filter, and offers the same three to add', () => {
+      expect(NODE_TYPES['filter'].children).toEqual(['condition', 'filter', 'link-entity']);
     });
 
     it('allows no <fetch> under any element', () => {
       for (const tag of NODE_TAGS) {
-        expect(allowedXmlChildren(tag) as NodeTag[]).not.toContain('fetch');
+        expect(NODE_TYPES[tag].children as NodeTag[]).not.toContain('fetch');
       }
     });
   });
