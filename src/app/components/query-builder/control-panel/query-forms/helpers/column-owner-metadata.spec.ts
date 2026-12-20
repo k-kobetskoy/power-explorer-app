@@ -5,9 +5,9 @@ import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
-import { conditionEntityMetadata$ } from './entity-metadata';
+import { columnOwnerMetadata$ } from './entity-metadata';
 
-describe('conditionEntityMetadata$', () => {
+describe('columnOwnerMetadata$', () => {
   function setUp() {
     TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting()] });
     spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
@@ -29,7 +29,7 @@ describe('conditionEntityMetadata$', () => {
   function loadedFor(condition: ReturnType<typeof setUp>): string[] {
     const loaded: string[] = [];
     const shown: string[] = [];
-    conditionEntityMetadata$(condition, {
+    columnOwnerMetadata$(condition, {
       load: (name: string) => { loaded.push(name); return of(name); },
       empty: '',
       retryOn$: of()

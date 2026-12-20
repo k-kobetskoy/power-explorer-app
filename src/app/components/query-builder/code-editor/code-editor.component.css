@@ -41,11 +41,14 @@ app-code-editor .my-code-editor-contatiner {
     position: relative;
 }
 
-.editor-parse-button {
+.editor-parse-bar {
     position: absolute;
     left: calc(var(--editor-gutter-width, 0px) + 8px);
     bottom: calc(var(--editor-scrollbar-height, 0px) + 8px);
     z-index: 10; /* over the content; CodeMirror tooltips and autocomplete stay above it */
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 /* The last line can scroll clear of the button */

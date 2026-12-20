@@ -1,6 +1,6 @@
 import { LinkEntityResponseModel, ManyToManyModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import {
-  JoinCardInput, RelationOption, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, relationOptions, secondHalves
+  JoinCardInput, RelationOption, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, relationOptions, relationshipsUnavailable, secondHalves
 } from './link-join';
 
 describe('link-join, N:N (PER-88)', () => {
@@ -201,5 +201,70 @@ describe('link-join, N:N (PER-88)', () => {
 
     expect(options[0].kind).toBe('1:N');
     expect(nodeJoin(options[0])).toEqual({ entity: 'contact', from: 'parentcustomerid', to: 'accountid' });
+  });
+});
+
+describe('link-join, the reasons the relationships are missing (PER-153)', () => {
+  const base: JoinCardInput = {
+    mode: 'relationships', parentName: 'account', parentIsValid: true, loading: false,
+    name: '', from: '', to: '', options: [], note: null
+  };
+  const text = (input: Partial<JoinCardInput>) => describeJoin({ ...base, ...input }).text;
+
+  it('says there is no environment', () => {
+    expect(text({ hasEnvironment: false })).toBe('Connect to an environment to load the relationships.');
+    expect(text({ hasEnvironment: false, name: 'contact' })).toBe('Connect to an environment to load the relationships.');
+  });
+
+  it('says that the relationships did not load, and how to try again', () => {
+    expect(text({ relationshipsFailed: true, name: 'contact' }))
+      .toBe('Could not load the relationships of account. Use Reload metadata at the top of the panel to try again.');
+  });
+
+  it('says that the parent could not be checked, in each mode', () => {
+    expect(text({ parentIsValid: false, parentCouldNotCheck: true })).toBe(
+      'The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata at the top of the panel to try again, or switch to All entities.');
+    expect(text({ mode: 'all', parentIsValid: false, parentCouldNotCheck: true })).toBe(
+      'The parent entity could not be checked, so To has no columns to offer. Use Reload metadata at the top of the panel to try again.');
+  });
+
+  it('keeps the text of a parent that is not valid', () => {
+    expect(text({ parentIsValid: false })).toBe('The parent has no valid entity yet, so there are no relationships. Set the parent first, or switch to All entities.');
+  });
+
+  it('checks the reasons in order: environment, parent not checked, parent not valid, loading, failed load, the rest', () => {
+    const all = { hasEnvironment: false, parentCouldNotCheck: true, parentIsValid: false, loading: true, relationshipsFailed: true };
+
+    expect(text(all)).toContain('Connect to an environment');
+    expect(text({ ...all, hasEnvironment: true })).toContain('could not be checked');
+    expect(text({ ...all, hasEnvironment: true, parentCouldNotCheck: false })).toContain('has no valid entity');
+    expect(text({ ...all, hasEnvironment: true, parentCouldNotCheck: false, parentIsValid: true })).toBe('Loading relationships of account…');
+    expect(text({ ...all, hasEnvironment: true, parentCouldNotCheck: false, parentIsValid: true, loading: false })).toContain('Could not load the relationships');
+  });
+
+  it('puts the notes of the last change before every reason', () => {
+    expect(text({ hasEnvironment: false, note: 'cleared', name: '' })).toContain('Entity cleared');
+    expect(text({ relationshipsFailed: true, note: 'changed', name: 'contact' })).toContain('Entity changed');
+  });
+
+  it('keeps Pick an entity in All entities without an entity, when there is no environment or the load failed', () => {
+    expect(text({ mode: 'all', hasEnvironment: false })).toBe('Pick an entity, then set From and To yourself.');
+    expect(text({ mode: 'all', relationshipsFailed: true })).toBe('Pick an entity, then set From and To yourself.');
+    expect(text({ mode: 'all', hasEnvironment: false, name: 'contact' })).toBe('Connect to an environment to load the relationships.');
+  });
+
+  it('says No relationship between only when the relationships loaded and there is none', () => {
+    expect(text({ name: 'contact' })).toBe('No relationship between contact and account. Set From and To yourself.');
+  });
+
+  it('gives the same reason to the card and to the list', () => {
+    const state = { hasEnvironment: true, parentCouldNotCheck: false, parentIsValid: true, loading: false, failed: false };
+
+    expect(relationshipsUnavailable({ ...state, hasEnvironment: false, loading: true })).toBe('no-environment');
+    expect(relationshipsUnavailable({ ...state, parentCouldNotCheck: true, parentIsValid: false })).toBe('parent-not-checked');
+    expect(relationshipsUnavailable({ ...state, parentIsValid: false })).toBe('parent-invalid');
+    expect(relationshipsUnavailable({ ...state, loading: true, failed: true })).toBe('loading');
+    expect(relationshipsUnavailable({ ...state, failed: true })).toBe('load-failed');
+    expect(relationshipsUnavailable(state)).toBe('none');
   });
 });

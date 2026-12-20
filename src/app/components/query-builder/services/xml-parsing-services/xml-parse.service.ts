@@ -18,6 +18,13 @@ export interface XmlParseResult {
   success: boolean;
   /** Reasons the text was rejected; empty on success. */
   errors: string[];
+  /** Where the first reason points to in the text; absent on success and for a reason about the text as a whole. */
+  errorPosition?: number;
+}
+
+export interface XmlParseOptions {
+  /** Parse is the first step of Execute: the error then says that the query was not run. */
+  queryNotRun?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -38,19 +45,20 @@ export class XmlParseService {
    * once (the editor then shows the normalized XML). With "Skip validation" on, an unknown attribute is not a
    * reason to refuse: it is kept as it is.
    */
-  parseXmlManually(view: EditorView): XmlParseResult {
+  parseXmlManually(view: EditorView, options: XmlParseOptions = {}): XmlParseResult {
     const { root, diagnostics } = readFetchXml(view.state, {
       unknownAttributes: this.skipValidation.value ? 'warning' : 'error'
     });
-    const errors = diagnostics.filter(d => d.severity === 'error').map(d => this.describe(view.state, d));
+    const errorDiagnostics = diagnostics.filter(d => d.severity === 'error');
+    const errors = errorDiagnostics.map(d => this.describe(view.state, d));
 
     if (!root && errors.length === 0) {
       errors.push('There is no FetchXML to parse.');
     }
 
     if (errors.length > 0 || !root) {
-      this.notificationService.showError(`Parse cancelled. ${this.withCount(errors)}`);
-      return { success: false, errors };
+      this.notificationService.showError(`${options.queryNotRun ? 'Query not run.' : 'Parse cancelled.'} ${this.withCount(errors)}`);
+      return { success: false, errors, errorPosition: errorDiagnostics.find(d => !d.global)?.from };
     }
 
     const nodeTree = this.buildNodeTree(root);

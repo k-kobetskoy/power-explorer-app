@@ -1,7 +1,24 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { DateTimeLocalValueAccessor, toDateTimeLocalValue } from './date-time-local-value';
+import { By } from '@angular/platform-browser';
+import { DateTimeLocalValueAccessor, toDateTimeLocalValue, toDateValue } from './date-time-local-value';
+
+describe('toDateValue', () => {
+  it('gives the day of a date with or without a time', () => {
+    expect(toDateValue('2026-01-05')).toBe('2026-01-05');
+    expect(toDateValue('2026-01-05T10:30')).toBe('2026-01-05');
+    expect(toDateValue('2026-01-05 10:30:00')).toBe('2026-01-05');
+    expect(toDateValue('2026-01-05T10:30:00Z')).toBe('2026-01-05');
+  });
+
+  it('leaves what is no date as it is', () => {
+    expect(toDateValue('1/5/2026')).toBe('1/5/2026');
+    expect(toDateValue('20260105')).toBe('20260105');
+    expect(toDateValue('')).toBe('');
+    expect(toDateValue(null)).toBe('');
+  });
+});
 
 describe('toDateTimeLocalValue', () => {
   it('gives a date alone midnight', () => {
@@ -68,6 +85,31 @@ describe('DateTimeLocalValueAccessor', () => {
     input.value = '2026-02-03T04:05';
     input.dispatchEvent(new Event('input'));
     expect(fixture.componentInstance.control.value).toBe('2026-02-03T04:05');
+  });
+
+  it('shows the day of a date and time in a date input, and writes a day the user picks', () => {
+    const { fixture, input } = create('2026-01-05T10:30:00', 'date');
+    expect(input.type).toBe('date');
+    expect(input.value).toBe('2026-01-05');
+    expect(fixture.componentInstance.control.value).toBe('2026-01-05T10:30:00');
+
+    input.value = '2026-02-03';
+    input.dispatchEvent(new Event('input'));
+    expect(fixture.componentInstance.control.value).toBe('2026-02-03');
+  });
+
+  it('shows the value again in the form of the new type when the type of the input changes', () => {
+    const { fixture, input } = create('2026-01-05T10:30');
+    expect(input.value).toBe('2026-01-05T10:30');
+    const accessor = fixture.debugElement.query(By.directive(DateTimeLocalValueAccessor)).injector.get(DateTimeLocalValueAccessor);
+
+    accessor.type = 'date';
+    expect(input.type).toBe('date');
+    expect(input.value).toBe('2026-01-05');
+
+    accessor.type = 'datetime-local';
+    expect(input.value).toBe('2026-01-05T10:30');
+    expect(fixture.componentInstance.control.value).toBe('2026-01-05T10:30');
   });
 
   it('shows the value of other input types as it is', () => {

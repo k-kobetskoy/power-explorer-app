@@ -6,6 +6,8 @@ import { expect, test } from '../support/fixtures';
 const renderedXml = async (window: Page) => withoutWhitespace(await editorText(window));
 const fetchRow = (window: Page): Locator => window.locator('.tree-row').first();
 const errorIcon = (row: Locator): Locator => row.locator('.error-icon');
+// A node shows no error until its check has answered, so a test that expects no icon waits for Execute first
+const execute = (window: Page): Locator => window.getByRole('button', { name: 'Execute' });
 
 test.describe('PER-72 all-attributes', () => {
   test('<all-attributes/> is accepted by Parse, shown in the tree and rendered back', async ({ app, window }) => {
@@ -36,6 +38,7 @@ test.describe('PER-73 top, count and page are checked', () => {
     await loadQuery(app, window, '<fetch top="5000" page="1"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>');
 
     await expect(treeRow(window, 'systemuser')).toBeVisible();
+    await expect(execute(window)).toBeEnabled({ timeout: 60_000 });
     await expect(errorIcon(fetchRow(window))).toHaveCount(0);
   });
 
@@ -132,6 +135,7 @@ test.describe('PER-132 boolean flags', () => {
 
     await fetchRow(window).click();
     await window.locator('#aggregate-checkbox').click();
+    await expect(execute(window)).toBeEnabled({ timeout: 60_000 });
     await expect(errorIcon(attribute)).toHaveCount(0);
 
     await window.locator('#aggregate-checkbox').click();
@@ -142,6 +146,7 @@ test.describe('PER-132 boolean flags', () => {
     await loadQuery(app, window, '<fetch><entity name="systemuser"><attribute name="fullname" groupby="false"/></entity></fetch>');
 
     await expect(treeRow(window, 'fullname')).toBeVisible();
+    await expect(execute(window)).toBeEnabled({ timeout: 60_000 });
     await expect(errorIcon(treeRow(window, 'fullname'))).toHaveCount(0);
   });
 
@@ -158,6 +163,7 @@ test.describe('PER-132 boolean flags', () => {
       '<fetch><entity name="systemuser"><attribute name="fullname"/><order attribute="fullname" descending="1"/><filter type="or"><condition attribute="fullname" operator="eq" value="a"/></filter></entity></fetch>');
 
     await expect(nodeRow(window, 'filter')).toBeVisible();
+    await expect(execute(window)).toBeEnabled({ timeout: 60_000 });
     await expect(window.locator('.tree-row .error-icon')).toHaveCount(0);
   });
 });
