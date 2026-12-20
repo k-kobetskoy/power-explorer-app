@@ -215,10 +215,10 @@ test.describe('PER-145 the values of a condition as chips', () => {
     const tooltip = window.getByRole('tooltip').filter({ hasText: long });
     await expect(tooltip).toBeVisible();
     const box = await tooltip.boundingBox();
-    const viewport = window.viewportSize();
+    const viewportWidth = await window.evaluate(() => window.innerWidth);
     // 320 px of text and 12 px of padding on each side
     expect(box.width).toBeLessThanOrEqual(350);
-    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth);
   });
 
   test('the tooltip opens on the text of a cut-off chip and not on its x', async ({ app, window }) => {
