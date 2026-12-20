@@ -6,6 +6,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { canAddSiblingNode, conditionOperator$ } from '../helpers/condition-operator';
 @Component({
     selector: 'app-node-actions',
@@ -22,6 +23,8 @@ export class NodeActionsComponent {
   private nodeTreeProcessorService = inject(NodeTreeService);
 
   private changeDetector = inject(ChangeDetectorRef);
+
+  private unparsedEdits = inject(UnparsedEditsService);
 
   readonly selectedNode = input<QueryNode>(undefined);
 
@@ -41,10 +44,10 @@ export class NodeActionsComponent {
 
   // Adds an empty node of the same type, not a copy
   addSiblingNode() {
-    this.nodeTreeProcessorService.addNode(this.selectedNode().nodeName, this.selectedNode().parent);
+    this.unparsedEdits.run(() => this.nodeTreeProcessorService.addNode(this.selectedNode().nodeName, this.selectedNode().parent));
   }
 
   removeNode() {
-    this.nodeTreeProcessorService.removeNode(this.selectedNode());
+    this.unparsedEdits.run(() => this.nodeTreeProcessorService.removeNode(this.selectedNode()));
   }
 }

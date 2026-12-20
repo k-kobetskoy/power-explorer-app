@@ -337,10 +337,10 @@ describe('NodeTreeService', () => {
       return { entity, filter };
     }
 
-    it('offers exactly Condition and Filter as the "add" actions of a filter', () => {
+    it('offers exactly Condition, Filter and Link as the "add" actions of a filter (PER-70)', () => {
       const { filter } = entityWithFilter();
 
-      expect(filter.actions).toEqual(['Condition', 'Filter']);
+      expect(filter.actions).toEqual(['Condition', 'Filter', 'Link']);
     });
 
     it('adds the nested filter with the right parent and level, an empty condition, and selects that condition', fakeAsync(() => {

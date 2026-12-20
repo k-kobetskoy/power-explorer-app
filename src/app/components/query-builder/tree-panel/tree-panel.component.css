@@ -182,3 +182,8 @@ app-tree-panel .warning-icon {
     transition: color 120ms ease-out, background-color 120ms ease-out;
   }
 }
+
+/* The tree takes the focus (by script only) after a Parse: the selected row shows where the user is */
+.tree:focus {
+  outline: none;
+}
