@@ -140,7 +140,7 @@ describe('link-join, N:N (PER-88)', () => {
       expect(card.text).toBe('accountleads_association · N:N · no link to lead under this table');
       expect(card.tone).toBe('muted');
       expect(card.add.option).toBe(option);
-      expect(card.add.ariaLabel).toBe('Add the link to lead under accountleads');
+      expect(card.add.ariaLabel).toBe('Add link to lead under accountleads');
       expect(card.add.tooltip).toBe('Adds lead.leadid = accountleads.leadid');
     });
 

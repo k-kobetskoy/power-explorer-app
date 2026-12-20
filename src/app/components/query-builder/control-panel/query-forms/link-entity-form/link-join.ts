@@ -292,7 +292,7 @@ function manyToManyCard(match: RelationOption, targetLinkPresent: boolean, name:
     ...card('lucideLink2', `${schemaName} · N:N · no link to ${match.entity} under this table`),
     add: {
       option: match,
-      ariaLabel: `Add the link to ${match.entity} under ${name}`,
+      ariaLabel: `Add link to ${match.entity} under ${name}`,
       tooltip: `Adds ${match.entity}.${match.from} = ${name}.${match.to}`
     }
   };
