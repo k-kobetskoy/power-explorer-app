@@ -14,6 +14,7 @@
         @let typeError = typeError$ | async;
         @let parentName = parentName$ | async;
         @let typeWarnings = typeWarnings$ | async;
+        @let filtersOnly = filtersOnly$ | async;
         @let entityName = entityName$ | async;
         @let parentIsValid = parentIsValid$ | async;
         @let showEntityError = entityError && entityErrorArmed && (entityNameFormControl.value || entityNameFormControl.touched);
@@ -214,7 +215,7 @@
             <div class="flex flex-col gap-1.5">
               <app-float-field label="Link type" for="link-type" [pin]="true">
                 <hlm-select [formControl]="linkTypeFormControl">
-                  <hlm-select-trigger buttonId="link-type" class="w-full" [attr.aria-invalid]="typeError ? true : null" [attr.aria-describedby]="typeError ? 'link-type-error' : null">
+                  <hlm-select-trigger buttonId="link-type" class="w-full" [attr.aria-invalid]="typeError ? true : null" [attr.aria-describedby]="describedBy(typeError && 'link-type-error', filtersOnly && 'link-type-note') || null">
                     <hlm-select-value placeholder="Default (inner)" />
                   </hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal class="w-60">
@@ -262,6 +263,10 @@
                 <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: aliasError, id: 'link-alias-error' }" />
               }
             </div>
+
+            @if (filtersOnly) {
+              <p id="link-type-note" class="col-span-2 mt-1.5 text-xs text-muted-foreground">Returns no columns of this table, only filters the parent rows</p>
+            }
           </div>
 
           <!-- Advanced -->

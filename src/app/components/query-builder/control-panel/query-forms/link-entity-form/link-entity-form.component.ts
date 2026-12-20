@@ -168,6 +168,8 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   toError$: Observable<string>;
   aliasError$: Observable<string>;
   typeError$: Observable<string>;
+  /** True for the link types that only filter the parent rows, so the form says that they return no columns. */
+  filtersOnly$: Observable<boolean>;
 
   // One spinner per list: a list that is cached, or loaded for another form, does not turn it off
   readonly isLoadingLinkEntities$ = new BehaviorSubject<boolean>(false);
@@ -475,6 +477,10 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     this.toError$ = this.attributeError$(AttributeData.Link.To);
     this.aliasError$ = this.attributeError$(AttributeData.Link.Alias);
     this.typeError$ = this.attributeError$(AttributeData.Link.Type);
+    this.filtersOnly$ = this.attributeValue$(AttributeData.Link.Type).pipe(
+      map(type => ['exists', 'in'].includes(type.trim().toLowerCase())),
+      distinctUntilChanged()
+    );
   }
 
   /** The first error of one attribute of the node; empty while it is valid or missing. */

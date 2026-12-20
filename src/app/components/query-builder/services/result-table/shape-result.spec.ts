@@ -70,13 +70,21 @@ describe('result columns', () => {
       expect(columnPlan).toEqual({
         aggregate: false,
         entities: [
-          { entityName: 'account', alias: null, attributes: [attribute('name', 'n')], allAttributes: false },
-          { entityName: 'account', alias: 'parent', attributes: [attribute('name')], allAttributes: false },
-          { entityName: 'contact', alias: null, attributes: [attribute('fullname')], allAttributes: false },
-          { entityName: 'account', alias: null, attributes: [], allAttributes: true }
+          { entityName: 'account', alias: null, linkType: null, attributes: [attribute('name', 'n')], allAttributes: false },
+          { entityName: 'account', alias: 'parent', linkType: null, attributes: [attribute('name')], allAttributes: false },
+          { entityName: 'contact', alias: null, linkType: null, attributes: [attribute('fullname')], allAttributes: false },
+          { entityName: 'account', alias: null, linkType: null, attributes: [], allAttributes: true }
         ]
       });
       expect(entitiesNeedingMetadata(columnPlan)).toEqual(['account', 'contact']);
+    }));
+
+    it('records the link type, lower case', fakeAsync(() => {
+      const columnPlan = plan(query(
+        '<link-entity name="contact" from="a" to="b" link-type="MatchFirstRowUsingCrossApply"><attribute name="fullname" /></link-entity>' +
+        '<link-entity name="contact" from="a" to="b"><attribute name="fullname" /></link-entity>'));
+
+      expect(columnPlan.entities.map(entity => entity.linkType)).toEqual([null, 'matchfirstrowusingcrossapply', null]);
     }));
 
     it('records aggregate and groupby', fakeAsync(() => {
@@ -339,4 +347,77 @@ describe('result columns', () => {
 
     expect(result.rows[0].dataverseRowLink).toContain('id=a-1');
   }));
+
+  describe('a link of type matchfirstrowusingcrossapply (PER-149)', () => {
+    const column = (logicalName: string, displayName: string, attributeType: string, schemaName: string): [string, AttributeModel] =>
+      [logicalName, { logicalName, displayName, attributeType, schemaName }];
+    const crossMetadata: EntityMetadata = new Map([
+      ['account', new Map([column('name', 'Account Name', 'String', 'name')])],
+      ['contact', new Map([
+        column('fullname', 'Full Name', 'String', 'FullName'),
+        column('name', 'Name', 'String', 'Name'),
+        column('parentcustomerid', 'Company Name', 'Customer', 'ParentCustomerId')
+      ])]
+    ]);
+    const crossApply = (attributes: string, alias = '') =>
+      `<link-entity name="contact" from="a" to="b" link-type="matchfirstrowusingcrossapply"${alias && ` alias="${alias}"`}>${attributes}</link-entity>`;
+    const cross = (body: string, rows: object[], models = crossMetadata) => shape(query(body), rows, models);
+
+    it('fills a named column from the key without a prefix', fakeAsync(() => {
+      const result = cross('<attribute name="name" />' + crossApply('<attribute name="fullname" />'), [{ name: 'Sample Account', FullName: 'Sample Contact' }]);
+
+      expect(keys(result)).toEqual(['name', 'FullName']);
+      expect(labels(result)).toEqual(['Account Name', 'contact.fullname']);
+      expect(values(result)).toEqual(['Sample Account', 'Sample Contact']);
+    }));
+
+    it('names the column after the link alias, which Dataverse leaves out of the key', fakeAsync(() => {
+      const result = cross('<attribute name="name" />' + crossApply('<attribute name="fullname" />', 'c'), [{ name: 'Sample Account', FullName: 'Sample Contact' }]);
+
+      expect(labels(result)).toEqual(['Account Name', 'c.fullname']);
+      expect(values(result)).toEqual(['Sample Account', 'Sample Contact']);
+    }));
+
+    it('does not take the column of the primary entity that differs only by case, and shows no raw key as an extra column', fakeAsync(() => {
+      const result = cross('<attribute name="name" />' + crossApply('<attribute name="name" />'), [{ name: 'Sample Account', Name: 'Sample Contact' }]);
+
+      expect(keys(result)).toEqual(['name', 'Name']);
+      expect(labels(result)).toEqual(['Account Name', 'contact.name']);
+      expect(values(result)).toEqual(['Sample Account', 'Sample Contact']);
+    }));
+
+    it('keeps the lookup value and its record link', fakeAsync(() => {
+      const result = cross(crossApply('<attribute name="parentcustomerid" />'), [{
+        ParentCustomerId: 'id-1',
+        'ParentCustomerId@OData.Community.Display.V1.FormattedValue': 'Sample Parent',
+        'ParentCustomerId@Microsoft.Dynamics.CRM.lookuplogicalname': 'account'
+      }]);
+
+      const cell = result.rows[0].attributes.get('ParentCustomerId');
+      expect(cell.attributeRawValue).toBe('id-1');
+      expect(cell.attributeFormattedValue).toBe('Sample Parent');
+      expect(cell.link).toContain('etn=account&id=id-1');
+    }));
+
+    it('leaves the column empty, under its own title, when no row has the property', fakeAsync(() => {
+      const result = cross('<attribute name="name" />' + crossApply('<attribute name="fullname" />'), [{ name: 'Sample Account' }]);
+
+      expect(labels(result)).toEqual(['Account Name', 'contact.fullname']);
+      expect(values(result)).toEqual(['Sample Account', '']);
+    }));
+
+    it('shows the raw key as an extra column when the metadata has no SchemaName', fakeAsync(() => {
+      const withoutSchemaName: EntityMetadata = new Map([...crossMetadata, ['contact', new Map([model('fullname', 'Full Name')])]]);
+      const result = cross('<attribute name="name" />' + crossApply('<attribute name="fullname" />'), [{ name: 'Sample Account', FullName: 'Sample Contact' }], withoutSchemaName);
+
+      expect(labels(result)).toEqual(['Account Name', 'contact.fullname', 'FullName']);
+    }));
+
+    it('still reads the prefix of an inner link of the same table', fakeAsync(() => {
+      const result = shapeLinks(link('contact', ['fullname'], 'c'), [{ 'c.fullname': 'Sample Contact' }]);
+
+      expect(keys(result)).toEqual(['c.fullname']);
+      expect(values(result)).toEqual(['Sample Contact']);
+    }));
+  });
 });

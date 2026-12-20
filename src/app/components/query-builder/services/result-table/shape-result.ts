@@ -30,6 +30,8 @@ interface Column {
 }
 
 const LOOKUP_TYPES = ['Lookup', 'Customer', 'Owner'];
+/** The columns of such a link come back under their SchemaName, without the alias prefix */
+const CROSS_APPLY_LINK_TYPE = 'matchfirstrowusingcrossapply';
 const LOOKUP_KEY = /^_(.+)_value$/;
 
 /** The entities whose attribute metadata shapeResult uses. */
@@ -168,7 +170,8 @@ function namedColumn(
     // for an attribute with its own alias both "x" and "linkalias.x" are accepted
     const candidates = alias
       ? [alias, ...(prefix ? [`${prefix}.${alias}`] : [])]
-      : prefix ? [`${prefix}.${name}`, `${prefix}._${name}_value`] : [];
+      : entity.linkType === CROSS_APPLY_LINK_TYPE ? (model?.schemaName ? [model.schemaName] : [])
+        : prefix ? [`${prefix}.${name}`, `${prefix}._${name}_value`] : [];
     dataKey = claim(...candidates);
     // without data an unaliased link has no prefix yet; the number keeps its key apart from other links
     key = dataKey ?? alias ?? `${prefix ?? `${entity.entityName}#${index}`}.${name}`;

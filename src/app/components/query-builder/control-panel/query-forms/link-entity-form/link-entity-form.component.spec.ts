@@ -768,6 +768,56 @@ describe('Link entity form', () => {
     }));
   });
 
+  describe('the note of the link types that only filter (PER-149)', () => {
+    const note = () => fixture.nativeElement.querySelector('#link-type-note') as HTMLElement | null;
+    // The binding sits on the host of the select, as the one of the error always did
+    const trigger = () => fixture.nativeElement.querySelector('hlm-select-trigger[buttonid="link-type"]') as HTMLElement;
+
+    for (const type of ['exists', 'in']) {
+      it(`says that ${type} returns no columns, and describes the Link type field by it`, fakeAsync(() => {
+        select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': type }));
+
+        expect(note()?.textContent?.trim()).toBe('Returns no columns of this table, only filters the parent rows');
+        expect(trigger().getAttribute('aria-describedby')).toBe('link-type-note');
+        finish();
+      }));
+    }
+
+    for (const type of ['', 'inner', 'outer', 'any', 'matchfirstrowusingcrossapply']) {
+      it(`says nothing for '${type}'`, fakeAsync(() => {
+        select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': type }));
+
+        expect(note()).toBeNull();
+        expect(trigger().hasAttribute('aria-describedby')).toBeFalse();
+        finish();
+      }));
+    }
+
+    it('follows the type of the node', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': 'inner' });
+      select(link);
+      expect(note()).toBeNull();
+
+      link.setAttribute(AttributeData.Link.Type, 'exists');
+      settle();
+      expect(note()).not.toBeNull();
+
+      link.setAttribute(AttributeData.Link.Type, 'outer');
+      settle();
+      expect(note()).toBeNull();
+      finish();
+    }));
+
+    it('keeps the reference to the error of the field when the type has one', fakeAsync(() => {
+      select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': 'nosuchtype' }));
+
+      expect(fixture.nativeElement.querySelector('#link-type-error')).not.toBeNull();
+      expect(note()).toBeNull();
+      expect(trigger().getAttribute('aria-describedby')).toBe('link-type-error');
+      finish();
+    }));
+  });
+
   it('keeps a query built in the form through the editor', fakeAsync(() => {
     const link = addLink();
     const linkForm = select(link);

@@ -131,6 +131,12 @@ The scenario for PER-88:
 |---|---|---|
 | `many-to-many.spec.ts`: picking the N:N relationship of `systemuser` and `team` in the link-entity form writes the pair `teammembership` > `team` (Intersect on the outer link, `outer` on both) and Execute runs it; a pair from pasted XML is recognised by the cards of both links and survives the round trip; clearing the entity of the intersect link takes the pair apart | PER-88 | metadata of `systemuser` and `team`, rows of `systemuser` |
 
+The scenarios for PER-149:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `link-entity-types.spec.ts`: a column under an `exists` link and a link with neither From nor To get a warning on their nodes, and Execute stays on; the 16th link-entity gets a warning and deleting a link clears it; the Link type field shows "Returns no columns of this table, only filters the parent rows" for `exists` and `in` and not for `inner` or `outer`; a `matchfirstrowusingcrossapply` link fills its named column in the result table and adds no raw `Name` column | PER-149 | metadata of `systemuser`, `businessunit` and `team`, rows of `systemuser` |
+
 The scenarios for PER-150:
 
 | Spec | Tasks | Needs |
