@@ -38,7 +38,10 @@ const T = AttributeType;
 const NUMBERS = [T.INTEGER, T.DECIMAL, T.BIG_INT, T.MONEY, T.DOUBLE] as const;
 const CHOICES = [T.PICKLIST, T.STATE, T.STATUS] as const;
 const IDS = [T.UNIQUE_IDENTIFIER, T.LOOKUP, T.OWNER, T.CUSTOMER] as const;
+// Dataverse rejects the hierarchy operators on an owner ("is NOT a primary key") and compares a business unit id with it in vain
+const IDS_BUT_OWNER = [T.UNIQUE_IDENTIFIER, T.LOOKUP, T.CUSTOMER] as const;
 const DATES = [T.DATE_TIME] as const;
+const OWNERS = [T.OWNER] as const;
 const TEXTS = [T.STRING, T.MEMO, T.ENTITY_NAME, T.CALENDAR_RULES, T.MANAGED_PROPERTY, T.PARTY_LIST] as const;
 const ALL = [...NUMBERS, ...CHOICES, ...IDS, ...DATES, ...TEXTS, T.BOOLEAN] as const;
 const NOT_OFFERED = [] as const;
@@ -115,27 +118,28 @@ export const CONDITION_OPERATORS: readonly OperatorDefinition[] = [
   operator('today', 'Today', 'none', DATES),
   operator('tomorrow', 'Tomorrow', 'none', DATES),
   operator('yesterday', 'Yesterday', 'none', DATES),
-  operator('not-on', 'Not On', 'one', DATES, 'day'),
+  // Dataverse answers "Unknown Condition Operator", so the form does not offer it; a query that has it keeps it
+  operator('not-on', 'Not On', 'one', NOT_OFFERED, 'day'),
   operator('begins-with', 'Begins With', 'one', TEXTS),
   operator('not-begin-with', 'Does Not Begin With', 'one', TEXTS),
   operator('ends-with', 'Ends With', 'one', TEXTS),
   operator('not-end-with', 'Does Not End With', 'one', TEXTS),
   operator('like', 'Like', 'one', TEXTS),
   operator('not-like', 'Not Like', 'one', TEXTS),
-  operator('above', 'Above', 'one', IDS),
-  operator('eq-or-above', 'Above Or Equal', 'one', IDS),
-  operator('under', 'Under', 'one', IDS),
-  operator('eq-or-under', 'Under Or Equal', 'one', IDS),
-  operator('not-under', 'Not Under', 'one', IDS),
-  operator('eq-businessid', 'Equal Business ID', 'none', IDS),
-  operator('ne-businessid', 'Not Equal Business ID', 'none', IDS),
+  operator('above', 'Above', 'one', IDS_BUT_OWNER),
+  operator('eq-or-above', 'Above Or Equal', 'one', IDS_BUT_OWNER),
+  operator('under', 'Under', 'one', IDS_BUT_OWNER),
+  operator('eq-or-under', 'Under Or Equal', 'one', IDS_BUT_OWNER),
+  operator('not-under', 'Not Under', 'one', IDS_BUT_OWNER),
+  operator('eq-businessid', 'Equal Business ID', 'none', IDS_BUT_OWNER),
+  operator('ne-businessid', 'Not Equal Business ID', 'none', IDS_BUT_OWNER),
   operator('eq-userid', 'Equal User ID', 'none', IDS),
   operator('ne-userid', 'Not Equal User ID', 'none', IDS),
-  operator('eq-useroruserteams', 'Equal User Or User Teams', 'none', NOT_OFFERED),
-  operator('eq-userteams', 'Equal User Teams', 'none', NOT_OFFERED),
-  operator('eq-useroruserhierarchy', 'Equal User Or User Hierarchy', 'none', NOT_OFFERED),
-  operator('eq-useroruserhierarchyandteams', 'Equal User Or User Hierarchy And Teams', 'none', NOT_OFFERED),
-  operator('eq-userlanguage', 'Equal User Language', 'none', NOT_OFFERED),
+  operator('eq-useroruserteams', 'Equal User Or User Teams', 'none', OWNERS),
+  operator('eq-userteams', 'Equal User Teams', 'none', OWNERS),
+  operator('eq-useroruserhierarchy', 'Equal User Or User Hierarchy', 'none', OWNERS),
+  operator('eq-useroruserhierarchyandteams', 'Equal User Or User Hierarchy And Teams', 'none', OWNERS),
+  operator('eq-userlanguage', 'Equal User Language', 'none', [T.INTEGER]),
   operator('contain-values', 'Contain Values', 'many', NOT_OFFERED),
   operator('not-contain-values', 'Does Not Contain Values', 'many', NOT_OFFERED),
   operator('neq', 'Not Equal', 'one', NOT_OFFERED),
@@ -149,8 +153,8 @@ export function findOperator(value: string | null | undefined): OperatorDefiniti
 }
 
 /** The operators the select of a column type offers, in the order of the table. */
-export function operatorsFor(attributeType: AttributeType): OperatorDefinition[] {
-  return CONDITION_OPERATORS.filter(definition => definition.types.includes(attributeType));
+export function operatorsFor(attributeType: string): OperatorDefinition[] {
+  return CONDITION_OPERATORS.filter(definition => (definition.types as readonly string[]).includes(attributeType));
 }
 
 /** The operator names FetchXML accepts, sorted: the list the parser and the editor completion use. */

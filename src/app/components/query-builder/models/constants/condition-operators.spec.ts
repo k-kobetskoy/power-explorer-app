@@ -309,16 +309,44 @@ const OLD_ConditionOperators = [
     'yesterday'
   ];
 
-const pairs = (options: { name: string; value: string }[]) => options.map(option => [option.value, option.name]);
+const pairs = (options: { name: string; value: string }[]): string[][] => options.map(option => [option.value, option.name]);
 
 describe('The condition operator catalog', () => {
+  const listOf = (type: string) => pairs(FilterStaticData.operatorOptions(type));
+  const without = (list: string[][], operator: string) => list.filter(([value]) => value !== operator);
+
   it('gives the form lists the operators, labels and order they had before', () => {
-    expect(pairs(FilterStaticData.FilterBooleanOperators)).toEqual(OLD_FilterBooleanOperators);
-    expect(pairs(FilterStaticData.FilterDateTimeOperators)).toEqual(OLD_FilterDateTimeOperators);
-    expect(pairs(FilterStaticData.FilterNumberOperators)).toEqual(OLD_FilterNumberOperators);
-    expect(pairs(FilterStaticData.FilterStringOperators)).toEqual(OLD_FilterStringOperators);
-    expect(pairs(FilterStaticData.FilterIdOperators)).toEqual(OLD_FilterIdOperators);
-    expect(pairs(FilterStaticData.FilterPickListOperators)).toEqual(OLD_FilterPickListOperators);
+    expect(listOf(AttributeType.BOOLEAN)).toEqual(OLD_FilterBooleanOperators);
+    expect(listOf(AttributeType.STRING)).toEqual(OLD_FilterStringOperators);
+    expect(listOf(AttributeType.MEMO)).toEqual(OLD_FilterStringOperators);
+    for (const type of [AttributeType.PICKLIST, AttributeType.STATE, AttributeType.STATUS]) {
+      expect(listOf(type)).withContext(type).toEqual(OLD_FilterPickListOperators);
+    }
+    for (const type of [AttributeType.DECIMAL, AttributeType.BIG_INT, AttributeType.MONEY, AttributeType.DOUBLE]) {
+      expect(listOf(type)).withContext(type).toEqual(OLD_FilterNumberOperators);
+    }
+    for (const type of [AttributeType.UNIQUE_IDENTIFIER, AttributeType.LOOKUP, AttributeType.CUSTOMER]) {
+      expect(listOf(type)).withContext(type).toEqual(OLD_FilterIdOperators);
+    }
+  });
+
+  it('does not offer not-on, which Dataverse rejects, for a date', () => {
+    expect(listOf(AttributeType.DATE_TIME)).toEqual(without(OLD_FilterDateTimeOperators, 'not-on'));
+    expect(findOperator('not-on')).toBeDefined();
+    expect(AttributeData.ConditionOperators).toContain('not-on');
+  });
+
+  it('offers eq-userlanguage for an integer column only, after the operators it had', () => {
+    expect(listOf(AttributeType.INTEGER)).toEqual([...OLD_FilterNumberOperators, ['eq-userlanguage', 'Equal User Language']]);
+    expect(listOf(AttributeType.DECIMAL).map(([value]) => value)).not.toContain('eq-userlanguage');
+    expect(listOf(AttributeType.LOOKUP).map(([value]) => value)).not.toContain('eq-userlanguage');
+  });
+
+  it('gives an owner the operators on the user and the teams, and none that Dataverse rejects for it', () => {
+    expect(listOf(AttributeType.OWNER).map(([value]) => value)).toEqual([
+      'eq', 'ne', 'in', 'not-in', 'null', 'not-null', 'eq-userid', 'ne-userid',
+      'eq-useroruserteams', 'eq-userteams', 'eq-useroruserhierarchy', 'eq-useroruserhierarchyandteams'
+    ]);
   });
 
   it('keeps the full list of operators in its order', () => {

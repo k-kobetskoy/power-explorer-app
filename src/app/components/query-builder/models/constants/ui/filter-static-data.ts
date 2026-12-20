@@ -1,5 +1,4 @@
 import { UiInputProperty } from "../../abstract/ui-input-property";
-import { AttributeType } from '../dataverse/attribute-types';
 import { CONDITION_OPERATORS, OperatorDefinition, findOperator, operatorsFor, takesWholeNumber } from '../condition-operators';
 
 const toOptions = (definitions: OperatorDefinition[]): UiInputProperty[] =>
@@ -46,10 +45,8 @@ export class FilterStaticData {
             { name: 'And', value: 'and' },
             { name: 'Or', value: 'or' },
         ];
-    static readonly FilterBooleanOperators: UiInputProperty[] = toOptions(operatorsFor(AttributeType.BOOLEAN));
-    static readonly FilterDateTimeOperators: UiInputProperty[] = toOptions(operatorsFor(AttributeType.DATE_TIME));
-    static readonly FilterNumberOperators: UiInputProperty[] = toOptions(operatorsFor(AttributeType.INTEGER));
-    static readonly FilterStringOperators: UiInputProperty[] = toOptions(operatorsFor(AttributeType.STRING));
-    static readonly FilterIdOperators: UiInputProperty[] = toOptions(operatorsFor(AttributeType.UNIQUE_IDENTIFIER));
-    static readonly FilterPickListOperators: UiInputProperty[] = toOptions(operatorsFor(AttributeType.PICKLIST));
+    /** The operators the select of a column type offers, in the order of the catalog. */
+    static operatorOptions(attributeType: string): UiInputProperty[] {
+        return toOptions(operatorsFor(attributeType));
+    }
 }

@@ -19,13 +19,13 @@ export type ScalarFilterType = typeof FilterOperatorTypes.NUMBER | typeof Filter
 
 const SCALAR_FILTERS = {
   [FilterOperatorTypes.NUMBER]: {
-    operators: FilterStaticData.FilterNumberOperators, inputType: 'text', placeholder: 'Enter numeric value'
+    inputType: 'text', placeholder: 'Enter numeric value'
   },
   [FilterOperatorTypes.ID]: {
-    operators: FilterStaticData.FilterIdOperators, inputType: 'text', placeholder: 'Enter GUID or ID value'
+    inputType: 'text', placeholder: 'Enter GUID or ID value'
   },
   [FilterOperatorTypes.DATE_TIME]: {
-    operators: FilterStaticData.FilterDateTimeOperators, inputType: 'datetime-local', placeholder: 'Choose a date and time'
+    inputType: 'datetime-local', placeholder: 'Choose a date and time'
   },
 };
 

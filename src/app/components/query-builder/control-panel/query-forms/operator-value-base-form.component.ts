@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { BehaviorSubject } from 'rxjs';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
+import { UiInputProperty } from '../../models/abstract/ui-input-property';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { FilterStaticData } from '../../models/constants/ui/filter-static-data';
 import { QueryNode } from '../../models/query-node';
@@ -30,6 +31,8 @@ export class OperatorValueBaseFormComponent implements OnInit {
     showMultiValueInput$ = new BehaviorSubject<boolean>(false);
 
     readonly attributeValue = input<string>(undefined);
+    /** The type of the column, as Dataverse names it (see AttributeType). */
+    readonly attributeType = input<string>(undefined);
     readonly selectedNode = input<QueryNode>(undefined);
     /** The errors of the condition. The value field of another operator is a new field: its error waits for the user to leave it. */
     readonly errors = input.required<FormErrors>();
@@ -37,7 +40,11 @@ export class OperatorValueBaseFormComponent implements OnInit {
     /** The single value input: neither the operator takes several values nor none. */
     showValueInput$ = new BehaviorSubject<boolean>(true);
 
+    /** The operators of the select: those of the type of the attribute. */
+    operators: UiInputProperty[] = [];
+
     ngOnInit() {
+        this.operators = FilterStaticData.operatorOptions(this.attributeType());
         this.initializeForm();
     }
 

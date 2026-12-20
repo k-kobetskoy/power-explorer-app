@@ -4,7 +4,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, Subject, combineLatest, throwError } from 'rxjs';
 import { catchError, distinctUntilChanged, map } from 'rxjs/operators';
 import { SessionStore } from 'src/app/services/session-store';
-import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { AttributeType } from '../../../../models/constants/dataverse/attribute-types';
 import { BooleanEntityService } from '../../../../services/entity-services/boolean-entity.service';
 import { PicklistEntityService } from '../../../../services/entity-services/picklist-entity.service';
@@ -91,10 +90,6 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
 
   /** The reason shown when the list is empty and not loading. The first one that holds wins: no environment, no valid parent entity, a failed load. */
   emptyReason$: Observable<EmptyOptionsReason>;
-
-  get filterOperators() {
-    return this.source() === 'boolean' ? FilterStaticData.FilterBooleanOperators : FilterStaticData.FilterPickListOperators;
-  }
 
   protected override initializeForm() {
     super.initializeForm();
