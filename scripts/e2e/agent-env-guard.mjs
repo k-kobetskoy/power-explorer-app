@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Claude Code PreToolUse hook for the e2e sandbox. Plain Node, no dependencies.
 // It reads the tool call as JSON from stdin and blocks it (exit code 2, reason on stderr) when it
-//   - names a *.dynamics.com host that is not the sandbox from the e2e config or the discovery service, or
+//   - names a *.dynamics.com host that is not one of the two environments of the e2e config or the discovery service, or
 //   - writes into the .power-explorer-e2e folder (Edit, Write, MultiEdit, NotebookEdit, or a shell command).
 // Reading is never blocked. This is the third layer after the guard in the app and the Playwright fixtures.
 // It looks at text, so a command that builds a host name at run time passes: the main-process guard is the real barrier.
@@ -43,12 +43,16 @@ function hostsOfEnvironment(environmentUrl) {
   return [host, counterpart.join('.')];
 }
 
-/** The hosts a command may name: discovery, and the sandbox when the config is readable. */
+/** The hosts a command may name: discovery, and the sandbox and the second environment when the config is readable. */
 export function loadAllowedHosts(home = homedir()) {
   const hosts = new Set([DISCOVERY_HOST]);
   try {
     const config = JSON.parse(readFileSync(join(home, PROTECTED_DIR, 'config.json'), 'utf-8'));
     hostsOfEnvironment(config?.environmentUrl).forEach(host => hosts.add(host));
+    // Without a valid sandbox the app refuses to start, so the second address alone must not open anything
+    if (hosts.size > 1) {
+      hostsOfEnvironment(config?.secondEnvironmentUrl).forEach(host => hosts.add(host));
+    }
   } catch {
     // Without a usable config only discovery is allowed
   }
@@ -74,8 +78,8 @@ function dynamicsHostsIn(text) {
 function checkHosts(command, allowedHosts) {
   const foreign = dynamicsHostsIn(command).filter(host => !allowedHosts.has(host));
   if (foreign.length === 0) return null;
-  return `The command names the Dataverse host ${foreign.map(host => `"${host}"`).join(', ')}, which is not the e2e sandbox. ` +
-    'Only the sandbox from the e2e config and the discovery service may be used. Do not name any other *.dynamics.com host.';
+  return `The command names the Dataverse host ${foreign.map(host => `"${host}"`).join(', ')}, which is not an e2e environment. ` +
+    'Only the environments from the e2e config and the discovery service may be used. Do not name any other *.dynamics.com host.';
 }
 
 function mentionsProtectedDir(text) {

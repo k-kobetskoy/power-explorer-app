@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { dataverseOrigin } from '../shared/dataverse-hosts';
 import { PROFILE_DIR, REPO_ROOT, loadSandbox } from './support/e2e-home';
+import { removeStaleProfileCopies } from './support/profile-copy';
 
 /** Fails before any app starts when the config, the build or the sign-in is missing. */
 export default function globalSetup(): void {
@@ -28,9 +29,12 @@ export default function globalSetup(): void {
   }
 
   const connectedOrigins = [settings.activeEnvironment?.url, settings.activeEnvironment?.apiUrl].map(address => dataverseOrigin(address));
-  if (!connectedOrigins.some(origin => origin && sandbox.policy.environmentOrigins.includes(origin))) {
+  if (!connectedOrigins.some(origin => origin && sandbox.environmentOrigins.includes(origin))) {
     problems.push('The test profile is not connected to the sandbox from the e2e config. Run "npm run e2e:login" and pick the sandbox in the environment dialog.');
   }
+
+  // Left by a run that was killed. A run holds the machine-wide lock, so no other run uses a copy now.
+  removeStaleProfileCopies();
 
   if (problems.length > 0) {
     throw new Error(`The e2e run cannot start:\n- ${problems.join('\n- ')}`);
