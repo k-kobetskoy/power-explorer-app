@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { BehaviorSubject } from 'rxjs';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
+import { UiInputProperty } from '../../models/abstract/ui-input-property';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { FilterStaticData } from '../../models/constants/ui/filter-static-data';
 import { QueryNode } from '../../models/query-node';
@@ -10,6 +11,7 @@ import { MultiValueNodesService } from '../../services/multi-value-nodes.service
 import { bindControlToAttribute } from './helpers/attribute-binding';
 import { FormErrors } from './shared/form-errors';
 import { VALUES_FIELD } from '../../models/node-errors';
+import { UnparsedEditsService } from '../../services/unparsed-edits.service';
 
 /**
  * The operator and the value of a condition for one attribute. The form lives as long as the node and
@@ -23,6 +25,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
     protected multiValueNodesService = inject(MultiValueNodesService);
     protected destroyRef = inject(DestroyRef);
     protected cdr = inject(ChangeDetectorRef);
+    private unparsedEdits = inject(UnparsedEditsService);
 
     operatorFormControl = new FormControl('');
     valueFormControl = new FormControl('');
@@ -30,6 +33,8 @@ export class OperatorValueBaseFormComponent implements OnInit {
     showMultiValueInput$ = new BehaviorSubject<boolean>(false);
 
     readonly attributeValue = input<string>(undefined);
+    /** The type of the column, as Dataverse names it (see AttributeType). */
+    readonly attributeType = input<string>(undefined);
     readonly selectedNode = input<QueryNode>(undefined);
     /** The errors of the condition. The value field of another operator is a new field: its error waits for the user to leave it. */
     readonly errors = input.required<FormErrors>();
@@ -37,7 +42,11 @@ export class OperatorValueBaseFormComponent implements OnInit {
     /** The single value input: neither the operator takes several values nor none. */
     showValueInput$ = new BehaviorSubject<boolean>(true);
 
+    /** The operators of the select: those of the type of the attribute. */
+    operators: UiInputProperty[] = [];
+
     ngOnInit() {
+        this.operators = FilterStaticData.operatorOptions(this.attributeType());
         this.initializeForm();
     }
 
@@ -54,6 +63,9 @@ export class OperatorValueBaseFormComponent implements OnInit {
 
     private setupBindings() {
         const selectedNode = this.selectedNode();
+        // Before every subscriber below: the operator removes values, which must not happen before the answer
+        this.unparsedEdits.guardControls(this.operatorFormControl, this.valueFormControl);
+
         bindControlToAttribute(this.operatorFormControl, selectedNode, AttributeData.Condition.Operator, this.destroyRef, {
             canWrite: value => value !== undefined,
             changeDetector: this.cdr

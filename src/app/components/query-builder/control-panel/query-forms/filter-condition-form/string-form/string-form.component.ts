@@ -2,7 +2,6 @@ import { FloatFieldComponent } from '../../../../../shared/float-field/float-fie
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, startWith } from 'rxjs';
-import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -37,7 +36,6 @@ import { FieldErrorsDirective } from '../../shared/field-errors.directive';
 export class StringFormComponent extends OperatorValueBaseFormComponent {
   readonly clearAndFocus = clearAndFocus;
   showWildcardInfo$ = new BehaviorSubject<boolean>(false);
-  readonly filterOperators = FilterStaticData.FilterStringOperators;
 
   protected override initializeForm() {
     super.initializeForm();

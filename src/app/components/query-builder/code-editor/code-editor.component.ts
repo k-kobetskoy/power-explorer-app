@@ -1,6 +1,7 @@
 import { NodeTreeService } from '../services/node-tree.service';
 import { LinterProviderService, skipValidationChanged } from '../services/xml-parsing-services/linter-provider.service';
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, ViewEncapsulation, inject } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
 import { Observable, Subscription } from 'rxjs';
 import { QueryRenderService } from '../services/query-render.service';
 
@@ -17,7 +18,8 @@ import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
 import { NgIcon } from '@ng-icons/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
-import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
+import { XmlParseResult, XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
+import { UnparsedEditsService, inEditorForm } from '../services/unparsed-edits.service';
 import { NODE_TYPES } from '../models/node-types';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { EditorTextService } from '../services/editor-text.service';
@@ -48,6 +50,7 @@ export function fetchXmlElementSpecs(): XmlElementSpecs {
 
 @Component({
     imports: [
+    AsyncPipe,
     NgIcon,
     HlmButtonImports,
     HlmTooltip
@@ -72,6 +75,13 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   // The undo history lives in a compartment so a render from the tree can drop it
   private historyCompartment = new Compartment();
   private readonly editorText = inject(EditorTextService);
+  private readonly unparsedEdits = inject(UnparsedEditsService);
+  private unregisterEditor: () => void;
+  /** The text the tree rendered last. The editor text that differs from it holds edits the tree does not have. */
+  private shownXml = '';
+  /** Set while a Parse or a discard replaces the edits, which a render from the tree must not do otherwise. */
+  private replacingEdits = false;
+  readonly hasUnparsedEdits$ = this.unparsedEdits.hasEdits$;
   private readonly metadataNames = new EditorMetadataNames(inject(EntityEntityService), inject(AttributeEntityService));
 
   // Publishes the gutter width and the horizontal scrollbar height so the floating Parse button
@@ -181,16 +191,25 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     });
 
     this.xmlRequestSubscription = this.xmlRequest$.subscribe(xml => this.renderFromTree(xml));
+
+    this.unregisterEditor = this.unparsedEdits.registerEditor({
+      parse: options => this.parse(options),
+      showTree: () => this.runReplacingEdits(() => this.queryRendererService.renderXmlRequest()),
+      reveal: position => this.reveal(position)
+    });
   }
 
   /**
    * Shows the text the tree rendered. The same text changes nothing; otherwise only the part that differs is
    * replaced, so the selection and the scroll position stay. The undo history is dropped: its steps would apply
-   * to text that is no longer there.
+   * to text that is no longer there. Edits the tree does not have stay, unless a Parse or a discard replaces them.
    */
   private renderFromTree(text: string) {
     const current = this.editorView.state.doc.toString();
-    if (current === text) {
+    const hadEdits = current !== inEditorForm(this.shownXml);
+    this.shownXml = text;
+
+    if (current === text || (hadEdits && !this.replacingEdits)) {
       return;
     }
     let start = 0;
@@ -214,6 +233,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.themeSubscription?.unsubscribe();
     this.skipValidationSubscription?.unsubscribe();
     this.xmlRequestSubscription?.unsubscribe();
+    this.unregisterEditor?.();
     this.metadataNames.dispose();
     this.editorView?.destroy();
     this.editorText.publish('');
@@ -222,7 +242,26 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   // Method to handle the Parse XML button click
   parseXml() {
     if (this.editorView) {
-      this.xmlParseService.parseXmlManually(this.editorView);
+      this.parse({ queryNotRun: false });
     }
+  }
+
+  private parse(options: { queryNotRun: boolean }): XmlParseResult {
+    return this.runReplacingEdits(() => this.xmlParseService.parseXmlManually(this.editorView, options));
+  }
+
+  private runReplacingEdits<T>(action: () => T): T {
+    this.replacingEdits = true;
+    try {
+      return action();
+    } finally {
+      this.replacingEdits = false;
+    }
+  }
+
+  private reveal(position: number) {
+    const anchor = Math.min(Math.max(position, 0), this.editorView.state.doc.length);
+    this.editorView.dispatch({ selection: { anchor }, scrollIntoView: true });
+    this.editorView.focus();
   }
 }

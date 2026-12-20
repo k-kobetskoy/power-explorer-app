@@ -26,6 +26,7 @@ import { FieldErrorComponent } from '../shared/field-error.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 
 @Component({
     imports: [
@@ -57,6 +58,7 @@ export class OrderFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private unparsedEdits = inject(UnparsedEditsService);
 
   errors: FormErrors;
   readonly clearAndFocus = clearAndFocus;
@@ -82,6 +84,8 @@ export class OrderFormComponent implements OnInit {
 
   private setupBindings() {
     const selectedNode = this.selectedNode();
+    this.unparsedEdits.guardControls(this.attributeFormControl, this.descendingFormControl);
+
     bindControlToAttribute(this.attributeFormControl, selectedNode, AttributeData.Order.Attribute, this.destroyRef, { changeDetector: this.cdr });
 
     bindControlToAttribute<boolean>(this.descendingFormControl, selectedNode, AttributeData.Order.Desc, this.destroyRef, {
