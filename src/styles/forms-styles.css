@@ -145,7 +145,8 @@ app-float-field [data-slot=select-trigger][data-size] {
     padding-bottom: 0;
 }
 
-app-float-field hlm-select-value {
+app-float-field hlm-select-value,
+app-float-field .fl-select-count {
     align-self: stretch;
     display: flex;
     align-items: flex-end;

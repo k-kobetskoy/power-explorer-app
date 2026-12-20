@@ -1,6 +1,6 @@
 <ul aria-label="Values" class="chip-list">
   @for (chip of visibleChips(); track chip.id; let index = $index) {
-    <li class="chip" [hidden]="isHidden(index)">
+    <li class="chip" [class.chip-missing]="chip.notInList" [hidden]="isHidden(index)">
       @if (chip.text === '') {
         <span class="chip-text chip-empty">empty</span>
       } @else {
