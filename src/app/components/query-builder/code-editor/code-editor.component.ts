@@ -21,7 +21,10 @@ import { XmlParseService } from '../services/xml-parsing-services/xml-parse.serv
 import { NODE_TYPES } from '../models/node-types';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { EditorTextService } from '../services/editor-text.service';
-import { attributeValueCompletion } from './attribute-value-completion';
+import { createAttributeValueCompletion } from './attribute-value-completion';
+import { EditorMetadataNames } from './editor-metadata-names';
+import { EntityEntityService } from '../services/entity-services/entity-entity.service';
+import { AttributeEntityService } from '../services/entity-services/attribute-entity.service';
 
 
 // Import theme configuration from dedicated file
@@ -69,6 +72,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   // The undo history lives in a compartment so a render from the tree can drop it
   private historyCompartment = new Compartment();
   private readonly editorText = inject(EditorTextService);
+  private readonly metadataNames = new EditorMetadataNames(inject(EntityEntityService), inject(AttributeEntityService));
 
   // Publishes the gutter width and the horizontal scrollbar height so the floating Parse button
   // stays right of the line numbers and above the scrollbar
@@ -142,7 +146,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     const editorExtensions: Extension = [
       customBasicSetup,
       fetchXml,
-      fetchXml.language.data.of({ autocomplete: attributeValueCompletion }),
+      fetchXml.language.data.of({ autocomplete: createAttributeValueCompletion(this.metadataNames) }),
       this.themeCompartment.of(powerExplorerThemeFor('dark')),
       foldGutterStyle,
       customFoldGutter,
@@ -209,6 +213,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.themeSubscription?.unsubscribe();
     this.skipValidationSubscription?.unsubscribe();
     this.xmlRequestSubscription?.unsubscribe();
+    this.metadataNames.dispose();
     this.editorView?.destroy();
     this.editorText.publish('');
   }
