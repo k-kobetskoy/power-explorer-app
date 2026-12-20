@@ -1,11 +1,14 @@
-import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, NEVER, of } from 'rxjs';
+import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { BehaviorSubject, NEVER, Subject, of } from 'rxjs';
 import { ValidationResult } from '../models/validation-result';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { QueryNode } from '../models/query-node';
 import { EditorTextService } from '../services/editor-text.service';
 import { SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
-import { QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-button-block.component';
+import { NAMES_CHECK_LIMIT_MS, QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-button-block.component';
+import { UnparsedEditsService } from '../services/unparsed-edits.service';
+import { FakeDialogService, registerFakeEditor } from '../services/unparsed-edits-testing';
 import { XmlExecutorService } from '../services/xml-executor.service';
 import { NodeTreeService } from '../services/node-tree.service';
 import { QueryRenderService } from '../services/query-render.service';
@@ -197,6 +200,232 @@ describe('QueryTreeButtonBlockComponent', () => {
 
       expect(executor.execute).toHaveBeenCalledOnceWith('<fetch />', tree.getNodeTree().value.root.next);
       fixture.destroy();
+    });
+  });
+
+  // PER-121: Execute with text in the editor that the tree does not have
+  describe('with unparsed edits in the editor', () => {
+    const TREE_XML = '<fetch />';
+    const EDITED_XML = '<fetch top="3" />';
+
+    let dialog: FakeDialogService;
+    let validation$: BehaviorSubject<ValidationResult>;
+    let errorGroups$: BehaviorSubject<unknown[]>;
+    let editor: ReturnType<typeof registerFakeEditor>['editor'];
+
+    function createWithEdits() {
+      dialog = new FakeDialogService();
+      TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }] });
+      validation$ = new BehaviorSubject<ValidationResult>(valid);
+      errorGroups$ = new BehaviorSubject<unknown[]>([]);
+      const entityNode = {} as QueryNode;
+      const executor = jasmine.createSpyObj('XmlExecutorService', ['execute', 'executeText']);
+      const render = jasmine.createSpyObj('QueryRenderService', ['renderXmlRequest']);
+      render.renderXmlRequest.and.returnValue(TREE_XML);
+      const nodeTree = new BehaviorSubject({ root: { next: entityNode } });
+      const tree = { validationResult$: validation$, errorGroups$, treeChanged$: new Subject<void>(), getNodeTree: () => nodeTree };
+      const skipValidation = TestBed.inject(SkipValidationService);
+      const editorText = TestBed.inject(EditorTextService);
+      const realTree = TestBed.inject(NodeTreeService);
+      realTree.xmlRequest$.next(TREE_XML);
+      editorText.publish(TREE_XML);
+      editor = registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, realTree).editor;
+
+      const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(tree as unknown as NodeTreeService, executor, render, skipValidation));
+      component.ngOnInit();
+      const showHint = spyOn(component, 'showHint');
+      editorText.publish(EDITED_XML);
+
+      return { component, executor, render, showHint, skipValidation, editorText, nodeTree, treeChanged$: tree.treeChanged$, executeSource: TestBed.inject(SkipValidationExecuteSourceService) };
+    }
+
+    /** Parse replaces the tree: until the names are checked the query is not valid, with no error to list. */
+    function parseStartsChecking(): void {
+      editor.parse.and.callFake(() => {
+        validation$.next({ isValid: false, errors: [] });
+        errorGroups$.next([]);
+        return { success: true, errors: [] };
+      });
+    }
+
+    it('executes the tree at once when the editor has no edits', () => {
+      const { component, executor, editorText } = createWithEdits();
+      editorText.publish(TREE_XML);
+
+      component.onExecuteClick();
+
+      expect(executor.execute).toHaveBeenCalledTimes(1);
+      expect(dialog.questions).toEqual([]);
+    });
+
+    it('asks first, and runs nothing before the answer', () => {
+      const { component, executor } = createWithEdits();
+
+      component.onExecuteClick();
+
+      expect(dialog.questions).toEqual([{ reason: 'execute' }]);
+      expect(executor.execute).not.toHaveBeenCalled();
+    });
+
+    it('runs the tree after Discard, with the editor showing the tree again', fakeAsync(() => {
+      const { component, executor } = createWithEdits();
+
+      component.onExecuteClick();
+      dialog.answer('discard');
+      flushMicrotasks();
+
+      expect(editor.showTree).toHaveBeenCalledTimes(1);
+      expect(executor.execute).toHaveBeenCalledTimes(1);
+    }));
+
+    it('runs nothing after Cancel, and the text stays', fakeAsync(() => {
+      const { component, executor, editorText } = createWithEdits();
+
+      component.onExecuteClick();
+      dialog.answer('cancel');
+      flushMicrotasks();
+
+      expect(executor.execute).not.toHaveBeenCalled();
+      expect(editor.showTree).not.toHaveBeenCalled();
+      expect(editorText.text).toBe(EDITED_XML);
+    }));
+
+    it('runs the parsed query once the names are checked', fakeAsync(() => {
+      const { component, executor, showHint } = createWithEdits();
+      parseStartsChecking();
+
+      component.onExecuteClick();
+      dialog.answer('parse');
+      flushMicrotasks();
+      expect(editor.parse).toHaveBeenCalledOnceWith({ queryNotRun: true });
+      expect(executor.execute).not.toHaveBeenCalled();
+
+      validation$.next(valid);
+
+      expect(executor.execute).toHaveBeenCalledTimes(1);
+      expect(showHint).not.toHaveBeenCalled();
+    }));
+
+    it('does not run a parsed query that is not valid, and opens the reason', fakeAsync(() => {
+      const { component, executor, showHint } = createWithEdits();
+      parseStartsChecking();
+
+      component.onExecuteClick();
+      dialog.answer('parse');
+      flushMicrotasks();
+      errorGroups$.next([{ node: null, errors: ['Entity name is required'] }]);
+      validation$.next({ isValid: false, errors: ['Entity name is required'] });
+
+      expect(executor.execute).not.toHaveBeenCalled();
+      expect(showHint).toHaveBeenCalledTimes(1);
+    }));
+
+    it('shows a spinner after 200 ms of waiting, and not for a shorter wait', fakeAsync(() => {
+      const { component } = createWithEdits();
+      const shown: boolean[] = [];
+      component.showSpinner$.subscribe(value => shown.push(value));
+      parseStartsChecking();
+
+      component.onExecuteClick();
+      dialog.answer('parse');
+      flushMicrotasks();
+      tick(199);
+      expect(shown[shown.length - 1]).toBeFalse();
+      tick(1);
+      expect(shown[shown.length - 1]).toBeTrue();
+
+      validation$.next(valid);
+      expect(shown[shown.length - 1]).toBeFalse();
+    }));
+
+    it('gives up after 10 seconds without running, and opens the reason', fakeAsync(() => {
+      const { component, executor, showHint } = createWithEdits();
+      parseStartsChecking();
+
+      component.onExecuteClick();
+      dialog.answer('parse');
+      flushMicrotasks();
+      tick(NAMES_CHECK_LIMIT_MS - 1);
+      expect(showHint).not.toHaveBeenCalled();
+      tick(1);
+      validation$.next(valid);
+
+      expect(showHint).toHaveBeenCalledTimes(1);
+      expect(executor.execute).not.toHaveBeenCalled();
+    }));
+
+    it('stops waiting when the editor text changes', fakeAsync(() => {
+      const { component, executor, editorText } = createWithEdits();
+      parseStartsChecking();
+
+      component.onExecuteClick();
+      dialog.answer('parse');
+      flushMicrotasks();
+      editorText.publish('<fetch top="4" />');
+      validation$.next(valid);
+
+      expect(executor.execute).not.toHaveBeenCalled();
+      tick(NAMES_CHECK_LIMIT_MS);
+    }));
+
+    it('stops waiting when the tree changes', fakeAsync(() => {
+      const { component, executor, treeChanged$ } = createWithEdits();
+      parseStartsChecking();
+
+      component.onExecuteClick();
+      dialog.answer('parse');
+      flushMicrotasks();
+      treeChanged$.next();
+      validation$.next(valid);
+
+      expect(executor.execute).not.toHaveBeenCalled();
+      tick(NAMES_CHECK_LIMIT_MS);
+    }));
+
+    it('runs a parsed query without waiting when Skip validation is on', fakeAsync(() => {
+      const { component, executor, skipValidation } = createWithEdits();
+      skipValidation.set(true);
+      parseStartsChecking();
+
+      component.onExecuteClick();
+      dialog.answer('parse');
+      flushMicrotasks();
+
+      expect(executor.execute).toHaveBeenCalledTimes(1);
+    }));
+
+    it('runs nothing when the edits do not parse', fakeAsync(() => {
+      const { component, executor } = createWithEdits();
+      editor.parse.and.returnValue({ success: false, errors: ['Line 1: x'], errorPosition: 0 });
+
+      component.onExecuteClick();
+      dialog.answer('parse');
+      flushMicrotasks();
+      tick();
+
+      expect(executor.execute).not.toHaveBeenCalled();
+    }));
+
+    it('runs the editor text without a question when Skip validation runs it', () => {
+      const { component, executor, skipValidation, executeSource } = createWithEdits();
+      skipValidation.set(true);
+      executeSource.setSource('editor');
+
+      component.onExecuteClick();
+
+      expect(dialog.questions).toEqual([]);
+      expect(executor.executeText).toHaveBeenCalledOnceWith(EDITED_XML);
+    });
+
+    it('only shows the reason when Execute is off: no question', () => {
+      const { component, executor, showHint } = createWithEdits();
+      validation$.next(invalid);
+
+      component.onExecuteClick();
+
+      expect(dialog.questions).toEqual([]);
+      expect(executor.execute).not.toHaveBeenCalled();
+      expect(showHint).toHaveBeenCalledTimes(1);
     });
   });
 });

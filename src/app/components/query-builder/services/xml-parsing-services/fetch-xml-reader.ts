@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { SyntaxNode } from '@lezer/common';
-import { NodeTag, NODE_TAGS, NODE_TYPES, allowedXmlChildren, findAttributeType, holdsElementText, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
+import { NodeTag, NODE_TAGS, NODE_TYPES, findAttributeType, holdsElementText, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
 
 export const PARSER_NODE_NAMES = {
   document: 'Document',
@@ -291,7 +291,7 @@ function checkPlacement(
 
   if (!parent) {
     message = tagName === 'fetch' ? null : `the root element must be <fetch>, not <${tagName}>.`;
-  } else if (!allowedXmlChildren(parent.tagName).includes(tagName)) {
+  } else if (!NODE_TYPES[parent.tagName].children.includes(tagName)) {
     message = `<${tagName}> is not allowed inside <${parent.tagName}>.`;
   } else if (tagName === 'entity' && parent.children.some(child => child.tagName === 'entity')) {
     message = 'only one <entity> is allowed inside <fetch>.';

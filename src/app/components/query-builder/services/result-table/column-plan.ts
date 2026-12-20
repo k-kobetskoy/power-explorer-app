@@ -2,6 +2,7 @@ import { AttributeNames } from '../../models/constants/attribute-names';
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNodeData } from '../../models/constants/query-node-data';
 import { QueryNode } from '../../models/query-node';
+import { isFilteringLink } from '../../models/filtering-link';
 
 export interface PlannedAttribute {
   readonly name: string | null;
@@ -44,6 +45,11 @@ export function buildColumnPlan(root: QueryNode): ColumnPlan {
 
   // pre-order, so an entity node comes before its attributes and entity nodes come in document order
   for (let node = root?.next; node; node = node.next) {
+    if (node.tagName === QueryNodeData.Link.TagName && isFilteringLink(node)) {
+      // Returns no columns, so it has no part in the plan (and must not take a generated prefix of another link)
+      continue;
+    }
+
     if (node.tagName === QueryNodeData.Entity.TagName || node.tagName === QueryNodeData.Link.TagName) {
       entityNodes.push(node);
       attributesByNode.set(node, []);

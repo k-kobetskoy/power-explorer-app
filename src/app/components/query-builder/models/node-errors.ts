@@ -7,6 +7,8 @@ export interface NodeError {
     /** The editor name of the attribute whose input shows the error; empty when no input does. */
     field: string;
     afterLeave: boolean;
+    /** Replaces NO_FIELD_NOTE in the form for an error that no input shows. */
+    remedy?: string;
 }
 
 /** The errors of one node. A node of null is the query as a whole. */
@@ -27,7 +29,8 @@ export function errorsOf(result: ValidationResult): NodeError[] {
     return result.errors.map((message, index) => ({
         message,
         field: result.targets?.[index]?.field ?? '',
-        afterLeave: !!result.targets?.[index]?.afterLeave
+        afterLeave: !!result.targets?.[index]?.afterLeave,
+        ...(result.targets?.[index]?.remedy ? { remedy: result.targets[index].remedy } : {})
     }));
 }
 
