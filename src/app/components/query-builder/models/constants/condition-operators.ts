@@ -28,6 +28,8 @@ export interface OperatorColumn {
   readonly name?: string;
   /** The tables a lookup points to. Unknown while the metadata is not loaded. */
   readonly targets?: readonly string[];
+  /** The columns the hierarchical relationships of the table point to, in lower case. Empty: no hierarchy. Unknown while the metadata is not loaded. */
+  readonly hierarchyKeys?: readonly string[];
 }
 
 export interface OperatorDefinition {
@@ -79,6 +81,17 @@ function holdsIdOf(table: string, primaryKey: string): (column: OperatorColumn) 
     }
     return true;
   };
+}
+
+// The hierarchy operators work on the primary key of a table with a hierarchical relationship, never on a lookup
+function isHierarchyKey({ type, name, hierarchyKeys }: OperatorColumn): boolean {
+  if (type === T.LOOKUP || type === T.CUSTOMER) {
+    return false;
+  }
+  if (type === T.UNIQUE_IDENTIFIER) {
+    return name === undefined || !hierarchyKeys || hierarchyKeys.includes(name.toLowerCase());
+  }
+  return true;
 }
 
 const HOLDS_USER_ID = holdsIdOf('systemuser', 'systemuserid');
@@ -158,11 +171,11 @@ export const CONDITION_OPERATORS: readonly OperatorDefinition[] = [
   operator('not-end-with', 'Does Not End With', 'one', TEXTS),
   operator('like', 'Like', 'one', TEXTS),
   operator('not-like', 'Not Like', 'one', TEXTS),
-  operator('above', 'Above', 'one', IDS_BUT_OWNER),
-  operator('eq-or-above', 'Above Or Equal', 'one', IDS_BUT_OWNER),
-  operator('under', 'Under', 'one', IDS_BUT_OWNER),
-  operator('eq-or-under', 'Under Or Equal', 'one', IDS_BUT_OWNER),
-  operator('not-under', 'Not Under', 'one', IDS_BUT_OWNER),
+  operator('above', 'Above', 'one', IDS_BUT_OWNER, 'column', isHierarchyKey),
+  operator('eq-or-above', 'Above Or Equal', 'one', IDS_BUT_OWNER, 'column', isHierarchyKey),
+  operator('under', 'Under', 'one', IDS_BUT_OWNER, 'column', isHierarchyKey),
+  operator('eq-or-under', 'Under Or Equal', 'one', IDS_BUT_OWNER, 'column', isHierarchyKey),
+  operator('not-under', 'Not Under', 'one', IDS_BUT_OWNER, 'column', isHierarchyKey),
   operator('eq-businessid', 'Equal Business ID', 'none', IDS_BUT_OWNER, 'column', HOLDS_BUSINESS_UNIT_ID),
   operator('ne-businessid', 'Not Equal Business ID', 'none', IDS_BUT_OWNER, 'column', HOLDS_BUSINESS_UNIT_ID),
   operator('eq-userid', 'Equal User ID', 'none', IDS, 'column', HOLDS_USER_ID),
