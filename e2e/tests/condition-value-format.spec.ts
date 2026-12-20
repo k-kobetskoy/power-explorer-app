@@ -66,6 +66,7 @@ test.describe('PER-147 operators by column type and the format of values', () =>
     await expect(execute(window)).toBeDisabled();
 
     await typeAndLeave(window, window.locator('#scalar-value'), '15');
+    await expect(execute(window)).toBeEnabled();
     await expect(errorIcon(window)).toHaveCount(0);
     await expect(window.locator('#error-value')).toHaveCount(0);
     await expect(execute(window)).toBeEnabled();
@@ -125,6 +126,7 @@ test.describe('PER-147 operators by column type and the format of values', () =>
     await openCondition(app, window, '<condition attribute="donotemail" operator="eq" value="true"/>');
 
     await expect(window.locator('#boolean-value')).toContainText('(1)', { timeout: METADATA_WAIT });
+    await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
     await expect(errorIcon(window)).toHaveCount(0);
     await window.locator('button.view-tab', { hasText: 'Xml' }).click();
     await expect(window.locator('.cm-content')).toContainText('value="true"');
