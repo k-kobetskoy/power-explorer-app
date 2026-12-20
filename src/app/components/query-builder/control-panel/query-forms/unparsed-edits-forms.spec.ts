@@ -16,6 +16,7 @@ import { renderFetchXml } from '../../services/query-render.service';
 import { UnparsedEditsService } from '../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../services/unparsed-edits-testing';
 import { ControlPanelComponent } from '../control-panel.component';
+import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
 import { StringFormComponent } from './filter-condition-form/string-form/string-form.component';
 
 // PER-121: with edits in the XML editor that the tree does not have, nothing in a form may change the tree before the user answers
@@ -273,6 +274,52 @@ describe('Query forms with unparsed edits in the XML editor', () => {
     finish();
   }));
 
+  describe('the Link type of a link-entity', () => {
+    function pickLinkType(link: QueryNode, type: string): void {
+      const control = fixture.debugElement.query(By.directive(LinkEntityFormComponent)).componentInstance.linkTypeFormControl;
+      // The select writes its pick as a change that comes from the view
+      control.setValue(type, { emitModelToViewChange: false });
+      settle();
+    }
+
+    it('asks before the type is written, and Discard writes it once', fakeAsync(() => {
+      const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
+      select(link);
+      editInEditor();
+      const treeBefore = xml();
+
+      pickLinkType(link, 'outer');
+
+      expect(dialog.questions).toEqual([{ reason: 'change' }]);
+      expect(xml()).toBe(treeBefore);
+      expect(value(link, 'link-type')).toBeFalsy();
+
+      dialog.answer('discard');
+      flushMicrotasks();
+      settle();
+
+      expect(editor.showTree).toHaveBeenCalledTimes(1);
+      expect(value(link, 'link-type')).toBe('outer');
+      finish();
+    }));
+
+    it('keeps the type after Cancel', fakeAsync(() => {
+      const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
+      select(link);
+      editInEditor();
+      const treeBefore = xml();
+
+      pickLinkType(link, 'outer');
+      dialog.answer('cancel');
+      flushMicrotasks();
+      settle();
+
+      expect(xml()).toBe(treeBefore);
+      expect(value(link, 'link-type')).toBeFalsy();
+      finish();
+    }));
+  });
+
   describe('the clear button of a field', () => {
     const cases = [
       { form: 'attribute form', data: AttributeData.Attribute.Alias, id: 'attribute-alias', button: 'button[aria-label="Clear"]', nodeName: QueryNodeData.Attribute.NodeName },
@@ -332,6 +379,26 @@ describe('Query forms with unparsed edits in the XML editor', () => {
   });
 
   describe('the buttons of the nodes', () => {
+    it('the Link button of a filter asks first, and Discard adds the link once', fakeAsync(() => {
+      const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
+      select(filter);
+      editInEditor();
+      const treeBefore = xml();
+
+      click('app-quick-actions button[aria-label="Add link"]');
+
+      expect(dialog.questions).toEqual([{ reason: 'change' }]);
+      expect(xml()).toBe(treeBefore);
+      expect(xml()).not.toContain('<link-entity');
+
+      dialog.answer('discard');
+      flushMicrotasks();
+      settle();
+
+      expect((xml().match(/<link-entity/g) ?? []).length).toBe(1);
+      finish();
+    }));
+
     it('adding a child asks first, and Parse leaves the tree as it is', fakeAsync(() => {
       select(entity);
       editInEditor();
