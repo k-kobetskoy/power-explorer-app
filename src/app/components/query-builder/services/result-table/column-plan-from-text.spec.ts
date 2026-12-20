@@ -9,6 +9,7 @@ describe('buildColumnPlanFromText', () => {
       entities: [{
         entityName: 'account',
         alias: null,
+        linkType: null,
         attributes: [
           { name: 'name', alias: null, aggregate: null, groupBy: false },
           { name: 'revenue', alias: 'r', aggregate: null, groupBy: false }
@@ -34,6 +35,15 @@ describe('buildColumnPlanFromText', () => {
     ]);
   });
 
+  it('reads the link type, lower case', () => {
+    const result = plan(`<fetch><entity name="account"><attribute name="name" />
+      <link-entity name="contact" from="contactid" to="primarycontactid" link-type=" MatchFirstRowUsingCrossApply "><attribute name="fullname" /></link-entity>
+      <link-entity name="systemuser" from="systemuserid" to="ownerid" link-type="" />
+    </entity></fetch>`);
+
+    expect(result.entities.map(entity => entity.linkType)).toEqual([null, 'matchfirstrowusingcrossapply', null]);
+  });
+
   it('reads aggregate and group by, and shows no all-attributes for an aggregate query', () => {
     const result = plan(`<fetch aggregate="true"><entity name="account">
       <attribute name="statecode" alias="state" groupby="true" /><attribute name="revenue" alias="total" aggregate="sum" /></entity></fetch>`);
@@ -56,7 +66,7 @@ describe('buildColumnPlanFromText', () => {
   it('shows what Dataverse returns for the primary entity when the text is not well-formed', () => {
     expect(plan('<fetch><entity name="account"><attribute name="name"></fetch>')).toEqual({
       aggregate: false,
-      entities: [{ entityName: 'account', alias: null, attributes: [], allAttributes: true }]
+      entities: [{ entityName: 'account', alias: null, linkType: null, attributes: [], allAttributes: true }]
     });
   });
 

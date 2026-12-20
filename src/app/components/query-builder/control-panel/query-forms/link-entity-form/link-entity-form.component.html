@@ -2,6 +2,7 @@
         @let mode = mode$ | async;
         @let parentName = parentName$ | async;
         @let typeWarnings = typeWarnings$ | async;
+        @let filtersOnly = filtersOnly$ | async;
         @let entityName = entityName$ | async;
         @let parentIsValid = parentIsValid$ | async;
         <!-- An empty From or To shows no error of its own: it would only repeat the one of the entity -->
@@ -192,7 +193,7 @@
             <div class="flex flex-col gap-1.5">
               <app-float-field label="Link type" for="link-type" [pin]="true" [appFieldErrors]="errors.field('link-type')">
                 <hlm-select [formControl]="linkTypeFormControl">
-                  <hlm-select-trigger buttonId="link-type" class="w-full">
+                  <hlm-select-trigger buttonId="link-type" class="w-full" [attr.aria-describedby]="filtersOnly ? 'link-type-note' : null">
                     <hlm-select-value placeholder="Default (inner)" />
                   </hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal class="w-60">
@@ -235,6 +236,10 @@
               </app-float-field>
               <app-field-error [field]="errors.field('alias')" />
             </div>
+
+            @if (filtersOnly) {
+              <p id="link-type-note" class="col-span-2 mt-1.5 text-xs text-muted-foreground">Returns no columns of this table, only filters the parent rows</p>
+            }
           </div>
 
           <!-- Advanced -->

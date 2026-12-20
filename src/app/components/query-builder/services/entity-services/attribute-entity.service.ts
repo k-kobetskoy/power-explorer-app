@@ -58,6 +58,6 @@ function toQueryableAttributeModels(response: AttributeResponseModel): Attribute
 }
 
 function toAttributeModels({ value }: AttributeResponseModel): AttributeModel[] {
-  return value.map(({ LogicalName: logicalName, DisplayName, AttributeType: attributeType }): AttributeModel =>
-    ({ logicalName, displayName: userLabel(DisplayName), attributeType }));
+  return value.map(({ LogicalName: logicalName, SchemaName: schemaName, DisplayName, AttributeType: attributeType }): AttributeModel =>
+    ({ logicalName, displayName: userLabel(DisplayName), attributeType, ...(schemaName && { schemaName }) }));
 }

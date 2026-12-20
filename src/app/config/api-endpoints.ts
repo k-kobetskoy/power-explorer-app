@@ -24,8 +24,9 @@ export const API_ENDPOINTS = {
     },
     attributes: {
         attributeParameters: ['LogicalName', 'DisplayName', 'AttributeType'],
-        // Extra fields the client needs to drop companion columns (see toAttributeModels)
-        columnParameters: ['IsValidForForm', 'IsValidForRead', 'AttributeOf'],
+        // Extra fields the client needs: to drop companion columns (see toAttributeModels), and the SchemaName that
+        // matchfirstrowusingcrossapply links return their columns under
+        columnParameters: ['SchemaName', 'IsValidForForm', 'IsValidForRead', 'AttributeOf'],
         getResourceUrl(apiUrl: string, entityLogicalName: string) {
             // Columns usable in a query: valid for forms or readable. Primary keys, versionnumber and the like
             // are readable but not valid for forms. Companion columns (AttributeOf set) are dropped on the client.
