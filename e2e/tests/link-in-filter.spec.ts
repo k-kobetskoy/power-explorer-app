@@ -135,6 +135,10 @@ test.describe('PER-70, PER-154 a link inside a filter, and the link types that f
       .toContain("Attribute is not allowed here: the link to 'businessunit' only filters the parent rows.");
     await expect(column.locator('button[aria-label="Add another attribute"]')).toHaveCount(0);
 
+    await column.click();
+    await expect(window.locator('app-unplaced-errors'))
+      .toContainText("Attribute is not allowed here: the link to 'businessunit' only filters the parent rows. Delete this node.");
+
     await linkRows(window).first().click();
     await window.locator('#link-type').click();
     await window.getByRole('option', { name: /^outer\b/ }).click();

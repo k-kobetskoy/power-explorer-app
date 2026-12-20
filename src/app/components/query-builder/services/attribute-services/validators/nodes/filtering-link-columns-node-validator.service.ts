@@ -5,10 +5,14 @@ import { QueryNode } from 'src/app/components/query-builder/models/query-node';
 import { INodeValidator } from '../../abstract/i-node-validator';
 import { NodeTreeService } from '../../../node-tree.service';
 import { columnInFilteringLinkError } from '../../../../models/filtering-link';
+import { invalidAt } from '../../../../models/validation-result';
+
+const DELETE_NODE_REMEDY = 'Delete this node.';
 
 /**
  * Validates that an Attribute, All Attributes or Order node is not inside a link-entity that only filters the
- * parent rows. Dataverse rejects such a query (0x80041121). The error is not tied to an input of the node.
+ * parent rows. Dataverse rejects such a query (0x80041121). No input of the node shows the error, so the form
+ * says to delete the node, not to edit the XML.
  */
 @Injectable({ providedIn: 'root' })
 export class FilteringLinkColumnsNodeValidatorService implements INodeValidator {
@@ -23,7 +27,7 @@ export class FilteringLinkColumnsNodeValidatorService implements INodeValidator 
     return merge(node.attributes$, nodeTree.treeChanged$).pipe(
       map(() => columnInFilteringLinkError(node)),
       distinctUntilChanged(),
-      map(message => message ? { isValid: false, errors: [message] } : VALID_RESULT),
+      map(message => message ? invalidAt(message, '', { remedy: DELETE_NODE_REMEDY }) : VALID_RESULT),
       takeUntil(node.destroyed$),
     );
   }

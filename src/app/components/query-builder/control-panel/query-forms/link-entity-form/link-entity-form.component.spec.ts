@@ -1008,8 +1008,6 @@ describe('Link entity form', () => {
 
   describe('the note of the link types that only filter (PER-149)', () => {
     const note = () => fixture.nativeElement.querySelector('#link-type-note') as HTMLElement | null;
-    // The note id is bound on the host of the select; FieldErrorsDirective marks the button inside it
-    const trigger = () => fixture.nativeElement.querySelector('hlm-select-trigger[buttonid="link-type"]') as HTMLElement;
     const button = () => fixture.nativeElement.querySelector('button#link-type') as HTMLElement;
 
     for (const type of ['exists', 'in']) {
@@ -1017,7 +1015,7 @@ describe('Link entity form', () => {
         select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': type }));
 
         expect(note()?.textContent?.trim()).toBe('Returns no columns of this table, only filters the parent rows');
-        expect(trigger().getAttribute('aria-describedby')).toBe('link-type-note');
+        expect(button().getAttribute('aria-describedby')).toBe('link-type-note');
         finish();
       }));
     }
@@ -1027,7 +1025,7 @@ describe('Link entity form', () => {
         select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': type }));
 
         expect(note()).toBeNull();
-        expect(trigger().hasAttribute('aria-describedby')).toBeFalse();
+        expect(button().hasAttribute('aria-describedby')).toBeFalse();
         finish();
       }));
     }
@@ -1065,7 +1063,6 @@ describe('Link entity form', () => {
 
       expect(fixture.nativeElement.querySelector('#error-link-type')).not.toBeNull();
       expect(note()).toBeNull();
-      expect(trigger().hasAttribute('aria-describedby')).toBeFalse();
       expect(button().getAttribute('aria-describedby')).toBe('error-link-type');
       expect(button().getAttribute('aria-invalid')).toBe('true');
 
@@ -1074,9 +1071,40 @@ describe('Link entity form', () => {
 
       expect(fixture.nativeElement.querySelector('#error-link-type')).toBeNull();
       expect(note()).not.toBeNull();
-      expect(trigger().getAttribute('aria-describedby')).toBe('link-type-note');
-      expect(button().hasAttribute('aria-describedby')).toBeFalse();
+      expect(button().getAttribute('aria-describedby')).toBe('link-type-note');
       expect(button().hasAttribute('aria-invalid')).toBeFalse();
+      finish();
+    }));
+
+    it('describes the button by the note, then by the error, then by the note again, and by nothing when the note goes', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': 'exists' });
+      const result$ = new BehaviorSubject<ValidationResult>(VALID_RESULT);
+      link.validationResult$ = result$;
+      select(link);
+      expect(button().getAttribute('aria-describedby')).toBe('link-type-note');
+
+      result$.next(invalidAt('The link type is not valid.', AttributeData.Link.Type.EditorName));
+      settle();
+      expect(button().getAttribute('aria-describedby')).toBe('error-link-type');
+
+      result$.next(VALID_RESULT);
+      settle();
+      expect(button().getAttribute('aria-describedby')).toBe('link-type-note');
+
+      link.setAttribute(AttributeData.Link.Type, 'inner');
+      settle();
+      expect(note()).toBeNull();
+      expect(button().hasAttribute('aria-describedby')).toBeFalse();
+      finish();
+    }));
+
+    it('keeps the error of the field in the DOM, with no gap above it, while it has no error', fakeAsync(() => {
+      select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': 'exists' }));
+      const holder = [...fixture.nativeElement.querySelectorAll('app-field-error')]
+        .map((element: HTMLElement) => element.closest('.col-span-2') as HTMLElement).find(Boolean);
+
+      expect(holder).not.toBeNull();
+      expect(holder.classList).not.toContain('mt-1.5');
       finish();
     }));
   });

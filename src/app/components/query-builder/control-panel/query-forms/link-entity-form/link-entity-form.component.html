@@ -194,9 +194,10 @@
           <!-- Link type / Alias -->
           <div class="grid grid-cols-2 items-start gap-x-4">
             <div class="flex flex-col gap-1.5">
-              <app-float-field label="Link type" for="link-type" [pin]="true" [appFieldErrors]="errors.field('link-type')">
+              <app-float-field label="Link type" for="link-type" [pin]="true" [appFieldErrors]="errors.field('link-type')"
+                [appFieldHint]="filtersOnlyNote ? 'link-type-note' : null">
                 <hlm-select [formControl]="linkTypeFormControl">
-                  <hlm-select-trigger buttonId="link-type" class="w-full" [attr.aria-describedby]="filtersOnlyNote ? 'link-type-note' : null">
+                  <hlm-select-trigger buttonId="link-type" class="w-full">
                     <hlm-select-value [placeholder]="linkPlace === 'filter' ? 'Pick a type' : 'Default (inner)'" />
                   </hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal class="w-72">
@@ -240,12 +241,12 @@
             </div>
 
             <!-- Under the pair, not under Link type: a half-width column would wrap the text into 3-4 lines -->
-            @if (linkTypeError) {
-              <div class="col-span-2 mt-1.5">
-                <app-field-error [field]="errors.field('link-type')" />
-              </div>
-            } @else if (filtersOnlyNote) {
-              <p id="link-type-note" class="col-span-2 mt-1.5 text-xs text-muted-foreground">{{ filtersOnlyNote }}</p>
+            <!-- Always in the DOM: the error is an aria-live region, and a new one may not be read -->
+            <div class="col-span-2" [class.mt-1.5]="linkTypeError">
+              <app-field-error [field]="errors.field('link-type')" />
+            </div>
+            @if (!linkTypeError && filtersOnlyNote) {
+              <p id="link-type-note" class="col-span-2 mt-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">{{ filtersOnlyNote }}</p>
             }
           </div>
 
