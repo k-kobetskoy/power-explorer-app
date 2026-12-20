@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
+import { isFetchXmlFalse, isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { combineLatest, Observable, of } from 'rxjs';
@@ -69,18 +69,20 @@ export class FilterFormComponent implements OnInit {
 
   /**
    * Only the form limits the flags, the XML is never changed by opening it.
-   * An override that is already set stays available, so it can be cleared.
+   * An override with any value but a missing, empty or false one stays available, so the form can fix it.
    */
   private limitQuickFindFlags() {
     const overrides = [this.overrideQuickFindRecordLimitEnabledFormControl, this.overrideQuickFindRecordLimitDisabledFormControl];
 
     combineLatest([
-      this.isTrue$(AttributeData.Filter.IsQuickFind),
-      this.isTrue$(AttributeData.Filter.OverrideRecordLimit),
-      this.isTrue$(AttributeData.Filter.BypassQuickFind)
-    ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([isQuickFind, ...overrideValues]) => {
+      this.value$(AttributeData.Filter.IsQuickFind),
+      this.value$(AttributeData.Filter.OverrideRecordLimit),
+      this.value$(AttributeData.Filter.BypassQuickFind)
+    ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([quickFindValue, ...overrideValues]) => {
+      const isQuickFind = isFetchXmlTrue(quickFindValue);
       overrides.forEach((control, index) => {
-        const available = isQuickFind || overrideValues[index];
+        const value = overrideValues[index]?.trim();
+        const available = isQuickFind || (!!value && !isFetchXmlFalse(value));
         if (available === control.enabled) {
           return;
         }
@@ -108,12 +110,11 @@ export class FilterFormComponent implements OnInit {
       .subscribe(checked => clearOthers(!checked, overrides));
   }
 
-  private isTrue$(attributeData: IAttributeData): Observable<boolean> {
+  private value$(attributeData: IAttributeData): Observable<string> {
     return this.selectedNode().attributes$.pipe(
       map(attributes => attributes.find(attribute => attribute.editorName === attributeData.EditorName)),
       distinctUntilChanged(),
       switchMap(attribute => attribute ? attribute.value$ : of<string>(null)),
-      map(value => isFetchXmlTrue(value)),
       distinctUntilChanged()
     );
   }

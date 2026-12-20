@@ -258,6 +258,38 @@ describe('Filter form', () => {
       finish();
     }));
 
+    [apply, bypass].forEach(name => {
+      it(`keeps ${name}="yes" available without Is quick find, and locks it once the user has switched it on and off`, fakeAsync(() => {
+        const filter = newFilter({ [name]: 'yes' });
+        const form = open(filter);
+        const control = name === apply ? flags(form).apply : flags(form).bypass;
+
+        expect(control.value).toBeFalse();
+        expect(control.enabled).toBeTrue();
+        expect(value(filter, name)).toBe('yes');
+        expect(xml()).toContain(`${name}="yes"`);
+
+        control.setValue(true);
+        settle();
+        expect(value(filter, name)).toBe('true');
+        expect(control.enabled).toBeTrue();
+
+        control.setValue(false);
+        settle();
+        expect(value(filter, name)).toBe('false');
+        expect(control.disabled).toBeTrue();
+        finish();
+      }));
+    });
+
+    it('locks an override whose value is false, 0 or empty when Is quick find is off', fakeAsync(() => {
+      const form = open(newFilter({ [apply]: '0', [bypass]: 'false' }));
+
+      expect(flags(form).apply.disabled).toBeTrue();
+      expect(flags(form).bypass.disabled).toBeTrue();
+      finish();
+    }));
+
     it('does not mark a locked override label as enabled in the view', fakeAsync(() => {
       open(newFilter());
       const labels: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('label[for^="override-quick-find"]'));
