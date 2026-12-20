@@ -5,6 +5,7 @@ import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { of } from 'rxjs';
+import { DuplicateAttributesService, DUPLICATE_ATTRIBUTES_STORAGE_KEY } from 'src/app/services/duplicate-attributes.service';
 import { QueryNode } from '../../models/query-node';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
@@ -340,22 +341,27 @@ describe('Entity field and hints of the forms', () => {
     }));
 
     it('moves the columns of the order form, and the Hide mode hides what the other orders of that entity use', fakeAsync(() => {
-      parse(query(link('name="contact" alias="c"') + '<order attribute="name" /><order entityname="c" attribute="fullname" /><order attribute="city" />'));
-      const [first] = nodes('order');
-      select(first);
-      const form = fixture.debugElement.query(By.directive(OrderFormComponent)).componentInstance as OrderFormComponent;
-      const listed = () => {
-        let names: string[] = [];
-        form.filteredAttributes$.subscribe(attributes => names = attributes.map(attribute => attribute.logicalName)).unsubscribe();
-        return names;
-      };
-      form.attributeFormControl.setValue('', { emitEvent: false });
+      TestBed.inject(DuplicateAttributesService).setMode('hide');
+      try {
+        parse(query(link('name="contact" alias="c"') + '<order attribute="name" /><order entityname="c" attribute="fullname" /><order />'));
+        select(nodes('order')[2]);
+        const form = fixture.debugElement.query(By.directive(OrderFormComponent)).componentInstance as OrderFormComponent;
+        const listed = () => {
+          let names: string[] = [];
+          form.filteredAttributes$.subscribe(attributes => names = attributes.map(attribute => attribute.logicalName)).unsubscribe();
+          return names;
+        };
 
-      expect(listed()).toContain('name');
-      choose('c');
-      tick(100);
-      expect(listed()).toContain('fullname');
-      expect(listed()).not.toContain('city');
+        // account: `name` is taken by the first order
+        expect(listed()).toEqual(['city', 'accountid']);
+
+        choose('c');
+        tick(100);
+        // contact: `fullname` is taken by the second order, `name` by the first one only on account
+        expect(listed()).toEqual(['name', 'contactid']);
+      } finally {
+        localStorage.removeItem(DUPLICATE_ATTRIBUTES_STORAGE_KEY);
+      }
       finish();
     }));
   });
