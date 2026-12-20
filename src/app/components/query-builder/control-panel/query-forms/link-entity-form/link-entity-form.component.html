@@ -2,6 +2,7 @@
         @let mode = mode$ | async;
         @let parentName = parentName$ | async;
         @let typeWarnings = typeWarnings$ | async;
+        @let columnsNote = columnsNote$ | async;
         @let filtersOnlyNote = filtersOnlyNote$ | async;
         @let linkPlace = linkPlace$ | async;
         @let linkTypes = linkTypeGroups$ | async;
@@ -26,7 +27,7 @@
             </div>
 
             <app-float-field label="Entity" for="link-entity-name" [appFieldErrors]="errors.field('name')">
-              <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [appAutocompleteDescribedBy]="describedBy('link-join-status')" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
+              <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [appAutocompleteDescribedBy]="describedBy(columnsNote && 'entity-columns-note', 'link-join-status')" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
                 <hlm-autocomplete-input inputId="link-entity-name" [showSearch]="false"
                   [placeholder]="mode === 'relationships' ? 'Search relationships' : 'Search entities'">
                   @if (mode === 'relationships' ? (isLoadingLinkEntities$ | async) : (isLoadingEntities$ | async)) {
@@ -82,6 +83,7 @@
             </app-float-field>
 
             <app-field-error [field]="errors.field('name')" />
+            <app-entity-columns-note [note]="columnsNote" />
 
             <!-- What the join does, and what the form just did to From and To -->
             @let card = card$ | async;

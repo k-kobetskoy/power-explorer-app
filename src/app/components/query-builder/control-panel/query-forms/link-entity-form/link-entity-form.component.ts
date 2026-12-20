@@ -19,6 +19,7 @@ import { LinkEntityResponseModel } from 'src/app/models/incoming/link/link-entit
 import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { EntityColumnsNote, columnListSourceOf, entityColumnsNote$ } from '../helpers/entity-columns-note';
 import { MetadataSource, entityNameIsValid$, listOrEmpty$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
 import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
 import { returnFocusAfterQuestion } from '../helpers/clear-field';
@@ -37,6 +38,7 @@ import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 import { resolveEntityName, highlightedOption } from '../helpers/entity-name';
 import { FieldErrorComponent } from '../shared/field-error.component';
+import { EntityColumnsNoteComponent } from '../shared/entity-columns-note.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
@@ -77,6 +79,7 @@ const NO_RELATIONSHIPS: LinkEntityResponseModel = { OneToManyRelationships: [], 
         FloatFieldComponent,
         AutocompleteFieldDirective,
         FieldErrorComponent,
+        EntityColumnsNoteComponent,
         FieldErrorsDirective,
         UnplacedErrorsComponent,
         HlmLabel,
@@ -146,6 +149,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   card$: Observable<JoinCard>;
   /** Messages about the types of From and To (see joinTypeWarnings); empty when there is nothing to say or an error shows. */
   typeWarnings$: Observable<string[]>;
+  columnsNote$: Observable<EntityColumnsNote | null>;
   parentName$: Observable<string>;
   parentIsValid$: Observable<boolean>;
   entityName$: Observable<string>;
@@ -199,6 +203,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     this.setupToAttributeAutocomplete();
     this.setupCard();
     this.setupTypeWarnings();
+    this.columnsNote$ = entityColumnsNote$(this.selectedNode(), this.nodeTree, columnListSourceOf(this.attributeService));
   }
 
   // ---- Mode ----

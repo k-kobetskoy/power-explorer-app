@@ -4,6 +4,11 @@ import { AttributeEntityService } from '../../../entity-services/attribute-entit
 import { retryAfterChange } from '../../../entity-services/abstract/retry-after-change';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
 
+/** Whether the entity has a column of this name. Compared exactly, as Dataverse does. */
+export function hasColumn(attributes: AttributeModel[], columnName: string): boolean {
+  return attributes.some(attr => attr.logicalName === columnName);
+}
+
 /**
  * Checks a column name against the columns of one entity. The name is compared exactly, as Dataverse does.
  * Valid while there is no environment, and checked again after a load that failed (see retryAfterChange).
@@ -26,7 +31,7 @@ export function columnNameCheck$(
         };
       }
 
-      return attributes.some(attr => attr.logicalName === columnName)
+      return hasColumn(attributes, columnName)
         ? VALID_RESULT
         : {
           isValid: false,
