@@ -134,7 +134,7 @@ describe('Node validation with environment metadata', () => {
     link.setAttribute(AttributeData.Link.From, 'nope');
     answerMetadata();
 
-    expect(linkResult()).toEqual(jasmine.objectContaining({ isValid: false, errors: ['nope is not a column of contact.'] }));
+    expect(linkResult()).toEqual(jasmine.objectContaining({ isValid: false, errors: ["'nope' is not a column of contact."] }));
     expect(treeResult.isValid).toBeFalse();
     flush();
   }));

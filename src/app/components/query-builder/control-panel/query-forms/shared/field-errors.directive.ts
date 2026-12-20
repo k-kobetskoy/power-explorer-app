@@ -15,7 +15,7 @@ const CONTROL_SELECTOR = 'input:not([type=hidden]), [data-slot=select-trigger], 
 @Directive({
   selector: '[appFieldErrors]',
   host: {
-    '(focusout)': 'state?.leave($event)',
+    '(focusout)': 'onFocusOut($event)',
     '(keydown.enter)': 'state?.enter()',
     '(input)': 'state?.typing()',
     '(click)': 'onClick($event)'
@@ -25,6 +25,8 @@ export class FieldErrorsDirective implements OnChanges, DoCheck {
   @Input('appFieldErrors') state: FieldErrorState | null = null;
   /** The id of a hint under the field (not an error). It stays in `aria-describedby` while it is set. Optional. */
   @Input() appFieldHint: string | null = null;
+  /** False when the field is one part of a group that decides itself when the user has left (it calls `state.leave`). Default true. */
+  @Input() appFieldLeaves = true;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly renderer = inject(Renderer2);
@@ -45,6 +47,12 @@ export class FieldErrorsDirective implements OnChanges, DoCheck {
       this.message = message;
       this.apply();
     }) ?? null;
+  }
+
+  onFocusOut(event: FocusEvent): void {
+    if (this.appFieldLeaves) {
+      this.state?.leave(event);
+    }
   }
 
   onClick(event: MouseEvent): void {

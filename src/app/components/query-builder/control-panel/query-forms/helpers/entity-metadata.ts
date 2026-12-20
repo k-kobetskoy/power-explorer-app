@@ -15,6 +15,8 @@ export interface MetadataSource<T> {
   loading$?: Subject<boolean>;
   /** Emits when a load that failed is worth another try: another environment, Reload, a sign-in. */
   retryOn$: Observable<unknown>;
+  /** Tells whether the last load failed, so that an empty list can say why it is empty. */
+  failed$?: Subject<boolean>;
 }
 
 /**

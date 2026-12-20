@@ -3,6 +3,27 @@ import { QueryNode } from '../models/query-node';
 import { ValueAttributeData } from '../models/constants/attribute-data';
 import { NodeTreeService } from './node-tree.service';
 
+/** What an add did: how many values were new and how many were already in the list. */
+export interface AddValuesResult {
+    added: number;
+    duplicates: number;
+}
+
+/** Text that comes from a spreadsheet or a list file: it has a line break or a tab. */
+export function isPastedList(text: string): boolean {
+    return /[\n\r\t]/.test(text ?? '');
+}
+
+/** The values of a pasted list: one per line or cell, trimmed, without empty ones. Commas stay inside a value. */
+export function splitPastedList(text: string): string[] {
+    return (text ?? '').split(/\r\n|\r|\n|\t/).map(value => value.trim()).filter(value => value.length > 0);
+}
+
+/** The values of typed text: separated by commas, trimmed, without empty ones. */
+export function splitTypedValues(text: string): string[] {
+    return (text ?? '').split(',').map(value => value.trim()).filter(value => value.length > 0);
+}
+
 @Injectable({
     providedIn: 'root'
 })
@@ -10,19 +31,24 @@ export class MultiValueNodesService {
 
     constructor(private nodeTreeService: NodeTreeService) { }
 
-    processMultiValues(parentNode: QueryNode, valueString: string): void {
-        if (!valueString || valueString.trim() === '') {
-            return;
-        }
+    /** Adds the comma-separated values of typed text. */
+    processMultiValues(parentNode: QueryNode, valueString: string): AddValuesResult {
+        return this.addValues(parentNode, splitTypedValues(valueString));
+    }
 
-        // Split input by comma, clean up values, and filter empty ones
-        const values = valueString.split(',')
-            .map(val => val.trim())
-            .filter(val => val.length > 0);
+    /** Adds the values of a pasted list: one per line or cell. */
+    processPastedList(parentNode: QueryNode, text: string): AddValuesResult {
+        return this.addValues(parentNode, splitPastedList(text));
+    }
 
+    /** The text of a value node: an empty value node has none. */
+    valueOf(valueNode: QueryNode): string {
+        return valueNode.attributes$.value.find(a => a.editorName === ValueAttributeData.InnerText.EditorName)?.value$.value ?? '';
+    }
+
+    private addValues(parentNode: QueryNode, values: string[]): AddValuesResult {
         // Skip repeats within this batch and values the condition already has (case-insensitive)
-        const seen = new Set(this.getValueNodes(parentNode).map(node =>
-            (node.attributes$.value.find(a => a.editorName === ValueAttributeData.InnerText.EditorName)?.value$.value ?? '').toLowerCase()));
+        const seen = new Set(this.getValueNodes(parentNode).map(node => this.valueOf(node).toLowerCase()));
         const uniqueValues = values.filter(val => {
             const key = val.toLowerCase();
             if (seen.has(key)) return false;
@@ -31,6 +57,8 @@ export class MultiValueNodesService {
         });
 
         this.nodeTreeService.addValueNodes(parentNode, uniqueValues);
+
+        return { added: uniqueValues.length, duplicates: values.length - uniqueValues.length };
     }
 
     getValueNodes(conditionNode: QueryNode): QueryNode[] {

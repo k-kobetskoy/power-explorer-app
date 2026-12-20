@@ -14,7 +14,8 @@ export interface ColumnOwner {
 export type OwnerState =
   | { problem: string }
   | { unresolved: true }
-  | { isValid: boolean; entityLogicalName: string };
+  /** `couldNotCheck`: the name is not valid because the check failed, not because the name is wrong. */
+  | { isValid: boolean; entityLogicalName: string; couldNotCheck?: boolean };
 
 /**
  * Follows the owner of the column of a condition or an order. The owner is found again on every tree change,
@@ -61,7 +62,11 @@ export function ownerStateOf$(owner: ColumnOwner): Observable<OwnerState> {
       }
       // The name is read when its validation result arrives, so the two always belong together
       return nameAttribute.validationResult$.pipe(
-        map(result => ({ isValid: result.isValid, entityLogicalName: nameAttribute.value$.value }))
+        map((result): OwnerState => ({
+          isValid: result.isValid,
+          entityLogicalName: nameAttribute.value$.value,
+          ...(result.couldNotCheck && { couldNotCheck: true })
+        }))
       );
     })
   );

@@ -21,6 +21,8 @@ import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { EntityColumnsNote, columnListSourceOf, entityColumnsNote$ } from '../helpers/entity-columns-note';
 import { MetadataSource, entityNameIsValid$, listOrEmpty$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
+import { EmptyListReason, emptyListReason$ } from '../helpers/empty-list-reason';
+import { entityNameCouldNotBeChecked$ } from '../helpers/entity-name-state';
 import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
 import { returnFocusAfterQuestion } from '../helpers/clear-field';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -39,6 +41,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
 import { resolveEntityName, highlightedOption } from '../helpers/entity-name';
 import { FieldErrorComponent } from '../shared/field-error.component';
 import { EntityColumnsNoteComponent } from '../shared/entity-columns-note.component';
+import { EmptyEntitiesComponent } from '../shared/empty-entities.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
@@ -46,8 +49,9 @@ import { linkJoinWarnings$ } from '../helpers/join-type-warnings';
 import { STATUS_ICONS } from '../../../../shared/status-icons';
 import { LinkRelationMemory } from './link-relation-memory';
 import {
-  EntityListMode, JoinCard, JoinNote, PairDissolved, PrimaryKeyOf, RelationKind, RelationOption,
-  defaultMode, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, relationOptions, secondHalves, targetJoin
+  EntityListMode, JoinCard, JoinNote, NO_ENVIRONMENT_TEXT, PairDissolved, PrimaryKeyOf, RelationKind, RelationOption, RelationshipsUnavailable,
+  defaultMode, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, parentNotCheckedText, relationOptions, relationshipsFailedText,
+  relationshipsUnavailable, secondHalves, targetJoin
 } from './link-join';
 import { findTargetLink, isEmptyLink } from './link-pair';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
@@ -80,6 +84,7 @@ const NO_RELATIONSHIPS: LinkEntityResponseModel = { OneToManyRelationships: [], 
         AutocompleteFieldDirective,
         FieldErrorComponent,
         EntityColumnsNoteComponent,
+        EmptyEntitiesComponent,
         FieldErrorsDirective,
         UnplacedErrorsComponent,
         HlmLabel,
@@ -152,6 +157,12 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   columnsNote$: Observable<EntityColumnsNote | null>;
   parentName$: Observable<string>;
   parentIsValid$: Observable<boolean>;
+  /** Why the Relationships list has nothing to show, and why All entities has none. */
+  relationshipsUnavailable$: Observable<RelationshipsUnavailable>;
+  entitiesEmptyReason$: Observable<EmptyListReason>;
+  readonly noEnvironmentText = NO_ENVIRONMENT_TEXT;
+  readonly parentNotCheckedText = parentNotCheckedText('relationships');
+  readonly relationshipsFailedText = relationshipsFailedText;
   entityName$: Observable<string>;
   fromError$: Observable<string>;
   toError$: Observable<string>;
@@ -166,6 +177,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   readonly isLoadingEntities$ = new BehaviorSubject<boolean>(false);
   readonly isLoadingFromAttributes$ = new BehaviorSubject<boolean>(false);
   readonly isLoadingToAttributes$ = new BehaviorSubject<boolean>(false);
+  private readonly relationshipsFailed$ = new BehaviorSubject<boolean>(false);
 
   private latestOptions: RelationOption[] = [];
 
@@ -241,11 +253,12 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     return this.parentEntity$().pipe(switchMap(parent => entityNameIsValid$(parent)), distinctUntilChanged());
   }
 
-  private linkEntitiesSource(loading$?: BehaviorSubject<boolean>): MetadataSource<LinkEntityResponseModel> {
+  private linkEntitiesSource(loading$?: BehaviorSubject<boolean>, failed$?: BehaviorSubject<boolean>): MetadataSource<LinkEntityResponseModel> {
     return {
       load: (entityName, loading) => this.linkEntityService.getLinkEntities(entityName, loading),
       empty: NO_RELATIONSHIPS,
       loading$,
+      failed$,
       retryOn$: this.linkEntityService.changes$
     };
   }
@@ -298,7 +311,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     const primaryKeys$ = this.primaryKeys$();
 
     this.linkEntities$ = this.parentEntity$().pipe(
-      switchMap(parent => parentEntityMetadata$<LinkEntityResponseModel>(parent, this.linkEntitiesSource(this.isLoadingLinkEntities$))),
+      switchMap(parent => parentEntityMetadata$<LinkEntityResponseModel>(parent, this.linkEntitiesSource(this.isLoadingLinkEntities$, this.relationshipsFailed$))),
       takeUntilDestroyed(this.destroyRef)
     );
 
@@ -425,12 +438,25 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     const from$ = this.attributeValue$(AttributeData.Link.From);
     const to$ = this.attributeValue$(AttributeData.Link.To);
 
+    const hasEnvironment$ = this.session.environment$.pipe(map(environment => !!environment), distinctUntilChanged());
+    const parentCouldNotCheck$ = this.parentEntity$().pipe(switchMap(parent => entityNameCouldNotBeChecked$(parent)), distinctUntilChanged());
+
+    this.relationshipsUnavailable$ = combineLatest([
+      hasEnvironment$, parentCouldNotCheck$, this.parentIsValid$, this.isLoadingLinkEntities$, this.relationshipsFailed$
+    ]).pipe(
+      map(([hasEnvironment, parentCouldNotCheck, parentIsValid, loading, failed]) =>
+        relationshipsUnavailable({ hasEnvironment, parentCouldNotCheck, parentIsValid, loading, failed })),
+      distinctUntilChanged()
+    );
+    this.entitiesEmptyReason$ = emptyListReason$(hasEnvironment$, this.isLoadingEntities$, this.entitiesFailed$);
+
     this.card$ = combineLatest([
       this.mode$, this.parentName$, this.parentIsValid$, this.isLoadingLinkEntities$, name$, from$, to$,
       // Before the relationships arrive the card already says that they are loading
       this.latestOptions$.pipe(startWith([] as RelationOption[])), this.note$, this.dissolved$,
       // The link to the target under an intersect link is a node of its own: the card follows the tree
-      this.nodeTree.treeChanged$.pipe(startWith(undefined))
+      this.nodeTree.treeChanged$.pipe(startWith(undefined)),
+      hasEnvironment$, parentCouldNotCheck$, this.relationshipsFailed$
     ]).pipe(
       // From and To that match a relationship make it the remembered one, whichever way they got there
       tap(([, , , , name, from, to, options]) => {
@@ -439,11 +465,12 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
           this.relationMemory.remember(this.selectedNode(), match);
         }
       }),
-      map(([mode, parentName, parentIsValid, loading, name, from, to, options, note, dissolved]) => {
+      map(([mode, parentName, parentIsValid, loading, name, from, to, options, note, dissolved, , hasEnvironment, parentCouldNotCheck, relationshipsFailed]) => {
         const match = findMatch(options, name, from, to);
         const targetLinkPresent = match?.kind === 'N:N' ? !!findTargetLink(this.selectedNode(), match) : undefined;
-        return describeJoin({ mode, parentName, parentIsValid, loading, name, from, to, options, note, dissolved, targetLinkPresent,
-          remembered: this.relationMemory.get(this.selectedNode()) });
+        // Relationships that are listed came from an environment, even while the session has just lost it
+        return describeJoin({ mode, parentName, parentIsValid, loading, hasEnvironment: hasEnvironment || options.length > 0, parentCouldNotCheck, relationshipsFailed,
+          name, from, to, options, note, dissolved, targetLinkPresent, remembered: this.relationMemory.get(this.selectedNode()) });
       }),
       takeUntilDestroyed(this.destroyRef)
     );

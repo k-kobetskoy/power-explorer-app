@@ -5,7 +5,7 @@ import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
 import { NodeTreeService } from '../../../node-tree.service';
 import { NodeAttribute } from '../../../../models/node-attribute';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
-import { COLUMN_ENTITY_NOT_VALID } from '../consequence-errors';
+import { COLUMN_ENTITY_COULD_NOT_BE_CHECKED, COLUMN_ENTITY_NOT_VALID } from '../consequence-errors';
 import { IAttributeValidator } from '../../abstract/i-attribute-validator';
 import { columnNameCheck$ } from './column-name-check';
 import { columnOwnerState$ } from './column-owner-state';
@@ -41,7 +41,7 @@ export class NodeColumnNameServerValidatorService implements IAttributeValidator
           return of({ isValid: false, errors: [owner.problem] });
         }
         if (!owner.isValid) {
-          return of({ isValid: false, errors: [COLUMN_ENTITY_NOT_VALID] });
+          return of({ isValid: false, errors: [owner.couldNotCheck ? COLUMN_ENTITY_COULD_NOT_BE_CHECKED : COLUMN_ENTITY_NOT_VALID] });
         }
         return columnNameCheck$(this.attributeService, lookup, column, owner.entityLogicalName);
       }),
