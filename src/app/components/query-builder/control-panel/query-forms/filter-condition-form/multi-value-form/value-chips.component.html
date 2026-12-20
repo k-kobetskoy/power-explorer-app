@@ -1,0 +1,24 @@
+<ul aria-label="Values" class="chip-list">
+  @for (chip of visibleChips(); track chip.id; let index = $index) {
+    <li #item class="chip" [hlmTooltip]="chip.text" [showDelay]="300" [tooltipDisabled]="!isTruncated(chip)" (mouseenter)="measure(chip, item)">
+      @if (chip.text === '') {
+        <span class="chip-text chip-empty">empty</span>
+      } @else {
+        <span class="chip-text">{{ chip.text }}</span>
+      }
+      @if (chip.code) {
+        <span class="chip-code">{{ chip.code }}</span>
+      }
+      <button #remove type="button" class="chip-remove" [attr.aria-label]="label(chip)" [attr.tabindex]="isTabStop(chip, index) ? 0 : -1"
+        (mousedown)="$event.preventDefault()" (focus)="onFocus(chip)"
+        (click)="onRemoveClick($event, chip, remove)" (keydown)="onKeydown($event, chip, index, remove)">
+        <ng-icon name="lucideX" aria-hidden="true" />
+      </button>
+    </li>
+  }
+</ul>
+@if (collapsible()) {
+  <button hlmBtn variant="ghost" size="xs" type="button" class="text-muted-foreground mt-1 -ml-2" (mousedown)="$event.preventDefault()" (click)="expanded = !expanded">
+    {{ expanded ? 'Show less' : 'Show all ' + chips().length }}
+  </button>
+}

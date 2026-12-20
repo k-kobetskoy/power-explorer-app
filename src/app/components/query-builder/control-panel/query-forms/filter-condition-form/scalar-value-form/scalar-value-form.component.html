@@ -20,6 +20,6 @@
   }
 
   @if (showMultiValueInput$ | async) {
-    <app-multi-value-form [selectedNode]="selectedNode()" [errors]="errors()"></app-multi-value-form>
+    <app-multi-value-form [selectedNode]="selectedNode()" [errors]="errors()" [operator]="operatorFormControl.value"></app-multi-value-form>
   }
 </div>
