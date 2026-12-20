@@ -123,10 +123,11 @@ describe('Condition value fields follow the operator', () => {
     finish();
   }));
 
-  it('shows the multi-value input for in-fiscal-period-and-year', fakeAsync(() => {
+  it('shows a field for each of the two values for in-fiscal-period-and-year', fakeAsync(() => {
     setUp(created, 'in-fiscal-period-and-year');
 
-    expect(fixture.nativeElement.querySelector('#multi-values')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#multi-value-first')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#multi-value-second')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('#scalar-value')).toBeNull();
     finish();
   }));

@@ -8,7 +8,7 @@ import { EditorTextService } from '../../../../services/editor-text.service';
 import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../../../services/unparsed-edits-testing';
 import { QueryNodeData } from '../../../../models/constants/query-node-data';
-import { AttributeData } from '../../../../models/constants/attribute-data';
+import { AttributeData, ValueAttributeData } from '../../../../models/constants/attribute-data';
 import { QueryNode } from '../../../../models/query-node';
 import { provideQueryBuilderTesting } from '../../../../services/query-builder-test-providers';
 import { FormErrors, FormErrorsFactory } from '../../shared/form-errors';
@@ -504,39 +504,516 @@ describe('MultiValueFormComponent', () => {
   });
 
   describe('operators with two values', () => {
-    it('look as before: no chips, the old hint and placeholder, and a paste goes into the field', fakeAsync(() => {
+    const first = () => el.querySelector('#multi-value-first') as HTMLInputElement;
+    const second = () => el.querySelector('#multi-value-second') as HTMLInputElement;
+    const labels = () => Array.from(el.querySelectorAll('app-float-field label')).map(label => label.textContent.trim());
+    const clearLabels = () => Array.from(el.querySelectorAll('button[aria-label^="Clear"]')).map(clear => clear.getAttribute('aria-label'));
+    const message = () => el.querySelector('app-field-error p')?.textContent.trim() ?? '';
+    const hint = () => el.querySelector('p.text-muted-foreground')?.textContent.trim() ?? '';
+    const invalidFields = () => Array.from(el.querySelectorAll('app-float-field.fl-invalid')).map(box => box.querySelector('label').textContent.trim());
+
+    function typeInto(input: HTMLInputElement, text: string): void {
+      input.focus();
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      settle();
+    }
+
+    function pasteInto(input: HTMLInputElement, text: string): ClipboardEvent {
+      const data = new DataTransfer();
+      data.setData('text', text);
+      const event = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+      input.dispatchEvent(event);
+      settle();
+      return event;
+    }
+
+    function leaveGroup(): void {
+      (document.activeElement as HTMLElement).blur();
+      settle();
+      tick(100);
+      settle();
+    }
+
+    it('shows a field for each value and no chips, hint or counter', fakeAsync(() => {
       setup('between', ['1', '2']);
 
+      expect(labels()).toEqual(['From', 'To']);
+      expect([first().value, second().value]).toEqual(['1', '2']);
+      expect(el.querySelector('#multi-values')).toBeNull();
       expect(el.querySelector('app-value-chips')).toBeNull();
       expect(counter()).toBeUndefined();
-      expect(field().placeholder).toBe('Enter comma-separated values');
-      expect(el.textContent).toContain('Enter multiple values separated by commas. Press Enter or tab when done.');
-      expect(el.querySelector('label').textContent).toContain('Values');
-      expect(paste('5\n6').defaultPrevented).toBeFalse();
-      expect(values()).toEqual(['1', '2']);
+      expect(el.querySelectorAll('p.text-muted-foreground').length).toBe(0);
       finish();
     }));
 
-    it('still add typed values', fakeAsync(() => {
+    it('lays the two fields out in two columns with a gap of 8px', fakeAsync(() => {
       setup('between');
-      type('1, 2');
 
-      field().dispatchEvent(new Event('blur'));
+      const grid = first().closest('.grid') as HTMLElement;
+      expect(grid.classList).toContain('grid-cols-2');
+      expect(grid.classList).toContain('gap-2');
+      finish();
+    }));
+
+    it('names the fields Period and Year for the fiscal operators', fakeAsync(() => {
+      ['in-fiscal-period-and-year', 'in-or-after-fiscal-period-and-year', 'in-or-before-fiscal-period-and-year'].forEach(operator => {
+        setup(operator);
+        expect(labels()).toEqual(['Period', 'Year']);
+        finish();
+        TestBed.resetTestingModule();
+      });
+    }));
+
+    it('names the clear buttons after the fields', fakeAsync(() => {
+      setup('not-between', ['1', '2']);
+      expect(clearLabels()).toEqual(['Clear From', 'Clear To']);
+      finish();
+    }));
+
+    it('writes nothing when the form opens, with or without values', fakeAsync(() => {
+      setup('between', ['1']);
+      let changes = 0;
+      tree.treeChanged$.subscribe(() => changes++);
+
+      settle();
+      tick(100);
       settle();
 
-      expect(values()).toEqual(['1', '2']);
+      expect(changes).toBe(0);
+      expect(values()).toEqual(['1']);
       finish();
     }));
 
-    it('switch to chips when the operator becomes In', fakeAsync(() => {
+    it('writes the first value on typing and the second one after it', fakeAsync(() => {
+      setup('between');
+
+      typeInto(first(), '10');
+      expect(values()).toEqual(['10']);
+      typeInto(second(), '50');
+
+      expect(values()).toEqual(['10', '50']);
+      finish();
+    }));
+
+    it('changes a boundary in place and keeps the order', fakeAsync(() => {
+      setup('between', ['10', '50']);
+
+      typeInto(first(), '5');
+
+      expect(values()).toEqual(['5', '50']);
+      finish();
+    }));
+
+    it('creates an empty first value when only the second one is filled', fakeAsync(() => {
+      setup('between');
+
+      typeInto(second(), '50');
+
+      expect(values()).toEqual(['', '50']);
+      finish();
+    }));
+
+    it('takes the same value twice', fakeAsync(() => {
+      setup('between');
+
+      typeInto(first(), '5');
+      typeInto(second(), '5');
+
+      expect(values()).toEqual(['5', '5']);
+      finish();
+    }));
+
+    it('does not split a value at a comma', fakeAsync(() => {
+      setup('between');
+
+      typeInto(first(), '1, 2');
+
+      expect(values()).toEqual(['1, 2']);
+      expect(first().value).toBe('1, 2');
+      finish();
+    }));
+
+    describe('leaving the group', () => {
+      it('removes the empty values at the end', fakeAsync(() => {
+        setup('between');
+        typeInto(first(), '10');
+        typeInto(second(), '5');
+        typeInto(second(), '');
+        expect(values()).toEqual(['10', '']);
+
+        leaveGroup();
+
+        expect(values()).toEqual(['10']);
+        finish();
+      }));
+
+      it('removes both when both are emptied', fakeAsync(() => {
+        setup('between', ['1', '2']);
+        typeInto(second(), '');
+        typeInto(first(), '');
+
+        leaveGroup();
+
+        expect(values()).toEqual([]);
+        finish();
+      }));
+
+      it('keeps an empty first value before a filled second one', fakeAsync(() => {
+        setup('between');
+        typeInto(second(), '50');
+
+        leaveGroup();
+
+        expect(values()).toEqual(['', '50']);
+        finish();
+      }));
+
+      it('is not a move from one field to the other', fakeAsync(() => {
+        setup('between');
+        typeInto(first(), '1');
+        typeInto(second(), '2');
+        typeInto(second(), '');
+
+        first().focus();
+        settle();
+
+        expect(values()).toEqual(['1', '']);
+        finish();
+      }));
+
+      it('leaves a value that was empty in the XML alone', fakeAsync(() => {
+        setup('between', ['1', '']);
+        first().focus();
+
+        leaveGroup();
+
+        expect(values()).toEqual(['1', '']);
+        finish();
+      }));
+
+      it('leaves the values beyond the pair alone', fakeAsync(() => {
+        setup('between', ['1', '', '']);
+        typeInto(first(), '2');
+
+        leaveGroup();
+
+        expect(values()).toEqual(['2', '', '']);
+        finish();
+      }));
+    });
+
+    describe('the clear button', () => {
+      it('empties its field only, and the empty value at the end goes on leaving', fakeAsync(() => {
+        setup('between', ['1', '2']);
+
+        el.querySelector<HTMLButtonElement>('button[aria-label="Clear To"]').click();
+        settle();
+        expect(values()).toEqual(['1', '']);
+        expect(document.activeElement).toBe(second());
+
+        leaveGroup();
+        expect(values()).toEqual(['1']);
+        finish();
+      }));
+
+      it('is not there for an empty field', fakeAsync(() => {
+        setup('between', ['1']);
+
+        expect(clearLabels()).toEqual(['Clear From']);
+        finish();
+      }));
+    });
+
+    describe('pasting', () => {
+      it('two lines fill both fields, whichever field takes the paste', fakeAsync(() => {
+        setup('between', ['1', '2']);
+
+        const event = pasteInto(second(), '10\n50');
+
+        expect(event.defaultPrevented).toBeTrue();
+        expect(values()).toEqual(['10', '50']);
+        expect([first().value, second().value]).toEqual(['10', '50']);
+        finish();
+      }));
+
+      it('two cells of a spreadsheet row fill both fields, a trailing line break is ignored', fakeAsync(() => {
+        setup('between');
+
+        pasteInto(first(), '10\t50\r\n');
+
+        expect(values()).toEqual(['10', '50']);
+        finish();
+      }));
+
+      it('the same value twice is allowed', fakeAsync(() => {
+        setup('between');
+
+        pasteInto(first(), '5\n5');
+
+        expect(values()).toEqual(['5', '5']);
+        finish();
+      }));
+
+      it('three lines add nothing and say so in the place of the hint', fakeAsync(() => {
+        setup('between', ['1', '2']);
+
+        const event = pasteInto(first(), 'a\nb\nc');
+
+        expect(event.defaultPrevented).toBeTrue();
+        expect(values()).toEqual(['1', '2']);
+        expect(hint()).toBe('Paste one or two values.');
+        expect(live()).toBe('Paste one or two values.');
+        finish();
+      }));
+
+      it('the refusal goes with the next typing', fakeAsync(() => {
+        setup('between');
+        pasteInto(first(), 'a\nb\nc');
+
+        typeInto(first(), '1');
+
+        expect(hint()).toBe('');
+        finish();
+      }));
+
+      it('one line goes into the field as usual', fakeAsync(() => {
+        setup('between');
+
+        expect(pasteInto(first(), '5').defaultPrevented).toBeFalse();
+        expect(pasteInto(first(), '5\n').defaultPrevented).toBeFalse();
+        expect(values()).toEqual([]);
+        finish();
+      }));
+    });
+
+    describe('more than two values', () => {
+      it('shows the first two in the fields and the rest as chips, counted', fakeAsync(() => {
+        setup('between', ['1', '2', '3', '4']);
+
+        expect([first().value, second().value]).toEqual(['1', '2']);
+        expect(chipTexts()).toEqual(['3', '4']);
+        expect(counter()).toContain('2 extra values');
+        finish();
+      }));
+
+      it('says "1 extra value" for one', fakeAsync(() => {
+        setup('between', ['1', '2', '3']);
+
+        expect(counter()).toContain('1 extra value');
+        expect(counter()).not.toContain('1 extra values');
+        finish();
+      }));
+
+      it('shows nothing extra for two values or fewer', fakeAsync(() => {
+        setup('between', ['1', '2']);
+
+        expect(el.querySelector('app-value-chips')).toBeNull();
+        expect(button('Remove all')).toBeUndefined();
+        finish();
+      }));
+
+      it('Remove all removes only the extra values', fakeAsync(() => {
+        setup('between', ['1', '2', '3', '4', '5']);
+
+        button('Remove all').click();
+        settle();
+
+        expect(values()).toEqual(['1', '2']);
+        expect(el.querySelector('app-value-chips')).toBeNull();
+        finish();
+      }));
+
+      it('a chip removes its own value only', fakeAsync(() => {
+        setup('between', ['1', '2', '3', '4']);
+
+        removeButtons()[0].click();
+        settle();
+
+        expect(values()).toEqual(['1', '2', '4']);
+        finish();
+      }));
+
+      it('shows what an operator change from In left, and removes nothing', fakeAsync(() => {
+        setup('in', ['a', 'b', 'c', 'd', 'e']);
+
+        fixture.componentRef.setInput('operator', 'between');
+        settle();
+
+        expect([first().value, second().value]).toEqual(['a', 'b']);
+        expect(chipTexts()).toEqual(['c', 'd', 'e']);
+        expect(counter()).toContain('3 extra values');
+        expect(values()).toEqual(['a', 'b', 'c', 'd', 'e']);
+        finish();
+      }));
+    });
+
+    it('switches to chips when the operator becomes In, and back to the fields', fakeAsync(() => {
       setup('between', ['1', '2']);
 
       fixture.componentRef.setInput('operator', 'in');
       settle();
-
       expect(chipTexts()).toEqual(['1', '2']);
+      expect(first()).toBeNull();
+
+      fixture.componentRef.setInput('operator', 'between');
+      settle();
+      expect([first().value, second().value]).toEqual(['1', '2']);
       finish();
     }));
+
+    it('follows a value that is changed in the tree while the form is open', fakeAsync(() => {
+      setup('between', ['1', '2']);
+
+      service.getValueNodes(condition)[1].setAttribute(ValueAttributeData.InnerText, '9');
+      settle();
+
+      expect(second().value).toBe('9');
+      finish();
+    }));
+
+    describe('the error', () => {
+      function leaveWith(...texts: [string, string]): void {
+        typeInto(first(), texts[0]);
+        typeInto(second(), texts[1]);
+        leaveGroup();
+      }
+
+      it('is one line under the pair, and only the empty field is red', fakeAsync(() => {
+        setup('between');
+
+        leaveWith('1', '');
+
+        expect(el.querySelectorAll('app-field-error p').length).toBe(1);
+        expect(message()).toContain('needs exactly two values');
+        expect(invalidFields()).toEqual(['To']);
+        expect(first().getAttribute('aria-invalid')).toBeNull();
+        expect(second().getAttribute('aria-invalid')).toBe('true');
+        expect(second().getAttribute('aria-describedby')).toBe(errors.field(VALUES_FIELD).id);
+        finish();
+      }));
+
+      it('marks both fields when both are empty', fakeAsync(() => {
+        setup('between', ['1', '2']);
+        typeInto(first(), '');
+        typeInto(second(), '');
+
+        leaveGroup();
+
+        expect(invalidFields()).toEqual(['From', 'To']);
+        finish();
+      }));
+
+      it('waits for the user to leave the group', fakeAsync(() => {
+        setup('between');
+
+        typeInto(first(), '1');
+        tick(100);
+        settle();
+        expect(message()).toBe('');
+
+        second().focus();
+        settle();
+        expect(message()).toBe('');
+
+        leaveGroup();
+        expect(message()).toContain('needs exactly two values');
+        finish();
+      }));
+
+      it('does not turn the fields red while there are values beyond the pair', fakeAsync(() => {
+        setup('between', ['1', '2', '3']);
+        first().focus();
+
+        leaveGroup();
+
+        expect(message()).toContain('needs exactly two values');
+        expect(invalidFields()).toEqual([]);
+        expect(first().getAttribute('aria-invalid')).toBeNull();
+        expect(second().getAttribute('aria-invalid')).toBeNull();
+        finish();
+      }));
+
+      it('counts the chips and Remove all as part of the group', fakeAsync(() => {
+        setup('between', ['1', '2', '3', '4']);
+        const reveal = spyOn(errors, 'reveal');
+        first().focus();
+
+        removeButtons()[0].focus();
+        button('Remove all').focus();
+        settle();
+        expect(reveal).not.toHaveBeenCalled();
+
+        leaveGroup();
+        expect(reveal).toHaveBeenCalledOnceWith(VALUES_FIELD);
+        finish();
+      }));
+
+      it('goes when a paste makes two values, and a paste does not show it', fakeAsync(() => {
+        setup('between');
+        typeInto(first(), '1');
+        leaveGroup();
+        expect(message()).toContain('needs exactly two values');
+
+        pasteInto(first(), '1\n2');
+        tick(100);
+        settle();
+
+        expect(message()).toBe('');
+        expect(invalidFields()).toEqual([]);
+        finish();
+      }));
+
+      it('does not show after a paste of two values into a new form', fakeAsync(() => {
+        setup('between');
+
+        pasteInto(first(), '1\n2');
+        tick(100);
+        settle();
+
+        expect(message()).toBe('');
+        finish();
+      }));
+
+      it('gives way to the hint of a refused paste', fakeAsync(() => {
+        setup('between');
+        typeInto(first(), '1');
+        leaveGroup();
+
+        pasteInto(first(), 'a\nb\nc');
+
+        expect(message()).toBe('');
+        expect(hint()).toBe('Paste one or two values.');
+        finish();
+      }));
+    });
+
+    describe('with unparsed edits in the editor', () => {
+      it('typing asks first, and Cancel keeps the old value in the field', fakeAsync(() => {
+        setup('between', ['1', '2']);
+        editInEditor();
+
+        typeInto(first(), '9');
+        expect(dialog.questions.length).toBe(1);
+        answer('cancel');
+
+        expect(values()).toEqual(['1', '2']);
+        expect(first().value).toBe('1');
+        finish();
+      }));
+
+      it('a paste asks first, and Discard writes both values', fakeAsync(() => {
+        setup('between', ['1', '2']);
+        editInEditor();
+
+        pasteInto(first(), '8\n9');
+        expect(values()).toEqual(['1', '2']);
+        answer('discard');
+
+        expect(values()).toEqual(['8', '9']);
+        finish();
+      }));
+    });
   });
 
   describe('with unparsed edits in the editor', () => {
