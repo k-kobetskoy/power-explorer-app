@@ -11,7 +11,7 @@ import { AttributeData } from '../../../models/constants/attribute-data';
 import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
-import { parentEntityMetadata$ } from '../helpers/entity-metadata';
+import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
@@ -26,6 +26,9 @@ import { FieldErrorComponent } from '../shared/field-error.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { EntityFieldComponent } from '../shared/entity-field.component';
+import { EntityHintComponent } from '../shared/entity-hint.component';
 
 @Component({
     imports: [
@@ -33,6 +36,8 @@ import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
         AutocompleteFieldDirective,
         FieldErrorComponent,
         FieldErrorsDirective,
+        EntityFieldComponent,
+        EntityHintComponent,
         UnplacedErrorsComponent,
         HlmLabel,
         HlmCheckbox,
@@ -57,6 +62,7 @@ export class OrderFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private unparsedEdits = inject(UnparsedEditsService);
 
   errors: FormErrors;
   readonly clearAndFocus = clearAndFocus;
@@ -71,6 +77,7 @@ export class OrderFormComponent implements OnInit {
 
   ngOnInit() {
     this.errors = this.formErrors.create(this.selectedNode(), {
+      [AttributeData.Order.Entity.EditorName]: 'immediately',
       [AttributeData.Order.Attribute.EditorName]: 'afterLeave',
       [AttributeData.Order.Desc.EditorName]: 'immediately'
     }, this.destroyRef);
@@ -82,6 +89,8 @@ export class OrderFormComponent implements OnInit {
 
   private setupBindings() {
     const selectedNode = this.selectedNode();
+    this.unparsedEdits.guardControls(this.attributeFormControl, this.descendingFormControl);
+
     bindControlToAttribute(this.attributeFormControl, selectedNode, AttributeData.Order.Attribute, this.destroyRef, { changeDetector: this.cdr });
 
     bindControlToAttribute<boolean>(this.descendingFormControl, selectedNode, AttributeData.Order.Desc, this.destroyRef, {
@@ -91,7 +100,7 @@ export class OrderFormComponent implements OnInit {
   }
 
   private setupAttributeAutocomplete() {
-    const attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode().getParentEntity(), {
+    const attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.selectedNode(), {
       load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,

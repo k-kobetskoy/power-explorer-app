@@ -154,6 +154,95 @@ test.describe('PER-138 several values of a condition', () => {
   });
 });
 
+test.describe('PER-145 the values of a condition as chips', () => {
+  const chips = (window: Page) => window.locator('app-multi-value-form app-value-chips li');
+  const valueNodes = async (window: Page) => ((await renderedXml(window)).match(/<value>/g) ?? []).length;
+
+  /** The clipboard of the system is shared with the owner, so the paste is an event with its own data. */
+  async function pasteText(window: Page, text: string): Promise<void> {
+    await field(window, 'multi-values').evaluate((input, pasted) => {
+      const data = new DataTransfer();
+      data.setData('text', pasted);
+      input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, text);
+  }
+
+  test('the values from the XML are chips, and the x of a chip removes its value from the XML', async ({ app, window }) => {
+    await openCondition(app, window,
+      '<condition attribute="name" operator="in"><value>Contoso</value><value>Fabrikam</value><value>Northwind</value></condition>');
+
+    await expect(chips(window)).toHaveCount(3, { timeout: METADATA_WAIT });
+    await expect(window.locator('app-multi-value-form')).toContainText('3 values');
+
+    await window.getByRole('button', { name: 'Remove Fabrikam' }).click();
+
+    await expect(chips(window)).toHaveCount(2);
+    await expect.poll(() => renderedXml(window)).toContain('<value>Contoso</value><value>Northwind</value>');
+    expect(await renderedXml(window)).not.toContain('Fabrikam');
+  });
+
+  test('a pasted list of three lines adds three values, and a comma inside a line stays', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="name" operator="in"/>');
+    await expect(field(window, 'multi-values')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await pasteText(window, 'Contoso\r\nSmith, John\nFabrikam\n');
+
+    await expect(chips(window)).toHaveCount(3);
+    // The helper strips whitespace, so the space after the comma is not in the text it returns
+    await expect.poll(() => renderedXml(window)).toContain('<value>Contoso</value><value>Smith,John</value><value>Fabrikam</value>');
+    expect(await valueNodes(window)).toBe(3);
+    await expect(field(window, 'multi-values')).toHaveValue('');
+  });
+
+  test('Remove all empties the list and puts the focus in the field', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="name" operator="in"><value>a</value><value>b</value></condition>');
+    await expect(chips(window)).toHaveCount(2, { timeout: METADATA_WAIT });
+
+    await window.getByRole('button', { name: 'Remove all' }).click();
+
+    await expect(chips(window)).toHaveCount(0);
+    await expect(field(window, 'multi-values')).toBeFocused();
+    await expect.poll(() => valueNodes(window)).toBe(0);
+  });
+
+  test('the tooltip of a long value without spaces stays narrow and inside the window', async ({ app, window }) => {
+    const long = 'x'.repeat(260);
+    await openCondition(app, window, `<condition attribute="name" operator="in"><value>${long}</value></condition>`);
+    await expect(chips(window)).toHaveCount(1, { timeout: METADATA_WAIT });
+
+    await chips(window).first().locator('.chip-text').hover();
+
+    const tooltip = window.getByRole('tooltip').filter({ hasText: long });
+    await expect(tooltip).toBeVisible();
+    const box = await tooltip.boundingBox();
+    const viewportWidth = await window.evaluate(() => window.innerWidth);
+    // 320 px of text and 12 px of padding on each side
+    expect(box.width).toBeLessThanOrEqual(350);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth);
+  });
+
+  test('the tooltip opens on the text of a cut-off chip and not on its x', async ({ app, window }) => {
+    const long = 'Northwind Traders International Holdings and Subsidiaries of the Western Region Group';
+    await openCondition(app, window, `<condition attribute="name" operator="in"><value>${long}</value></condition>`);
+    await expect(chips(window)).toHaveCount(1, { timeout: METADATA_WAIT });
+    const tooltip = window.getByRole('tooltip').filter({ hasText: long });
+
+    await chips(window).first().getByRole('button', { name: /^Remove / }).hover();
+    await window.waitForTimeout(700);
+    await expect(tooltip).toHaveCount(0);
+
+    await chips(window).first().locator('.chip-text').hover();
+    await expect(tooltip).toBeVisible();
+  });
+
+  test('Between keeps the plain field: no chips', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="createdon" operator="between"><value>1</value><value>2</value></condition>');
+
+    await expect(field(window, 'multi-values')).toBeVisible({ timeout: METADATA_WAIT });
+    await expect(window.locator('app-value-chips')).toHaveCount(0);
+  });
+});
+
 test.describe('PER-139 order warnings respect entityname', () => {
   test('orders on the same column of different entities are not duplicates', async ({ app, window }) => {
     await loadQuery(app, window,

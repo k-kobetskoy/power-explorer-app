@@ -1,5 +1,7 @@
 import { DestroyRef, Directive, DoCheck, ElementRef, HostListener, Input, OnChanges, effect, inject, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { KEEP_LIST_CLOSED } from './clear-field';
 
 /**
@@ -10,6 +12,8 @@ import { KEEP_LIST_CLOSED } from './clear-field';
  * - The list opens when the input gets the focus or is clicked, without a typed character. Only the input
  *   counts: the clear button next to it does not open the list, and neither does the focus it gives back (clearAndFocus).
  * - Escape with the list closed does not clear the value (brain's input does that); it never reaches the input then.
+ * - A question about unparsed edits closes the list, and the focus the dialog gives back does not open it again;
+ *   the next key or click does.
  * - `appAutocompleteDescribedBy` is the `aria-describedby` of the inner input (the helm component has no input for it).
  *   The error id that FieldErrorsDirective adds (`error-...`) stays.
  */
@@ -30,6 +34,8 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
     element.addEventListener('keydown', onKeydown, true);
     inject(DestroyRef).onDestroy(() => element.removeEventListener('keydown', onKeydown, true));
 
+    inject(UnparsedEditsService).questionOpened$.pipe(takeUntilDestroyed()).subscribe(() => this.closeForQuestion());
+
     effect(() => {
       const value = this.autocomplete.value();
       untracked(() => {
@@ -49,6 +55,25 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
   // The input is rendered by the child component, maybe after the first change of the binding
   ngDoCheck(): void {
     this.applyDescribedBy();
+  }
+
+  private closeForQuestion(): void {
+    const input = this.host.nativeElement.querySelector('input');
+    if (!input || input !== document.activeElement) {
+      return;
+    }
+
+    // The field takes the value of the control back after this (see the effect above), which can open the list again
+    this.autocomplete.close();
+    setTimeout(() => this.autocomplete.close());
+    input.setAttribute(KEEP_LIST_CLOSED, '');
+    const release = () => {
+      input.removeAttribute(KEEP_LIST_CLOSED);
+      input.removeEventListener('pointerdown', release, true);
+      input.removeEventListener('keydown', release, true);
+    };
+    input.addEventListener('pointerdown', release, true);
+    input.addEventListener('keydown', release, true);
   }
 
   keepValueOnEscape(event: KeyboardEvent): void {

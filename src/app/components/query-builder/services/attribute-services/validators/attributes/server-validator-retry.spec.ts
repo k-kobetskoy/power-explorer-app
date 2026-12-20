@@ -1,4 +1,4 @@
-import { BehaviorSubject, Observable, Subject, defer, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, defer, map, of, throwError } from 'rxjs';
 import { NodeAttribute } from '../../../../models/node-attribute';
 import { QueryNode } from '../../../../models/query-node';
 import { VALID_RESULT, ValidationResult } from '../../../../models/validation-result';
@@ -45,7 +45,8 @@ describe('server validators after a failed load', () => {
   beforeEach(() => changes$ = new Subject<void>());
 
   function attributeService(load: () => Observable<unknown>) {
-    return { changes$, hasActiveEnvironment: true, getAttributes: load, getJoinAttributes: load } as any;
+    return { changes$, hasActiveEnvironment: true, getAttributes: load, getJoinAttributes: load,
+      getJoinColumns: () => (load() as Observable<unknown[]>).pipe(map(usable => ({ usable, unsupported: [] }))) } as any;
   }
 
   function parentEntityNode(): QueryNode {
@@ -53,11 +54,11 @@ describe('server validators after a failed load', () => {
   }
 
   const parentBased = [
-    { name: 'attribute name', create: (service: any) => new AttributeNameWithParentEntityServerValidatorService(service) },
-    { name: 'link-entity to', create: (service: any) => new ToAttributeLinkEntityServerValidatorService(service) }
+    { name: 'attribute name', missing: "'nope' is not a valid attribute.", create: (service: any) => new AttributeNameWithParentEntityServerValidatorService(service) },
+    { name: 'link-entity to', missing: "'nope' is not a column of account.", create: (service: any) => new ToAttributeLinkEntityServerValidatorService(service) }
   ];
 
-  for (const { name, create } of parentBased) {
+  for (const { name, missing, create } of parentBased) {
     describe(name, () => {
       function validatorFor(load: () => Observable<unknown>, value: string) {
         const attribute = attr('x', value);
@@ -80,7 +81,7 @@ describe('server validators after a failed load', () => {
         const { load } = flaky(columns, 1);
         const { results } = validatorFor(load, 'nope');
         changes$.next();
-        expect(results[results.length - 1].errors).toEqual(["'nope' is not a valid attribute."]);
+        expect(results[results.length - 1].errors).toEqual([missing]);
       });
 
       it('says could not check again and waits for the next changes$ when the retry fails', () => {
@@ -135,7 +136,7 @@ describe('server validators after a failed load', () => {
       changes$.next();
       expect(results.map(r => r.errors)).toEqual([[COULD_NOT_CHECK], [COULD_NOT_CHECK]]);
       changes$.next();
-      expect(results[results.length - 1].errors).toEqual(['nope is not a column of contact.']);
+      expect(results[results.length - 1].errors).toEqual(["'nope' is not a column of contact."]);
     });
 
     it('checks a changed value right away while waiting', () => {

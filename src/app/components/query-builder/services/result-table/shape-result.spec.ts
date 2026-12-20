@@ -96,6 +96,33 @@ describe('result columns', () => {
     }));
   });
 
+  describe('a link that only filters the parent rows (PER-70)', () => {
+    const filteringLink = '<link-entity name="contact" from="a" to="b" link-type="any"><filter><condition attribute="fullname" operator="eq" value="x" /></filter></link-entity>';
+    const linkInFilter = '<filter><link-entity name="contact" from="a" to="b" link-type="not any"><filter><condition attribute="fullname" operator="eq" value="x" /></filter></link-entity></filter>';
+
+    it('is not in the column plan, wherever it sits', fakeAsync(() => {
+      const columnPlan = plan(query(`<attribute name="name" />${filteringLink}${linkInFilter}` + link('contact', ['fullname'], 'pc')));
+
+      expect(columnPlan.entities.map(entity => entity.alias)).toEqual([null, 'pc']);
+    }));
+
+    it('leaves out the links nested in it too', fakeAsync(() => {
+      const columnPlan = plan(query(
+        '<link-entity name="contact" from="a" to="b" link-type="any"><link-entity name="systemuser" from="a" to="b" alias="su"><filter><condition attribute="fullname" operator="eq" value="x" /></filter></link-entity></link-entity>'));
+
+      expect(columnPlan.entities.map(entity => entity.entityName)).toEqual(['account']);
+    }));
+
+    it('does not take the generated prefix of an unaliased link of the same table that returns columns', fakeAsync(() => {
+      const result = shapeLinks(filteringLink + '<link-entity name="contact" from="a" to="b"><all-attributes /></link-entity>',
+        [{ 'contact1.fullname': 'Name' }]);
+
+      expect(keys(result)).toEqual(['contact1.fullname']);
+      expect(labels(result)).toEqual(['contact.fullname']);
+      expect(values(result)).toEqual(['Name']);
+    }));
+  });
+
   it('shows the columns of an aliased link in query order, with the primary id the query did not ask for last', fakeAsync(() => {
     const result = shape(aliasedLink.xml, aliasedLink.rows);
 
