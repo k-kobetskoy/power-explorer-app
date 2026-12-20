@@ -6,6 +6,7 @@ import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Observable, combineLatest, defer, BehaviorSubject, merge, of } from 'rxjs';
 import { map, shareReplay, startWith, switchMap, distinctUntilChanged, tap } from 'rxjs/operators';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
+import { SessionStore } from 'src/app/services/session-store';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
@@ -119,6 +120,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   private nodeTree = inject(NodeTreeService);
   private formErrors = inject(FormErrorsFactory);
   private unparsedEdits = inject(UnparsedEditsService);
+  private session = inject(SessionStore);
 
   errors: FormErrors;
 
@@ -360,13 +362,20 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   /** The latest list of entities of the environment: a snapshot for matching typed names. */
   private knownEntities: EntityModel[] = [];
+  /** The environment the list above came from: after a switch the old list stays until the new one arrives. */
+  private knownEntitiesEnvironment: string | null = null;
+  private readonly entitiesFailed$ = new BehaviorSubject<boolean>(false);
 
   private setupEntityAutocomplete() {
     const entities$ = listOrEmpty$(() => this.entityService.getEntities(this.isLoadingEntities$), {
       empty: [] as EntityModel[],
       loading$: this.isLoadingEntities$,
+      failed$: this.entitiesFailed$,
       retryOn$: this.entityService.changes$
-    }, 'of entities').pipe(tap(entities => this.knownEntities = entities ?? []));
+    }, 'of entities').pipe(tap(entities => {
+      this.knownEntities = entities ?? [];
+      this.knownEntitiesEnvironment = this.session.environment?.url ?? null;
+    }));
 
     this.filteredEntities$ = warm$(suggestions$(this.entityNameFormControl, entities$), this.destroyRef);
   }
@@ -527,16 +536,31 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     return this.currentValue(AttributeData.Link.Entity);
   }
 
+  /** The list can call a typed name wrong only when it is the loaded list of the active environment. */
+  private entityListIsReliable(): boolean {
+    const environment = this.session.environment?.url;
+    return !!environment && this.knownEntitiesEnvironment === environment && this.knownEntities.length > 0
+      && !this.isLoadingEntities$.value && !this.entitiesFailed$.value;
+  }
+
   /**
-   * The text of the Entity field becomes the entity of the link. From and To belonged to the entity before,
-   * so they are cleared; a relationship pick (pickRelation) fills them instead.
+   * The text of the Entity field becomes the entity of the link, when it names an entity. A text that does not
+   * (a search of the relationships) changes nothing: the field shows the entity of the link again, or, with
+   * `keepRejectedText`, keeps the text. From and To belonged to the entity before, so they are cleared;
+   * a relationship pick (pickRelation) fills them instead.
    */
-  commitEntityName(text: string | null) {
+  commitEntityName(text: string | null, keepRejectedText = false) {
     const name = resolveEntityName(text, this.knownEntities);
     const current = this.currentName();
     if (name === current) {
       // Nothing changed: the field shows the entity again (the typed text may have had spaces around it)
       this.entityNameFormControl.setValue(current, { emitEvent: false });
+      return;
+    }
+    if (name && this.entityListIsReliable() && !this.knownEntities.some(entity => entity.logicalName === name)) {
+      if (!keepRejectedText) {
+        this.entityNameFormControl.setValue(current);
+      }
       return;
     }
     if (name.toLowerCase() === current.toLowerCase()) {
@@ -546,12 +570,18 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
       return;
     }
 
-    // Before the memory goes: the pair this link was the intersect link of is read from it
+    // The pair is read before From and To go; the name is written after them, so no relationship
+    // of the new entity that happens to use the same columns is remembered
     const dissolved = this.dissolvePair();
-    this.selectedNode().setAttribute(AttributeData.Link.Entity, name);
-    this.relationMemory.forget(this.selectedNode());
+    if (dissolved) {
+      this.relationMemory.forget(this.selectedNode());
+    }
     const cleared = this.clearJoinColumns();
-    this.setNote(cleared || dissolved ? (name ? 'changed' : 'cleared') : null, dissolved);
+    this.selectedNode().setAttribute(AttributeData.Link.Entity, name);
+
+    // Back to the entity of the remembered relationship: the card offers Restore instead of the note
+    const returned = !!offeredRelation(this.latestOptions, this.relationMemory.get(this.selectedNode()), name);
+    this.setNote(!returned && (cleared || dissolved) ? (name ? 'changed' : 'cleared') : null, dissolved);
   }
 
   private setNote(note: JoinNote, dissolved: PairDissolved | null = null) {
@@ -767,7 +797,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
     if (!key) {
       const text = this.entityNameFormControl.value;
-      this.unparsedEdits.run(() => this.commitEntityName(text));
+      this.unparsedEdits.run(() => this.commitEntityName(text, true));
     } else if (key.startsWith('entity:')) {
       const name = key.substring('entity:'.length);
       this.unparsedEdits.run(() => this.commitEntityName(name));
