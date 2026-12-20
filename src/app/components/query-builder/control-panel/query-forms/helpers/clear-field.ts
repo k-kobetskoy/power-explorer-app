@@ -19,12 +19,16 @@ export function focusKeepingListClosed(input: HTMLElement | null): void {
  * the input gets the focus after the answer: the button is gone with the value, and the dialog would return the focus to it.
  */
 export function returnFocusAfterQuestion(inputId: string, change: () => void): void {
-  const input = document.getElementById(inputId);
-  input?.setAttribute(RETURN_FOCUS, '');
+  returnFocusToAfterQuestion(document.getElementById(inputId), change);
+}
+
+/** The same for an element that is known already, as the chip that follows a removed one. */
+export function returnFocusToAfterQuestion(element: HTMLElement | null, change: () => void): void {
+  element?.setAttribute(RETURN_FOCUS, '');
   try {
     change();
   } finally {
-    input?.removeAttribute(RETURN_FOCUS);
+    element?.removeAttribute(RETURN_FOCUS);
   }
 }
 

@@ -1,20 +1,52 @@
-<div class="flex flex-col gap-1.5 ">
-  <app-float-field label="Values" for="multi-values" [appFieldErrors]="errors().field('values')">
-    <hlm-input-group>
-      <input hlmInputGroupInput id="multi-values" type="text" [formControl]="multiValueControl" placeholder="Enter comma-separated values" (blur)="onMultiValueBlur()" (keydown.enter)="onMultiValueEnter($event)" />
-      @if (multiValueControl.value) {
-          <hlm-input-group-addon align="inline-end">
-            <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (mousedown)="$event.preventDefault()" (click)="multiValueControl.patchValue('')">
-            <ng-icon name="lucideX" />
-          </button>
-          </hlm-input-group-addon>
+<!-- Chips for the lists of values; the operators with exactly two values keep the plain field -->
+<div class="flex flex-col gap-1.5" #group (focusout)="onGroupFocusOut($event)">
+  @if (showsChips()) {
+    @let rows = rows$ | async;
+    @let count = rows?.chips.length ?? 0;
+    <app-float-field [label]="count ? 'Add values' : 'Values'" for="multi-values" [appFieldErrors]="errors().field('values')" [appFieldLeaves]="false">
+      <hlm-input-group>
+        <input hlmInputGroupInput id="multi-values" type="text" [formControl]="multiValueControl" placeholder="Type or paste a list" (blur)="onMultiValueBlur()" (keydown.enter)="onMultiValueEnter($event)" (paste)="onPaste($event)" />
+        <ng-container *ngTemplateOutlet="clearButton" />
+      </hlm-input-group>
+    </app-float-field>
+    <!-- The hint and the error share the place: the error replaces the hint -->
+    @if (errors().field('values').message$ | async) {
+      <app-field-error [field]="errors().field('values')" />
+    } @else {
+      <p class="text-muted-foreground text-xs">Separate values with commas and press Enter, or paste a list with one value per line.</p>
+    }
+    @if (count) {
+      <div class="text-muted-foreground flex h-6 items-center justify-between text-xs">
+        <span>{{ count }} {{ count === 1 ? 'value' : 'values' }}@if (summary?.count === count) { · {{ summary.text }} }</span>
+        @if (count > 1) {
+          <button hlmBtn variant="ghost" size="xs" type="button" class="text-muted-foreground -mr-2" (mousedown)="$event.preventDefault()" (click)="removeAll()">Remove all</button>
         }
-    </hlm-input-group>
-  </app-float-field>
-  <!-- The hint and the error share the place: the error replaces the hint -->
-  @if (errors().field('values').message$ | async) {
-    <app-field-error [field]="errors().field('values')" />
+      </div>
+      <app-value-chips [chips]="rows.chips" (removed)="onRemoved($event)" />
+    }
   } @else {
-    <p class="text-muted-foreground text-xs">Enter multiple values separated by commas. Press Enter or tab when done.</p>
+    <app-float-field label="Values" for="multi-values" [appFieldErrors]="errors().field('values')">
+      <hlm-input-group>
+        <input hlmInputGroupInput id="multi-values" type="text" [formControl]="multiValueControl" placeholder="Enter comma-separated values" (blur)="onMultiValueBlur()" (keydown.enter)="onMultiValueEnter($event)" />
+        <ng-container *ngTemplateOutlet="clearButton" />
+      </hlm-input-group>
+    </app-float-field>
+    <!-- The hint and the error share the place: the error replaces the hint -->
+    @if (errors().field('values').message$ | async) {
+      <app-field-error [field]="errors().field('values')" />
+    } @else {
+      <p class="text-muted-foreground text-xs">Enter multiple values separated by commas. Press Enter or tab when done.</p>
+    }
   }
+  <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 </div>
+
+<ng-template #clearButton>
+  @if (multiValueControl.value) {
+    <hlm-input-group-addon align="inline-end">
+      <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (mousedown)="$event.preventDefault()" (click)="multiValueControl.patchValue('')">
+        <ng-icon name="lucideX" />
+      </button>
+    </hlm-input-group-addon>
+  }
+</ng-template>
