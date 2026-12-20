@@ -49,18 +49,8 @@ import {
 } from './link-join';
 import { findTargetLink, isEmptyLink } from './link-pair';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
-
-/** A link type and what it does, for the Link type list. `value` is what goes into the XML. */
-interface LinkTypeOption {
-  value: string;
-  label: string;
-  description: string;
-}
-
-interface LinkTypeGroup {
-  label: string | null;
-  options: LinkTypeOption[];
-}
+import { LinkTypeGroup, linkTypeGroups } from './link-type-groups';
+import { LinkPlace, isFilteringLink, linkPlaceOf, pairTypeOf } from '../../../models/filtering-link';
 
 /** The options of one kind in the Entity list. */
 export interface RelationGroup {
@@ -127,26 +117,6 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   readonly selectedNode = input<QueryNode>(undefined);
 
-  // The linkTypes of the XML, grouped for the list; the descriptions follow Microsoft's link-entity reference
-  readonly linkTypes: LinkTypeGroup[] = [
-    { label: null, options: [
-      { value: '', label: 'Default', description: 'inner, not written to the XML' },
-      { value: 'inner', label: 'inner', description: 'Only rows that match in both' },
-      { value: 'outer', label: 'outer', description: 'Also parent rows without a match' },
-    ] },
-    { label: 'Faster inner, one row per parent', options: [
-      { value: 'exists', label: 'exists', description: 'EXISTS in the where clause' },
-      { value: 'in', label: 'in', description: 'IN in the where clause' },
-      { value: 'matchfirstrowusingcrossapply', label: 'matchfirstrowusingcrossapply', description: 'First matching row is enough' },
-    ] },
-    { label: 'Meant for a link inside a filter', options: [
-      { value: 'any', label: 'any', description: 'Parent rows with any match' },
-      { value: 'not any', label: 'not any', description: 'Parent rows with no match' },
-      { value: 'all', label: 'all', description: 'Matches exist, none pass this link\'s filters' },
-      { value: 'not all', label: 'not all', description: 'Same as any, despite the name' },
-    ] },
-  ];
-
   /** The text of the Entity field. The node follows it when the user commits it (Enter, blur, a pick, a clear). */
   entityNameFormControl = new FormControl<string | null>('');
   fromAttributeFormControl = new FormControl<string | null>('');
@@ -181,8 +151,11 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   entityName$: Observable<string>;
   fromError$: Observable<string>;
   toError$: Observable<string>;
-  /** True for the link types that only filter the parent rows, so the form says that they return no columns. */
-  filtersOnly$: Observable<boolean>;
+  /** What the form says about a link that only filters the parent rows (no columns); empty for any other link. */
+  filtersOnlyNote$: Observable<string>;
+  /** The element above the link. It decides which link types the list offers. */
+  linkPlace$: Observable<LinkPlace | null>;
+  linkTypeGroups$: Observable<LinkTypeGroup[]>;
 
   // One spinner per list: a list that is cached, or loaded for another form, does not turn it off
   readonly isLoadingLinkEntities$ = new BehaviorSubject<boolean>(false);
@@ -501,10 +474,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     }, this.destroyRef);
     this.fromError$ = this.errors.field(AttributeData.Link.From.EditorName).message$;
     this.toError$ = this.errors.field(AttributeData.Link.To.EditorName).message$;
-    this.filtersOnly$ = this.attributeValue$(AttributeData.Link.Type).pipe(
-      map(type => ['exists', 'in'].includes(type.trim().toLowerCase())),
-      distinctUntilChanged()
-    );
+    this.setupLinkTypeList();
 
     // An error in the Advanced block must not stay closed behind it
     merge(this.errors.field(AttributeData.Link.Intersect.EditorName).message$, this.errors.field(AttributeData.Link.Visible.EditorName).message$)
@@ -515,6 +485,31 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
           this.cdr.markForCheck();
         }
       });
+  }
+
+  private setupLinkTypeList() {
+    const node = this.selectedNode();
+    // The parent and the type of the parent change without this node changing: the tree reports both
+    const nodeChanged$ = merge(node.attributes$, this.nodeTree.treeChanged$).pipe(startWith(null));
+
+    this.linkPlace$ = nodeChanged$.pipe(map(() => linkPlaceOf(node)), distinctUntilChanged());
+    this.linkTypeGroups$ = combineLatest([this.linkPlace$, this.attributeValue$(AttributeData.Link.Type)]).pipe(
+      map(([place, type]) => linkTypeGroups(place, type.trim()))
+    );
+
+    this.filtersOnlyNote$ = combineLatest([nodeChanged$, this.errors.field(AttributeData.Link.Type.EditorName).message$]).pipe(
+      map(([, error]) => error ? '' : this.filtersOnlyNote(node)),
+      distinctUntilChanged()
+    );
+  }
+
+  private filtersOnlyNote(node: QueryNode): string {
+    const type = this.currentValue(AttributeData.Link.Type).trim().toLowerCase();
+    if (!isFilteringLink(node) && !['exists', 'in'].includes(type)) return '';
+
+    const pair = !type && isFilteringLink(node) ? pairTypeOf(node) : null;
+    const note = 'Returns no columns of this table, only filters the parent rows';
+    return pair ? `${note}. Link type of this N:N pair: ${pair.type}, set on ${pair.entity}` : note;
   }
 
   private attributeValue$(attributeData: IAttributeData): Observable<string> {

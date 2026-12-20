@@ -23,12 +23,15 @@ const CONTROL_SELECTOR = 'input:not([type=hidden]), [data-slot=select-trigger], 
 })
 export class FieldErrorsDirective implements OnChanges, DoCheck {
   @Input('appFieldErrors') state: FieldErrorState | null = null;
+  /** The id of a hint under the field (not an error). It stays in `aria-describedby` while it is set. Optional. */
+  @Input() appFieldHint: string | null = null;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly renderer = inject(Renderer2);
   private readonly destroyRef = inject(DestroyRef);
   private subscription: Subscription | null = null;
   private message = '';
+  private appliedHint: string | null = null;
 
   constructor() {
     // A form opened from the XML is drawn without another check of the parent, so the marks are set after the render
@@ -76,9 +79,11 @@ export class FieldErrorsDirective implements OnChanges, DoCheck {
       control.removeAttribute('aria-invalid');
     }
 
-    // Whatever error id the control holds is ours: the field of the host has one id
-    const others = (control.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(token => token && !token.startsWith('error-'));
-    const tokens = invalid && this.state ? [...others, this.state.id] : others;
+    // Whatever error id the control holds is ours: the field of the host has one id. The same goes for the hint
+    const others = (control.getAttribute('aria-describedby') ?? '').split(/\s+/)
+      .filter(token => token && !token.startsWith('error-') && token !== this.appliedHint && token !== this.appFieldHint);
+    this.appliedHint = this.appFieldHint;
+    const tokens = [...others, ...(this.appFieldHint ? [this.appFieldHint] : []), ...(invalid && this.state ? [this.state.id] : [])];
     if (tokens.length) {
       control.setAttribute('aria-describedby', tokens.join(' '));
     } else {

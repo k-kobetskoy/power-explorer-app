@@ -20,16 +20,17 @@ async function setColumn(window: Page, partOfName: string, optionName: RegExp): 
 }
 
 test.describe('PER-140 a filter can be added under a filter from the tree', () => {
-  test('the quick actions of a filter are Condition and Filter', async ({ app, window }) => {
+  test('the quick actions of a filter are Condition, Filter and Link', async ({ app, window }) => {
     await loadQuery(app, window, baseQuery);
     await treeRow(window, 'systemuser').first().click();
     await window.getByRole('button', { name: 'Add filter' }).click();
     await filterRows(window).first().click();
 
     const actions = window.getByRole('group', { name: 'Add child node' }).getByRole('button');
-    await expect(actions).toHaveCount(2);
+    await expect(actions).toHaveCount(3);
     await expect(actions.nth(0)).toHaveAccessibleName('Add condition');
     await expect(actions.nth(1)).toHaveAccessibleName('Add filter');
+    await expect(actions.nth(2)).toHaveAccessibleName('Add link');
   });
 
   test('an or filter with a nested filter is built in the tree, shows in the XML and runs on the sandbox', async ({ app, window }) => {
