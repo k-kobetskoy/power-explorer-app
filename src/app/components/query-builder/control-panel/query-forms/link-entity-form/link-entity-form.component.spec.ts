@@ -380,16 +380,16 @@ describe('Link entity form', () => {
 
       linkForm.clearEntity();
       settle();
-      expect(element('#link-entity-error')).toBeNull();
+      expect(element('#error-name')).toBeNull();
 
       linkForm.entityNameFormControl.setValue('x');
       linkForm.entityNameFormControl.setValue('');
       settle();
-      expect(element('#link-entity-error')).toBeNull();
+      expect(element('#error-name')).toBeNull();
 
       linkForm.onEntityBlur();
       settle();
-      expect(element('#link-entity-error')?.textContent).toContain('Entity name is required');
+      expect(element('#error-name')?.textContent).toContain('Entity name is required');
       finish();
     }));
 
@@ -461,7 +461,7 @@ describe('Link entity form', () => {
         settle();
 
         expect(document.activeElement?.id).toBe('link-entity-name');
-        expect(element('#link-entity-error')).toBeNull();
+        expect(element('#error-name')).toBeNull();
         finish();
       }));
 
@@ -477,7 +477,7 @@ describe('Link entity form', () => {
         settle();
 
         expect(document.activeElement?.id).toBe('link-entity-name');
-        expect(element('#link-entity-error')).toBeNull();
+        expect(element('#error-name')).toBeNull();
         finish();
       }));
 
@@ -487,12 +487,12 @@ describe('Link entity form', () => {
         clearButton().focus();
         clearButton().click();
         settle();
-        expect(element('#link-entity-error')).toBeNull();
+        expect(element('#error-name')).toBeNull();
 
         (element('#link-from-attribute') as HTMLInputElement).focus();
         settle();
 
-        expect(element('#link-entity-error')?.textContent).toContain('Entity name is required');
+        expect(element('#error-name')?.textContent).toContain('Entity name is required');
         finish();
       }));
     });
@@ -750,8 +750,8 @@ describe('Link entity form', () => {
       linkForm.toAttributeFormControl.setValue('nosuchcolumn');
       settle();
 
-      expect(fixture.nativeElement.querySelector('#link-to-error')).not.toBeNull();
-      expect(to().getAttribute('aria-describedby')).toBe('link-to-error');
+      expect(fixture.nativeElement.querySelector('#error-to')).not.toBeNull();
+      expect(to().getAttribute('aria-describedby')).toBe('error-to');
       expect(fixture.nativeElement.querySelector('#link-join-warning')).toBeNull();
 
       linkForm.toAttributeFormControl.setValue('accountid');

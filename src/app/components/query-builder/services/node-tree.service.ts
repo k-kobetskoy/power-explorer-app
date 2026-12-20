@@ -6,7 +6,8 @@ import { QueryNodeData } from '../models/constants/query-node-data';
 import { ConditionAttributeData, IAttributeData, ValueAttributeData } from '../models/constants/attribute-data';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { NodeFactoryService } from './attribute-services/node-factory.service';
-import { VALID_RESULT, ValidationResult, ValidationService } from './validation.service';
+import { VALID_RESULT, ValidationResult, ValidationService, stateErrors, stateResult } from './validation.service';
+import { NodeErrors } from '../models/node-errors';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { tap, shareReplay, map, startWith, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { DefaultTopService } from 'src/app/services/default-top.service';
@@ -26,6 +27,15 @@ export class NodeTreeService {
 
   /** Validation of the whole query. One stream for the lifetime of the service; it follows tree replacements. */
   validationResult$: Observable<ValidationResult>;
+
+  /** The errors that keep the query from running, per node (see stateErrors). Built from the same verdicts as validationResult$. */
+  errorGroups$: Observable<NodeErrors[]>;
+
+  /**
+   * Nodes made by addNode whose form has not been closed yet. A form does not show the missing values of such a node:
+   * it was just added and is empty by nature.
+   */
+  private readonly newNodes = new WeakSet<QueryNode>();
 
   // Keeps the validation active even if the UI doesn't subscribe yet
   private validationSubscription: Subscription = null;
@@ -96,10 +106,12 @@ export class NodeTreeService {
 
   private setupValidation() {
     // shareReplay keeps the latest result for late subscribers (the Execute button)
-    this.validationResult$ = this.validationService.setupNodeTreeValidation(this._nodeTree$)
+    const state$ = this.validationService.setupNodeTreeState(this._nodeTree$)
       .pipe(
         shareReplay({ bufferSize: 1, refCount: false })
       );
+    this.validationResult$ = state$.pipe(map(stateResult), shareReplay({ bufferSize: 1, refCount: false }));
+    this.errorGroups$ = state$.pipe(map(stateErrors), shareReplay({ bufferSize: 1, refCount: false }));
 
     this.validationSubscription = this.validationResult$.subscribe();
   }
@@ -147,6 +159,7 @@ export class NodeTreeService {
     const parentNode = parent || this._selectedNode$.value;
 
     const newNode = this.nodeFactory.createNode(newNodeName, this._nodeTree$.value.root);
+    this.newNodes.add(newNode);
 
     const nodeAbove = this.getNodeAbove(newNode.order, parentNode);
     const bottomNode = nodeAbove.next;
@@ -220,6 +233,16 @@ export class NodeTreeService {
     this._treeChanged$.next();
 
     return link;
+  }
+
+  /** True from the creation of the node by addNode until its form is first closed. */
+  isNewNode(node: QueryNode): boolean {
+    return this.newNodes.has(node);
+  }
+
+  /** The form of the node was closed: it is a node like any other from now on. */
+  releaseNewNode(node: QueryNode): void {
+    this.newNodes.delete(node);
   }
 
   addValueNode(parentConditionNode: QueryNode, value: string = ''): QueryNode {

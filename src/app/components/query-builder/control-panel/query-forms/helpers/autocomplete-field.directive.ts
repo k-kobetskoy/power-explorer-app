@@ -1,5 +1,6 @@
 import { DestroyRef, Directive, DoCheck, ElementRef, HostListener, Input, OnChanges, effect, inject, untracked } from '@angular/core';
 import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
+import { KEEP_LIST_CLOSED } from './clear-field';
 
 /**
  * Makes a Spartan autocomplete field behave as the Material one did.
@@ -7,9 +8,10 @@ import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
  * - The input shows the value of the control also when the field is created with it. The brain input
  *   writes its empty search text over the value in that case, so the search text follows the value.
  * - The list opens when the input gets the focus or is clicked, without a typed character. Only the input
- *   counts: the clear button next to it does not open the list.
+ *   counts: the clear button next to it does not open the list, and neither does the focus it gives back (clearAndFocus).
  * - Escape with the list closed does not clear the value (brain's input does that); it never reaches the input then.
  * - `appAutocompleteDescribedBy` is the `aria-describedby` of the inner input (the helm component has no input for it).
+ *   The error id that FieldErrorsDirective adds (`error-...`) stays.
  */
 @Directive({
   selector: 'hlm-autocomplete-search[appAutocompleteField]'
@@ -62,17 +64,20 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
       return;
     }
 
-    if (!this.appAutocompleteDescribedBy) {
+    const errorIds = (input.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(token => token.startsWith('error-'));
+    const describedBy = [this.appAutocompleteDescribedBy, ...errorIds].filter(Boolean).join(' ');
+
+    if (!describedBy) {
       input.removeAttribute('aria-describedby');
-    } else if (input.getAttribute('aria-describedby') !== this.appAutocompleteDescribedBy) {
-      input.setAttribute('aria-describedby', this.appAutocompleteDescribedBy);
+    } else if (input.getAttribute('aria-describedby') !== describedBy) {
+      input.setAttribute('aria-describedby', describedBy);
     }
   }
 
   @HostListener('focusin', ['$event.target'])
   @HostListener('click', ['$event.target'])
   open(target: EventTarget): void {
-    if (target instanceof HTMLInputElement) {
+    if (target instanceof HTMLInputElement && !target.hasAttribute(KEEP_LIST_CLOSED)) {
       this.autocomplete.open();
     }
   }

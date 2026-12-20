@@ -3,14 +3,14 @@
         <div class="form-flex">
 
           <div class="flex flex-col gap-1.5 input-full-width">
-            <app-float-field label="Attribute" for="condition-attribute">
+            <app-float-field label="Attribute" for="condition-attribute" [appFieldErrors]="errors.field('attribute')">
               <hlm-autocomplete-search appAutocompleteField #attributeAutocomplete [formControl]="attributeFormControl">
                 <hlm-autocomplete-input inputId="condition-attribute" placeholder="" [showSearch]="false" (change)="commitAttribute(attributeFormControl.value)" (keydown.enter)="commitAttribute(attributeFormControl.value)">
                   @if ((isLoadingAttributes$ | async)) {
                     <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                   } @else if (attributeFormControl.value) {
                     <hlm-input-group-addon align="inline-end">
-                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeFormControl.patchValue('')">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="clearAndFocus(attributeFormControl, 'condition-attribute')">
                       <ng-icon name="lucideX" />
                     </button>
                     </hlm-input-group-addon>
@@ -30,6 +30,7 @@
                 </hlm-autocomplete-content>
               </hlm-autocomplete-search>
             </app-float-field>
+            <app-field-error [field]="errors.field('attribute')" />
           </div>
 
             @if (selectedAttribute$ | async; as attribute) {
@@ -38,40 +39,42 @@
               @switch (getFilterOperatorType(attribute)) {
                 @case (FilterOperatorTypes.NUMBER) {
                   <app-scalar-value-form class="input-full-width"
-                    [filterType]="FilterOperatorTypes.NUMBER" [selectedNode]="selectedNode()"
+                    [filterType]="FilterOperatorTypes.NUMBER" [selectedNode]="selectedNode()" [errors]="errors"
                   [attributeValue]="attribute.logicalName"></app-scalar-value-form>
                 }
                 @case (FilterOperatorTypes.BOOLEAN) {
                   <app-option-value-form class="input-full-width" source="boolean"
-                    [selectedNode]="selectedNode()" [attributeValue]="attribute.logicalName"></app-option-value-form>
+                    [selectedNode]="selectedNode()" [errors]="errors" [attributeValue]="attribute.logicalName"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.ID) {
                   <app-scalar-value-form class="input-full-width"
-                    [filterType]="FilterOperatorTypes.ID" [selectedNode]="selectedNode()"
+                    [filterType]="FilterOperatorTypes.ID" [selectedNode]="selectedNode()" [errors]="errors"
                   [attributeValue]="attribute.logicalName"></app-scalar-value-form>
                 }
                 @case (FilterOperatorTypes.PICKLIST) {
                   <app-option-value-form class="input-full-width" source="picklist"
-                    [selectedNode]="selectedNode()" [attributeValue]="attribute.logicalName"></app-option-value-form>
+                    [selectedNode]="selectedNode()" [errors]="errors" [attributeValue]="attribute.logicalName"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.STATUS) {
                   <app-option-value-form class="input-full-width" source="status"
-                    [selectedNode]="selectedNode()" [attributeValue]="attribute.logicalName"></app-option-value-form>
+                    [selectedNode]="selectedNode()" [errors]="errors" [attributeValue]="attribute.logicalName"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.DATE_TIME) {
                   <app-scalar-value-form class="input-full-width"
-                    [filterType]="FilterOperatorTypes.DATE_TIME" [selectedNode]="selectedNode()"
+                    [filterType]="FilterOperatorTypes.DATE_TIME" [selectedNode]="selectedNode()" [errors]="errors"
                   [attributeValue]="attribute.logicalName"></app-scalar-value-form>
                 }
                 @case (FilterOperatorTypes.STRING) {
                   <app-string-form class="input-full-width"
-                  [selectedNode]="selectedNode()" [attributeValue]="attribute.logicalName"></app-string-form>
+                  [selectedNode]="selectedNode()" [errors]="errors" [attributeValue]="attribute.logicalName"></app-string-form>
                 }
               }
               }
             } @else {
               <div></div> <!-- no data -->
             }
+
+            <app-unplaced-errors class="input-full-width" [errors]="errors" />
 
           </div>
 </app-form-shell>

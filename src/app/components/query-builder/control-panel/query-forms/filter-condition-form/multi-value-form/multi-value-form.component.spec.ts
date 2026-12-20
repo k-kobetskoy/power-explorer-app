@@ -4,6 +4,9 @@ import { MultiValueNodesService } from '../../../../services/multi-value-nodes.s
 import { NodeTreeService } from '../../../../services/node-tree.service';
 import { QueryNodeData } from '../../../../models/constants/query-node-data';
 import { provideQueryBuilderTesting } from '../../../../services/query-builder-test-providers';
+import { FormErrorsFactory } from '../../shared/form-errors';
+import { DestroyRef } from '@angular/core';
+import { VALUES_FIELD } from '../../../../models/node-errors';
 
 describe('MultiValueFormComponent', () => {
   function setup() {
@@ -13,6 +16,7 @@ describe('MultiValueFormComponent', () => {
     const condition = tree.addNode(QueryNodeData.Filter.NodeName, entity).next;
     const fixture = TestBed.createComponent(MultiValueFormComponent);
     fixture.componentRef.setInput('selectedNode', condition);
+    fixture.componentRef.setInput('errors', TestBed.inject(FormErrorsFactory).create(condition, { [VALUES_FIELD]: 'afterLeave' }, TestBed.inject(DestroyRef)));
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     return { fixture, el, condition, service: TestBed.inject(MultiValueNodesService) };

@@ -8,6 +8,8 @@ import { FilterStaticData } from '../../models/constants/ui/filter-static-data';
 import { QueryNode } from '../../models/query-node';
 import { MultiValueNodesService } from '../../services/multi-value-nodes.service';
 import { bindControlToAttribute } from './helpers/attribute-binding';
+import { FormErrors } from './shared/form-errors';
+import { VALUES_FIELD } from '../../models/node-errors';
 
 /**
  * The operator and the value of a condition for one attribute. The form lives as long as the node and
@@ -29,6 +31,8 @@ export class OperatorValueBaseFormComponent implements OnInit {
 
     readonly attributeValue = input<string>(undefined);
     readonly selectedNode = input<QueryNode>(undefined);
+    /** The errors of the condition. The value field of another operator is a new field: its error waits for the user to leave it. */
+    readonly errors = input.required<FormErrors>();
 
     /** The single value input: neither the operator takes several values nor none. */
     showValueInput$ = new BehaviorSubject<boolean>(true);
@@ -69,6 +73,8 @@ export class OperatorValueBaseFormComponent implements OnInit {
 
                 this.adjustValuesToOperator(operator);
                 this.updateInputs(operator);
+                this.errors().field(AttributeData.Condition.Value.EditorName).reset();
+                this.errors().field(VALUES_FIELD).reset();
             });
     }
 

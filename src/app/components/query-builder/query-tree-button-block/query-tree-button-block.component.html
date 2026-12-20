@@ -1,11 +1,43 @@
 <div class="button-container">
-    <button hlmBtn type="button" class="execute-button" [disabled]="(canExecute$ | async) !== true" (click)="execute()">
+    @let canRunNow = (canExecute$ | async) === true;
+    @let hint = hint$ | async;
+    <!-- aria-disabled, not disabled: a disabled button gets no hover, focus or click, so it could not say why it is off.
+         The tooltip does not set aria-describedby until it is open, so the reason is also a permanent description -->
+    <button #executeButton hlmBtn type="button" class="execute-button"
+      [attr.aria-disabled]="canRunNow ? null : 'true'" [attr.aria-description]="canRunNow ? null : hint?.description"
+      [hlmTooltip]="hintContent" position="top" [showDelay]="300" [tooltipDisabled]="canRunNow"
+      (click)="onExecuteClick()">
       <ng-icon name="lucidePlay" />
       Execute
     </button>
 
-    <div class="flex items-center gap-2" hlmTooltip="Execute and Parse ignore validation errors; Dataverse checks the query">
+    <div class="flex items-center gap-2" hlmTooltip="Execute and Parse ignore validation errors; Dataverse checks the query"
+      (pointerenter)="hideHint()">
       <hlm-checkbox inputId="skip-validation-checkbox" [formControl]="skipValidationControl" />
       <label hlmLabel for="skip-validation-checkbox">Skip validation</label>
     </div>
 </div>
+
+<ng-template #hintContent>
+  @let current = hint$ | async;
+  @if (current) {
+    <div class="execute-hint" data-testid="execute-hint">
+      @if (current.title) {
+        <p class="execute-hint-title">{{ current.title }}</p>
+        @for (group of current.groups; track $index) {
+          <div class="execute-hint-group">
+            <p class="execute-hint-node"><span class="execute-hint-type">{{ group.type }}</span>@if (group.text && group.text !== group.type) { <span class="execute-hint-text"> {{ group.text }}</span>}</p>
+            @for (error of group.errors; track $index) {
+              <p class="execute-hint-error">{{ error }}</p>
+            }
+          </div>
+        }
+        @if (current.more > 0) {
+          <p class="execute-hint-more">{{ current.more }} more, marked with ! in the tree</p>
+        }
+      } @else {
+        <p>{{ current.note }}</p>
+      }
+    </div>
+  }
+</ng-template>

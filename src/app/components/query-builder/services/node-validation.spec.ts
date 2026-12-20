@@ -112,7 +112,7 @@ describe('Node validation with environment metadata', () => {
     const linkResult = watch(link);
     answerMetadata();
 
-    expect(linkResult()).toEqual({ isValid: false, errors: ['Entity name is required.'] });
+    expect(linkResult()).toEqual(jasmine.objectContaining({ isValid: false, errors: ['Entity name is required.'] }));
     expect(treeResult.isValid).toBeFalse();
     expect(treeResult.errors).toContain('Entity name is required.');
 
@@ -134,7 +134,7 @@ describe('Node validation with environment metadata', () => {
     link.setAttribute(AttributeData.Link.From, 'nope');
     answerMetadata();
 
-    expect(linkResult()).toEqual({ isValid: false, errors: ['nope is not a column of contact.'] });
+    expect(linkResult()).toEqual(jasmine.objectContaining({ isValid: false, errors: ['nope is not a column of contact.'] }));
     expect(treeResult.isValid).toBeFalse();
     flush();
   }));
@@ -177,7 +177,7 @@ describe('Node validation with environment metadata', () => {
     link.addAttribute(TestBed.inject(AttributeFactoryService)
       .createAttribute(AttributeData.Link.Type.EditorName, link, 'innr'));
     answerMetadata();
-    expect(result()).toEqual({ isValid: false, errors: ['Invalid link type.'] });
+    expect(result()).toEqual(jasmine.objectContaining({ isValid: false, errors: ['Invalid link type.'] }));
     expect(treeResult.isValid).toBeFalse();
 
     for (const linkType of ['inner', 'in']) {

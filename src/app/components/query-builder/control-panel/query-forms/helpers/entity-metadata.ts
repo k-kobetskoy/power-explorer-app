@@ -1,5 +1,5 @@
 import { Observable, Subject, concat, of } from 'rxjs';
-import { catchError, distinctUntilChanged, map, shareReplay, switchMap, take } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, map, shareReplay, switchMap, take, tap } from 'rxjs/operators';
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { NodeAttribute } from '../../../models/node-attribute';
 import { QueryNode } from '../../../models/query-node';
@@ -19,17 +19,19 @@ export interface MetadataSource<T> {
 
 /**
  * A list that failed to load is shown empty, with the spinner off, and is loaded again when something
- * changes (`retryOn$`). The error is logged and does not end the stream.
+ * changes (`retryOn$`). The error is logged and does not end the stream. `failed$` tells whether the last try failed.
  */
 export function listOrEmpty$<T>(
   load: () => Observable<T>,
-  source: Pick<MetadataSource<T>, 'empty' | 'loading$' | 'retryOn$'>,
+  source: Pick<MetadataSource<T>, 'empty' | 'loading$' | 'retryOn$'> & { failed$?: Subject<boolean> },
   what: string
 ): Observable<T> {
   const attempt = (): Observable<T> => load().pipe(
+    tap(() => source.failed$?.next(false)),
     catchError(error => {
       console.error(`Error loading metadata ${what}:`, error);
       source.loading$?.next(false);
+      source.failed$?.next(true);
       return concat(of(source.empty), source.retryOn$.pipe(take(1), switchMap(attempt)));
     })
   );

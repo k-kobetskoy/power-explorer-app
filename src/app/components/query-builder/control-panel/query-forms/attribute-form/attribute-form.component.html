@@ -2,14 +2,14 @@
         <form [formGroup]="attributeForm">
           <div class="form-flex">
             <div class="flex flex-col gap-1.5 input-full-width">
-              <app-float-field label="Attribute" for="attribute-name">
+              <app-float-field label="Attribute" for="attribute-name" [appFieldErrors]="errors.field('name')">
                 <hlm-autocomplete-search appAutocompleteField formControlName="name" >
                   <hlm-autocomplete-input inputId="attribute-name" placeholder="Select an attribute" [showSearch]="false" >
                     @if ((isLoadingAttributes$ | async)) {
                       <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                     } @else if (attributeForm.value.name) {
                       <hlm-input-group-addon align="inline-end">
-                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeForm.patchValue({name: ''})">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="clearAndFocus(attributeForm.controls['name'], 'attribute-name')">
                         <ng-icon name="lucideX" />
                       </button>
                       </hlm-input-group-addon>
@@ -29,22 +29,26 @@
                   </hlm-autocomplete-content>
                 </hlm-autocomplete-search>
               </app-float-field>
+              <app-field-error [field]="errors.field('name')" />
             </div>
 
               <div class="flex flex-col gap-1.5 input-full-width">
-                <app-float-field label="Alias" for="attribute-alias">
+                <app-float-field label="Alias" for="attribute-alias" [appFieldErrors]="errors.field('alias')">
                   <hlm-input-group>
                     <input hlmInputGroupInput id="attribute-alias" type="text" formControlName="alias" placeholder="Enter an alias"  />
                     @if (attributeForm.value.alias) {
                         <hlm-input-group-addon align="inline-end">
-                          <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="attributeForm.patchValue({alias: ''})">
+                          <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="clearAndFocus(attributeForm.controls['alias'], 'attribute-alias')">
                           <ng-icon name="lucideX" />
                         </button>
                         </hlm-input-group-addon>
                       }
                   </hlm-input-group>
                 </app-float-field>
+                <app-field-error [field]="errors.field('alias')" />
               </div>
+
+              <app-unplaced-errors class="input-full-width" [errors]="errors" />
             </div>
           </form>
 </app-form-shell>
