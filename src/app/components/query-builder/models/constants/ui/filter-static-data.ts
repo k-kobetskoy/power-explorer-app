@@ -1,5 +1,5 @@
 import { UiInputProperty } from "../../abstract/ui-input-property";
-import { CONDITION_OPERATORS, OperatorDefinition, findOperator, operatorsFor, takesWholeNumber } from '../condition-operators';
+import { CONDITION_OPERATORS, OperatorColumn, OperatorDefinition, findOperator, operatorsFor, takesWholeNumber } from '../condition-operators';
 
 const toOptions = (definitions: OperatorDefinition[]): UiInputProperty[] =>
     definitions.map(definition => ({ name: definition.label, value: definition.value }));
@@ -45,8 +45,8 @@ export class FilterStaticData {
             { name: 'And', value: 'and' },
             { name: 'Or', value: 'or' },
         ];
-    /** The operators the select of a column type offers, in the order of the catalog. */
-    static operatorOptions(attributeType: string): UiInputProperty[] {
-        return toOptions(operatorsFor(attributeType));
+    /** The operators the select of a column offers, in the order of the catalog. */
+    static operatorOptions(attributeType: string, facts?: Omit<OperatorColumn, 'type'>): UiInputProperty[] {
+        return toOptions(operatorsFor(attributeType, facts));
     }
 }
