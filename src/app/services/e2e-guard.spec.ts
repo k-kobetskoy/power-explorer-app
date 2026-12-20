@@ -4,7 +4,10 @@ import { checkRequestUrl, checkTokenResource, createE2ePolicy, forbiddenOrigins,
 describe('e2e guard', () => {
   const sandbox = 'https://sandbox.crm.dynamics.com';
   const sandboxApi = 'https://sandbox.api.crm.dynamics.com';
+  const second = 'https://second.crm.dynamics.com';
+  const secondApi = 'https://second.api.crm.dynamics.com';
   const policy = createE2ePolicy({ environmentUrl: sandbox });
+  const bothPolicy = createE2ePolicy({ environmentUrl: sandbox, secondEnvironmentUrl: second });
   const allowed = (address: string) => checkRequestUrl(address, policy).allowed;
 
   describe('parseE2eConfig', () => {
@@ -28,6 +31,41 @@ describe('e2e guard', () => {
 
     it('rejects the discovery service as the sandbox', () => {
       expect(parseE2eConfig({ environmentUrl: DISCOVERY_ORIGIN }).ok).toBeFalse();
+    });
+
+    it('keeps the origin of a second environment', () => {
+      expect(parseE2eConfig({ environmentUrl: sandbox, secondEnvironmentUrl: `${second}/` }))
+        .toEqual({ ok: true, config: { environmentUrl: sandbox, secondEnvironmentUrl: second } });
+    });
+
+    it('treats a missing or null second environment as none', () => {
+      expect(parseE2eConfig({ environmentUrl: sandbox, secondEnvironmentUrl: null })).toEqual({ ok: true, config: { environmentUrl: sandbox } });
+    });
+
+    it('rejects a second address that is not a bare https Dataverse origin', () => {
+      for (const secondEnvironmentUrl of [
+        42, '', 'second.crm.dynamics.com', 'http://second.crm.dynamics.com', 'https://example.com', 'https://second.crm.dynamics.com/main.aspx'
+      ]) {
+        expect(parseE2eConfig({ environmentUrl: sandbox, secondEnvironmentUrl }).ok).withContext(String(secondEnvironmentUrl)).toBeFalse();
+      }
+    });
+
+    it('rejects the discovery service as the second environment', () => {
+      expect(parseE2eConfig({ environmentUrl: sandbox, secondEnvironmentUrl: DISCOVERY_ORIGIN }).ok).toBeFalse();
+    });
+
+    it('rejects a second address that is the first environment, by its web or its API address', () => {
+      for (const secondEnvironmentUrl of [sandbox, sandboxApi]) {
+        const result = parseE2eConfig({ environmentUrl: sandbox, secondEnvironmentUrl });
+        expect(result.ok).withContext(secondEnvironmentUrl).toBeFalse();
+        expect(result.ok === false && result.error).toContain('secondEnvironmentUrl');
+      }
+      expect(parseE2eConfig({ environmentUrl: sandboxApi, secondEnvironmentUrl: sandbox }).ok).toBeFalse();
+    });
+
+    it('does not report a bad first address as a problem of the second', () => {
+      const result = parseE2eConfig({ environmentUrl: 'https://example.com', secondEnvironmentUrl: second });
+      expect(result.ok === false && result.error).toContain('"environmentUrl"');
     });
 
     it('explains how to fix the config', () => {
@@ -90,6 +128,48 @@ describe('e2e guard', () => {
       const decision = checkRequestUrl('not a url', policy);
       expect(decision.allowed).toBeFalse();
       expect(decision.reason).toBeTruthy();
+    });
+  });
+
+  describe('with a second environment', () => {
+    const allowedByBoth = (address: string) => checkRequestUrl(address, bothPolicy).allowed;
+
+    it('allows the web and the API address of both environments', () => {
+      for (const address of [`${sandbox}/x`, `${sandboxApi}/x`, `${second}/x`, `${secondApi}/api/data/v9.2/WhoAmI`]) {
+        expect(allowedByBoth(address)).withContext(address).toBeTrue();
+      }
+    });
+
+    it('does not allow the second environment without a config for it', () => {
+      expect(allowed(`${second}/x`)).toBeFalse();
+      expect(allowed(`${secondApi}/x`)).toBeFalse();
+    });
+
+    it('still blocks any third environment and lookalikes of both', () => {
+      for (const address of [
+        'https://third.crm.dynamics.com/x', 'https://third.api.crm.dynamics.com/x', 'https://xsecond.crm.dynamics.com/x',
+        'https://second.crm4.dynamics.com/x', 'https://second.crm.dynamics.com.evil.dynamics.com/x', `${second}:8443/x`, 'http://second.crm.dynamics.com/x'
+      ]) {
+        expect(allowedByBoth(address)).withContext(address).toBeFalse();
+      }
+    });
+
+    it('keeps discovery limited to the list of environments', () => {
+      expect(allowedByBoth(`${DISCOVERY_ORIGIN}/api/discovery/v2.0/Instances`)).toBeTrue();
+      expect(allowedByBoth(`${DISCOVERY_ORIGIN}/api/data/v9.2/accounts`)).toBeFalse();
+    });
+
+    it('allows tokens for both environments and discovery only', () => {
+      for (const resource of [sandbox, sandboxApi, second, secondApi, DISCOVERY_ORIGIN]) {
+        expect(checkTokenResource(resource, bothPolicy).allowed).withContext(resource).toBeTrue();
+      }
+      expect(checkTokenResource('https://third.crm.dynamics.com', bothPolicy).allowed).toBeFalse();
+      expect(checkTokenResource(second, policy).allowed).toBeFalse();
+    });
+
+    it('lists the second environment as forbidden for a policy without it', () => {
+      expect(forbiddenOrigins([`${sandbox}/a`, `${second}/a`], policy)).toEqual([second]);
+      expect(forbiddenOrigins([`${sandbox}/a`, `${second}/a`], bothPolicy)).toEqual([]);
     });
   });
 

@@ -4,13 +4,15 @@ import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { NodeTreeService } from './node-tree.service';
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
+import { EntityEntityService } from './entity-services/entity-entity.service';
 import { QueryNode } from '../models/query-node';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
 import { ColumnPlan } from './result-table/column-plan';
+import { buildColumnPlanFromText } from './result-table/column-plan-from-text';
 import { EntityMetadata, RowData, entitiesNeedingMetadata, shapeResult } from './result-table/shape-result';
 import { SessionStore } from 'src/app/services/session-store';
-import { MAX_REQUEST_URL_LENGTH, getPageableQueryPage, readPagingCookie, sanitizeForTransmission, withFirstPage, withPage } from './fetch-xml-request';
+import { MAX_REQUEST_URL_LENGTH, asksForTotalRecordCount, getPageableQueryPage, readEntityName, readPagingCookie, sanitizeForTransmission, withFirstPage, withPage } from './fetch-xml-request';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
 
 interface FetchXmlQueryOptions {
@@ -40,7 +42,7 @@ export interface QueryContinuation {
   readonly entitySetName: string;
   /** The environment of the first page; no page is requested from any other one */
   readonly environmentUrl: string;
-  /** Read from the query tree for the first page: the tree may have been edited since */
+  /** Read for the first page from the query tree or the text: either may have been edited since */
   readonly columnPlan: ColumnPlan;
   readonly nextPage: number;
   readonly pagingCookie: string | null;
@@ -48,11 +50,19 @@ export interface QueryContinuation {
   readonly receivedRows: any[];
 }
 
+/** What Dataverse counted for the first page. `count` is null when the limit was exceeded and the number is unknown. */
+export interface TotalRecordCount {
+  readonly count: number | null;
+  readonly limitExceeded: boolean;
+}
+
 export interface RowsState {
   status: 'rows';
   result: MatTableRawData;
   /** The same for all states of one execution, so that loaded pages can be told from a new result */
   executionId?: number;
+  /** Set only when the sent query asked for the count and the first page carried it */
+  totalRecordCount?: TotalRecordCount;
   /** Set while Dataverse has more rows than were received */
   continuation?: QueryContinuation;
   isLoadingMore?: boolean;
@@ -69,8 +79,15 @@ export type ExecutionState =
   | { status: 'requestError'; message: string; code?: string }
   | { status: 'processingError'; message: string };
 
+/** Where the entity set and the result columns of an execution come from: the query tree or the text itself. */
+interface ExecutionSource {
+  /** Emits once. Null or an error when the query names no entity that can be requested */
+  entitySetName(): Observable<string | null>;
+  columnPlan(): ColumnPlan;
+}
+
 type ExecutionRequest =
-  | { kind: 'execute'; xml: string; entityNode: QueryNode }
+  | { kind: 'execute'; xml: string; source: ExecutionSource | null }
   | { kind: 'loadMore'; rows: RowsState };
 
 // Define an interface for the Dataverse response
@@ -92,9 +109,26 @@ interface DataverseExecuteXmlResponse {
   '@Microsoft.Dynamics.CRM.fetchxmlpagingcookie'?: string;
 }
 
+/**
+ * The count of the first page. Read only when the query that was sent asked for it: the query in the editor
+ * may have changed since. Dataverse answers -1 when the limit of 5000 is exceeded.
+ */
+function readTotalRecordCount(response: DataverseExecuteXmlResponse, sentXml: string): TotalRecordCount | undefined {
+  const count = response['@Microsoft.Dynamics.CRM.totalrecordcount'];
+
+  if (!asksForTotalRecordCount(sentXml) || typeof count !== 'number') {
+    return undefined;
+  }
+
+  const limitExceeded = response['@Microsoft.Dynamics.CRM.totalrecordcountlimitexceeded'] === true || count < 0;
+
+  return { count: limitExceeded ? null : count, limitExceeded };
+}
+
 @Injectable({ providedIn: 'root' })
 export class XmlExecutorService {
   private readonly httpClient = inject(HttpClient);
+  private readonly entityEntityService = inject(EntityEntityService);
   private rawDataverseResultSubject = new BehaviorSubject<DataverseExecuteXmlResponse>(null);
 
   private readonly executionRequests$ = new Subject<ExecutionRequest>();
@@ -111,7 +145,7 @@ export class XmlExecutorService {
     // switchMap: a new execution cancels whatever the previous one still has in flight
     this.executionRequests$
       .pipe(switchMap(request => request.kind === 'execute'
-        ? this.runExecution(request.xml, request.entityNode)
+        ? this.runExecution(request.xml, request.source)
         : this.runLoadMore(request.rows)))
       .subscribe(state => this.executionState.next(state));
   }
@@ -122,7 +156,48 @@ export class XmlExecutorService {
 
   /** Starts a query execution. The outcome is published on state$. */
   execute(xml: string, entityNode: QueryNode): void {
-    this.executionRequests$.next({ kind: 'execute', xml, entityNode });
+    this.executionRequests$.next({ kind: 'execute', xml, source: entityNode ? this.treeSource(entityNode) : null });
+  }
+
+  /**
+   * Starts an execution of FetchXML text as it is, without the query tree. Only the entity name is read from
+   * the text, for the URL; Dataverse checks the rest. The outcome is published on state$.
+   */
+  executeText(xml: string): void {
+    this.executionRequests$.next({ kind: 'execute', xml, source: this.textSource(xml) });
+  }
+
+  private treeSource(entityNode: QueryNode): ExecutionSource {
+    return {
+      entitySetName: () => of(entityNode.entitySetName$?.value),
+      columnPlan: () => this.nodeTreeService.getColumnPlan()
+    };
+  }
+
+  private textSource(xml: string): ExecutionSource {
+    const entityName = readEntityName(xml);
+
+    return {
+      entitySetName: () => {
+        if (!entityName) {
+          throw new Error('The query has no <entity> element with a name, so the request cannot be addressed');
+        }
+
+        return this.entityEntityService.getEntities().pipe(
+          take(1),
+          map(entities => {
+            const entitySetName = entities.find(entity => entity.logicalName === entityName)?.entitySetName;
+
+            if (!entitySetName) {
+              throw new Error(`The entity "${entityName}" was not found in this environment`);
+            }
+
+            return entitySetName;
+          })
+        );
+      },
+      columnPlan: () => buildColumnPlanFromText(xml, entityName)
+    };
   }
 
   /**
@@ -145,7 +220,7 @@ export class XmlExecutorService {
    * the environment while the first page is requested or processed cancels the execution and returns
    * the panel to the empty state: the answer would belong to an environment the user has left.
    */
-  private runExecution(xml: string, entityNode: QueryNode): Observable<ExecutionState> {
+  private runExecution(xml: string, source: ExecutionSource | null): Observable<ExecutionState> {
     // Both are subscribed together, so they compare with the environment the execution started in
     const environmentChanged$ = defer(() => {
       const startedIn = this.session.environment?.url;
@@ -154,7 +229,7 @@ export class XmlExecutorService {
     const finished$ = new Subject<void>();
 
     return merge(
-      this.executeFirstPage(xml, entityNode).pipe(
+      this.executeFirstPage(xml, source).pipe(
         tap({ complete: () => finished$.next() }),
         takeUntil(environmentChanged$)
       ),
@@ -163,8 +238,9 @@ export class XmlExecutorService {
     );
   }
 
-  private executeFirstPage(xml: string, entityNode: QueryNode): Observable<ExecutionState> {
+  private executeFirstPage(xml: string, source: ExecutionSource | null): Observable<ExecutionState> {
     const executionId = ++this.lastExecutionId;
+    let entitySetName: string = null;
 
     return defer(() => {
       // Read once: a later environment change must not re-send this query
@@ -176,15 +252,18 @@ export class XmlExecutorService {
         return of<ExecutionState>({ status: 'requestError', message: 'Connect to an environment to run the query' });
       }
 
-      if (!xml || !entityNode) {
+      if (!xml || !source) {
         throw new Error('XML and entity information are required. Please ensure you have a valid query with entity information before executing');
       }
 
-      const entitySetName: string = entityNode.entitySetName$?.value;
       // only the request gets the page attribute, the query in the editor stays as it is
       const sentXml = withFirstPage(sanitizeForTransmission(xml));
 
-      return this.executeRequest(sentXml, entitySetName, environmentUrl).pipe(
+      return defer(() => source.entitySetName()).pipe(
+        switchMap(resolvedEntitySetName => {
+          entitySetName = resolvedEntitySetName;
+          return this.executeRequest(sentXml, entitySetName, environmentUrl);
+        }),
         switchMap(response => {
           this.rawDataverseResultSubject.next({ ...response });
           const data = response?.value || [];
@@ -197,13 +276,14 @@ export class XmlExecutorService {
           let columnPlan: ColumnPlan;
 
           return defer(() => {
-            columnPlan = this.nodeTreeService.getColumnPlan();
+            columnPlan = source.columnPlan();
             return this.processRows(data, columnPlan, environmentUrl);
           }).pipe(
             map((result): ExecutionState => ({
               status: 'rows',
               result,
               executionId,
+              totalRecordCount: readTotalRecordCount(response, sentXml),
               continuation: this.buildContinuation(response, getPageableQueryPage(sentXml), {
                 xml: sentXml, entitySetName, environmentUrl, columnPlan, receivedRows: data
               })
@@ -213,7 +293,7 @@ export class XmlExecutorService {
         })
       );
     }).pipe(
-      catchError(error => of(this.reportRequestError(error, entityNode?.entitySetName$?.value))),
+      catchError(error => of(this.reportRequestError(error, entitySetName))),
       startWith<ExecutionState>({ status: 'loading' })
     );
   }

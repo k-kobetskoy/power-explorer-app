@@ -120,6 +120,53 @@ describe('XmlExecutorService paging and request limits', () => {
     expect(rowsState().continuation).toEqual(jasmine.objectContaining({ nextPage: 2, pagingCookie: cookie }));
   });
 
+  describe('total record count', () => {
+    const total = (count: number, limitExceeded = false) => ({
+      '@Microsoft.Dynamics.CRM.totalrecordcount': count,
+      '@Microsoft.Dynamics.CRM.totalrecordcountlimitexceeded': limitExceeded
+    });
+
+    for (const flag of ['true', '1']) {
+      it(`keeps the count of a query with returntotalrecordcount="${flag}"`, async () => {
+        await executeWith({ ...moreRows('A'), ...total(1234) }, `<fetch returntotalrecordcount="${flag}"><entity name="account" /></fetch>`);
+
+        expect(rowsState().totalRecordCount).toEqual({ count: 1234, limitExceeded: false });
+      });
+    }
+
+    it('keeps the count after more rows are loaded', async () => {
+      await executeWith({ ...moreRows('A'), ...total(3) }, '<fetch returntotalrecordcount="true"><entity name="account" /></fetch>');
+      service.loadMore();
+      executeRequest().flush({ value: [{ name: 'B' }, { name: 'C' }], ...total(3) });
+      await settle();
+
+      expect(names()).toEqual(['A', 'B', 'C']);
+      expect(rowsState().totalRecordCount).toEqual({ count: 3, limitExceeded: false });
+    });
+
+    it('has no count when the sent query did not ask for it', async () => {
+      await executeWith({ ...moreRows('A'), ...total(1234) });
+      expect(rowsState().totalRecordCount).toBeUndefined();
+
+      await executeWith({ ...moreRows('A'), ...total(1234) }, '<fetch returntotalrecordcount="false"><entity name="account" /></fetch>');
+      expect(rowsState().totalRecordCount).toBeUndefined();
+    });
+
+    it('has no count when the response does not carry it', async () => {
+      await executeWith(moreRows('A'), '<fetch returntotalrecordcount="true"><entity name="account" /></fetch>');
+
+      expect(rowsState().totalRecordCount).toBeUndefined();
+    });
+
+    it('turns -1 and the exceeded flag into an unknown count', async () => {
+      await executeWith({ ...moreRows('A'), ...total(-1) }, '<fetch returntotalrecordcount="true"><entity name="account" /></fetch>');
+      expect(rowsState().totalRecordCount).toEqual({ count: null, limitExceeded: true });
+
+      await executeWith({ ...moreRows('A'), ...total(5000, true) }, '<fetch returntotalrecordcount="true"><entity name="account" /></fetch>');
+      expect(rowsState().totalRecordCount).toEqual({ count: null, limitExceeded: true });
+    });
+  });
+
   it('has nothing more to load without the annotation', async () => {
     await executeWith({ value: [{ name: 'A' }] });
 

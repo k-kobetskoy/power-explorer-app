@@ -3,6 +3,7 @@ import { QueryNode } from '../../models/query-node';
 import { NodeAttribute } from '../../models/node-attribute';
 import { INodeData, QueryNodeData } from '../../models/constants/query-node-data';
 import { NODE_TYPES, findNodeTypeByLabel } from '../../models/node-types';
+import { AttributeTreeViewDisplayStyle } from '../../models/constants/attribute-tree-view-display-style';
 import { AttributeNames } from '../../models/constants/attribute-names';
 import { ValidationService } from '../../services/validation.service';
 import { Observable, switchMap, of, combineLatest, map, takeUntil, distinctUntilChanged, startWith, catchError } from 'rxjs';
@@ -70,11 +71,16 @@ export class NodeFactoryService {
 
 
   private createNodeDisplayValueObservable(node: QueryNode): Observable<string> {
+    // A node whose only tree label is an attribute with a default (a filter's type) shows that default
+    const defaultLabel = findNodeTypeByLabel(node.nodeName)?.attributes
+      .find(attribute => attribute.defaultValue && attribute.treeViewStyle === AttributeTreeViewDisplayStyle.onlyValue)?.defaultValue
+      ?? node.nodeName;
+
     return node.attributes$.pipe(
       map(attributes => {
         // When no attributes exist, return node name
         if (attributes.length === 0) {
-          return node.nodeName;
+          return defaultLabel;
         }
 
         const displayableAttributes = attributes.filter(attr =>
@@ -83,7 +89,7 @@ export class NodeFactoryService {
 
         // When no displayable attributes exist, return node name
         if (displayableAttributes.length === 0) {
-          return node.nodeName;
+          return defaultLabel;
         }
 
         // When we have displayable attributes, return their combined display values
@@ -96,7 +102,7 @@ export class NodeFactoryService {
           map(values => values.join(' ')),
           distinctUntilChanged(),
           switchMap(combinedValue => 
-            combinedValue ? of(combinedValue) : of(node.nodeName)
+            combinedValue ? of(combinedValue) : of(defaultLabel)
           )
         );
       }),
@@ -106,7 +112,7 @@ export class NodeFactoryService {
           ? of(valueOrObservable) 
           : valueOrObservable
       ),
-      map(value => value || node.nodeName),
+      map(value => value || defaultLabel),
       takeUntil(node.destroyed$)
     );
   }

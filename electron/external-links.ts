@@ -1,4 +1,5 @@
 import { shell } from 'electron';
+import { refuseExternalLinkInProfileCopy } from './e2e-mode';
 import { log } from './log';
 
 const ALLOWED_PROTOCOLS = ['https:', 'mailto:'];
@@ -17,6 +18,10 @@ export async function openExternalLink(link: string): Promise<boolean> {
   if (!ALLOWED_PROTOCOLS.includes(protocol)) {
     // Only the scheme is logged: the rest of the link may carry data
     log.warn('EXTERNAL-LINK', `Rejected: scheme "${protocol}" is not allowed`);
+    return false;
+  }
+
+  if (refuseExternalLinkInProfileCopy()) {
     return false;
   }
 
