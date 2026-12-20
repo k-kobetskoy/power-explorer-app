@@ -206,6 +206,12 @@ The scenarios for PER-143:
 |---|---|---|
 | `entity-columns-note.spec.ts`: an `account` with an attribute, an order and a condition on `name` is changed to `contact`: the Entity form says "3 nodes use columns that contact does not have", the three nodes get an error icon, Execute is off, the XML keeps all three, the field is not invalid and points to the note with `aria-describedby`; changing it back clears the note and turns Execute on; deleting nodes changes the number and the singular text; the same note in the form of a link-entity stands above the card of the link, the field points to both, and changing the entity back clears it | PER-143 | metadata of `account` and `contact` |
 
+The scenarios for PER-153:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `link-entity-messages.spec.ts`: a request of the relationships of `account` that fails is named on the card and in the Entity list ("Could not load the relationships of account", not "No relationship between"), and Reload metadata brings the relationship back; a list of tables that fails gives an attribute "Parent entity could not be checked", an order "The entity of this column could not be checked", From "Link entity could not be checked" and To "Parent entity could not be checked" (not "not valid"); the same typo in From and in To gives the same text; an Image column (`entityimage`) is "a column of contact, but this app does not support joins on its type" in From and To and is not offered; the Entity list stays on the screen with its reason (no match in Relationships and in All entities, parent not checked, the list of tables did not load); the Intersect line and the Duplicate attributes setting show the new texts; `<entity alias="a">` is accepted and the query shows rows | PER-153 | metadata of `account`, `contact` and `systemuser`, rows of `systemuser` |
+
 PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
 
 `execute-editor-text.spec.ts` changes the setting "Execute with Skip validation" in the shared test profile. Every test puts the default (Query tree) back when it ends; a run that is killed half-way can leave "Editor text" behind: set it back in Settings, Query builder.

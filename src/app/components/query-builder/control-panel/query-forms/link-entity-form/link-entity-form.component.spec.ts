@@ -4,7 +4,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
-import { take } from 'rxjs/operators';
+import { map, take } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { ManyToManyModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
@@ -68,6 +68,8 @@ describe('Link entity form', () => {
     const attributeService = TestBed.inject(AttributeEntityService);
     spyOn(attributeService, 'getAttributes').and.callFake((name: string) => of(columns[name] ?? []));
     getJoinAttributes = spyOn(attributeService, 'getJoinAttributes').and.callFake((name: string) => of(columns[name] ?? []));
+    spyOn(attributeService, 'getJoinColumns').and.callFake((name: string, loading?: Subject<boolean>) =>
+      attributeService.getJoinAttributes(name, loading).pipe(map(usable => ({ usable, unsupported: [] }))));
     spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of(linkEntities));
 
     nodeTree = TestBed.inject(NodeTreeService);
@@ -345,6 +347,7 @@ describe('Link entity form', () => {
       target.dispatchEvent(new KeyboardEvent('keydown', { key: name, keyCode: keyCodes[name], bubbles: true, cancelable: true }));
 
     it('says that the relationships are loading before they arrive', fakeAsync(() => {
+      TestBed.inject(SessionStore).setEnvironment({ url: 'https://card.example.test', apiUrl: 'https://card.example.test', friendlyName: 'Test', urlName: 'card' });
       const linkService = TestBed.inject(LinkEntityService);
       // The request of the form is on its way: the spinner of the call is on and no answer arrives
       (linkService.getLinkEntities as jasmine.Spy).and.callFake((_entityName: string, loading: Subject<boolean>) => {
@@ -947,6 +950,128 @@ describe('Link entity form', () => {
       expect(value(link, 'name')).toBe('primary');
       finish();
     }));
+  });
+
+  describe('the lists and the card when the relationships are missing (PER-153)', () => {
+    const environment = { url: 'https://reason.example.test', apiUrl: 'https://reason.example.test', friendlyName: 'Test', urlName: 'reason' };
+    const element = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
+    const input = () => element('#link-entity-name') as HTMLInputElement;
+    const empty = () => document.querySelector('[data-testid="link-entity-empty"]')?.textContent?.replace(/\s+/g, ' ').trim();
+    const cardText = () => element('#link-join-status')?.textContent?.replace(/\s+/g, ' ').trim();
+    const getLinkEntities = () => TestBed.inject(LinkEntityService).getLinkEntities as jasmine.Spy;
+
+    beforeEach(() => {
+      TestBed.inject(SessionStore).setEnvironment(environment);
+      spyOn(console, 'error');
+    });
+
+    function show(text: string, values: { [name: string]: string } = {}): LinkEntityFormComponent {
+      const linkForm = select(addLink(values));
+      linkForm.onModeChange('relationships');
+      settle();
+      input().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      input().value = text;
+      input().dispatchEvent(new Event('input'));
+      settle();
+      return linkForm;
+    }
+
+    it('keeps the empty list on the screen: the panel says why it is empty', fakeAsync(() => {
+      show('zzz');
+
+      expect(document.querySelector('hlm-autocomplete-content')?.hasAttribute('data-shows-empty')).toBeTrue();
+      finish();
+    }));
+
+    it('says that no relationship matches only when the relationships loaded', fakeAsync(() => {
+      show('zzz');
+
+      expect(empty()).toBe('No relationship matches "zzz". Switch to All entities to pick any entity.');
+      finish();
+    }));
+
+    it('says that there is no environment, in the list and on the card', fakeAsync(() => {
+      TestBed.inject(SessionStore).setEnvironment(null);
+      getLinkEntities().and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [], ManyToManyRelationships: [] }));
+      show('zzz');
+
+      expect(empty()).toBe('Connect to an environment to load the relationships.');
+      expect(cardText()).toContain('Connect to an environment to load the relationships.');
+      finish();
+    }));
+
+    it('says that the relationships are loading, in the list', fakeAsync(() => {
+      getLinkEntities().and.callFake((_entityName: string, loading: Subject<boolean>) => {
+        loading?.next(true);
+        return new Subject();
+      });
+      show('zzz');
+
+      expect(empty()).toContain('Loading the relationships…');
+      finish();
+    }));
+
+    it('says that the relationships did not load, in the list and on the card, and not that none match', fakeAsync(() => {
+      getLinkEntities().and.returnValue(throwError(() => new Error('offline')));
+      show('zzz', { name: 'contact' });
+
+      const text = 'Could not load the relationships of account. Use Reload metadata at the top of the panel to try again.';
+      expect(empty()).toBe(text);
+      expect(cardText()).toContain(text);
+      finish();
+    }));
+
+    it('says that the parent could not be checked when the entity list does not load', fakeAsync(() => {
+      (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(throwError(() => new Error('offline')));
+      show('zzz');
+
+      expect(empty()).toBe('The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata at the top of the panel to try again, or switch to All entities.');
+      expect(cardText()).toContain('The parent entity could not be checked, so there are no relationships to offer.');
+      finish();
+    }));
+
+    describe('in All entities', () => {
+      function showAll(text: string): void {
+          const linkForm = show(text);
+        linkForm.onModeChange('all');
+        settle();
+      }
+
+      it('says that no entity matches the text', fakeAsync(() => {
+        showAll('zzz');
+
+        expect(empty()).toBe('No entity matches "zzz".');
+        finish();
+      }));
+
+      it('says that there is no environment', fakeAsync(() => {
+        TestBed.inject(SessionStore).setEnvironment(null);
+        showAll('zzz');
+
+        expect(empty()).toBe('Connect to an environment to load the entities.');
+        expect(cardText()).toContain('Pick an entity, then set From and To yourself.');
+        finish();
+      }));
+
+      it('says that the entities are loading', fakeAsync(() => {
+        (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.callFake((loading: Subject<boolean>) => {
+          loading?.next(true);
+          return new Subject();
+        });
+        showAll('zzz');
+
+        expect(empty()).toContain('Loading the entities…');
+        finish();
+      }));
+
+      it('says that the entities did not load', fakeAsync(() => {
+        (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(throwError(() => new Error('offline')));
+        showAll('zzz');
+
+        expect(empty()).toBe('Could not load the entities. Use Reload metadata at the top of the panel to try again.');
+        finish();
+      }));
+    });
   });
 
   describe('the types of From and To (PER-96)', () => {

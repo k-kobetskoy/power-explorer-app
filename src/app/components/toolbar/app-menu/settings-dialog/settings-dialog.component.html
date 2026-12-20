@@ -53,7 +53,7 @@
         <div class="flex items-center gap-6 py-3">
           <div class="min-w-0 flex-1">
             <div id="set-dup-title" class="text-sm font-medium">Duplicate attributes</div>
-            <p id="set-dup-desc" class="text-muted-foreground mt-0.5 text-sm">What to do when the same attribute or sort column is picked twice in one entity. Mark flags the duplicates in the tree. Hide also removes taken names from the lists; duplicates that still appear, for example from pasted XML, are flagged too.</p>
+            <p id="set-dup-desc" class="text-muted-foreground mt-0.5 text-sm">What to do when the same attribute or sort column is picked twice in one entity. Mark flags the duplicates in the tree. Hide also removes taken names from the lists, even if they are used under another alias; duplicates that still appear, for example from pasted XML, are flagged too. The same attribute under different aliases is not a duplicate.</p>
           </div>
           <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="duplicateMode$ | async" (valueChange)="onDuplicateModeChange($event)"
             aria-labelledby="set-dup-title" aria-describedby="set-dup-desc" class="bg-muted rounded-lg p-[3px]">

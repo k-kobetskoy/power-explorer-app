@@ -37,7 +37,8 @@ export interface ColumnListSource {
 export function columnListSourceOf(attributeService: AttributeEntityService): ColumnListSource {
   return {
     loadColumns: entityName => attributeService.getAttributes(entityName),
-    loadJoinColumns: entityName => attributeService.getJoinAttributes(entityName),
+    // A column that a join does not support is still a column of the entity: the note does not count it as missing
+    loadJoinColumns: entityName => attributeService.getJoinColumns(entityName).pipe(map(columns => [...columns.usable, ...columns.unsupported])),
     retryOn$: attributeService.changes$
   };
 }
