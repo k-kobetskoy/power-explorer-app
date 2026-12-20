@@ -132,6 +132,12 @@ The scenario for PER-88:
 |---|---|---|
 | `many-to-many.spec.ts`: picking the N:N relationship of `systemuser` and `team` in the link-entity form writes the pair `teammembership` > `team` (Intersect on the outer link, `outer` on both) and Execute runs it; a pair from pasted XML is recognised by the cards of both links and survives the round trip; clearing the entity of the intersect link takes the pair apart | PER-88 | metadata of `systemuser` and `team`, rows of `systemuser` |
 
+The scenarios for PER-148:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `link-entity-commit.spec.ts`: a search text typed in the Entity field of a link-entity that matches no entity changes nothing when the field is left, and the field shows the entity again; after the entity is cleared and entered again, Restore brings From and To of the relationship back | PER-148 | metadata of `account` and `contact` |
+
 The scenarios for PER-149:
 
 | Spec | Task | Needs |
