@@ -69,7 +69,7 @@ export interface NodeType {
   children: NodeTag[];
   /**
    * The elements FetchXML allows under this one, when that is more than `children`: the XML can nest
-   * a filter or a link-entity in a filter (any, all), which the tree has no "add" action for.
+   * a link-entity in a filter (any, all), which the tree has no "add" action for.
    * Default: `children`.
    */
   xmlChildren?: NodeTag[];
@@ -185,7 +185,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     tag: 'filter',
     label: 'Filter',
     order: 6,
-    children: ['condition'],
+    children: ['condition', 'filter'],
     xmlChildren: ['condition', 'filter', 'link-entity'],
     validators: [],
     attributes: [
