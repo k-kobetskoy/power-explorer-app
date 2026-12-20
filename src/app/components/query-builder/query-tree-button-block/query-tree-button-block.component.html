@@ -7,7 +7,11 @@
       [attr.aria-disabled]="canRunNow ? null : 'true'" [attr.aria-description]="canRunNow ? null : hint?.description"
       [hlmTooltip]="hintContent" position="top" [showDelay]="300" [tooltipDisabled]="canRunNow"
       (click)="onExecuteClick()">
-      <ng-icon name="lucidePlay" />
+      @if (showSpinner$ | async) {
+        <hlm-spinner />
+      } @else {
+        <ng-icon name="lucidePlay" />
+      }
       Execute
     </button>
 
@@ -22,6 +26,12 @@
   @let current = hint$ | async;
   @if (current) {
     <div class="execute-hint" data-testid="execute-hint">
+      @if (current.unparsed) {
+        <div class="execute-hint-unparsed" data-testid="execute-hint-unparsed">
+          <p class="execute-hint-title">{{ current.unparsed.title }}</p>
+          <p>{{ current.unparsed.body }}</p>
+        </div>
+      }
       @if (current.title) {
         <p class="execute-hint-title">{{ current.title }}</p>
         @for (group of current.groups; track $index) {

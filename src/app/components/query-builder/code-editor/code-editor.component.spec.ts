@@ -9,6 +9,7 @@ import { CodeEditorComponent } from './code-editor.component';
 import { NodeTreeService } from '../services/node-tree.service';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { EditorTextService } from '../services/editor-text.service';
+import { EditorHandle, UnparsedEditsService } from '../services/unparsed-edits.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 
 describe('CodeEditorComponent', () => {
@@ -16,10 +17,16 @@ describe('CodeEditorComponent', () => {
   let nodeTree: NodeTreeService;
   let skipValidation: SkipValidationService;
   let view: EditorView;
+  let unparsedEdits: UnparsedEditsService;
 
   /** What the tree renders into the editor, as the render debounce publishes it. */
   function render(text: string): void {
     nodeTree.xmlRequest$.next(text);
+  }
+
+  /** The editor registers itself with the service, which is how Execute and the forms reach it. */
+  function handle(): EditorHandle {
+    return (unparsedEdits as unknown as { editor$: { value: EditorHandle } }).editor$.value;
   }
 
   function type(text: string, at = view.state.doc.length): void {
@@ -47,6 +54,7 @@ describe('CodeEditorComponent', () => {
     });
     nodeTree = TestBed.inject(NodeTreeService);
     skipValidation = TestBed.inject(SkipValidationService);
+    unparsedEdits = TestBed.inject(UnparsedEditsService);
     fixture = TestBed.createComponent(CodeEditorComponent);
     fixture.detectChanges();
     view = (fixture.componentInstance as any).editorView;
@@ -97,17 +105,77 @@ describe('CodeEditorComponent', () => {
     expect(view.scrollDOM.scrollTop).toBe(scrollBefore);
   });
 
-  it('has nothing to undo after a render, and undoes its own typing as usual', () => {
-    type('<fetch />');
-    render('<fetch>\n</fetch>');
+  it('has nothing to undo after the tree is shown again, and undoes its own typing as usual', () => {
+    render('<fetch />');
+    type(' ');
+    expect(undoDepth(view.state)).toBe(1);
+
+    handle().showTree();
     expect(undoDepth(view.state)).toBe(0);
     expect(undo(view)).toBe(false);
-    expect(view.state.doc.toString()).toBe('<fetch>\n</fetch>');
+    expect(view.state.doc.toString()).toBe(nodeTree.xmlRequest$.value);
 
     type(' ');
     expect(undoDepth(view.state)).toBe(1);
     undo(view);
-    expect(view.state.doc.toString()).toBe('<fetch>\n</fetch>');
+    expect(view.state.doc.toString()).toBe(nodeTree.xmlRequest$.value);
+  });
+
+  describe('edits the tree does not have', () => {
+    it('are marked, and the mark goes when the text is the tree again', () => {
+      const mark = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="unparsed-edits-mark"]').textContent.trim();
+      fixture.detectChanges();
+      expect(mark()).toBe('');
+
+      type('<!-- note -->', 0);
+      fixture.detectChanges();
+      expect(mark()).toBe('Unparsed edits');
+
+      view.dispatch({ changes: { from: 0, to: 13, insert: '' } });
+      fixture.detectChanges();
+      expect(mark()).toBe('');
+    });
+
+    it('are not replaced by a render from the tree', () => {
+      render('<fetch />');
+      type('<!-- note -->', 0);
+
+      render('<fetch top="5" />');
+
+      expect(view.state.doc.toString()).toBe('<!-- note --><fetch />');
+      expect(unparsedEdits.hasEdits).toBeTrue();
+    });
+
+    it('stay marked when the text goes back to what the tree showed before the render', () => {
+      render('<fetch />');
+      type('<!-- note -->', 0);
+      render('<fetch top="5" />');
+
+      view.dispatch({ changes: { from: 0, to: 13, insert: '' } });
+
+      expect(view.state.doc.toString()).toBe('<fetch />');
+      expect(unparsedEdits.hasEdits).toBeTrue();
+    });
+
+    it('are replaced when the user discards them', () => {
+      render('<fetch />');
+      type('<!-- note -->', 0);
+
+      handle().showTree();
+
+      expect(view.state.doc.toString()).toBe(nodeTree.xmlRequest$.value);
+      expect(unparsedEdits.hasEdits).toBeFalse();
+    });
+
+    it('are replaced by the tree that is parsed from them', () => {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '<fetch top="3"><entity name="account"/></fetch>' } });
+
+      const result = handle().parse({ queryNotRun: false });
+
+      expect(result.success).toBeTrue();
+      expect(view.state.doc.toString()).toBe('<fetch top="3">\n  <entity name="account" />\n</fetch>');
+      expect(unparsedEdits.hasEdits).toBeFalse();
+    });
   });
 
   it('shows an unknown attribute as an error, and as a warning once Skip validation is on, without typing', fakeAsync(() => {
