@@ -207,7 +207,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     const input: HTMLInputElement = fixture.nativeElement.querySelector('app-scalar-value-form input');
     expect(input.type).toBe('datetime-local');
     expect(input.value).toBe('2026-01-31T10:30');
-    expect(form.settings.operators.map(operator => operator.value)).toContain('on-or-after');
+    expect(form.operators.map(operator => operator.value)).toContain('on-or-after');
     finish();
   }));
 

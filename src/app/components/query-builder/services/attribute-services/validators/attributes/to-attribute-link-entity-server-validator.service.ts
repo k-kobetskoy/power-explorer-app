@@ -4,10 +4,10 @@ import { AttributeEntityService } from '../../../entity-services/attribute-entit
 import { NEVER, catchError, combineLatest, distinctUntilChanged, map, Observable, of, switchMap, takeUntil } from 'rxjs';
 import { NodeAttribute } from 'src/app/components/query-builder/models/node-attribute';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
-import { PARENT_ENTITY_NOT_VALID } from '../consequence-errors';
+import { PARENT_ENTITY_COULD_NOT_BE_CHECKED, PARENT_ENTITY_NOT_VALID } from '../consequence-errors';
 import { retryAfterChange } from '../../../entity-services/abstract/retry-after-change';
 import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
-import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
+import { joinColumnCheck } from './column-name-check';
 
 @Injectable({
   providedIn: 'root'
@@ -18,7 +18,7 @@ constructor(private attributeService: AttributeEntityService) { }
 
   validate(attribute: NodeAttribute): Observable<ValidationResult> {
     // The lookup runs once per entity, not on every change of the name being typed
-    const lookup = sharedLookup((entityName: string) => this.attributeService.getJoinAttributes(entityName), attribute.destroyed$ ?? NEVER);
+    const lookup = sharedLookup((entityName: string) => this.attributeService.getJoinColumns(entityName), attribute.destroyed$ ?? NEVER);
 
     // The parent changes when a link is put above this one
     return attribute.parentNode.parentEntity$().pipe(switchMap(parentEntity => !parentEntity
@@ -55,7 +55,7 @@ constructor(private attributeService: AttributeEntityService) { }
             if (!isValid.isValid) {
               return of({
                 isValid: false,
-                errors: [PARENT_ENTITY_NOT_VALID]
+                errors: [isValid.couldNotCheck ? PARENT_ENTITY_COULD_NOT_BE_CHECKED : PARENT_ENTITY_NOT_VALID]
               });
             }
   
@@ -63,27 +63,9 @@ constructor(private attributeService: AttributeEntityService) { }
             const entityName = entityLogicalName.toString();
   
             return retryAfterChange(() => lookup(entityName).pipe(
-              map((attributes: AttributeModel[]) => {
-                if (!this.attributeService.hasActiveEnvironment) {
-                  return VALID_RESULT;
-                }
-                if (!attributes || attributes.length === 0) {
-                  return {
-                    isValid: false,
-                    errors: [`Please verify the entity name.`]
-                  };
-                }
-  
-                const attributeWithProvidedName = attributes.find(attr =>
-                  attr.logicalName === attrName);
-  
-                return attributeWithProvidedName
-                  ? VALID_RESULT
-                  : {
-                    isValid: false,
-                    errors: [`'${attrName}' is not a valid attribute.`]
-                  };
-              })
+              map(columns => this.attributeService.hasActiveEnvironment
+                ? joinColumnCheck(columns, attrName, entityName)
+                : VALID_RESULT)
             ), this.attributeService.changes$);
           })
         );

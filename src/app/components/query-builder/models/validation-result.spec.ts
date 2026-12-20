@@ -18,6 +18,12 @@ describe('ValidationResult targets', () => {
     ]);
   });
 
+  it('carry what to do about an error that no input shows', () => {
+    const merged = mergeResults([invalidAt('a', 'name'), invalidAt('b', '', { remedy: 'Delete it.' })]);
+
+    expect(errorsOf(merged).map(error => error.remedy)).toEqual([undefined, 'Delete it.']);
+  });
+
   it('are left out when no result has one', () => {
     expect(mergeResults([VALID_RESULT, { isValid: false, errors: ['x'] }]).targets).toBeUndefined();
   });

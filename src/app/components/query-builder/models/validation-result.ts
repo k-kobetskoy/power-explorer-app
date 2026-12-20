@@ -4,6 +4,8 @@ export interface ErrorTarget {
     field: string;
     /** The error is about a missing value: a form that still counts the node as new shows it only after the user leaves the field. */
     afterLeave?: boolean;
+    /** What to do about an error that no input shows. Replaces the general note of the form that sends the user to the XML. */
+    remedy?: string;
 }
 
 export interface ValidationResult {
@@ -11,6 +13,8 @@ export interface ValidationResult {
     errors: string[];
     /** Parallel to `errors`. Missing: no error is tied to an input. */
     targets?: ErrorTarget[];
+    /** The check did not run to the end. The result says nothing about the name being right or wrong (see couldNotCheck). */
+    couldNotCheck?: boolean;
 }
 
 export const VALID_RESULT: ValidationResult = {
@@ -27,6 +31,10 @@ export function mergeResults(results: ValidationResult[]): ValidationResult {
         isValid: results.every(result => result.isValid),
         errors
     };
+
+    if (results.some(result => result.couldNotCheck)) {
+        merged.couldNotCheck = true;
+    }
 
     if (results.some(result => result.targets)) {
         merged.targets = results.flatMap(result => result.errors.map((_, index) => result.targets?.[index] ?? NO_TARGET));
@@ -59,6 +67,7 @@ export function couldNotCheck(error: unknown): ValidationResult {
 
     return {
         isValid: false,
-        errors: [`Could not check: ${reason}`]
+        errors: [`Could not check: ${reason}`],
+        couldNotCheck: true
     };
 }

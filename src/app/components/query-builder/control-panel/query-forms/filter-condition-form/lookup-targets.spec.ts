@@ -1,0 +1,211 @@
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Observable, Subject, of } from 'rxjs';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
+import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
+import { AttributeData } from '../../../models/constants/attribute-data';
+import { QueryNodeData } from '../../../models/constants/query-node-data';
+import { QueryNode } from '../../../models/query-node';
+import { AttributeEntityService, LookupTargets } from '../../../services/entity-services/attribute-entity.service';
+import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
+import { EditorTextService } from '../../../services/editor-text.service';
+import { NodeTreeService } from '../../../services/node-tree.service';
+import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
+import { renderFetchXml } from '../../../services/query-render.service';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { FakeDialogService, registerFakeEditor } from '../../../services/unparsed-edits-testing';
+import { ControlPanelComponent } from '../../control-panel.component';
+import { ScalarValueFormComponent } from './scalar-value-form/scalar-value-form.component';
+
+// PER-172: the user and business unit operators of a lookup follow the tables it points to
+describe('Operators of a lookup column follow its targets', () => {
+  let fixture: ComponentFixture<ControlPanelComponent>;
+  let nodeTree: NodeTreeService;
+  let condition: QueryNode;
+  let getLookupTargets: jasmine.Spy;
+  let dialog: FakeDialogService;
+
+  const USER_OPERATORS = ['eq-userid', 'ne-userid'];
+  const BUSINESS_UNIT_OPERATORS = ['eq-businessid', 'ne-businessid'];
+
+  const column = (logicalName: string, attributeType = 'Lookup'): AttributeModel => ({ logicalName, displayName: '', attributeType });
+
+  function setUp(attribute: AttributeModel, targets: Observable<LookupTargets>, operator = 'eq'): void {
+    dialog = new FakeDialogService();
+    TestBed.configureTestingModule({
+      imports: [ControlPanelComponent],
+      providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
+    });
+    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+      { logicalName: 'pet_task', displayName: 'Task', entitySetName: 'pet_tasks' }
+    ]));
+    const attributeService = TestBed.inject(AttributeEntityService);
+    spyOn(attributeService, 'getAttributes').and.returnValue(of([attribute]));
+    getLookupTargets = spyOn(attributeService, 'getLookupTargets').and.returnValue(targets);
+
+    nodeTree = TestBed.inject(NodeTreeService);
+    const entity = nodeTree.getNodeTree().value.root.next;
+    entity.setAttribute(AttributeData.Entity.Name, 'pet_task');
+    const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
+    condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
+    condition.setAttribute(AttributeData.Condition.Attribute, attribute.logicalName);
+    condition.setAttribute(AttributeData.Condition.Operator, operator);
+    fixture = TestBed.createComponent(ControlPanelComponent);
+    nodeTree.selectedNode$ = condition;
+    settle();
+  }
+
+  function settle(): void {
+    fixture.detectChanges();
+    tick(100);
+    fixture.detectChanges();
+  }
+
+  function finish(): void {
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }
+
+  const form = (): ScalarValueFormComponent => fixture.debugElement.query(By.directive(ScalarValueFormComponent)).componentInstance;
+  const offered = (): string[] => form().operators.map(operator => operator.value);
+  const xml = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+
+  it('offers the user operators and not the business unit ones for a lookup to systemuser', fakeAsync(() => {
+    setUp(column('createdby'), of({ createdby: ['systemuser'] }));
+
+    expect(offered()).toEqual(jasmine.arrayContaining(USER_OPERATORS));
+    for (const operator of BUSINESS_UNIT_OPERATORS) expect(offered()).not.toContain(operator);
+    finish();
+  }));
+
+  it('offers the business unit operators and not the user ones for a lookup to businessunit', fakeAsync(() => {
+    setUp(column('owningbusinessunit'), of({ owningbusinessunit: ['businessunit'] }));
+
+    expect(offered()).toEqual(jasmine.arrayContaining(BUSINESS_UNIT_OPERATORS));
+    for (const operator of USER_OPERATORS) expect(offered()).not.toContain(operator);
+    finish();
+  }));
+
+  it('offers neither for a lookup to another table', fakeAsync(() => {
+    setUp(column('primarycontactid'), of({ primarycontactid: ['contact'] }));
+
+    for (const operator of [...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]) expect(offered()).not.toContain(operator);
+    expect(offered()).toContain('in');
+    finish();
+  }));
+
+  it('offers the operators of every table a lookup can point to', fakeAsync(() => {
+    setUp(column('regardingobjectid'), of({ regardingobjectid: ['account', 'systemuser', 'businessunit'] }));
+
+    expect(offered()).toEqual(jasmine.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
+    finish();
+  }));
+
+  it('offers neither for a Customer column, which points to account and contact', fakeAsync(() => {
+    setUp(column('customerid', 'Customer'), of({ customerid: ['account', 'contact'] }));
+
+    for (const operator of [...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]) expect(offered()).not.toContain(operator);
+    finish();
+  }));
+
+  it('shows the full list while the targets are loading and narrows it when they arrive, in the shown select', fakeAsync(() => {
+    const targets = new Subject<LookupTargets>();
+    setUp(column('primarycontactid'), targets);
+    expect(offered()).toEqual(jasmine.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
+
+    targets.next({ primarycontactid: ['contact'] });
+    settle();
+
+    for (const operator of [...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]) expect(offered()).not.toContain(operator);
+    finish();
+  }));
+
+  it('keeps the full list for a column the answer does not name, and for one with no targets', fakeAsync(() => {
+    setUp(column('primarycontactid'), of({ other: ['contact'] }));
+    expect(offered()).toEqual(jasmine.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
+    finish();
+
+    TestBed.resetTestingModule();
+    setUp(column('primarycontactid'), of({ primarycontactid: [] }));
+    expect(offered()).toEqual(jasmine.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
+    finish();
+  }));
+
+  it('keeps an operator that is in the query but not in the list: the control, the node and the value stay', fakeAsync(() => {
+    const targets = new Subject<LookupTargets>();
+    setUp(column('primarycontactid'), targets, 'eq-userid');
+    const treeBefore = xml();
+
+    targets.next({ primarycontactid: ['contact'] });
+    settle();
+
+    expect(offered()).not.toContain('eq-userid');
+    expect(form().operatorFormControl.value).toBe('eq-userid');
+    expect(condition.findAttribute('operator').value$.value).toBe('eq-userid');
+    expect(xml()).toBe(treeBefore);
+    finish();
+  }));
+
+  it('shows the full list when the targets fail to load, and narrows it after Reload', fakeAsync(() => {
+    spyOn(console, 'error');
+    let calls = 0;
+    setUp(column('primarycontactid'), new Observable<LookupTargets>(subscriber => {
+      calls++;
+      if (calls === 1) subscriber.error(new Error('boom'));
+      else subscriber.next({ primarycontactid: ['contact'] });
+    }));
+
+    expect(offered()).toEqual(jasmine.arrayContaining(USER_OPERATORS));
+
+    TestBed.inject(CacheStorageService).reload();
+    settle();
+
+    expect(calls).toBe(2);
+    for (const operator of USER_OPERATORS) expect(offered()).not.toContain(operator);
+    finish();
+  }));
+
+  it('does not ask for targets of a column that is not a lookup', fakeAsync(() => {
+    setUp(column('ownerid', 'Owner'), of({}));
+    expect(getLookupTargets).not.toHaveBeenCalled();
+    finish();
+
+    TestBed.resetTestingModule();
+    setUp(column('systemuserid', 'Uniqueidentifier'), of({}));
+    expect(getLookupTargets).not.toHaveBeenCalled();
+    expect(offered()).toEqual(jasmine.arrayContaining(USER_OPERATORS));
+    finish();
+  }));
+
+  it('asks for the targets of the entity of the condition', fakeAsync(() => {
+    setUp(column('createdby'), of({ createdby: ['systemuser'] }));
+
+    expect(getLookupTargets.calls.allArgs().map(([entity]) => entity)).toEqual(['pet_task']);
+    finish();
+  }));
+
+  describe('with unparsed edits in the XML editor', () => {
+    it('the arrival of targets opens no question and changes neither the node nor the tree', fakeAsync(() => {
+      const targets = new Subject<LookupTargets>();
+      setUp(column('primarycontactid'), targets, 'eq-userid');
+      const editorText = TestBed.inject(EditorTextService);
+      nodeTree.xmlRequest$.next(xml());
+      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, nodeTree);
+      editorText.publish(nodeTree.xmlRequest$.value);
+      editorText.publish('<fetch top="99" />');
+      const treeBefore = xml();
+
+      targets.next({ primarycontactid: ['contact'] });
+      settle();
+
+      expect(offered()).not.toContain('eq-userid');
+      expect(dialog.questions).toEqual([]);
+      expect(xml()).toBe(treeBefore);
+      expect(condition.findAttribute('operator').value$.value).toBe('eq-userid');
+      expect(editorText.text).toBe('<fetch top="99" />');
+      finish();
+    }));
+  });
+});
