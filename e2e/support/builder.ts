@@ -44,6 +44,21 @@ export function field(window: Page, id: string): Locator {
   return window.locator(`#${id}`);
 }
 
+/** The error icon of a tree row. */
+export const errorIcon = (row: Locator): Locator => row.locator('.error-icon');
+
+/** The text of the tooltip of an error icon. The tooltip of the Parse button can still be on screen from an earlier click. */
+export async function errorText(window: Page, row: Locator): Promise<string> {
+  const tooltip = window.getByRole('tooltip').filter({ hasNotText: 'Load the XML into the query tree' }).first();
+  // The icon is redrawn while the checks settle, so the hover is repeated until the tooltip opens
+  await expect(async () => {
+    await window.mouse.move(5, 5);
+    await errorIcon(row).hover();
+    await expect(tooltip).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  return tooltip.innerText();
+}
+
 /** Closes the "Request Failed" style dialog when one is open; the load that failed on purpose opens it. */
 export async function dismissErrorDialog(window: Page): Promise<void> {
   await window.getByRole('dialog').getByRole('button', { name: 'Close' }).click({ timeout: 3_000 }).catch(() => undefined);

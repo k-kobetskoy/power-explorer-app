@@ -123,11 +123,25 @@ The scenarios for the tasks of the integration branch (PER-165):
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
 | `nested-filter.spec.ts`: the quick actions of a filter are Condition and Filter; an `or` filter with a nested filter is built in the tree, shows in the XML and runs | PER-140 | metadata and rows of `systemuser` |
 
+The scenarios for switching the environment and logging out (PER-171). All of them run on a copy of the profile. Logic of queries is checked on the first environment; on the second one a test only switches to it, reads metadata and runs a base query. Nothing is created there:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `environment-connect.spec.ts`: connecting from the list, from Recent and by URL; picking the active environment only closes the dialog; the choice survives a restart; two connects in a row through the bridge leave the last one (the first answers "superseded") | PER-16, 17, 26, 114 | `secondEnvironmentUrl` |
+| `environment-switch-queries.spec.ts`: after a switch the tree, the editor and the shown rows stay, no request goes to the environment that was left, the executed query is not sent again, the lists are asked for again on every return; the lists of the two environments are not mixed (faked answers that differ per environment); a switch while Execute runs leaves an empty panel, no error and no toast; a switch while Load more runs keeps the rows and shows "Environment changed: run the query again to load the rest", and Load more works after the return; the check of a table name follows the environment (a table that only the first one has is "not found" on the second, found again on return, and a late answer of the first one does not change it); "Could not check" on a table and on a column is checked again after a switch | PER-10, 14, 16, 20, 30, 85, 100, 134 | `secondEnvironmentUrl`; rows of `systemuser` (at least two for Load more); metadata of `account`. The table-name test is skipped with a reason when the two environments have the same tables |
+| `logout.spec.ts`: after a logout the lists and the Value list are empty (with the reason), Execute sends nothing and says "Connect to an environment to run the query", no request goes to a Dataverse environment and no sign-in starts; `main.log` after a switch and a logout has no token, address, environment or account name | PER-16, 38, 85, 110, 114, 115 | metadata of `account`; the `main.log` test also needs `secondEnvironmentUrl` |
+
+The restart after a logout (the sign-in does not come back) is the PER-170 test in `environment-switching.spec.ts`. A held answer is a request that the test keeps back with `window.route` and lets go later, so no scenario waits for a fixed time.
+
+PER-26 once said "Already connected" for the active environment. The dialog no longer does: it marks the entry "Active" and closes. The scenario checks that.
+
 PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
 
 `execute-editor-text.spec.ts` changes the setting "Execute with Skip validation" in the shared test profile. Every test puts the default (Query tree) back when it ends; a run that is killed half-way can leave "Editor text" behind: set it back in Settings, Query builder.
 
-No task of this list has a scenario for: PER-99 (`.gitignore`), PER-113 (strict compiler option, build only), PER-114 (the sign-in pages need an interactive sign-in; the sign-out itself is covered by PER-170), PER-116 (lint limit). No table from `scripts/test-schema/` is needed yet.
+No task of this list has a scenario for: PER-99 (`.gitignore`), PER-113 (strict compiler option, build only), PER-114 (the sign-in pages need an interactive sign-in; switching and signing out are covered by PER-170 and PER-171), PER-116 (lint limit).
+
+Still manual, because a test cannot do it: an interactive sign-in and a sign-in that is cancelled or closed, switching accounts, a tenant other than the one of the sandbox, the extension build (its sign-in window, joining a sign-in that is open, replacing it by another environment), and an installed build. Also manual: the look of the dialog and the toasts in the light and the dark theme, and "Load more" in the "Editor text" mode for a query without `top` (PER-92). No table from `scripts/test-schema/` is needed yet.
 
 A scenario that needs a failing request fakes it with `window.route(...)` (cancel or fulfil). The request never reaches the sandbox, so the rule of the guard that nothing leaves for another host still holds. The scenarios only read: none of them creates or changes a record.
 
