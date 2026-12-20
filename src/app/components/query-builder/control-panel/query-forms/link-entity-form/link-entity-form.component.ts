@@ -3,7 +3,7 @@ import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xm
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, OnDestroy, ChangeDetectionStrategy, ViewEncapsulation, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Observable, combineLatest, defer, BehaviorSubject, of } from 'rxjs';
+import { Observable, combineLatest, defer, BehaviorSubject, merge, of } from 'rxjs';
 import { map, shareReplay, startWith, switchMap, distinctUntilChanged, tap } from 'rxjs/operators';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
@@ -33,6 +33,11 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
+import { resolveEntityName, highlightedOption } from '../helpers/entity-name';
+import { FieldErrorComponent } from '../shared/field-error.component';
+import { FieldErrorsDirective } from '../shared/field-errors.directive';
+import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
+import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { linkJoinWarnings$ } from '../helpers/join-type-warnings';
 import { STATUS_ICONS } from '../../../../shared/status-icons';
 import { LinkRelationMemory } from './link-relation-memory';
@@ -78,6 +83,9 @@ const NO_RELATIONSHIPS: LinkEntityResponseModel = { OneToManyRelationships: [], 
     imports: [
         FloatFieldComponent,
         AutocompleteFieldDirective,
+        FieldErrorComponent,
+        FieldErrorsDirective,
+        UnplacedErrorsComponent,
         HlmLabel,
         HlmCheckbox,
         NgIcon,
@@ -108,6 +116,9 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   private destroyRef = inject(DestroyRef);
   private relationMemory = inject(LinkRelationMemory);
   private nodeTree = inject(NodeTreeService);
+  private formErrors = inject(FormErrorsFactory);
+
+  errors: FormErrors;
 
   readonly selectedNode = input<QueryNode>(undefined);
 
@@ -163,11 +174,10 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   parentName$: Observable<string>;
   parentIsValid$: Observable<boolean>;
   entityName$: Observable<string>;
-  entityError$: Observable<string>;
   fromError$: Observable<string>;
   toError$: Observable<string>;
-  aliasError$: Observable<string>;
-  typeError$: Observable<string>;
+  /** True for the link types that only filter the parent rows, so the form says that they return no columns. */
+  filtersOnly$: Observable<boolean>;
 
   // One spinner per list: a list that is cached, or loaded for another form, does not turn it off
   readonly isLoadingLinkEntities$ = new BehaviorSubject<boolean>(false);
@@ -176,9 +186,6 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   readonly isLoadingToAttributes$ = new BehaviorSubject<boolean>(false);
 
   private latestOptions: RelationOption[] = [];
-
-  /** The error of Entity is shown only once the user has finished with the field (blur or Enter), not while typing. */
-  entityErrorArmed = false;
 
   /**
    * The text of an option in the Entity field: the entity of a relationship, or the entity itself. An N:N option
@@ -204,14 +211,15 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   ngOnInit() {
     // First: the lists below start from the text the fields hold
     this.setupBindings();
-    this.advancedOpened = this.intersectFormControl.value || this.visibleFormControl.value;
+    this.setupErrors();
+    // setupErrors may have opened it already, for an error inside the block
+    this.advancedOpened = this.advancedOpened || this.intersectFormControl.value || this.visibleFormControl.value;
 
     this.setupRelationships();
     this.setupEntityAutocomplete();
     this.setupFromAttributeAutocomplete();
     this.setupToAttributeAutocomplete();
     this.setupCard();
-    this.setupErrors();
     this.setupTypeWarnings();
   }
 
@@ -470,21 +478,31 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   }
 
   private setupErrors() {
-    this.entityError$ = this.attributeError$(AttributeData.Link.Entity);
-    this.fromError$ = this.attributeError$(AttributeData.Link.From);
-    this.toError$ = this.attributeError$(AttributeData.Link.To);
-    this.aliasError$ = this.attributeError$(AttributeData.Link.Alias);
-    this.typeError$ = this.attributeError$(AttributeData.Link.Type);
-  }
-
-  /** The first error of one attribute of the node; empty while it is valid or missing. */
-  private attributeError$(attributeData: IAttributeData): Observable<string> {
-    return this.selectedNode().attributes$.pipe(
-      map(attributes => attributes.find(attribute => attribute.editorName === attributeData.EditorName)),
-      distinctUntilChanged(),
-      switchMap(attribute => attribute ? attribute.validationResult$.pipe(map(result => result.errors?.[0] ?? '')) : of('')),
-      takeUntilDestroyed(this.destroyRef)
+    this.errors = this.formErrors.create(this.selectedNode(), {
+      [AttributeData.Link.Entity.EditorName]: 'afterLeave',
+      [AttributeData.Link.From.EditorName]: 'immediately',
+      [AttributeData.Link.To.EditorName]: 'immediately',
+      [AttributeData.Link.Type.EditorName]: 'immediately',
+      [AttributeData.Link.Alias.EditorName]: 'immediately',
+      [AttributeData.Link.Intersect.EditorName]: 'immediately',
+      [AttributeData.Link.Visible.EditorName]: 'immediately'
+    }, this.destroyRef);
+    this.fromError$ = this.errors.field(AttributeData.Link.From.EditorName).message$;
+    this.toError$ = this.errors.field(AttributeData.Link.To.EditorName).message$;
+    this.filtersOnly$ = this.attributeValue$(AttributeData.Link.Type).pipe(
+      map(type => ['exists', 'in'].includes(type.trim().toLowerCase())),
+      distinctUntilChanged()
     );
+
+    // An error in the Advanced block must not stay closed behind it
+    merge(this.errors.field(AttributeData.Link.Intersect.EditorName).message$, this.errors.field(AttributeData.Link.Visible.EditorName).message$)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(message => {
+        if (message && !this.advancedOpened) {
+          this.advancedOpened = true;
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   private attributeValue$(attributeData: IAttributeData): Observable<string> {
@@ -512,11 +530,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
    * so they are cleared; a relationship pick (pickRelation) fills them instead.
    */
   commitEntityName(text: string | null) {
-    const typed = (text ?? '').trim();
-    // A name that differs from an entity only by case is the entity: the list holds the exact logical name
-    const name = this.knownEntities.find(e => e.logicalName === typed)?.logicalName
-      ?? this.knownEntities.find(e => e.logicalName.toLowerCase() === typed.toLowerCase())?.logicalName
-      ?? typed;
+    const name = resolveEntityName(text, this.knownEntities);
     const current = this.currentName();
     if (name === current) {
       // Nothing changed: the field shows the entity again (the typed text may have had spaces around it)
@@ -551,9 +565,8 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.entityErrorArmed = true;
-    this.entityNameFormControl.markAsTouched();
     this.commitEntityName(this.entityNameFormControl.value);
+    this.errors.field(AttributeData.Link.Entity.EditorName).leave(event);
   }
 
   /** The clear button, and the text being deleted: nothing left to wait for. */
@@ -737,11 +750,8 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const listId = input.getAttribute('aria-controls');
-    const highlighted = listId ? document.getElementById(listId)?.querySelector<HTMLElement>('[data-highlighted][data-link-option]') : null;
-    const key = highlighted?.getAttribute('data-link-option');
-    this.entityErrorArmed = true;
-    this.cdr.markForCheck();
+    const key = highlightedOption(input, 'data-link-option');
+    this.errors.field(AttributeData.Link.Entity.EditorName).enter();
 
     if (!key) {
       this.commitEntityName(this.entityNameFormControl.value);
@@ -774,7 +784,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     this.entityNameFormControl.valueChanges.pipe(
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(value => {
-      this.entityErrorArmed = false;
+      this.errors.field(AttributeData.Link.Entity.EditorName).typing();
       if (!value && this.currentName()) {
         this.commitEntityName('');
       }

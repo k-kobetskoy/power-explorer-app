@@ -15,6 +15,8 @@ export interface PlannedEntity {
   readonly entityName: string;
   /** The alias written in the query; null for the primary entity without one and for unaliased links */
   readonly alias: string | null;
+  /** The link-type of a link-entity, lower case; null for the primary entity and for links without one */
+  readonly linkType?: string | null;
   /** In the order of the query */
   readonly attributes: readonly PlannedAttribute[];
   /**
@@ -76,6 +78,7 @@ export function buildColumnPlan(root: QueryNode): ColumnPlan {
       return {
         entityName: valueOf(node, AttributeNames.entityName),
         alias: valueOf(node, AttributeNames.entityAlias),
+        linkType: valueOf(node, AttributeNames.linkType)?.trim().toLowerCase() || null,
         attributes,
         allAttributes: !aggregate && (attributes.length === 0 || withAllAttributes.has(node))
       };

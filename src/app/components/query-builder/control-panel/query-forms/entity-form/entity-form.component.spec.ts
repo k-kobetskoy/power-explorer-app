@@ -1,0 +1,305 @@
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { Subject, of, throwError } from 'rxjs';
+import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
+import { SessionStore } from 'src/app/services/session-store';
+import { AttributeData } from '../../../models/constants/attribute-data';
+import { QueryNode } from '../../../models/query-node';
+import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
+import { NodeTreeService } from '../../../services/node-tree.service';
+import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
+import { ControlPanelComponent } from '../../control-panel.component';
+import { highlightedOption, resolveEntityName } from '../helpers/entity-name';
+
+const entities: EntityModel[] = [
+  { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts', primaryIdAttribute: 'accountid' },
+  { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts', primaryIdAttribute: 'contactid' },
+];
+
+describe('resolveEntityName', () => {
+  it('cuts the spaces around the text', () => {
+    expect(resolveEntityName('  account  ', entities)).toBe('account');
+  });
+
+  it('gives the exact name of the list when only the case differs', () => {
+    expect(resolveEntityName('ACCount', entities)).toBe('account');
+  });
+
+  it('keeps a text that is not in the list, trimmed', () => {
+    expect(resolveEntityName(' accountleads ', entities)).toBe('accountleads');
+  });
+
+  it('reads an empty text and a missing text as empty', () => {
+    expect(resolveEntityName(null, entities)).toBe('');
+    expect(resolveEntityName('   ', entities)).toBe('');
+  });
+});
+
+describe('highlightedOption', () => {
+  it('reads the highlighted option of the list the input controls', () => {
+    const list = document.createElement('div');
+    list.id = 'test-list';
+    list.innerHTML = '<span data-opt="a"></span><span data-opt="b" data-highlighted></span>';
+    document.body.appendChild(list);
+    const input = document.createElement('input');
+    input.setAttribute('aria-controls', 'test-list');
+
+    expect(highlightedOption(input, 'data-opt')).toBe('b');
+
+    list.remove();
+  });
+
+  it('is null when the input controls no list', () => {
+    expect(highlightedOption(document.createElement('input'), 'data-opt')).toBeNull();
+  });
+});
+
+describe('Entity form (the name field)', () => {
+  let fixture: ComponentFixture<ControlPanelComponent>;
+  let nodeTree: NodeTreeService;
+  let entity: QueryNode;
+  let getEntities: jasmine.Spy;
+
+  // The key manager of the list reads keyCode
+  const keyCodes: { [name: string]: number } = { ArrowDown: 40, Enter: 13 };
+  const key = (target: HTMLElement, name: string) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: name, keyCode: keyCodes[name], bubbles: true, cancelable: true }));
+  const element = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
+  const input = () => element('#entity-name') as HTMLInputElement;
+  const name = () => entity.findAttribute('name')?.value$.value;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ControlPanelComponent],
+      providers: [...provideQueryBuilderTesting()]
+    });
+    TestBed.inject(SessionStore).setEnvironment({ url: 'https://example.test', apiUrl: 'https://example.test', friendlyName: 'Test', urlName: 'test' });
+    getEntities = spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(entities));
+
+    nodeTree = TestBed.inject(NodeTreeService);
+    entity = nodeTree.getNodeTree().value.root.next;
+    entity.setAttribute(AttributeData.Entity.Name, 'account');
+    fixture = TestBed.createComponent(ControlPanelComponent);
+  });
+
+  function settle(): void {
+    fixture.detectChanges();
+    tick(100);
+    fixture.detectChanges();
+  }
+
+  function open(): void {
+    nodeTree.selectedNode$ = entity;
+    settle();
+  }
+
+  function type(text: string): void {
+    input().value = text;
+    input().dispatchEvent(new Event('input'));
+    settle();
+  }
+
+  function finish(): void {
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }
+
+  it('shows the entity of the node', fakeAsync(() => {
+    open();
+
+    expect(input().value).toBe('account');
+    finish();
+  }));
+
+  it('does not write the node while typing', fakeAsync(() => {
+    open();
+
+    type('accountleads');
+    tick(200);
+
+    expect(name()).toBe('account');
+    expect(input().value).toBe('accountleads');
+    finish();
+  }));
+
+  it('writes the typed name on Enter', fakeAsync(() => {
+    open();
+
+    type('contact');
+    key(input(), 'Enter');
+    settle();
+
+    expect(name()).toBe('contact');
+    finish();
+  }));
+
+  it('writes the typed name when the field is left', fakeAsync(() => {
+    open();
+
+    input().focus();
+    type('contact');
+    input().blur();
+    settle();
+
+    expect(name()).toBe('contact');
+    finish();
+  }));
+
+  it('writes the option that is picked with a click', fakeAsync(() => {
+    open();
+    input().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    type('con');
+
+    (document.querySelector('hlm-autocomplete-item[data-entity-option="contact"]') as HTMLElement).click();
+    settle();
+
+    expect(name()).toBe('contact');
+    finish();
+  }));
+
+  it('writes the highlighted option on Enter, not the text that was typed', fakeAsync(() => {
+    open();
+    input().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    type('con');
+
+    key(input(), 'ArrowDown');
+    settle();
+    key(input(), 'Enter');
+    settle();
+
+    expect(name()).toBe('contact');
+    finish();
+  }));
+
+  it('cuts the spaces around the name', fakeAsync(() => {
+    open();
+
+    type('  contact  ');
+    key(input(), 'Enter');
+    settle();
+
+    expect(name()).toBe('contact');
+    finish();
+  }));
+
+  it('writes the exact name of the list when only the case differs', fakeAsync(() => {
+    open();
+
+    type('CONTACT');
+    key(input(), 'Enter');
+    settle();
+
+    expect(name()).toBe('contact');
+    finish();
+  }));
+
+  it('shows the entity again when the name is the same but for spaces', fakeAsync(() => {
+    open();
+
+    type(' account ');
+    key(input(), 'Enter');
+    settle();
+
+    expect(name()).toBe('account');
+    expect(input().value).toBe('account');
+    finish();
+  }));
+
+  it('takes a name that is not in the list as typed', fakeAsync(() => {
+    open();
+
+    type('accountleads');
+    key(input(), 'Enter');
+    settle();
+
+    expect(name()).toBe('accountleads');
+    finish();
+  }));
+
+  describe('the clear button', () => {
+    const clearButton = () => element('button[aria-label="Clear entity"]');
+
+    it('clears the name at once and keeps the focus in the field', fakeAsync(() => {
+      open();
+
+      input().focus();
+      clearButton().focus();
+      clearButton().click();
+      settle();
+
+      expect(name()).toBe('');
+      expect(input().value).toBe('');
+      expect(document.activeElement?.id).toBe('entity-name');
+      finish();
+    }));
+
+    it('does not show the error of the empty name before the field is left', fakeAsync(() => {
+      open();
+
+      input().focus();
+      clearButton().focus();
+      clearButton().click();
+      settle();
+
+      expect(element('#error-name')?.textContent ?? '').not.toContain('required');
+      input().blur();
+      settle();
+      expect(element('#error-name')?.textContent).toContain('Entity name is required');
+      finish();
+    }));
+
+    it('clears the name when the text is deleted by hand', fakeAsync(() => {
+      open();
+
+      type('');
+
+      expect(name()).toBe('');
+      finish();
+    }));
+  });
+
+  describe('the list when it has nothing to show', () => {
+    const empty = () => document.querySelector('[data-testid="entity-empty"]')?.textContent?.replace(/\s+/g, ' ').trim();
+
+    function show(text: string): void {
+      open();
+      input().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      type(text);
+    }
+
+    it('says that no entity matches the text', fakeAsync(() => {
+      show('acount');
+
+      expect(empty()).toBe('No entity matches "acount".');
+      finish();
+    }));
+
+    it('says that the entities are loading', fakeAsync(() => {
+      getEntities.and.callFake((loading: Subject<boolean>) => {
+        loading?.next(true);
+        return new Subject();
+      });
+      show('acount');
+
+      expect(empty()).toContain('Loading the entities…');
+      finish();
+    }));
+
+    it('says that there is no environment', fakeAsync(() => {
+      TestBed.inject(SessionStore).setEnvironment(null);
+      show('acount');
+
+      expect(empty()).toBe('Connect to an environment to load the entities.');
+      finish();
+    }));
+
+    it('says that the load failed', fakeAsync(() => {
+      spyOn(console, 'error');
+      getEntities.and.returnValue(throwError(() => new Error('offline')));
+      show('acount');
+
+      expect(empty()).toBe('Could not load the entities. Use Reload metadata at the top of the panel to try again.');
+      finish();
+    }));
+  });
+});

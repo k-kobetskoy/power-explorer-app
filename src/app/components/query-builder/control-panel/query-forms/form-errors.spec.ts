@@ -1,0 +1,357 @@
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { xml } from '@codemirror/lang-xml';
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { of } from 'rxjs';
+import { DestroyRef } from '@angular/core';
+import { FormErrors } from './shared/form-errors';
+import { AttributeData } from '../../models/constants/attribute-data';
+import { QueryNodeData } from '../../models/constants/query-node-data';
+import { QueryNode } from '../../models/query-node';
+import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
+import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
+import { LinkEntityService } from '../../services/entity-services/link-entity.service';
+import { NodeTreeService } from '../../services/node-tree.service';
+import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
+import { XmlParseService } from '../../services/xml-parsing-services/xml-parse.service';
+import { TreePanelComponent } from '../../tree-panel/tree-panel.component';
+import { ControlPanelComponent } from '../control-panel.component';
+import { errorsOf } from '../../models/node-errors';
+import { ValidationResult } from '../../models/validation-result';
+import { By } from '@angular/platform-browser';
+import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
+
+describe('Form errors', () => {
+  let fixture: ComponentFixture<ControlPanelComponent>;
+  let nodeTree: NodeTreeService;
+  let parseService: XmlParseService;
+  let view: EditorView;
+
+  const column = (logicalName: string, attributeType: string) => ({ logicalName, displayName: '', attributeType });
+  const element = () => fixture.nativeElement as HTMLElement;
+  const text = () => element().textContent.replace(/\s+/g, ' ');
+  const errorOf = (field: string) => element().querySelector('#error-' + field)?.textContent.trim() ?? null;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ControlPanelComponent, TreePanelComponent],
+      providers: [...provideQueryBuilderTesting()]
+    });
+    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+      ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
+    const columns = of([column('name', 'String'), column('accountid', 'Uniqueidentifier')]);
+    spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').and.returnValue(columns);
+    spyOn(TestBed.inject(AttributeEntityService), 'getJoinAttributes').and.returnValue(columns);
+    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+
+    nodeTree = TestBed.inject(NodeTreeService);
+    parseService = TestBed.inject(XmlParseService);
+    nodeTree.getNodeTree().value.root.next.setAttribute(AttributeData.Entity.Name, 'account');
+    fixture = TestBed.createComponent(ControlPanelComponent);
+  });
+
+  afterEach(() => view?.destroy());
+
+  function settle(): void {
+    fixture.detectChanges();
+    tick(100);
+    fixture.detectChanges();
+    tick(100);
+    fixture.detectChanges();
+  }
+
+  function select(node: QueryNode): void {
+    nodeTree.selectedNode$ = node;
+    settle();
+  }
+
+  function finish(): void {
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }
+
+  function parse(text: string): QueryNode[] {
+    view?.destroy();
+    view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
+    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    return [...nodeTree.getNodeTree().value];
+  }
+
+  const nodesOf = (tag: string) => [...nodeTree.getNodeTree().value].filter(node => node.tagName === tag);
+
+  function resultOf(node: QueryNode): ValidationResult {
+    let latest: ValidationResult;
+    node.validationResult$.subscribe(result => latest = result).unsubscribe();
+    return latest;
+  }
+
+  describe('when they show', () => {
+    it('a node that was just added shows the error of an empty field only after the user leaves it', fakeAsync(() => {
+      const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, nodeTree.getNodeTree().value.root.next);
+      select(attribute);
+      expect(errorOf('name')).toBeNull();
+
+      const input = element().querySelector('#attribute-name') as HTMLInputElement;
+      input.focus();
+      input.blur();
+      settle();
+
+      expect(errorOf('name')).toContain(`Attribute 'name' is required.`);
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(input.getAttribute('aria-describedby')).toContain('error-name');
+      finish();
+    }));
+
+    it('typing hides the error again until the field is left', fakeAsync(() => {
+      const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, nodeTree.getNodeTree().value.root.next);
+      select(attribute);
+      const input = element().querySelector('#attribute-name') as HTMLInputElement;
+      input.focus();
+      input.blur();
+      settle();
+      expect(errorOf('name')).not.toBeNull();
+
+      input.focus();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      settle();
+      expect(errorOf('name')).toBeNull();
+      expect(input.hasAttribute('aria-invalid')).toBeFalse();
+
+      input.blur();
+      settle();
+      expect(errorOf('name')).not.toBeNull();
+      finish();
+    }));
+
+    it('a node that is opened again shows its errors at once', fakeAsync(() => {
+      const entity = nodeTree.getNodeTree().value.root.next;
+      const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+      select(attribute);
+      expect(errorOf('name')).toBeNull();
+
+      select(entity);
+      select(attribute);
+      expect(errorOf('name')).toContain(`Attribute 'name' is required.`);
+      finish();
+    }));
+
+    it('a node that comes from the XML shows its errors at once, also in empty fields', fakeAsync(() => {
+      const [, , attribute] = parse('<fetch><entity name="account"><attribute /></entity></fetch>');
+      select(attribute);
+
+      expect(errorOf('name')).toContain(`Attribute 'name' is required.`);
+      finish();
+    }));
+
+    it('an error of a format shows at once, also on a new node', fakeAsync(() => {
+      const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, nodeTree.getNodeTree().value.root.next);
+      attribute.setAttribute(AttributeData.Attribute.Alias, '1 a');
+      select(attribute);
+
+      expect(errorOf('alias')).toContain('Alias must not start with a digit or contain spaces.');
+      finish();
+    }));
+  });
+
+  describe('the state of a field', () => {
+    let callbacks: (() => void)[];
+    const destroy = () => callbacks.forEach(callback => callback());
+    const destroyRef = { onDestroy: (callback: () => void) => { callbacks.push(callback); return () => undefined; } } as unknown as DestroyRef;
+
+    beforeEach(() => callbacks = []);
+    const messageOf = (errors: FormErrors, field: string) => { let latest: string; errors.field(field).message$.subscribe(m => latest = m); return () => latest; };
+
+    function newAttribute(): QueryNode {
+      return nodeTree.addNode(QueryNodeData.Attribute.NodeName, nodeTree.getNodeTree().value.root.next);
+    }
+
+    it('shows an error after leave, hides it on reset, and a field of a format at once', () => {
+      const attribute = newAttribute();
+      attribute.setAttribute(AttributeData.Attribute.Alias, '1 a');
+      const errors = new FormErrors(attribute, { name: 'afterLeave', alias: 'immediately' }, nodeTree, destroyRef);
+      const name = messageOf(errors, 'name');
+      const alias = messageOf(errors, 'alias');
+
+      expect(name()).toBe('');
+      expect(alias()).toContain('Alias must not start');
+      errors.field('name').leave();
+      expect(name()).toContain(`Attribute 'name' is required.`);
+      errors.field('name').reset();
+      expect(name()).toBe('');
+    });
+
+    it('does not count a move inside the field as leaving it', () => {
+      const attribute = newAttribute();
+      const errors = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef);
+      const name = messageOf(errors, 'name');
+      const container = document.createElement('div');
+      const inside = document.createElement('button');
+      container.appendChild(inside);
+
+      errors.field('name').leave({ currentTarget: container, relatedTarget: inside } as unknown as FocusEvent);
+      expect(name()).toBe('');
+      errors.field('name').leave({ currentTarget: container, relatedTarget: null } as unknown as FocusEvent);
+      expect(name()).not.toBe('');
+    });
+
+    it('a field that Enter does not leave, and that typing does not hide, stays as the user left it', () => {
+      const attribute = newAttribute();
+      const errors = new FormErrors(attribute, { name: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, nodeTree, destroyRef);
+      const name = messageOf(errors, 'name');
+
+      errors.field('name').enter();
+      expect(name()).toBe('');
+      errors.field('name').leave();
+      errors.field('name').typing();
+      expect(name()).not.toBe('');
+    });
+
+    it('a node is new until the first form is closed', () => {
+      const attribute = newAttribute();
+      expect(nodeTree.isNewNode(attribute)).toBeTrue();
+
+      const first = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef);
+      expect(messageOf(first, 'name')()).toBe('');
+      destroy();
+
+      expect(nodeTree.isNewNode(attribute)).toBeFalse();
+      expect(messageOf(new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef), 'name')()).not.toBe('');
+    });
+
+    it('the node of Parse and the start entity: the entity of a started query is new, a parsed node is not', () => {
+      const parsed = parse('<fetch><entity name="account"><attribute /></entity></fetch>')[2];
+      expect(nodeTree.isNewNode(parsed)).toBeFalse();
+    });
+
+    it('asks for a field that the form does not have', () => {
+      const errors = new FormErrors(newAttribute(), { name: 'afterLeave' }, nodeTree, destroyRef);
+      expect(() => errors.field('alias')).toThrowError(/no field 'alias'/);
+    });
+  });
+
+  describe('where they show', () => {
+    it('an error of an attribute that the form has no input for is the last line, with the way to fix it', fakeAsync(() => {
+      const [, , attribute] = parse('<fetch><entity name="account"><attribute name="name" groupby="maybe" /></entity></fetch>');
+      select(attribute);
+
+      expect(text()).toContain('groupby="maybe": The value must be a boolean. No field for it here, edit it in the XML.');
+      finish();
+    }));
+
+    it('an error of the order column is under the field', fakeAsync(() => {
+      const [, , order] = parse('<fetch><entity name="account"><order /></entity></fetch>');
+      select(order);
+
+      expect(errorOf('attribute')).toContain('Order needs an attribute.');
+      finish();
+    }));
+
+    it('the alias that collides is under Alias of a link-entity, and the name under Attribute when the attribute has no alias', fakeAsync(() => {
+      const nodes = parse(`<fetch><entity name="account">
+        <attribute name="name" /><attribute name="name" alias="name" />
+        <link-entity name="contact" from="a" to="b" alias="x" /><link-entity name="contact" from="a" to="b" alias="x" />
+      </entity></fetch>`);
+
+      select(nodes.filter(node => node.tagName === 'link-entity')[0]);
+      expect(errorOf('alias')).toContain(`The alias 'x' is already used by another entity or link-entity`);
+
+      select(nodes.filter(node => node.tagName === 'attribute')[0]);
+      expect(errorOf('name')).toContain(`The column name 'name' is used by another attribute`);
+      expect(errorOf('alias')).toBeNull();
+
+      select(nodes.filter(node => node.tagName === 'attribute')[1]);
+      expect(errorOf('alias')).toContain(`The column name 'name' is used by another attribute`);
+      finish();
+    }));
+  });
+
+  describe('a node that comes from the XML and is opened', () => {
+    const marked = (id: string) => element().querySelector(`[aria-invalid="true"][aria-describedby~="error-${id}"]`);
+
+    it('tells a screen reader about the error of a filter, an order and a condition', fakeAsync(() => {
+      parse(`<fetch><entity name="account"><order />
+        <filter type="xor"><condition attribute="name" operator="zz" value="x" /></filter></entity></fetch>`);
+
+      select(nodesOf('order')[0]);
+      expect(marked('attribute')).withContext('order').not.toBeNull();
+
+      select(nodesOf('filter')[0]);
+      expect(marked('type')).withContext('filter').not.toBeNull();
+
+      select(nodesOf('condition')[0]);
+      expect(marked('operator')).withContext('condition').not.toBeNull();
+      finish();
+    }));
+
+    it('opens the Advanced block of a link-entity when the error is inside it', fakeAsync(() => {
+      parse('<fetch><entity name="account"><link-entity name="contact" from="accountid" to="accountid" intersect="yes" /></entity></fetch>');
+      select(nodesOf('link-entity')[0]);
+
+      const form: LinkEntityFormComponent = fixture.debugElement.query(By.directive(LinkEntityFormComponent)).componentInstance;
+      expect(form.advancedOpened).toBeTrue();
+      expect(errorOf('intersect')).toContain('boolean');
+      finish();
+    }));
+  });
+
+  describe('the clear button', () => {
+    const clearButton = (inputId: string) => element().querySelector(`#${inputId}`).closest('[data-slot=input-group]').querySelector<HTMLElement>('button[aria-label^="Clear"]');
+
+    it('hides an error that waits for the user to leave, and the leave brings it back', fakeAsync(() => {
+      const [, , attribute] = parse('<fetch><entity name="account"><attribute name="name" /><attribute name="accountid" alias="name" /></entity></fetch>');
+      select(attribute);
+      expect(errorOf('name')).toContain("The column name 'name' is used by another attribute");
+
+      clearButton('attribute-name').click();
+      settle();
+      expect(errorOf('name')).toBeNull();
+      expect(document.activeElement?.id).toBe('attribute-name');
+
+      (document.activeElement as HTMLElement).blur();
+      settle();
+      expect(errorOf('name')).toContain('Please enter an attribute name');
+      finish();
+    }));
+
+    it('gives the focus back to the Value of a condition', fakeAsync(() => {
+      const [, , , condition] = parse('<fetch><entity name="account"><filter><condition attribute="name" operator="eq" value="x" /></filter></entity></fetch>');
+      select(condition);
+
+      clearButton('string-value').click();
+      settle();
+
+      expect(document.activeElement?.id).toBe('string-value');
+      finish();
+    }));
+  });
+
+  describe('every error of a node is on its form', () => {
+    it('under a field or on the last lines, for every kind of node', fakeAsync(() => {
+      const nodes = parse(`<fetch top="abc">
+        <entity name="account" alias="1 a">
+          <attribute groupby="maybe" /><attribute name="name" alias="n" aggregate="count" distinct="maybe" />
+          <attribute name="name" alias="n" />
+          <order descending="maybe" entityname="nolink" />
+          <filter type="xor" isquickfindfields="maybe">
+            <condition attribute="name" operator="zz" />
+            <condition entityname="nolink" attribute="name" operator="between"><value>1</value></condition>
+          </filter>
+          <link-entity from="a" to="b" link-type="bogus" intersect="maybe" visible="maybe" alias="x" />
+          <link-entity name="contact" from="a" to="b" alias="x" />
+        </entity>
+      </fetch>`);
+
+      const withErrors = nodes.filter(node => !resultOf(node).isValid);
+      expect(withErrors.length).toBeGreaterThan(8);
+
+      for (const node of withErrors) {
+        select(node);
+        for (const error of errorsOf(resultOf(node))) {
+          expect(text()).withContext(`${node.tagName}: ${error.message}`).toContain(error.message);
+        }
+      }
+      finish();
+    }));
+  });
+});

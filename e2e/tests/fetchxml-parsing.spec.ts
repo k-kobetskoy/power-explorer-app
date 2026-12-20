@@ -44,7 +44,7 @@ test.describe('PER-73 top, count and page are checked', () => {
 
     await selectRow(window, 'systemuser');
     await fetchRow(window).click();
-    await expect(window.locator('#root-top-error')).toBeVisible();
+    await expect(window.locator('#error-top')).toBeVisible();
   });
 });
 
@@ -265,5 +265,31 @@ test.describe('PER-124 errors for a tag that is not closed or has a lost quote',
 
     await expect(toast(window).first()).toContainText('Parse cancelled. Line 2: attribute name on <entity> has a missing quote.');
     await expect(treeRow(window, 'fullname')).toBeVisible();
+  });
+});
+
+test.describe('PER-122 spaces and line breaks around the text of <value>', () => {
+  const inCondition = (values: string) =>
+    `<fetch><entity name="systemuser"><filter><condition attribute="fullname" operator="in">${values}</condition></filter></entity></fetch>`;
+
+  test('spaces on the edges of a value are kept by Parse and written back as they are', async ({ app, window }) => {
+    await loadQuery(app, window, inCondition('<value>&#32;padded&#32;</value>'));
+
+    await expect(treeRow(window, 'systemuser')).toBeVisible();
+    await expect.poll(() => editorText(window)).toContain('<value> padded </value>');
+  });
+
+  test('a value that is formatted over several lines is read without its indentation', async ({ app, window }) => {
+    await loadQuery(app, window, inCondition('\n<value>\n    x\n  </value>\n'));
+
+    await expect(treeRow(window, 'systemuser')).toBeVisible();
+    await expect.poll(() => editorText(window)).toContain('<value>x</value>');
+  });
+
+  test('a line break written as a reference is kept and shown as a reference', async ({ app, window }) => {
+    await loadQuery(app, window, inCondition('<value>&#10;x</value>'));
+
+    await expect(treeRow(window, 'systemuser')).toBeVisible();
+    await expect.poll(() => editorText(window)).toContain('<value>&#10;x</value>');
   });
 });

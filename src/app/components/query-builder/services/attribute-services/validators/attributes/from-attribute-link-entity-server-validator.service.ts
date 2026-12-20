@@ -4,6 +4,7 @@ import { IAttributeValidator } from '../../abstract/i-attribute-validator';
 import { NodeAttribute } from '../../../../models/node-attribute';
 import { NEVER, Observable, catchError, distinctUntilChanged, map, of, switchMap, takeUntil } from 'rxjs';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
+import { LINK_ENTITY_NAME_NOT_VALID } from '../consequence-errors';
 import { retryAfterChange } from '../../../entity-services/abstract/retry-after-change';
 import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
@@ -35,7 +36,7 @@ export class FromAttributeLinkEntityServerValidatorService implements IAttribute
             if (!validationResult.isValid) {
               return of({
                 isValid: false,
-                errors: ['Link entity name is not valid']
+                errors: [LINK_ENTITY_NAME_NOT_VALID]
               });
             }
 

@@ -1,25 +1,13 @@
 <app-form-shell [selectedNode]="selectedNode()">
-        <ng-template #fieldError let-message let-id="id">
-          <p [id]="id" class="flex items-start gap-1 text-xs text-destructive">
-            <ng-icon name="peIconError" class="icon-error mt-px shrink-0 text-sm" aria-hidden="true" />
-            <span class="min-w-0 [overflow-wrap:anywhere]">{{ message }}</span>
-          </p>
-        </ng-template>
-
         @let mode = mode$ | async;
-        @let entityError = entityError$ | async;
-        @let fromError = fromError$ | async;
-        @let toError = toError$ | async;
-        @let aliasError = aliasError$ | async;
-        @let typeError = typeError$ | async;
         @let parentName = parentName$ | async;
         @let typeWarnings = typeWarnings$ | async;
+        @let filtersOnly = filtersOnly$ | async;
         @let entityName = entityName$ | async;
         @let parentIsValid = parentIsValid$ | async;
-        @let showEntityError = entityError && entityErrorArmed && (entityNameFormControl.value || entityNameFormControl.touched);
-        <!-- An empty From or To is not rendered, so its error would only repeat the one of the entity -->
-        @let showFromError = fromError && fromAttributeFormControl.value;
-        @let showToError = toError && toAttributeFormControl.value;
+        <!-- An empty From or To shows no error of its own: it would only repeat the one of the entity -->
+        @let fromErrors = fromAttributeFormControl.value ? errors.field('from') : null;
+        @let toErrors = toAttributeFormControl.value ? errors.field('to') : null;
 
         <div class="flex flex-col gap-[14px]">
           <!-- Entity -->
@@ -34,11 +22,10 @@
               </hlm-toggle-group>
             </div>
 
-            <app-float-field label="Entity" for="link-entity-name">
-              <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [appAutocompleteDescribedBy]="describedBy('link-join-status', showEntityError && 'link-entity-error')" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
+            <app-float-field label="Entity" for="link-entity-name" [appFieldErrors]="errors.field('name')">
+              <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [appAutocompleteDescribedBy]="describedBy('link-join-status')" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
                 <hlm-autocomplete-input inputId="link-entity-name" [showSearch]="false"
-                  [placeholder]="mode === 'relationships' ? 'Search relationships' : 'Search entities'"
-                  [forceInvalid]="!!showEntityError" [aria-invalid]="showEntityError ? true : undefined">
+                  [placeholder]="mode === 'relationships' ? 'Search relationships' : 'Search entities'">
                   @if (mode === 'relationships' ? (isLoadingLinkEntities$ | async) : (isLoadingEntities$ | async)) {
                     <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                   } @else if (entityNameFormControl.value) {
@@ -91,9 +78,7 @@
               </hlm-autocomplete-search>
             </app-float-field>
 
-            @if (showEntityError) {
-              <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: entityError, id: 'link-entity-error' }" />
-            }
+            <app-field-error [field]="errors.field('name')" />
 
             <!-- What the join does, and what the form just did to From and To -->
             @let card = card$ | async;
@@ -129,10 +114,9 @@
           <!-- From / To -->
           <div class="grid grid-cols-2 items-start gap-x-4">
             <div class="flex flex-col gap-1.5">
-              <app-float-field label="From" [sub]="entityName || 'linked entity'" for="link-from-attribute">
-                <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl" [appAutocompleteDescribedBy]="describedBy(showFromError && 'link-from-error', typeWarnings?.length && 'link-join-warning')">
-                  <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Column" [showSearch]="false"
-                    [forceInvalid]="!!showFromError" [aria-invalid]="showFromError ? true : undefined">
+              <app-float-field label="From" [sub]="entityName || 'linked entity'" for="link-from-attribute" [appFieldErrors]="fromErrors">
+                <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl" [appAutocompleteDescribedBy]="describedBy(typeWarnings?.length && 'link-join-warning')">
+                  <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Column" [showSearch]="false">
                     @if (isLoadingFromAttributes$ | async) {
                       <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                     } @else if (fromAttributeFormControl.value) {
@@ -157,16 +141,13 @@
                   </hlm-autocomplete-content>
                 </hlm-autocomplete-search>
               </app-float-field>
-              @if (showFromError) {
-                <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: fromError, id: 'link-from-error' }" />
-              }
+              <app-field-error [field]="fromErrors" />
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <app-float-field label="To" [sub]="parentName || 'parent'" for="link-to-attribute">
-                <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl" [appAutocompleteDescribedBy]="describedBy(showToError && 'link-to-error', typeWarnings?.length && 'link-join-warning')">
-                  <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Column" [showSearch]="false"
-                    [forceInvalid]="!!showToError" [aria-invalid]="showToError ? true : undefined">
+              <app-float-field label="To" [sub]="parentName || 'parent'" for="link-to-attribute" [appFieldErrors]="toErrors">
+                <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl" [appAutocompleteDescribedBy]="describedBy(typeWarnings?.length && 'link-join-warning')">
+                  <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Column" [showSearch]="false">
                     @if (isLoadingToAttributes$ | async) {
                       <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                     } @else if (toAttributeFormControl.value) {
@@ -191,9 +172,7 @@
                   </hlm-autocomplete-content>
                 </hlm-autocomplete-search>
               </app-float-field>
-              @if (showToError) {
-                <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: toError, id: 'link-to-error' }" />
-              }
+              <app-field-error [field]="toErrors" />
             </div>
 
             <!-- Under the pair, not under To: a half-width column would wrap the text into 4-5 lines -->
@@ -212,9 +191,9 @@
           <!-- Link type / Alias -->
           <div class="grid grid-cols-2 items-start gap-x-4">
             <div class="flex flex-col gap-1.5">
-              <app-float-field label="Link type" for="link-type" [pin]="true">
+              <app-float-field label="Link type" for="link-type" [pin]="true" [appFieldErrors]="errors.field('link-type')">
                 <hlm-select [formControl]="linkTypeFormControl">
-                  <hlm-select-trigger buttonId="link-type" class="w-full" [attr.aria-invalid]="typeError ? true : null" [attr.aria-describedby]="typeError ? 'link-type-error' : null">
+                  <hlm-select-trigger buttonId="link-type" class="w-full" [attr.aria-describedby]="filtersOnly ? 'link-type-note' : null">
                     <hlm-select-value placeholder="Default (inner)" />
                   </hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal class="w-60">
@@ -239,16 +218,13 @@
                   </hlm-select-content>
                 </hlm-select>
               </app-float-field>
-              @if (typeError) {
-                <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: typeError, id: 'link-type-error' }" />
-              }
+              <app-field-error [field]="errors.field('link-type')" />
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <app-float-field label="Alias" for="link-alias">
-                <hlm-input-group [class]="aliasError ? 'border-destructive ring-3 ring-destructive/20 dark:ring-destructive/40' : ''">
-                  <input hlmInputGroupInput id="link-alias" type="text" [formControl]="aliasFormControl" placeholder="Enter an alias"
-                    [attr.aria-invalid]="aliasError ? true : null" [attr.aria-describedby]="aliasError ? 'link-alias-error' : null" />
+              <app-float-field label="Alias" for="link-alias" [appFieldErrors]="errors.field('alias')">
+                <hlm-input-group>
+                  <input hlmInputGroupInput id="link-alias" type="text" [formControl]="aliasFormControl" placeholder="Enter an alias" />
                   @if (aliasFormControl.value) {
                     <hlm-input-group-addon align="inline-end">
                       <button hlmInputGroupButton size="icon-xs" aria-label="Clear alias" (click)="clearField(aliasFormControl, 'link-alias')">
@@ -258,10 +234,12 @@
                   }
                 </hlm-input-group>
               </app-float-field>
-              @if (aliasError) {
-                <ng-container *ngTemplateOutlet="fieldError; context: { $implicit: aliasError, id: 'link-alias-error' }" />
-              }
+              <app-field-error [field]="errors.field('alias')" />
             </div>
+
+            @if (filtersOnly) {
+              <p id="link-type-note" class="col-span-2 mt-1.5 text-xs text-muted-foreground">Returns no columns of this table, only filters the parent rows</p>
+            }
           </div>
 
           <!-- Advanced -->
@@ -272,24 +250,32 @@
               </hlm-accordion-trigger>
               <hlm-accordion-content class="motion-reduce:transition-none">
                 <div class="flex flex-col gap-2.5 pl-[22px]">
-                  <div class="flex items-start gap-2">
-                    <hlm-checkbox inputId="intersect-checkbox" class="mt-0.5" [formControl]="intersectFormControl" aria-describedby="intersect-desc" />
-                    <div class="flex flex-col">
-                      <label hlmLabel for="intersect-checkbox">Intersect</label>
-                      <span id="intersect-desc" class="text-xs text-muted-foreground">Join only: returns no columns. Usual for the middle table of an N:N link.</span>
+                  <div class="flex flex-col gap-1.5" [appFieldErrors]="errors.field('intersect')">
+                    <div class="flex items-start gap-2">
+                      <hlm-checkbox inputId="intersect-checkbox" class="mt-0.5" [formControl]="intersectFormControl" aria-describedby="intersect-desc" />
+                      <div class="flex flex-col">
+                        <label hlmLabel for="intersect-checkbox">Intersect</label>
+                        <span id="intersect-desc" class="text-xs text-muted-foreground">Join only: returns no columns. Usual for the middle table of an N:N link.</span>
+                      </div>
                     </div>
+                    <app-field-error [field]="errors.field('intersect')" />
                   </div>
-                  <div class="flex items-start gap-2">
-                    <hlm-checkbox inputId="visible-checkbox" class="mt-0.5" [formControl]="visibleFormControl" aria-describedby="visible-desc" />
-                    <div class="flex flex-col">
-                      <label hlmLabel for="visible-checkbox">Visible</label>
-                      <span id="visible-desc" class="text-xs text-muted-foreground">Legacy attribute, not described in Microsoft's FetchXML reference.</span>
+                  <div class="flex flex-col gap-1.5" [appFieldErrors]="errors.field('visible')">
+                    <div class="flex items-start gap-2">
+                      <hlm-checkbox inputId="visible-checkbox" class="mt-0.5" [formControl]="visibleFormControl" aria-describedby="visible-desc" />
+                      <div class="flex flex-col">
+                        <label hlmLabel for="visible-checkbox">Visible</label>
+                        <span id="visible-desc" class="text-xs text-muted-foreground">Legacy attribute, not described in Microsoft's FetchXML reference.</span>
+                      </div>
                     </div>
+                    <app-field-error [field]="errors.field('visible')" />
                   </div>
                 </div>
               </hlm-accordion-content>
             </hlm-accordion-item>
           </hlm-accordion>
+
+          <app-unplaced-errors [errors]="errors" />
         </div>
 
         <ng-template #relationText let-option>

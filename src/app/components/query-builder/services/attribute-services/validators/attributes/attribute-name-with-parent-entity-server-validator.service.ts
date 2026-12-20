@@ -6,6 +6,7 @@ import { NodeAttribute } from '../../../../models/node-attribute';
 import { ValidationResult } from '../../../validation.service';
 import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
 import { columnNameCheck$ } from './column-name-check';
+import { PARENT_ENTITY_NOT_VALID } from '../consequence-errors';
 
 @Injectable({ providedIn: 'root' })
 
@@ -55,7 +56,7 @@ export class AttributeNameWithParentEntityServerValidatorService implements IAtt
             if (!isValid.isValid) {
               return of({
                 isValid: false,
-                errors: ['Parent entity is not valid']
+                errors: [PARENT_ENTITY_NOT_VALID]
               });
             }
 

@@ -254,6 +254,183 @@ describe('query warnings', () => {
     }));
   });
 
+  describe('link-entity types and limits (PER-149)', () => {
+    const entity = (body: string) => `<fetch><entity name="account">${body}</entity></fetch>`;
+    const typed = (type: string, children: string) =>
+      entity(`<link-entity name="contact" from="parentcustomerid" to="accountid" link-type="${type}">${children}</link-entity>`);
+    const link = (alias: string, nested = '', type = '') =>
+      `<link-entity name="contact" from="parentcustomerid" to="accountid" alias="${alias}"${type && ` link-type="${type}"`}>${nested}</link-entity>`;
+    const links = (count: number, prefix = 'l') => Array.from({ length: count }, (_, i) => link(`${prefix}${i + 1}`)).join('');
+    const messages = (warnings: QueryWarnings, tag: string) => nodes(tag).map(node => warnings.get(node) ?? []);
+
+    describe('columns of a link-entity of type exists or in', () => {
+      it('marks an attribute and an all-attributes of exists, and says Dataverse rejects them', fakeAsync(() => {
+        const warnings = findQueryWarnings(parse(typed('exists', '<attribute name="fullname" /><all-attributes />')));
+
+        const message = "A link-entity of type 'exists' cannot return columns: Dataverse rejects a query that selects them";
+        expect(messages(warnings, 'attribute')[0]).toContain(message);
+        expect(messages(warnings, 'all-attributes')[0]).toContain(message);
+        expect(warned(warnings, 'link-entity')).toEqual([false]);
+        flush();
+      }));
+
+      it('names the type in the message for in, ignoring the case of the type', fakeAsync(() => {
+        const warnings = findQueryWarnings(parse(typed('IN', '<attribute name="fullname" />')));
+
+        expect(messages(warnings, 'attribute')[0][0]).toContain("'in'");
+        flush();
+      }));
+
+      it('does not mark an attribute without a name, a link without columns or the other types', fakeAsync(() => {
+        expect(findQueryWarnings(parse(typed('exists', '<attribute name=" " />'))).size).toBe(0);
+        expect(findQueryWarnings(parse(typed('exists', ''))).size).toBe(0);
+        for (const type of ['inner', 'outer', 'any', 'not any', 'all', 'not all', 'matchfirstrowusingcrossapply']) {
+          expect(findQueryWarnings(parse(typed(type, '<attribute name="fullname" />'))).size).withContext(type).toBe(0);
+        }
+        flush();
+      }));
+
+      it('does not mark the columns of the entity or of a link nested in an exists link', fakeAsync(() => {
+        const warnings = findQueryWarnings(parse(entity(
+          '<attribute name="name" /><link-entity name="contact" from="a" to="b" link-type="exists">' +
+          '<link-entity name="team" from="a" to="b"><attribute name="y" /></link-entity></link-entity>')));
+
+        expect(warnings.size).toBe(0);
+        flush();
+      }));
+
+      it('does not block Execute: the tree stays valid', fakeAsync(() => {
+        let valid: boolean;
+        nodeTreeService.validationResult$.subscribe(result => valid = result.isValid);
+        parse(typed('exists', '<attribute name="fullname" />'));
+        tick(50);
+
+        expect(valid).toBeTrue();
+        flush();
+      }));
+    });
+
+    describe('empty From and To', () => {
+      const message = 'From and To are empty: this works only when a system many-to-many relationship links the two tables';
+      const pair = (attributes: string) => entity(`<link-entity name="team"${attributes}/>`);
+
+      it('marks a link-entity with an entity and neither From nor To', fakeAsync(() => {
+        const warnings = findQueryWarnings(parse(pair('')));
+
+        expect(messages(warnings, 'link-entity')).toEqual([[message]]);
+        flush();
+      }));
+
+      it('treats blank values as empty', fakeAsync(() => {
+        expect(findQueryWarnings(parse(pair(' from=" " to=""'))).size).toBe(1);
+        flush();
+      }));
+
+      it('does not mark a link-entity with only From or only To', fakeAsync(() => {
+        expect(findQueryWarnings(parse(pair(' from="teamid"'))).size).toBe(0);
+        expect(findQueryWarnings(parse(pair(' to="systemuserid"'))).size).toBe(0);
+        flush();
+      }));
+
+      it('does not mark a link-entity without an entity: the node shows its own error', fakeAsync(() => {
+        expect(findQueryWarnings(parse(entity('<link-entity />'))).size).toBe(0);
+        expect(findQueryWarnings(parse(entity('<link-entity name="" />'))).size).toBe(0);
+        flush();
+      }));
+
+      it('does not mark the pair that the form writes for an N:N relationship', fakeAsync(() => {
+        const warnings = findQueryWarnings(parse(entity(
+          '<link-entity name="teammembership" from="systemuserid" to="systemuserid" intersect="true" visible="false">' +
+          '<link-entity name="team" from="teamid" to="teamid" /></link-entity>')));
+
+        expect(warnings.size).toBe(0);
+        flush();
+      }));
+
+      it('follows the edit of From and the clearing of the entity', fakeAsync(() => {
+        let latest: QueryWarnings;
+        nodeTreeService.warnings$.subscribe(w => latest = w);
+        parse(pair(''));
+        const node = nodes('link-entity')[0];
+        expect(latest.has(node)).toBeTrue();
+
+        node.setAttribute(AttributeData.Link.From, 'teamid');
+        expect(latest.has(node)).toBeFalse();
+
+        node.setAttribute(AttributeData.Link.From, '');
+        expect(latest.has(node)).toBeTrue();
+
+        node.setAttribute(AttributeData.Link.Entity, '');
+        expect(latest.has(node)).toBeFalse();
+        flush();
+      }));
+    });
+
+    describe('more than 15 link-entities', () => {
+      const message = (count: number) => `The query has ${count} link-entities; Dataverse allows at most 15`;
+
+      it('says nothing for 15', fakeAsync(() => {
+        expect(findQueryWarnings(parse(entity(links(15)))).size).toBe(0);
+        flush();
+      }));
+
+      it('marks the 16th only, with the number of links of the query', fakeAsync(() => {
+        const warnings = findQueryWarnings(parse(entity(links(16))));
+
+        expect(messages(warnings, 'link-entity').map(list => list.length)).toEqual([...Array(15).fill(0), 1]);
+        expect(messages(warnings, 'link-entity')[15]).toEqual([message(16)]);
+        flush();
+      }));
+
+      it('marks the 16th and the following ones', fakeAsync(() => {
+        const warnings = findQueryWarnings(parse(entity(links(18))));
+
+        expect(messages(warnings, 'link-entity').map(list => list.length)).toEqual([...Array(15).fill(0), 1, 1, 1]);
+        expect(messages(warnings, 'link-entity')[17]).toEqual([message(18)]);
+        flush();
+      }));
+
+      it('counts nested links in the order of the document', fakeAsync(() => {
+        // 8 flat, then 8 nested in the last one: the 16th in document order is the deepest one
+        const warnings = findQueryWarnings(parse(entity(links(7) + link('last', links(8, 'n')))));
+
+        expect(warned(warnings, 'link-entity').filter(Boolean).length).toBe(1);
+        expect(warned(warnings, 'link-entity')[15]).toBeTrue();
+        flush();
+      }));
+
+      it('does not count the links inside a filter', fakeAsync(() => {
+        const inFilter = Array.from({ length: 5 }, (_, i) => link(`f${i}`, '', 'any')).join('');
+        const warnings = findQueryWarnings(parse(entity(links(15) + `<filter>${inFilter}</filter>`)));
+
+        expect(warnings.size).toBe(0);
+        flush();
+      }));
+
+      it('does not count a link nested in a link inside a filter either', fakeAsync(() => {
+        const warnings = findQueryWarnings(parse(entity(links(15) + `<filter>${link('f', link('g'), 'any')}</filter>`)));
+
+        expect(warnings.size).toBe(0);
+        flush();
+      }));
+
+      it('goes away after a link is deleted, and comes back with the next one', fakeAsync(() => {
+        let latest: QueryWarnings;
+        nodeTreeService.warnings$.subscribe(w => latest = w);
+        parse(entity(links(16)));
+        const all = nodes('link-entity');
+        expect(latest.has(all[15])).toBeTrue();
+
+        nodeTreeService.removeNode(all[3]);
+        expect(latest.size).toBe(0);
+
+        nodeTreeService.addNode(QueryNodeData.Link.NodeName, root().next);
+        expect(latest.size).toBe(1);
+        flush();
+      }));
+    });
+  });
+
   describe('hidden suggestions', () => {
     let hidden: ReadonlySet<string>;
 

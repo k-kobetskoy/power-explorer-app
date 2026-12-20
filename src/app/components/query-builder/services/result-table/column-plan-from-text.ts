@@ -13,7 +13,7 @@ export function buildColumnPlanFromText(xml: string, primaryEntityName: string |
 
   if (!entity) {
     return primaryEntityName
-      ? { aggregate: false, entities: [{ entityName: primaryEntityName, alias: null, attributes: [], allAttributes: true }] }
+      ? { aggregate: false, entities: [{ entityName: primaryEntityName, alias: null, linkType: null, attributes: [], allAttributes: true }] }
       : { aggregate: false, entities: [] };
   }
 
@@ -38,6 +38,7 @@ function plannedEntity(element: Element, aggregate: boolean): PlannedEntity {
   return {
     entityName: element.getAttribute('name'),
     alias: element.getAttribute('alias') || null,
+    linkType: element.getAttribute('link-type')?.trim().toLowerCase() || null,
     attributes,
     allAttributes: !aggregate && (attributes.length === 0 || childElements(element, 'all-attributes').length > 0)
   };

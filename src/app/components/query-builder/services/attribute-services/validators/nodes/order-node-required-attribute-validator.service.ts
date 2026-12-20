@@ -4,6 +4,7 @@ import { AttributeNames } from 'src/app/components/query-builder/models/constant
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNode } from 'src/app/components/query-builder/models/query-node';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
+import { invalidAt } from '../../../../models/validation-result';
 import { INodeValidator } from '../../abstract/i-node-validator';
 
 /**
@@ -23,10 +24,7 @@ export class OrderNodeRequiredAttributeValidatorService implements INodeValidato
         if (attribute || (isAggregate && alias)) {
           return VALID_RESULT;
         }
-        return {
-          isValid: false,
-          errors: [isAggregate ? 'Order needs an attribute or an alias in an aggregate query.' : 'Order needs an attribute.']
-        };
+        return invalidAt(isAggregate ? 'Order needs an attribute or an alias in an aggregate query.' : 'Order needs an attribute.', AttributeNames.orderAttribute);
       }),
       distinctUntilChanged((a, b) => a.errors.join('\n') === b.errors.join('\n')),
       takeUntil(node.destroyed$)

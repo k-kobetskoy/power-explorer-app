@@ -1,7 +1,7 @@
 <app-form-shell [selectedNode]="selectedNode()">
         <div class="form-flex">
           <div class="flex flex-col gap-1.5 input-full-width">
-            <app-float-field label="Filter type" for="filter-type">
+            <app-float-field label="Filter type" for="filter-type" [appFieldErrors]="errors.field('type')">
               <div class="relative">
                 <hlm-select [formControl]="filterTypeFormControl" [itemToString]="filterTypeOptions | optionLabel">
                   <hlm-select-trigger buttonId="filter-type" class="w-full">
@@ -15,21 +15,33 @@
                 </hlm-select>
               </div>
             </app-float-field>
+            <app-field-error [field]="errors.field('type')" />
           </div>
 
-          <div class="flex items-center gap-2">
-            <hlm-checkbox inputId="is-quick-find-fields-checkbox" [formControl]="isQuickFindFieldsFormControl" />
-            <label hlmLabel for="is-quick-find-fields-checkbox">Is quick find</label>
+          <div class="flex flex-col gap-1.5 self-start" [appFieldErrors]="errors.field('isquickfindfields')">
+            <div class="flex items-center gap-2">
+              <hlm-checkbox inputId="is-quick-find-fields-checkbox" [formControl]="isQuickFindFieldsFormControl" />
+              <label hlmLabel for="is-quick-find-fields-checkbox">Is quick find</label>
+          </div>
+            <app-field-error [field]="errors.field('isquickfindfields')" />
           </div>
 
-          <div class="flex items-center gap-2">
-            <hlm-checkbox inputId="override-quick-find-record-limit-enabled-checkbox" [formControl]="overrideQuickFindRecordLimitEnabledFormControl" />
-            <label hlmLabel for="override-quick-find-record-limit-enabled-checkbox" [class.opacity-50]="overrideQuickFindRecordLimitEnabledFormControl.disabled">Apply quick find record limit</label>
+          <div class="flex flex-col gap-1.5 self-start" [appFieldErrors]="errors.field('overridequickfindrecordlimitenabled')">
+            <div class="flex items-center gap-2">
+              <hlm-checkbox inputId="override-quick-find-record-limit-enabled-checkbox" [formControl]="overrideQuickFindRecordLimitEnabledFormControl" />
+              <label hlmLabel for="override-quick-find-record-limit-enabled-checkbox" [class.opacity-50]="overrideQuickFindRecordLimitEnabledFormControl.disabled">Apply quick find record limit</label>
+          </div>
+            <app-field-error [field]="errors.field('overridequickfindrecordlimitenabled')" />
           </div>
 
-          <div class="flex items-center gap-2">
-            <hlm-checkbox inputId="override-quick-find-record-limit-disabled-checkbox" [formControl]="overrideQuickFindRecordLimitDisabledFormControl" />
-            <label hlmLabel for="override-quick-find-record-limit-disabled-checkbox" [class.opacity-50]="overrideQuickFindRecordLimitDisabledFormControl.disabled">Bypass quick find record limit</label>
+          <div class="flex flex-col gap-1.5 self-start" [appFieldErrors]="errors.field('overridequickfindrecordlimitdisabled')">
+            <div class="flex items-center gap-2">
+              <hlm-checkbox inputId="override-quick-find-record-limit-disabled-checkbox" [formControl]="overrideQuickFindRecordLimitDisabledFormControl" />
+              <label hlmLabel for="override-quick-find-record-limit-disabled-checkbox" [class.opacity-50]="overrideQuickFindRecordLimitDisabledFormControl.disabled">Bypass quick find record limit</label>
           </div>
+            <app-field-error [field]="errors.field('overridequickfindrecordlimitdisabled')" />
+          </div>
+
+          <app-unplaced-errors class="input-full-width" [errors]="errors" />
         </div>
 </app-form-shell>

@@ -329,7 +329,8 @@ app-button, app-custom-button {
  * An autocomplete panel with no options is not shown, as the Material one was: left alone it is a 1px
  * ring. Brain marks the content with data-empty while it has no items, whichever way the panel was
  * opened (focus, typing, arrow keys). Not in a layer, so it wins over the display of the helm classes.
+ * A list that says why it is empty (hlm-autocomplete-empty) sets data-shows-empty and stays.
  */
-hlm-autocomplete-content[data-empty] {
+hlm-autocomplete-content[data-empty]:not([data-shows-empty]) {
   display: none;
 }

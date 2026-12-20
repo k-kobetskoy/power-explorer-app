@@ -5,6 +5,9 @@ import { QueryNode } from 'src/app/components/query-builder/models/query-node';
 import { INodeValidator } from '../../abstract/i-node-validator';
 import { NodeTreeService } from '../../../node-tree.service';
 import { findAliasCollisions } from '../../../query-warnings';
+import { AttributeNames } from '../../../../models/constants/attribute-names';
+import { QueryNodeData } from '../../../../models/constants/query-node-data';
+import { invalidAt } from '../../../../models/validation-result';
 
 /**
  * Validates that the alias of a link-entity and the result column name of an attribute are not used by another
@@ -23,8 +26,14 @@ export class AliasCollisionNodeValidatorService implements INodeValidator {
     return merge(node.attributes$, nodeTree.treeChanged$).pipe(
       map(() => findAliasCollisions(node.getRootNode()).get(node) ?? null),
       distinctUntilChanged(),
-      map(message => message ? { isValid: false, errors: [message] } : VALID_RESULT),
+      map(message => message ? invalidAt(message, this.fieldOf(node)) : VALID_RESULT),
       takeUntil(node.destroyed$),
     );
+  }
+
+  /** The alias of a link-entity. An attribute is named by its alias when it has one, by its name otherwise. */
+  private fieldOf(node: QueryNode): string {
+    const hasAlias = !!node.findAttribute(AttributeNames.attributeAlias)?.value$.value?.trim();
+    return node.tagName === QueryNodeData.Attribute.TagName && !hasAlias ? AttributeNames.attributeName : AttributeNames.attributeAlias;
   }
 }

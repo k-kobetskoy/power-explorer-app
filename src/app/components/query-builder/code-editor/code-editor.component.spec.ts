@@ -142,6 +142,6 @@ describe('CodeEditorComponent', () => {
     expect(operators).toEqual(jasmine.arrayContaining(['eq', 'not-null']));
 
     expect(await complete('<fetch><entity name="account"><filter type="')).toEqual(['and', 'or']);
-    expect(await complete('<fetch><entity name="')).toEqual([]);
+    expect(await complete('<fetch><entity alias="')).toEqual([]);
   });
 });

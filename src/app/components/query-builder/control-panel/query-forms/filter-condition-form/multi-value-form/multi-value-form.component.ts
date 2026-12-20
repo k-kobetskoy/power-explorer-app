@@ -7,10 +7,17 @@ import { MultiValueNodesService } from '../../../../services/multi-value-nodes.s
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { AsyncPipe } from '@angular/common';
+import { FieldErrorComponent } from '../../shared/field-error.component';
+import { FieldErrorsDirective } from '../../shared/field-errors.directive';
+import { FormErrors } from '../../shared/form-errors';
 
 /** Input for the values of In, Between and the like; each value becomes a value node of the condition. */
 @Component({
     imports: [
+        AsyncPipe,
+        FieldErrorComponent,
+        FieldErrorsDirective,
         FloatFieldComponent,
         NgIcon,
         HlmInputGroupImports,
@@ -26,6 +33,7 @@ export class MultiValueFormComponent {
     private multiValueNodesService = inject(MultiValueNodesService);
 
     readonly selectedNode = input<QueryNode>(undefined);
+    readonly errors = input.required<FormErrors>();
 
     multiValueControl = new FormControl('');
 

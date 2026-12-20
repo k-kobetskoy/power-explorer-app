@@ -46,6 +46,9 @@ export function findQueryWarnings(root: QueryNode): QueryWarnings {
   const warnings = new Map<QueryNode, string[]>();
   addAllAttributesWarnings(root, warnings);
   addValuelessConditionWarnings(root, warnings);
+  addColumnsOfFilteringLinkWarnings(root, warnings);
+  addEmptyFromAndToWarnings(root, warnings);
+  addLinkLimitWarnings(root, warnings);
   groups.forEach((nodes, key) => {
     if (nodes.length > 1) {
       nodes.forEach(node => warnings.set(node, [...(warnings.get(node) ?? []), messages.get(key)]));
@@ -161,6 +164,70 @@ function addValuelessConditionWarnings(root: QueryNode, warnings: Map<QueryNode,
       warnings.set(node, [...(warnings.get(node) ?? []), `The operator '${operator}' takes no value, but this condition has one`]);
     }
   }
+}
+
+/** The most link-entities Dataverse accepts in one query (error 0x8004430D above it). */
+const MAX_LINK_ENTITIES = 15;
+
+/** Link types that only filter the parent rows: Dataverse rejects a query that selects their columns (0x80041121). */
+const FILTERING_LINK_TYPES = ['exists', 'in'];
+
+/** An `<attribute>` or `<all-attributes>` under a link-entity of type `exists` or `in`. Every such node is marked. */
+function addColumnsOfFilteringLinkWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+  for (let node = root?.next; node; node = node.next) {
+    const isColumn = node.tagName === QueryNodeData.AllAttributes.TagName
+      || (node.tagName === QueryNodeData.Attribute.TagName && !!valueOf(node, AttributeNames.attributeName));
+    if (!isColumn || node.parent?.tagName !== QueryNodeData.Link.TagName) continue;
+
+    const type = valueOf(node.parent, AttributeNames.linkType).toLowerCase();
+    if (FILTERING_LINK_TYPES.includes(type)) {
+      addWarning(warnings, node, `A link-entity of type '${type}' cannot return columns: Dataverse rejects a query that selects them`);
+    }
+  }
+}
+
+/**
+ * A link-entity with an entity but neither From nor To. Dataverse accepts that only when a system many-to-many
+ * relationship links the two tables (error 0x80041102 otherwise). One of the two alone is accepted.
+ * Without an entity the node already shows its own error.
+ */
+function addEmptyFromAndToWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+  for (let node = root?.next; node; node = node.next) {
+    if (node.tagName === QueryNodeData.Link.TagName && node.parent
+      && valueOf(node, AttributeNames.linkEntity)
+      && !valueOf(node, AttributeNames.linkFromAttribute)
+      && !valueOf(node, AttributeNames.linkToAttribute)) {
+      addWarning(warnings, node, 'From and To are empty: this works only when a system many-to-many relationship links the two tables');
+    }
+  }
+}
+
+/**
+ * Link-entities beyond the 15th, in document order. Nested ones count, links inside a `<filter>` do not
+ * (checked on an environment for `link-type="any"`).
+ */
+function addLinkLimitWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+  const counted: QueryNode[] = [];
+
+  for (let node = root?.next; node; node = node.next) {
+    if (node.tagName === QueryNodeData.Link.TagName && node.parent && !hasAncestor(node, QueryNodeData.Filter.TagName)) {
+      counted.push(node);
+    }
+  }
+
+  counted.slice(MAX_LINK_ENTITIES).forEach(node =>
+    addWarning(warnings, node, `The query has ${counted.length} link-entities; Dataverse allows at most ${MAX_LINK_ENTITIES}`));
+}
+
+function hasAncestor(node: QueryNode, tagName: string): boolean {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.tagName === tagName) return true;
+  }
+  return false;
+}
+
+function addWarning(warnings: Map<QueryNode, string[]>, node: QueryNode, message: string) {
+  warnings.set(node, [...(warnings.get(node) ?? []), message]);
 }
 
 /** Names already taken by the other nodes of the same kind under the same entity, lower case. */
