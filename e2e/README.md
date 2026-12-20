@@ -247,3 +247,9 @@ The scenarios for PER-176:
 | Spec | Task | Needs |
 |---|---|---|
 | `hierarchy-operators.spec.ts`: the key `accountid` offers Under, Above and the other hierarchy operators (the request for the hierarchical keys names `accountid`) and a query with Under runs; the lookup `parentaccountid` offers none and asks for no hierarchy; the key `contactid` of a table without a hierarchy offers none; Under from the XML on `parentaccountid` stays in the select with its value (the query is not run, Dataverse rejects it). `lookup-operators.spec.ts` (PER-172) no longer expects Under and Above on a lookup | PER-176 | metadata of `account` and `contact` |
+
+The scenarios for PER-152:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `suggestion-order.spec.ts`: a filled attribute, order, condition and entity field open the full list with the current value first and other names after it; typing `name` in the attribute field and `contact` in the entity field puts the exact match first; after a pick the list is full again | PER-152 | metadata of `account` and `contact` |

@@ -3,7 +3,7 @@ import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xm
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, OnDestroy, ChangeDetectionStrategy, ViewEncapsulation, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Observable, combineLatest, defer, BehaviorSubject, merge, of } from 'rxjs';
+import { Observable, combineLatest, BehaviorSubject, merge, of } from 'rxjs';
 import { map, shareReplay, startWith, switchMap, distinctUntilChanged, tap } from 'rxjs/operators';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { SessionStore } from 'src/app/services/session-store';
@@ -23,7 +23,7 @@ import { EntityColumnsNote, columnListSourceOf, entityColumnsNote$ } from '../he
 import { MetadataSource, entityNameIsValid$, listOrEmpty$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
 import { EmptyListReason, emptyListReason$ } from '../helpers/empty-list-reason';
 import { entityNameCouldNotBeChecked$ } from '../helpers/entity-name-state';
-import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
+import { ListSearch, SUGGESTION_LIMIT, listSearch$, suggestions$, warm$ } from '../helpers/suggestions';
 import { returnFocusAfterQuestion } from '../helpers/clear-field';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -51,7 +51,7 @@ import { LinkRelationMemory } from './link-relation-memory';
 import {
   EntityListMode, JoinCard, JoinNote, NO_ENVIRONMENT_TEXT, PairDissolved, PrimaryKeyOf, RelationKind, RelationOption, RelationshipsUnavailable,
   defaultMode, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, parentNotCheckedText, relationOptions, relationshipsFailedText,
-  relationshipsUnavailable, secondHalves, targetJoin
+  rankRelations, relationshipsUnavailable, secondHalves, sortRelations, targetJoin
 } from './link-join';
 import { findTargetLink, isEmptyLink } from './link-pair';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
@@ -338,12 +338,19 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef)
     );
 
+    // Sorted once when the relationships arrive; latestOptions above keeps the order they came in
+    const sortedRelations$ = relations$.pipe(map(relations => ({
+      oneToMany: sortRelations(relations.oneToMany),
+      manyToOne: sortRelations(relations.manyToOne),
+      manyToMany: sortRelations(relations.manyToMany),
+      secondHalves: sortRelations(relations.secondHalves)
+    })));
+
     this.filteredRelations$ = warm$(combineLatest([
-      // Deferred: the list is opened lazily, so every subscriber starts from the text the control holds then
-      defer(() => this.entityNameFormControl.valueChanges.pipe(startWith(this.entityNameFormControl.value || ''))),
-      relations$,
+      listSearch$(this.entityNameFormControl),
+      sortedRelations$,
     ]).pipe(
-      map(([searchTerm, relations]) => this.filterRelations(searchTerm, relations))
+      map(([search, relations]) => this.filterRelations(search, relations))
     ), this.destroyRef);
 
     this.parentIsValid$ = this.parentValidity$().pipe(takeUntilDestroyed(this.destroyRef));
@@ -396,13 +403,17 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     };
   }
 
-  // The matching relationships, at most SUGGESTION_LIMIT for all kinds together
-  private filterRelations(search: string, relations: { oneToMany: RelationOption[]; manyToOne: RelationOption[]; manyToMany: RelationOption[]; secondHalves: RelationOption[] }): FilteredRelations {
-    const text = (search ?? '').toLowerCase();
-    const matches = (option: RelationOption) => [option.entity, option.relation.SchemaName, option.from, option.to, option.junction?.entity, option.junction?.from]
-      .some(part => (part ?? '').toLowerCase().includes(text));
+  // The matching relationships, at most SUGGESTION_LIMIT for all kinds together. A field the user has not typed in
+  // lists all relationships, the one of the node first in its kind.
+  private filterRelations(search: ListSearch, relations: { oneToMany: RelationOption[]; manyToOne: RelationOption[]; manyToMany: RelationOption[]; secondHalves: RelationOption[] }): FilteredRelations {
+    const text = search.text.toLowerCase();
+    const chosenFirst = (options: RelationOption[]) => {
+      const chosen = options.filter(option => this.isChosen(option));
+      return chosen.length ? [...chosen, ...options.filter(option => !chosen.includes(option))] : options;
+    };
 
-    const found = [relations.secondHalves, relations.oneToMany, relations.manyToOne, relations.manyToMany].map(options => options.filter(matches));
+    const found = [relations.secondHalves, relations.oneToMany, relations.manyToOne, relations.manyToMany]
+      .map(options => search.typing ? rankRelations(options, text) : chosenFirst(options));
     // Each kind gets an equal share of the limit, plus what the others leave free
     const [halves, oneToMany, manyToOne, manyToMany] = distributeLimit(found.map(options => options.length), SUGGESTION_LIMIT)
       .map((count, index) => found[index].slice(0, count));

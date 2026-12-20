@@ -21,6 +21,7 @@ import { provideQueryBuilderTesting } from '../../../services/query-builder-test
 import { renderFetchXml } from '../../../services/query-render.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { ControlPanelComponent } from '../../control-panel.component';
+import { setTyping } from '../helpers/suggestions';
 import { AttributeFormComponent } from '../attribute-form/attribute-form.component';
 import { FilteredRelations, LinkEntityFormComponent } from './link-entity-form.component';
 import { JoinCard, RelationOption, defaultMode, describeJoin, findMatch, offeredRelation, relationOptions } from './link-join';
@@ -334,7 +335,7 @@ describe('Link entity form', () => {
       attributeForm.filteredAttributes$.subscribe(list => names = list.map(item => item.logicalName));
       tick(100);
 
-      expect(names).toEqual(columns['contact'].map(item => item.logicalName));
+      expect(names).toEqual(columns['contact'].map(item => item.logicalName).sort());
       finish();
     }));
   });
@@ -1417,7 +1418,7 @@ describe('Link entity form', () => {
       tick(100);
 
       expect(relations.groups.map(group => group.kind)).toEqual(['1:N', 'N:1', 'N:N']);
-      expect(relations.manyToMany.map(option => option.entity)).toEqual(['lead', 'contact']);
+      expect(relations.manyToMany.map(option => option.entity)).toEqual(['contact', 'lead']);
       expect(linkForm.groupLabel(relations.groups[2], 'account')).toBe('N:N · entities linked to account through a table');
       finish();
     }));
@@ -1427,6 +1428,7 @@ describe('Link entity form', () => {
       let relations: FilteredRelations;
       linkForm.filteredRelations$.subscribe(result => relations = result);
 
+      setTyping(linkForm.entityNameFormControl, true);
       for (const [text, expected] of [['lead', 'lead'], ['accountcontacts_assoc', 'contact'], ['accountleads', 'lead'], ['contactid', 'contact']]) {
         linkForm.entityNameFormControl.setValue(text);
         tick(100);
