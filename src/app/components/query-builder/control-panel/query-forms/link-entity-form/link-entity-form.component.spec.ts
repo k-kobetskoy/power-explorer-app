@@ -1667,4 +1667,90 @@ describe('Link entity form', () => {
       finish();
     }));
   });
+
+  describe('the note about columns (PER-143)', () => {
+    const element = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
+    const note = () => element('#entity-columns-note')?.textContent?.replace(/\s+/g, ' ').trim();
+    const describedBy = () => element('#link-entity-name').getAttribute('aria-describedby')?.split(' ');
+
+    function addChild(link: QueryNode, column: string): void {
+      nodeTree.addNode(QueryNodeData.Attribute.NodeName, link).setAttribute(AttributeData.Attribute.Name, column);
+    }
+
+    function settleNote(): void {
+      fixture.detectChanges();
+      tick(300);
+      fixture.detectChanges();
+    }
+
+    it('says how many nodes under the link use columns the linked entity does not have', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'contactid', to: 'primarycontactid' });
+      addChild(link, 'revenue');
+      addChild(link, 'fullname');
+      select(link);
+      settleNote();
+
+      expect(note()).toBe('1 node uses a column that contact does not have. It is marked as an error in the tree.');
+      finish();
+    }));
+
+    it('says it in the plural for several nodes', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'contactid', to: 'primarycontactid' });
+      addChild(link, 'revenue');
+      addChild(link, 'accountid');
+      select(link);
+      settleNote();
+
+      expect(note()).toBe('2 nodes use columns that contact does not have. They are marked as errors in the tree.');
+      finish();
+    }));
+
+    it('says nothing when the columns are there', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'contactid', to: 'primarycontactid' });
+      addChild(link, 'fullname');
+      select(link);
+      settleNote();
+
+      expect(note()).toBeUndefined();
+      finish();
+    }));
+
+    it('stands between the field and the card of the link, and the field points to both', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'contactid', to: 'primarycontactid' });
+      addChild(link, 'revenue');
+      select(link);
+      settleNote();
+
+      expect(element('#link-join-status')).not.toBeNull();
+      expect(describedBy()).toEqual(['entity-columns-note', 'link-join-status']);
+      expect(element('#entity-columns-note').compareDocumentPosition(element('#link-join-status')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(element('#link-entity-name').hasAttribute('aria-invalid')).toBeFalse();
+      finish();
+    }));
+
+    it('leaves the note out of aria-describedby when it is gone', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'contactid', to: 'primarycontactid' });
+      addChild(link, 'fullname');
+      select(link);
+      settleNote();
+
+      expect(describedBy()).not.toContain('entity-columns-note');
+      finish();
+    }));
+
+    it('counts a link put under a filter for the entity above the filter', fakeAsync(() => {
+      const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
+      const link = nodeTree.addNode(QueryNodeData.Link.NodeName, filter);
+      link.setAttribute(AttributeData.Link.Entity, 'contact');
+      link.setAttribute(AttributeData.Link.From, 'contactid');
+      link.setAttribute(AttributeData.Link.To, 'nope');
+      nodeTree.selectedNode$ = entity;
+      settleNote();
+
+      expect(link.getParentEntity()).toBe(entity);
+      expect(fixture.nativeElement.querySelector('app-entity-form')).not.toBeNull();
+      expect(note()).toBe('1 node uses a column that account does not have. It is marked as an error in the tree.');
+      finish();
+    }));
+  });
 });

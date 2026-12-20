@@ -218,6 +218,12 @@ The scenarios for PER-147:
 |---|---|---|
 | `condition-value-format.spec.ts`: an Owner column offers its own operators (the user and team ones, no `under` or business unit ones) and the query with a team operator runs; an operator from the XML that the list does not offer stays; `abc` and `1,5` in a whole number column, a bad `<value>` of `In`, a broken GUID and a date that does not exist turn Execute off and the error shows at the field, fixing them turns it on and the query runs; `On` shows a date field without a time and the query with a time in the XML runs and keeps the time; a Boolean written `true` shows the option for `1` and the XML keeps `true` | PER-147 | metadata of `account` (`ownerid`, `numberofemployees`, `accountid`, `createdon`, `donotemail`) |
 
+The scenarios for PER-143:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `entity-columns-note.spec.ts`: an `account` with an attribute, an order and a condition on `name` is changed to `contact`: the Entity form says "3 nodes use columns that contact does not have", the three nodes get an error icon, Execute is off, the XML keeps all three, the field is not invalid and points to the note with `aria-describedby`; changing it back clears the note and turns Execute on; deleting nodes changes the number and the singular text; the same note in the form of a link-entity stands above the card of the link, the field points to both, and changing the entity back clears it | PER-143 | metadata of `account` and `contact` |
+
 PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
 
 `execute-editor-text.spec.ts` changes the setting "Execute with Skip validation" in the shared test profile. Every test puts the default (Query tree) back when it ends; a run that is killed half-way can leave "Editor text" behind: set it back in Settings, Query builder.
