@@ -1,4 +1,4 @@
-import { Component, EventEmitter, OnInit, Output, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, OnInit, Output, OnDestroy, ChangeDetectionStrategy, inject } from '@angular/core';
 import { Observable, Subject, map, takeUntil, BehaviorSubject, combineLatest, distinctUntilChanged } from 'rxjs';
 import { NodeTreeService } from '../services/node-tree.service';
 import { CommonModule } from '@angular/common';
@@ -7,6 +7,8 @@ import { ValidationResult } from '../models/validation-result';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { XmlExecutorService } from '../services/xml-executor.service';
 import { QueryRenderService } from '../services/query-render.service';
+import { EditorTextService } from '../services/editor-text.service';
+import { SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
 import { QueryNode } from '../models/query-node';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
@@ -45,11 +47,14 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
 
   /**
    * Execute is open when the query is valid. With "Skip validation" on it is open whatever the validation
-   * says (Dataverse is then the one to check), but still needs an entity to run.
+   * says (Dataverse is then the one to check), but still needs an entity to run, or, when it runs the
+   * editor text, some text.
    */
   canExecute$: Observable<boolean>;
 
   private destroy$ = new Subject<void>();
+  private readonly executeSourceService = inject(SkipValidationExecuteSourceService);
+  private readonly editorTextService = inject(EditorTextService);
 
   constructor(
     private nodeTreeProcessor: NodeTreeService,
@@ -62,9 +67,14 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     this.canExecute$ = combineLatest([
       this.validationState,
       this.skipValidationService.changes$,
-      this.nodeTreeProcessor.getNodeTree().pipe(map(tree => !!tree?.root?.next))
+      this.nodeTreeProcessor.getNodeTree().pipe(map(tree => !!tree?.root?.next)),
+      this.executeSourceService.source$,
+      this.editorTextService.text$
     ]).pipe(
-      map(([validation, skipValidation, hasEntity]) => skipValidation ? hasEntity : validation.isValid),
+      map(([validation, skipValidation, hasEntity, source, text]) => {
+        if (!skipValidation) return validation.isValid;
+        return source === 'editor' ? !!text.trim() : hasEntity;
+      }),
       distinctUntilChanged()
     );
   }
@@ -90,6 +100,11 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   } 
 
   execute() {
+    if (this.skipValidationService.value && this.executeSourceService.source === 'editor') {
+      this.executeEditorText();
+      return;
+    }
+
     // Render synchronously so the executed XML matches the tree as it is now
     const xml = this.queryRenderService.renderXmlRequest();
     const entityNode = this.nodeTreeProcessor.getNodeTree().value.root.next;
@@ -102,5 +117,17 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     // The page switches to the results tab, then the query runs
     this.executeXmlRequest.emit({ xml, entityNode });
     this.xmlExecutorService.execute(xml, entityNode);
+  }
+
+  /** The text goes as it is: the editor and the query tree stay untouched */
+  private executeEditorText() {
+    const xml = this.editorTextService.text;
+
+    if (!xml.trim()) {
+      return;
+    }
+
+    this.executeXmlRequest.emit({ xml, entityNode: null });
+    this.xmlExecutorService.executeText(xml);
   }
 }

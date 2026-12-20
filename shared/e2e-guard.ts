@@ -13,18 +13,26 @@ export const E2E_ENV_FLAG = 'POWER_EXPLORER_E2E';
 /** The folder in the user's home directory that holds the e2e config and the test profile */
 export const E2E_HOME_DIR_NAME = '.power-explorer-e2e';
 
+/** Names a throwaway copy of the test profile for the app to use instead of the test profile itself */
+export const E2E_PROFILE_ENV = 'POWER_EXPLORER_E2E_PROFILE';
+
+/** The folder inside the e2e home that holds the throwaway copies. The app accepts a profile only from here. */
+export const E2E_PROFILE_COPIES_DIR_NAME = 'profile-copies';
+
 /** Discovery may be used to list the environments, nothing else */
 const DISCOVERY_PATH_PREFIX = '/api/discovery/';
 
 export interface E2eConfig {
     /** The origin of the sandbox environment */
     environmentUrl: string;
+    /** The origin of a second, clean environment. Only the tests of environment switching use it. */
+    secondEnvironmentUrl?: string;
 }
 
 export type E2eConfigResult = { ok: true; config: E2eConfig } | { ok: false; error: string };
 
 export interface E2ePolicy {
-    /** The web and API origins of the sandbox */
+    /** The web and API origins of the sandbox and, when the config has one, of the second environment */
     environmentOrigins: readonly string[];
     discoveryOrigin: string;
 }
@@ -34,10 +42,13 @@ export interface GuardDecision {
     reason?: string;
 }
 
-const CONFIG_HINT = 'Set "environmentUrl" to the https address of the sandbox, for example "https://<org>.crm.dynamics.com".';
+const SECOND_HINT = 'Remove it, or set it to the https address of another environment, for example "https://<other-org>.crm.dynamics.com".';
+
+const CONFIG_HINT ='Set "environmentUrl" to the https address of the sandbox, for example "https://<org>.crm.dynamics.com".';
 
 export function parseE2eConfig(raw: unknown): E2eConfigResult {
-    const value = (raw as { environmentUrl?: unknown } | null)?.environmentUrl;
+    const fields = raw as { environmentUrl?: unknown; secondEnvironmentUrl?: unknown } | null;
+    const value = fields?.environmentUrl;
     if (value === undefined || value === null) {
         return { ok: false, error: `The e2e config has no "environmentUrl". ${CONFIG_HINT}` };
     }
@@ -50,18 +61,35 @@ export function parseE2eConfig(raw: unknown): E2eConfigResult {
         return { ok: false, error: `"environmentUrl" in the e2e config must be an environment, not the discovery service. ${CONFIG_HINT}` };
     }
 
-    return { ok: true, config: { environmentUrl: origin } };
+    const second = fields?.secondEnvironmentUrl;
+    if (second === undefined || second === null) {
+        return { ok: true, config: { environmentUrl: origin } };
+    }
+
+    const secondOrigin = dataverseOrigin(second);
+    if (!secondOrigin) {
+        return { ok: false, error: `"secondEnvironmentUrl" in the e2e config is not a Dataverse environment address. ${SECOND_HINT}` };
+    }
+    if (secondOrigin === DISCOVERY_ORIGIN) {
+        return { ok: false, error: `"secondEnvironmentUrl" in the e2e config must be an environment, not the discovery service. ${SECOND_HINT}` };
+    }
+    if (environmentOriginsOf(origin).includes(secondOrigin)) {
+        return { ok: false, error: `"secondEnvironmentUrl" in the e2e config is the same environment as "environmentUrl". ${SECOND_HINT}` };
+    }
+
+    return { ok: true, config: { environmentUrl: origin, secondEnvironmentUrl: secondOrigin } };
 }
 
 export function createE2ePolicy(config: E2eConfig): E2ePolicy {
-    return { environmentOrigins: environmentOriginsOf(config.environmentUrl), discoveryOrigin: DISCOVERY_ORIGIN };
+    const environments = [config.environmentUrl, config.secondEnvironmentUrl].filter((url): url is string => !!url);
+    return { environmentOrigins: environments.flatMap(environmentOriginsOf), discoveryOrigin: DISCOVERY_ORIGIN };
 }
 
 /**
  * An environment has a web address (`org.crm.dynamics.com`) and an API address (`org.api.crm.dynamics.com`),
  * and the app uses both. Either one may be configured.
  */
-function environmentOriginsOf(origin: string): string[] {
+export function environmentOriginsOf(origin: string): string[] {
     const labels = new URL(origin).hostname.split('.');
     const counterpart = labels[1] === 'api'
         ? [labels[0], ...labels.slice(2)]

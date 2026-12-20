@@ -12,17 +12,37 @@ Playwright starts the built Electron app (`_electron.launch`) against one Datave
 
    The address must be a bare `https://` Dataverse origin. The discovery service (`globaldisco.crm.dynamics.com`) is added by the app and does not go into the config.
 
+   The tests of switching the environment need a second, clean environment that the same account can open. Add its address as `secondEnvironmentUrl`:
+
+   ```json
+   { "environmentUrl": "https://<sandbox-org>.crm.dynamics.com", "secondEnvironmentUrl": "https://<second-org>.crm.dynamics.com" }
+   ```
+
+   It follows the same rules as `environmentUrl` and must not be the same environment (its web and its API address count as one). Without it the tests that need it are skipped, and everything else runs as before. The tests only read from the second environment and create nothing there.
+
 2. Run `npm run e2e:login`. It builds the app when the build is missing or older than the sources and opens it with the test profile (`%USERPROFILE%\.power-explorer-e2e\profile`). Sign in in the browser, pick the sandbox in the environment dialog, check that the toolbar shows it, then close the window.
 
 3. Run `npm run e2e`. It builds what is out of date, then runs the tests. The report is `playwright-report/` (open `index.html`), the artifacts are in `test-results/`; both are ignored by git and may show data of the sandbox.
 
 Repeat step 2 when the sign-in expires.
 
+## One run at a time
+
+`npm run e2e` and `npm run e2e:login` share one profile, and the app allows one instance per profile. Both therefore take a lock that is shared by the whole machine (`scripts/e2e/e2e-lock.mjs`) after the build, and hold it until they end. The build is per working folder and runs before the lock.
+
+- A run that finds the lock taken waits, and every 30 seconds prints who holds it: command, working folder, branch, PID and start time. The order of arrival is not guaranteed.
+- The lock is a named pipe on Windows and a unix socket in the temp folder elsewhere. The OS frees it when the holding process ends, so a success, failed tests, Ctrl+C or a killed process all leave the lock free. There is no lock file to clean up.
+- The wait is limited to 60 minutes. Set `E2E_LOCK_TIMEOUT_MINUTES` to change it (`0` means do not wait). When the limit is reached the run prints the holder and exits with code **75**. Code 1 stays what Playwright returns for failed tests.
+- Arguments after `--` go to Playwright: `npm run e2e -- tests/connection.spec.ts`. Its output and exit code are passed through.
+- Tests of the lock: `npm run test:e2e-lock`.
+
+If only the top process is killed, its Playwright child may keep running while the lock is already free. Stop the whole process tree.
+
 ## The e2e mode
 
 The app runs in the e2e mode when the environment variable `POWER_EXPLORER_E2E` is `1`. `npm run e2e:login` and the Playwright fixtures set it. In this mode `electron/main.ts`:
 
-- uses the test profile as `userData` and `sessionData`, so the profile of the installed app is never read or written;
+- uses the test profile as `userData` and `sessionData`, so the profile of the installed app is never read or written. A test may name a throwaway copy of the test profile instead (see "A throwaway copy of the profile");
 - refuses to start, with a message on stderr and exit code 1, when the config is missing or `environmentUrl` is not a Dataverse origin;
 - does not open DevTools and does not register the `powerexplorer://` protocol handler of the installed app;
 - turns on the guard below.
@@ -31,11 +51,24 @@ Without the variable the app behaves as before.
 
 ## Three layers against the wrong environment
 
-1. **Guard in the main process** (`electron/e2e-mode.ts`, rules in `shared/e2e-guard.ts`). `session.webRequest` cancels every request to a `*.dynamics.com` host except the sandbox (its web and API address) and, for the list of environments only (`/api/discovery/`), the discovery service. The `fetch` the main process uses for discovery and the connection check goes through the same rules. `auth-handler` refuses a token, silent or interactive, for any other resource. Unit tests: `src/app/services/e2e-guard.spec.ts`.
-2. **Playwright** (`e2e/global-setup.ts`, `e2e/support/fixtures.ts`). Before the run the setup checks the config, the build, the sign-in and that the profile is connected to the sandbox. Every test records the requests of the window, reads what the main process blocked, and fails when a request left for a Dataverse host outside the allow-list. A test that provokes a block on purpose declares it with `network.expectBlocked(origin)`.
-3. **Claude Code hook** (`scripts/e2e/agent-env-guard.mjs`), for the machine where agents work. It blocks a Bash or PowerShell command that names a `*.dynamics.com` host other than the sandbox and discovery, and any write into the `.power-explorer-e2e` folder: Edit, Write, MultiEdit and NotebookEdit on a path inside it, and a shell command that mentions the folder and is not a plain read (`cat`, `ls`, `grep`, `Get-Content`, `Test-Path` and similar). Reading is allowed. Tests: `npm run test:e2e-hook`.
+1. **Guard in the main process** (`electron/e2e-mode.ts`, rules in `shared/e2e-guard.ts`). `session.webRequest` cancels every request to a `*.dynamics.com` host except the sandbox and the second environment of the config (the web and API address of each) and, for the list of environments only (`/api/discovery/`), the discovery service. The `fetch` the main process uses for discovery and the connection check goes through the same rules. `auth-handler` refuses a token, silent or interactive, for any other resource. Unit tests: `src/app/services/e2e-guard.spec.ts`.
+2. **Playwright** (`e2e/global-setup.ts`, `e2e/support/fixtures.ts`). Before the run the setup checks the config, the build, the sign-in and that the profile is connected to the sandbox. Every test records the requests of the window, reads what the main process blocked, and fails when a request left for a Dataverse host outside the allow-list. The allow-list of the main process is wider than that of most tests: a test that does not switch the environment is checked against the sandbox alone, so a request to the second environment fails it. Only a test on a profile copy (below) may use the second environment, and it reads which environment its requests went to with `network.requestedOrigins()` and `network.forgetRequests()`. A test that provokes a block on purpose declares it with `network.expectBlocked(origin)`.
+3. **Claude Code hook** (`scripts/e2e/agent-env-guard.mjs`), for the machine where agents work. It blocks a Bash or PowerShell command that names a `*.dynamics.com` host other than the two environments of the config and discovery, and any write into the `.power-explorer-e2e` folder: Edit, Write, MultiEdit and NotebookEdit on a path inside it, and a shell command that mentions the folder and is not a plain read (`cat`, `ls`, `grep`, `Get-Content`, `Test-Path` and similar). Reading is allowed. Tests: `npm run test:e2e-hook`.
 
 The hook looks at text only. A command that builds a host name at run time, or a script file that does, passes it; layer 1 is the barrier that holds. The hook also blocks reading-style commands that merely contain a host, for example `grep -r crm.dynamics.com src`: write the pattern without the host or search a narrower string.
+
+The hook copy on the machine is not updated by a pull. After `scripts/e2e/agent-env-guard.mjs` changes, the owner copies it to the place the settings point at. Until then the old copy blocks every command that names the second environment.
+
+### A throwaway copy of the profile
+
+A test that changes the active environment or signs out would damage the sign-in of the test profile. Such a test runs on a copy: `test.use({ disposableProfile: true })` (see `e2e/support/fixtures.ts`).
+
+- Before the test, `e2e/support/profile-copy.ts` copies the test profile into `%USERPROFILE%\.power-explorer-e2e\profile-copies\copy-<random>` (browser caches and logs are left out). The app starts on the copy through `POWER_EXPLORER_E2E_PROFILE`. The copy is removed when the test ends, also after a failure, and `global-setup.ts` removes what a killed run left. The copy is made while the run holds the machine-wide lock, so no app uses the profile at that moment.
+- The app accepts such a profile only in the e2e mode and only when it exists inside `profile-copies`. Any other folder, including the test profile itself, stops the app with exit code 1 (`disposable-profile.spec.ts`).
+- The token cache is encrypted by the operating system, so the copy works only for the Windows user who signed in. The files are copied as they are and the app decrypts them as usual.
+- On a copy the app never opens a link in the browser of the user, so a sign-in that needs the browser fails at once instead of opening it. The test reads the number of refused links with `refusedExternalLinks(app)`.
+- After the test the fixture compares the settings file and the token cache of the main test profile with what they were before, and fails when they differ.
+- A test that restarts the app on the same copy starts it with `launchApp(profileDir)` and closes it in a `finally` block. `profileDir` is a fixture.
 
 ### Connecting the hook
 
@@ -67,23 +100,47 @@ The hook reads the sandbox from `%USERPROFILE%\.power-explorer-e2e\config.json` 
 | `fetchxml-round-trip.spec.ts`: FetchXML pasted into the editor is parsed into the tree and rendered back | nothing from the sandbox data |
 | `execute-query.spec.ts`: a query on `systemuser` runs and the result table shows rows | any environment has system users |
 | `attribute-validation.spec.ts`: an unknown attribute gets an error icon from the metadata validator, a known one does not | metadata of `systemuser` |
+| `disposable-profile.spec.ts` (PER-170): the copy of the profile is signed in and runs a query, only the copy of the test is on the disk, the app refuses a profile outside `profile-copies` | the profile connected to the sandbox |
+| `environment-switching.spec.ts` (PER-170): switching to the second environment and back with a `systemuser` query in each and a check of where the requests went; logout, then a restart on the same copy shows no sign-in, and the main profile is unchanged | `secondEnvironmentUrl` that the account can open; the switching test is skipped with a reason without it |
 
 The scenarios for the tasks of the integration branch (PER-160) are grouped by area. The name of a `describe` block carries the number of the task:
 
 | Spec | Tasks | Needs |
 |---|---|---|
 | `fetchxml-parsing.spec.ts`: Parse, the Fetch form, flags, rejected XML, the editor (cursor, undo, Skip validation, completion) | PER-72, 73, 129, 130, 131, 132, 133 | nothing from the sandbox data |
-| `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, order warnings | PER-102, 136, 137, 138, 139 | metadata of `account` and `contact` |
+| `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, order warnings, a column picked from the list when its name is already typed (click, Enter) | PER-102, 136, 137, 138, 139, 169 | metadata of `account` and `contact` |
 | `metadata-validators.spec.ts`: exact names, primary keys, alias message, Esc, form and tree, metadata that fails to load and is reloaded | PER-74, 94, 95, 100, 134, 135, 139 | metadata of `account` and `contact` |
 | `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities | PER-75, 110, 112 | metadata of `account`, rows of `systemuser` |
 | `main-process-log.spec.ts`: `main.log` has the token line and no token, address or account name | PER-115 | any environment |
 
-No task of this list has a scenario for: PER-99 (`.gitignore`), PER-113 (strict compiler option, build only), PER-114 (the sign-in pages and the sign-out paths need an interactive sign-in), PER-116 (lint limit). No table from `scripts/test-schema/` is needed yet.
+The scenarios for the tasks of the integration branch (PER-165):
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, `between` with two filled values and an empty one, a value on `null`, Skip validation | PER-64, 168 | metadata of `account` |
+| `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, the same attribute twice with one alias: an error icon on every node and Execute off, Skip validation turns it on, a new alias or a deleted node clears the other node; no mark for what Dataverse accepts (an attribute alias equal to a link-entity alias, the entity alias equal to a link-entity alias, the same attribute twice without an alias, aggregate aliases) | PER-69, PER-167 | metadata of `account` |
+| `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
+| `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
+| `nested-filter.spec.ts`: the quick actions of a filter are Condition and Filter; an `or` filter with a nested filter is built in the tree, shows in the XML and runs | PER-140 | metadata and rows of `systemuser` |
+
+The scenarios for PER-151:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `selection-rules.spec.ts`: after a delete the selection goes to the previous sibling or the parent, Parse keeps the selected condition (and the form that opens does not change the query), collapsing a link-entity selects it only when the selected node was inside | PER-151 | nothing from the sandbox data |
+
+PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
+
+`execute-editor-text.spec.ts` changes the setting "Execute with Skip validation" in the shared test profile. Every test puts the default (Query tree) back when it ends; a run that is killed half-way can leave "Editor text" behind: set it back in Settings, Query builder.
+
+No task of this list has a scenario for: PER-99 (`.gitignore`), PER-113 (strict compiler option, build only), PER-114 (the sign-in pages need an interactive sign-in; the sign-out itself is covered by PER-170), PER-116 (lint limit). No table from `scripts/test-schema/` is needed yet.
 
 A scenario that needs a failing request fakes it with `window.route(...)` (cancel or fulfil). The request never reaches the sandbox, so the rule of the guard that nothing leaves for another host still holds. The scenarios only read: none of them creates or changes a record.
 
 ## Writing a test
 
-Import `test` and `expect` from `e2e/support/fixtures.ts`. The fixtures `app` (the Electron application), `window` (its page), `sandbox` (the validated config) and the automatic `network` check are available. `e2e/support/editor.ts` pastes FetchXML into the editor; typing would make the editor close quotes and brackets.
+Import `test` and `expect` from `e2e/support/fixtures.ts`. The fixtures `app` (the Electron application), `window` (its page), `sandbox` (the validated config) and the automatic `network` check are available. `e2e/support/editor.ts` pastes FetchXML into the editor; typing would make the editor close quotes and brackets. A test that has to restart the app calls `network.closeApp()` and starts the next one with `launchApp()` (see `execute-editor-text.spec.ts`).
+
+A test that skips because the second environment is not available says why (`test.skip(condition, reason)`). A connection failure for another reason fails the test.
 
 Never write a real environment address, tenant or account name into a test, a comment or an example. Take the sandbox from `sandbox`.
