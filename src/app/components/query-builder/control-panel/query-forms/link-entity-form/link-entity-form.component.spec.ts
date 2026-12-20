@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
-import { BehaviorSubject, Subject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { ManyToManyModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
@@ -14,6 +14,8 @@ import { VALID_RESULT, ValidationResult, invalidAt } from '../../../models/valid
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../../services/entity-services/link-entity.service';
+import { SessionStore } from 'src/app/services/session-store';
+import { LinkRelationMemory } from './link-relation-memory';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { renderFetchXml } from '../../../services/query-render.service';
@@ -661,7 +663,7 @@ describe('Link entity form', () => {
       finish();
     }));
 
-    it('is forgotten when the entity changes', fakeAsync(() => {
+    it('is kept when the entity changes, so going back to the entity offers Restore', fakeAsync(() => {
       const link = addLink();
       const linkForm = select(link);
       linkForm.pickRelation(options.oneToMany[0]);
@@ -669,10 +671,66 @@ describe('Link entity form', () => {
 
       linkForm.pickEntity('systemuser');
       settle();
+      expect(card(linkForm).restore).toBeNull();
       linkForm.pickEntity('contact');
       settle();
 
-      expect(card(linkForm).tone).toBe('muted');
+      expect(card(linkForm).tone).toBe('warning');
+      expect(card(linkForm).restore.option.relation.SchemaName).toBe('contact_customer_accounts');
+      expect(value(link, 'from')).toBe('');
+      finish();
+    }));
+
+    it('offers Restore after the entity is cleared and entered again', fakeAsync(() => {
+      const link = addLink();
+      const linkForm = select(link);
+      linkForm.pickRelation(options.oneToMany[0]);
+      settle();
+
+      linkForm.clearEntity();
+      settle();
+      linkForm.pickEntity('contact');
+      settle();
+      linkForm.restoreRelation(card(linkForm).restore.option);
+      settle();
+
+      expect(xmlText()).toContain('<link-entity name="contact" from="parentcustomerid" to="accountid" />');
+      finish();
+    }));
+
+    it('offers Restore when From and To were filled in for the other entity in between', fakeAsync(() => {
+      const link = addLink();
+      const linkForm = select(link);
+      linkForm.pickRelation(options.oneToMany[0]);
+      settle();
+      linkForm.pickEntity('systemuser');
+      linkForm.fromAttributeFormControl.setValue('systemuserid');
+      linkForm.toAttributeFormControl.setValue('accountid');
+      settle();
+
+      linkForm.pickEntity('contact');
+      settle();
+
+      expect(card(linkForm).text).toBe('From and To no longer match contact_customer_accounts.');
+      expect(card(linkForm).restore).not.toBeNull();
+      finish();
+    }));
+
+    it('does not remember a relationship of the new entity that uses the same columns', fakeAsync(() => {
+      const regarding = (schema: string, entityName: string) => ({
+        ...relation(RelationshipType.OneToMany, schema, entityName, 'regardingobjectid', 'account', 'accountid') });
+      const activities = { OneToManyRelationships: [regarding('task_account', 'task'), regarding('phonecall_account', 'phonecall')], ManyToOneRelationships: [] };
+      (TestBed.inject(LinkEntityService).getLinkEntities as jasmine.Spy).and.returnValue(of(activities));
+      const [task] = relationOptions(activities).oneToMany;
+      const link = addLink();
+      const linkForm = select(link);
+      linkForm.pickRelation(task);
+      settle();
+
+      linkForm.pickEntity('phonecall');
+      settle();
+
+      expect(TestBed.inject(LinkRelationMemory).get(link)?.relation.SchemaName).toBe('task_account');
       expect(card(linkForm).restore).toBeNull();
       finish();
     }));
@@ -708,6 +766,185 @@ describe('Link entity form', () => {
 
       expect(card(linkForm).tone).toBe('muted');
       view.destroy();
+      finish();
+    }));
+  });
+
+  describe('committing the text of Entity (PER-148)', () => {
+    const element = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
+    const input = () => element('#link-entity-name') as HTMLInputElement;
+    const environment = { url: 'https://first.example.test', apiUrl: 'https://first.example.test', friendlyName: 'Test', urlName: 'first' };
+    const contactLink = { name: 'contact', from: 'parentcustomerid', to: 'accountid' };
+
+    function type(text: string) {
+      input().focus();
+      input().value = text;
+      input().dispatchEvent(new Event('input'));
+      settle();
+    }
+
+    function leave() {
+      (element('#link-from-attribute') as HTMLInputElement).focus();
+      settle();
+    }
+
+    function pressEnter() {
+      input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true }));
+      settle();
+    }
+
+    describe('with the list of the environment', () => {
+      beforeEach(() => TestBed.inject(SessionStore).setEnvironment(environment));
+
+      it('keeps the entity and its columns when the text is a search that matches no entity, and shows the entity again', fakeAsync(() => {
+        const link = addLink(contactLink);
+        select(link);
+        const before = xmlText();
+
+        type('primary');
+        leave();
+
+        expect(xmlText()).toBe(before);
+        expect(input().value).toBe('contact');
+        expect(card(form()).text).toBe('contact_customer_accounts · 1:N');
+        finish();
+      }));
+
+      it('leaves the field empty for a link without an entity, which then says that the name is required', fakeAsync(() => {
+        const link = addLink();
+        select(link);
+
+        type('primary');
+        leave();
+
+        expect(value(link, 'name') ?? '').toBe('');
+        expect(input().value).toBe('');
+        expect(element('#error-name')?.textContent).toContain('Entity name is required');
+        finish();
+      }));
+
+      it('changes nothing on Enter without a highlighted option, and the text stays', fakeAsync(() => {
+        const link = addLink(contactLink);
+        select(link);
+        const before = xmlText();
+
+        type('primary');
+        pressEnter();
+
+        expect(xmlText()).toBe(before);
+        expect(input().value).toBe('primary');
+        finish();
+      }));
+
+      it('writes a name that matches an entity, as the list spells it and with the spaces around it cut', fakeAsync(() => {
+        const link = addLink(contactLink);
+        select(link);
+
+        type('  SystemUser ');
+        leave();
+
+        expect(value(link, 'name')).toBe('systemuser');
+        expect(value(link, 'from')).toBe('');
+        finish();
+      }));
+
+      it('writes a name that matches an entity on Enter', fakeAsync(() => {
+        const link = addLink(contactLink);
+        select(link);
+
+        type('systemuser');
+        pressEnter();
+
+        expect(value(link, 'name')).toBe('systemuser');
+        finish();
+      }));
+
+      it('clears the entity at once when the text is emptied', fakeAsync(() => {
+        const link = addLink(contactLink);
+        select(link);
+
+        type('');
+
+        expect(value(link, 'name')).toBe('');
+        expect(value(link, 'from')).toBe('');
+        finish();
+      }));
+
+      it('does not touch a name the list does not know when the field is left without an edit', fakeAsync(() => {
+        const link = addLink({ name: 'custom_entity', from: 'a', to: 'b' });
+        select(link);
+        const before = xmlText();
+
+        input().focus();
+        leave();
+
+        expect(xmlText()).toBe(before);
+        expect(input().value).toBe('custom_entity');
+        finish();
+      }));
+
+      it('does the same in the Relationships and the All entities modes', fakeAsync(() => {
+        const link = addLink(contactLink);
+        const linkForm = select(link);
+        const before = xmlText();
+
+        for (const listMode of ['relationships', 'all'] as const) {
+          linkForm.onModeChange(listMode);
+          settle();
+          type('primary');
+          leave();
+          expect(xmlText()).toBe(before);
+        }
+        finish();
+      }));
+
+      it('writes the text when the list belongs to the environment that was left', fakeAsync(() => {
+        const link = addLink(contactLink);
+        select(link);
+
+        TestBed.inject(SessionStore).setEnvironment({ ...environment, url: 'https://second.example.test' });
+        type('primary');
+        leave();
+
+        expect(value(link, 'name')).toBe('primary');
+        finish();
+      }));
+
+      it('writes the text while the list is loading', fakeAsync(() => {
+        const link = addLink(contactLink);
+        const linkForm = select(link);
+
+        (linkForm as unknown as { isLoadingEntities$: BehaviorSubject<boolean> }).isLoadingEntities$.next(true);
+        type('primary');
+        leave();
+
+        expect(value(link, 'name')).toBe('primary');
+        finish();
+      }));
+    });
+
+    it('writes the text when the list failed to load', fakeAsync(() => {
+      TestBed.inject(SessionStore).setEnvironment(environment);
+      (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(throwError(() => new Error('boom')));
+      spyOn(console, 'error');
+      const link = addLink(contactLink);
+      select(link);
+
+      type('primary');
+      leave();
+
+      expect(value(link, 'name')).toBe('primary');
+      finish();
+    }));
+
+    it('writes the text when there is no environment', fakeAsync(() => {
+      const link = addLink(contactLink);
+      select(link);
+
+      type('primary');
+      leave();
+
+      expect(value(link, 'name')).toBe('primary');
       finish();
     }));
   });
@@ -1168,6 +1405,22 @@ describe('Link entity form', () => {
         expect(flat()).toContain('<link-entity name="contact" from="parentcustomerid" to="accountid" />');
         expect(flat()).not.toContain('intersect');
         expect(card(outerForm).text).toBe('contact_customer_accounts · 1:N · filled From and To, removed the empty link to lead');
+        finish();
+      }));
+
+      it('does not offer Restore for the pair once the intersect link was cleared and entered again', fakeAsync(() => {
+        const { intersect } = pickLead();
+        const outerForm = select(intersect);
+
+        outerForm.clearEntity();
+        settle();
+        outerForm.pickEntity('accountleads');
+        settle();
+
+        expect(card(outerForm).restore).toBeNull();
+        expect(TestBed.inject(LinkRelationMemory).get(intersect)).toBeNull();
+        expect(flat()).not.toContain('intersect');
+        expect(flat()).not.toContain('name="lead"');
         finish();
       }));
 

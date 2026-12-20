@@ -33,14 +33,14 @@ describe('FilterStaticData operator sets', () => {
   });
 
   it('offers ne, not neq, for numbers, and spells the fiscal label right', () => {
-    expect(FilterStaticData.FilterNumberOperators.map(o => o.value)).toContain('ne');
-    expect(FilterStaticData.FilterNumberOperators.map(o => o.value)).not.toContain('neq');
-    expect(FilterStaticData.FilterDateTimeOperators.find(o => o.value === 'in-fiscal-period-and-year').name)
+    expect(FilterStaticData.operatorOptions('Integer').map(o => o.value)).toContain('ne');
+    expect(FilterStaticData.operatorOptions('Integer').map(o => o.value)).not.toContain('neq');
+    expect(FilterStaticData.operatorOptions('DateTime').find(o => o.value === 'in-fiscal-period-and-year').name)
       .toBe('In Fiscal Period And Year');
   });
 
   it('takes whole numbers for every listed integer operator that a date column offers', () => {
-    const offered = FilterStaticData.FilterDateTimeOperators.map(o => o.value);
+    const offered = FilterStaticData.operatorOptions('DateTime').map(o => o.value);
     for (const operator of FilterStaticData.IntegerOperators) {
       expect(offered).withContext(operator).toContain(operator);
     }
@@ -53,6 +53,9 @@ describe('Condition value fields follow the operator', () => {
 
   const created: AttributeModel = { logicalName: 'createdon', displayName: 'Created', attributeType: 'DateTime' };
   const state: AttributeModel = { logicalName: 'statecode', displayName: 'Status', attributeType: 'Picklist' };
+  const owner: AttributeModel = { logicalName: 'ownerid', displayName: 'Owner', attributeType: 'Owner' };
+  const lookup: AttributeModel = { logicalName: 'parentid', displayName: 'Parent', attributeType: 'Lookup' };
+  const count: AttributeModel = { logicalName: 'numberofemployees', displayName: 'Employees', attributeType: 'Integer' };
 
   function setUp(attribute: AttributeModel, operator: string, value?: string): void {
     TestBed.configureTestingModule({
@@ -146,6 +149,47 @@ describe('Condition value fields follow the operator', () => {
 
     select('null');
     expect(quickActionLabels()).not.toContain('Value');
+    finish();
+  }));
+
+  it('gives an owner column its own operators', fakeAsync(() => {
+    setUp(owner, 'eq-userteams');
+    const form: ScalarValueFormComponent = fixture.debugElement.query(By.directive(ScalarValueFormComponent)).componentInstance;
+
+    expect(form.operators.map(operator => operator.value)).toEqual([
+      'eq', 'ne', 'in', 'not-in', 'null', 'not-null', 'eq-userid', 'ne-userid',
+      'eq-useroruserteams', 'eq-userteams', 'eq-useroruserhierarchy', 'eq-useroruserhierarchyandteams'
+    ]);
+    expect(fixture.nativeElement.querySelector('#scalar-value')).toBeNull();
+    finish();
+  }));
+
+  it('keeps the operators of a lookup as they were', fakeAsync(() => {
+    setUp(lookup, 'eq');
+    const form: ScalarValueFormComponent = fixture.debugElement.query(By.directive(ScalarValueFormComponent)).componentInstance;
+
+    expect(form.operators.map(operator => operator.value)).toContain('under');
+    expect(form.operators.map(operator => operator.value)).not.toContain('eq-userteams');
+    finish();
+  }));
+
+  it('offers eq-userlanguage for an integer column and takes no value for it', fakeAsync(() => {
+    setUp(count, 'eq-userlanguage');
+    const form: ScalarValueFormComponent = fixture.debugElement.query(By.directive(ScalarValueFormComponent)).componentInstance;
+
+    expect(form.operators.map(operator => operator.value)).toContain('eq-userlanguage');
+    expect(fixture.nativeElement.querySelector('#scalar-value')).toBeNull();
+    finish();
+  }));
+
+  it('keeps an operator from the XML that the select does not offer, and its value', fakeAsync(() => {
+    setUp(created, 'not-on', '2026-01-05');
+    const form: ScalarValueFormComponent = fixture.debugElement.query(By.directive(ScalarValueFormComponent)).componentInstance;
+
+    expect(form.operators.map(operator => operator.value)).not.toContain('not-on');
+    expect(form.operatorFormControl.value).toBe('not-on');
+    expect(condition.findAttribute('operator').value$.value).toBe('not-on');
+    expect(condition.findAttribute('value').value$.value).toBe('2026-01-05');
     finish();
   }));
 
