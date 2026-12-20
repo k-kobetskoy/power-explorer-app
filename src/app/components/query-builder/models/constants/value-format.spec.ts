@@ -1,5 +1,5 @@
 import { ValueKind } from './condition-operators';
-import { checkValueFormat, valueInputFor, valueKindFor } from './value-format';
+import { booleanCode, checkValueFormat, valueInputFor, valueKindFor } from './value-format';
 
 type Case = [text: string, ok: boolean];
 
@@ -128,6 +128,19 @@ describe('valueKindFor', () => {
     expect(valueKindFor('not-on', 'DateTime')).toBeUndefined();
     expect(valueKindFor('neq', 'Integer')).toBeUndefined();
     expect(valueKindFor('eq', 'Virtual')).toBeUndefined();
+  });
+});
+
+describe('booleanCode', () => {
+  it('maps true and false, any case, to the options 1 and 0', () => {
+    for (const text of ['1', 'true', 'True', 'TRUE', ' true ']) expect(booleanCode(text)).withContext(text).toBe('1');
+    for (const text of ['0', 'false', 'False', ' 0 ']) expect(booleanCode(text)).withContext(text).toBe('0');
+    expect(booleanCode(1)).toBe('1');
+    expect(booleanCode(0)).toBe('0');
+  });
+
+  it('knows nothing about other text', () => {
+    for (const text of ['2', 'yes', '', 'abc', null, undefined]) expect(booleanCode(text)).withContext(String(text)).toBeUndefined();
   });
 });
 

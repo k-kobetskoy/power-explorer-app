@@ -55,6 +55,12 @@ function kindOfColumn(attributeType: string): ValueKind {
   }
 }
 
+/** The option of a Boolean column a text stands for: `1` for `1` and `true`, `0` for `0` and `false` (any case), else undefined. */
+export function booleanCode(value: unknown): '1' | '0' | undefined {
+  const text = String(value ?? '').trim().toLowerCase();
+  return text === '1' || text === 'true' ? '1' : text === '0' || text === 'false' ? '0' : undefined;
+}
+
 /** Why a text is not a value of this kind, or null when it is, or when it is empty (a missing value is the business of the required parts). */
 export function checkValueFormat(kind: ValueKind, text: string): string | null {
   const value = (text ?? '').trim();

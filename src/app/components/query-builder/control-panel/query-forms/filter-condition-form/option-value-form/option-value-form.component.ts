@@ -12,7 +12,7 @@ import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.c
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { clearAndFocus } from '../../helpers/clear-field';
 import { conditionEntityMetadata$, entityNameIsValid$ } from '../../helpers/entity-metadata';
-import { OptionLabelPipe, SelectOption, sameOptionValue } from '../../helpers/option-label.pipe';
+import { OptionLabelPipe, SelectOption, sameBooleanOptionValue, sameOptionValue } from '../../helpers/option-label.pipe';
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
 import { FieldErrorComponent } from '../../shared/field-error.component';
 import { FieldErrorsDirective } from '../../shared/field-errors.directive';
@@ -79,7 +79,10 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   private booleanService = inject(BooleanEntityService);
   private session = inject(SessionStore);
 
-  readonly sameOptionValue = sameOptionValue;
+  /** How a value of the query is matched to an option: a Boolean also takes `true` and `false`. */
+  get sameOptionValue() {
+    return this.source() === 'boolean' ? sameBooleanOptionValue : sameOptionValue;
+  }
 
   readonly source = input.required<OptionSource>();
 

@@ -18,7 +18,7 @@
     <div class="flex flex-col gap-1.5 ">
       <app-float-field label="Value" [for]="source() + '-value'" [appFieldErrors]="errors().field('value')">
         <div class="relative">
-          <hlm-select [formControl]="valueFormControl" [itemToString]="options | optionLabel: true" [isItemEqualToValue]="sameOptionValue">
+          <hlm-select [formControl]="valueFormControl" [itemToString]="options | optionLabel: true : sameOptionValue" [isItemEqualToValue]="sameOptionValue">
             <hlm-select-trigger [buttonId]="source() + '-value'" class="w-full">
               <hlm-select-value placeholder="" />
             </hlm-select-trigger>
