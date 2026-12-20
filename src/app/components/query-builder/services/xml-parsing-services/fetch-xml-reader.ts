@@ -380,7 +380,7 @@ function readElement(
     parsed.attributes.push({ name, value: decodeXmlEntities(rawValue) });
   }
 
-  let text = '';
+  const pieces: TextPiece[] = [];
   let run: TextRun | null = null;
 
   const endRun = () => {
@@ -392,6 +392,7 @@ function readElement(
 
   for (let child = tag.nextSibling; child; child = child.nextSibling) {
     let piece: string | null = null;
+    let isPlainText = false;
 
     switch (child.name) {
       case PARSER_NODE_NAMES.element: {
@@ -404,6 +405,7 @@ function readElement(
       }
       case PARSER_NODE_NAMES.text:
         piece = state.sliceDoc(child.from, child.to);
+        isPlainText = true;
         break;
       case PARSER_NODE_NAMES.entityReference:
       case PARSER_NODE_NAMES.characterReference:
@@ -418,7 +420,7 @@ function readElement(
     }
 
     if (piece !== null) {
-      text += piece;
+      pieces.push({ text: piece, isPlainText });
       run = extendRun(state, run, child, piece);
     }
   }
@@ -426,9 +428,58 @@ function readElement(
   endRun();
 
   // Only an element that holds text keeps it; for any other the text was reported above
-  parsed.text = text.trim();
+  parsed.text = trimFormatting(pieces);
 
   return parsed;
+}
+
+/** A piece of an element's text. Only plain text can be formatting: a character from a reference or a CDATA section is data. */
+interface TextPiece {
+  text: string;
+  isPlainText: boolean;
+}
+
+const LINE_BREAK = /[\r\n]/;
+
+/** The XML white space (space, tab, CR, LF) at the start of the pieces, or at their end. Not `\s`: that would take a no-break space, which is data. */
+function edgeWhitespace(pieces: TextPiece[], atEnd: boolean): string {
+  const ordered = atEnd ? [...pieces].reverse() : pieces;
+  const pattern = atEnd ? /[ \t\r\n]*$/ : /^[ \t\r\n]*/;
+  let whitespace = '';
+
+  for (const { text, isPlainText } of ordered) {
+    if (!isPlainText) {
+      break;
+    }
+
+    const edge = pattern.exec(text)[0];
+    whitespace = atEnd ? edge + whitespace : whitespace + edge;
+
+    if (edge.length < text.length) {
+      break;
+    }
+  }
+
+  return whitespace;
+}
+
+/**
+ * The text of an element without its indentation. Each edge is cut when its white space holds a line break,
+ * because that white space is the layout of the XML. White space without a line break was typed on purpose and stays.
+ */
+function trimFormatting(pieces: TextPiece[]): string {
+  const text = pieces.map(piece => piece.text).join('');
+  const leading = edgeWhitespace(pieces, false);
+
+  if (leading.length === text.length) {
+    return LINE_BREAK.test(leading) ? '' : text;
+  }
+
+  const trailing = edgeWhitespace(pieces, true);
+  const start = LINE_BREAK.test(leading) ? leading.length : 0;
+  const end = LINE_BREAK.test(trailing) ? text.length - trailing.length : text.length;
+
+  return text.slice(start, end);
 }
 
 /** The text between two child elements, from its first to its last visible character. */
