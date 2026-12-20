@@ -785,7 +785,7 @@ describe('Link entity form', () => {
       }));
     }
 
-    for (const type of ['', 'inner', 'outer', 'any', 'matchfirstrowusingcrossapply']) {
+    for (const type of ['', 'inner', 'outer', 'matchfirstrowusingcrossapply']) {
       it(`says nothing for '${type}'`, fakeAsync(() => {
         select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': type }));
 
@@ -820,15 +820,15 @@ describe('Link entity form', () => {
       finish();
     }));
 
-    it('keeps the note and shows the error of the field together, and keeps the note alone when the error is fixed', fakeAsync(() => {
+    it('shows the error of the field instead of the note (PER-70), and the note again when the error is fixed', fakeAsync(() => {
       const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': 'exists' });
       const result$ = new BehaviorSubject<ValidationResult>(invalidAt('The link type is not valid.', AttributeData.Link.Type.EditorName));
       link.validationResult$ = result$;
       select(link);
 
       expect(fixture.nativeElement.querySelector('#error-link-type')).not.toBeNull();
-      expect(note()).not.toBeNull();
-      expect(trigger().getAttribute('aria-describedby')).toBe('link-type-note');
+      expect(note()).toBeNull();
+      expect(trigger().hasAttribute('aria-describedby')).toBeFalse();
       expect(button().getAttribute('aria-describedby')).toBe('error-link-type');
       expect(button().getAttribute('aria-invalid')).toBe('true');
 
@@ -840,6 +840,118 @@ describe('Link entity form', () => {
       expect(trigger().getAttribute('aria-describedby')).toBe('link-type-note');
       expect(button().hasAttribute('aria-describedby')).toBeFalse();
       expect(button().hasAttribute('aria-invalid')).toBeFalse();
+      finish();
+    }));
+  });
+
+  describe('a link in a filter (PER-70)', () => {
+    const note = () => (fixture.nativeElement.querySelector('#link-type-note') as HTMLElement | null)?.textContent?.trim();
+    const typeError = () => fixture.nativeElement.querySelector('#error-link-type') as HTMLElement | null;
+    const placeholder = () => (fixture.nativeElement.querySelector('hlm-select-value') as HTMLElement).textContent.trim();
+    const groupsOf = (link: LinkEntityFormComponent) => {
+      let latest: { label: string | null; options: { value: string; description: string }[] }[];
+      link.linkTypeGroups$.pipe(take(1)).subscribe(groups => latest = groups);
+      return latest.map(group => [group.label, group.options.map(option => option.value)]);
+    };
+    const inFilter = (values: { [name: string]: string } = {}) => {
+      const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
+      const link = nodeTree.addNode(QueryNodeData.Link.NodeName, filter);
+      for (const [name, text] of Object.entries(values)) {
+        link.setAttribute(name === 'link-type' ? AttributeData.Link.Type : AttributeData.Link.Entity, text);
+      }
+      return link;
+    };
+
+    it('offers the four filter types only, with "any" picked for a new link', fakeAsync(() => {
+      const link = inFilter({ name: 'contact' });
+      const linkForm = select(link);
+
+      expect(value(link, 'link-type')).toBe('any');
+      expect(groupsOf(linkForm)).toEqual([['Keep the parent row when', ['any', 'not any', 'all', 'not all']]]);
+      expect(note()).toBe('Returns no columns of this table, only filters the parent rows');
+      expect(typeError()).toBeNull();
+      finish();
+    }));
+
+    it('offers the join types and not the four filter types under the entity and under a link', fakeAsync(() => {
+      const parent = addLink({ name: 'contact' });
+      const first = select(parent);
+      const joinTypes = [[null, ['', 'inner', 'outer']], ['Faster inner, one row per parent', ['exists', 'in', 'matchfirstrowusingcrossapply']]];
+      expect(groupsOf(first)).toEqual(joinTypes);
+
+      const nested = nodeTree.addNode(QueryNodeData.Link.NodeName, parent);
+      expect(groupsOf(select(nested))).toEqual(joinTypes);
+      finish();
+    }));
+
+    it('puts a type that is not allowed first, with the reason, until another one is picked', fakeAsync(() => {
+      const link = inFilter({ 'link-type': 'inner' });
+      const linkForm = select(link);
+      expect(groupsOf(linkForm)).toEqual([[null, ['inner']], ['Keep the parent row when', ['any', 'not any', 'all', 'not all']]]);
+
+      link.setAttribute(AttributeData.Link.Type, 'not any');
+      settle();
+      expect(groupsOf(linkForm)).toEqual([['Keep the parent row when', ['any', 'not any', 'all', 'not all']]]);
+      finish();
+    }));
+
+    it('keeps a filter type under the entity, where it works, as the first item', fakeAsync(() => {
+      const linkForm = select(addLink({ name: 'contact', 'link-type': 'not all' }));
+      expect(groupsOf(linkForm)[0]).toEqual([null, ['not all']]);
+      expect(note()).toBe('Returns no columns of this table, only filters the parent rows');
+      expect(typeError()).toBeNull();
+      finish();
+    }));
+
+    it('asks to pick a type when there is none, and shows the error under the pair, with no note', fakeAsync(() => {
+      const link = inFilter({ name: 'contact' });
+      link.removeAttribute('link-type');
+      select(link);
+
+      expect(placeholder()).toBe('Pick a type');
+      expect(typeError()?.textContent).toContain('A link inside a filter needs a type: any, not any, all or not all.');
+      expect(typeError().closest('.col-span-2')).not.toBeNull();
+      expect(note()).toBeUndefined();
+      finish();
+    }));
+
+    it('shows the placeholder of the default type under the entity', fakeAsync(() => {
+      select(addLink({ name: 'contact' }));
+      expect(placeholder()).toBe('Default (inner)');
+      finish();
+    }));
+
+    it('shows the error of a wrong type and takes it away when the right one is picked', fakeAsync(() => {
+      const link = inFilter({ 'link-type': 'inner' });
+      select(link);
+      expect(typeError()?.textContent).toContain(`Link type 'inner' does not work inside a filter. Use any, not any, all or not all.`);
+      expect(note()).toBeUndefined();
+
+      link.setAttribute(AttributeData.Link.Type, 'all');
+      settle();
+      expect(typeError()).toBeNull();
+      expect(note()).toBe('Returns no columns of this table, only filters the parent rows');
+      finish();
+    }));
+
+    it('shows no note for exists in a filter, only the error', fakeAsync(() => {
+      select(inFilter({ 'link-type': 'exists' }));
+      expect(typeError()).not.toBeNull();
+      expect(note()).toBeUndefined();
+      finish();
+    }));
+
+    it('says that a filter type under another link is an error, and follows the type of the link above', fakeAsync(() => {
+      const outer = addLink({ name: 'contact', 'link-type': 'outer' });
+      const inner = nodeTree.addNode(QueryNodeData.Link.NodeName, outer);
+      inner.setAttribute(AttributeData.Link.Type, 'any');
+      select(inner);
+      expect(typeError()?.textContent).toContain(`Link type 'any' does not work under another link-entity. Pick another type, or add the link under a Filter.`);
+      expect(note()).toBeUndefined();
+
+      inner.setAttribute(AttributeData.Link.Type, 'outer');
+      settle();
+      expect(typeError()).toBeNull();
       finish();
     }));
   });
@@ -986,6 +1098,26 @@ describe('Link entity form', () => {
 
       expect(flat()).toContain('<link-entity name="accountleads" from="accountid" to="accountid" link-type="exists" intersect="true">'
         + ' <link-entity name="lead" from="leadid" to="leadid" />');
+      finish();
+    }));
+
+    it('puts the type of a link in a filter on the intersect link, and says so on the link under it (PER-70)', fakeAsync(() => {
+      const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
+      const link = nodeTree.addNode(QueryNodeData.Link.NodeName, filter);
+      select(link).pickRelation(toLead);
+      settle();
+      const target = link;
+      const note = () => (fixture.nativeElement.querySelector('#link-type-note') as HTMLElement | null)?.textContent?.trim();
+
+      expect(flat()).toContain('<link-entity name="accountleads" from="accountid" to="accountid" link-type="any" intersect="true">'
+        + ' <link-entity name="lead" from="leadid" to="leadid" /> </link-entity>');
+      expect(value(target, 'link-type')).toBeUndefined();
+      expect(note()).toBe('Returns no columns of this table, only filters the parent rows. Link type of this N:N pair: any, set on accountleads');
+
+      nodeTree.selectedNode$ = target.parent;
+      settle();
+      expect(note()).toBe('Returns no columns of this table, only filters the parent rows');
+      expect(fixture.nativeElement.querySelector('#error-link-type')).toBeNull();
       finish();
     }));
 

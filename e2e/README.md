@@ -124,7 +124,7 @@ The scenarios for the tasks of the integration branch (PER-165):
 | `editor-keyboard.spec.ts`: Tab indents and the focus stays in the editor; Esc, then Tab leaves the text as it was, focuses Parse and shows its tooltip with the way out; the editor has the screen reader description | PER-127 | nothing from the sandbox data |
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
 | `filter-form.spec.ts`: a new filter shows And in the form and `and` in the tree and writes no `type`, Or and back write it; the quick find override flags are locked without Is quick find, exclude each other and are cleared with it, an override from the XML stays available; on the sandbox a filter without `type` and one with `type="and"` return nothing for a matching and a non-matching condition, and `or` returns the users | PER-141 | rows of `systemuser` |
-| `nested-filter.spec.ts`: the quick actions of a filter are Condition and Filter; an `or` filter with a nested filter is built in the tree, shows in the XML and runs | PER-140 | metadata and rows of `systemuser` |
+| `nested-filter.spec.ts`: the quick actions of a filter are Condition, Filter and Link; an `or` filter with a nested filter is built in the tree, shows in the XML and runs | PER-140 | metadata and rows of `systemuser` |
 
 The scenario for PER-88:
 
@@ -137,6 +137,12 @@ The scenarios for PER-149:
 | Spec | Task | Needs |
 |---|---|---|
 | `link-entity-types.spec.ts`: a column under an `exists` link and a link with neither From nor To get a warning on their nodes, and Execute stays on; the 16th link-entity gets a warning and deleting a link clears it; the Link type field shows "Returns no columns of this table, only filters the parent rows" for `exists` and `in` and not for `inner` or `outer`; a `matchfirstrowusingcrossapply` link fills its named column in the result table and adds no raw `Name` column | PER-149 | metadata of `systemuser`, `businessunit` and `team`, rows of `systemuser` |
+
+The scenarios for PER-70 and PER-154:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `link-in-filter.spec.ts`: Filter > Link gets `link-type="any"`, a filter inside it is built in the tree and Execute runs it (a link that only filters offers Filter and Link, no Attribute); the list of a link in a filter has the four filter types and no link outside a filter has them; `inner` in a filter and `any` under a link-entity are errors on their nodes with the texts of the spec and turn Execute off, the wrong type stays first in the list until another is picked, a right type clears the error; an Attribute in a link of type `any` is an error without "Add another", and a type change clears it | PER-70, PER-154 | metadata and rows of `systemuser` and `businessunit` |
 
 The scenarios for PER-150:
 
