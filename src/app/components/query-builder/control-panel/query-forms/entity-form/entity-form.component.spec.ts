@@ -4,6 +4,8 @@ import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { SessionStore } from 'src/app/services/session-store';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
+import { QueryNodeData } from '../../../models/constants/query-node-data';
+import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
@@ -302,4 +304,125 @@ describe('Entity form (the name field)', () => {
       finish();
     }));
   });
+});
+
+describe('Entity form (the note about columns, PER-143)', () => {
+  let fixture: ComponentFixture<ControlPanelComponent>;
+  let nodeTree: NodeTreeService;
+  let entity: QueryNode;
+
+  const column = (logicalName: string) => ({ logicalName, displayName: '', attributeType: 'String' });
+  const columns: { [entity: string]: ReturnType<typeof column>[] } = {
+    account: [column('name'), column('revenue')],
+    contact: [column('fullname'), column('name')],
+  };
+  const element = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
+  const note = () => element('#entity-columns-note')?.textContent?.replace(/\s+/g, ' ').trim();
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ControlPanelComponent],
+      providers: [...provideQueryBuilderTesting()]
+    });
+    TestBed.inject(SessionStore).setEnvironment({ url: 'https://example.test', apiUrl: 'https://example.test', friendlyName: 'Test', urlName: 'test' });
+    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(entities));
+    const attributeService = TestBed.inject(AttributeEntityService);
+    spyOn(attributeService, 'getAttributes').and.callFake((name: string) => of(columns[name] ?? []));
+    spyOn(attributeService, 'getJoinAttributes').and.callFake((name: string) => of(columns[name] ?? []));
+
+    nodeTree = TestBed.inject(NodeTreeService);
+    entity = nodeTree.getNodeTree().value.root.next;
+    entity.setAttribute(AttributeData.Entity.Name, 'account');
+    fixture = TestBed.createComponent(ControlPanelComponent);
+  });
+
+  function settle(): void {
+    fixture.detectChanges();
+    tick(300);
+    fixture.detectChanges();
+  }
+
+  function addAttribute(column: string): void {
+    nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity).setAttribute(AttributeData.Attribute.Name, column);
+  }
+
+  function open(): void {
+    nodeTree.selectedNode$ = entity;
+    settle();
+  }
+
+  function finish(): void {
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }
+
+  it('says nothing while every column is there', fakeAsync(() => {
+    addAttribute('revenue');
+    open();
+
+    expect(note()).toBeUndefined();
+    expect(element('#entity-name').getAttribute('aria-describedby')).toBeNull();
+    finish();
+  }));
+
+  it('says one node after the entity is changed to one that lacks its column', fakeAsync(() => {
+    addAttribute('revenue');
+    open();
+
+    entity.setAttribute(AttributeData.Entity.Name, 'contact');
+    settle();
+
+    expect(note()).toBe('1 node uses a column that contact does not have. It is marked as an error in the tree.');
+    finish();
+  }));
+
+  it('says the number of the nodes when there are several', fakeAsync(() => {
+    addAttribute('revenue');
+    addAttribute('revenue');
+    addAttribute('name');
+    open();
+
+    entity.setAttribute(AttributeData.Entity.Name, 'contact');
+    settle();
+
+    expect(note()).toBe('2 nodes use columns that contact does not have. They are marked as errors in the tree.');
+    finish();
+  }));
+
+  it('is there when the form opens, and goes when the entity is changed back', fakeAsync(() => {
+    addAttribute('fullname');
+    open();
+
+    expect(note()).toBe('1 node uses a column that account does not have. It is marked as an error in the tree.');
+
+    entity.setAttribute(AttributeData.Entity.Name, 'contact');
+    settle();
+
+    expect(note()).toBeUndefined();
+    finish();
+  }));
+
+  it('points the field to the note and does not mark the field as invalid', fakeAsync(() => {
+    addAttribute('fullname');
+    open();
+
+    expect(element('#entity-name').getAttribute('aria-describedby')).toBe('entity-columns-note');
+    expect(element('#entity-name').hasAttribute('aria-invalid')).toBeFalse();
+    expect(fixture.nativeElement.querySelector('.fl-invalid')).toBeNull();
+
+    entity.setAttribute(AttributeData.Entity.Name, 'contact');
+    settle();
+
+    expect(element('#entity-name').getAttribute('aria-describedby')).toBeNull();
+    finish();
+  }));
+
+  it('keeps the container in the DOM when there is no note, for the screen reader', fakeAsync(() => {
+    open();
+
+    expect(element('app-entity-columns-note').getAttribute('aria-live')).toBe('polite');
+    expect(element('app-entity-columns-note').getAttribute('aria-atomic')).toBe('true');
+    finish();
+  }));
 });

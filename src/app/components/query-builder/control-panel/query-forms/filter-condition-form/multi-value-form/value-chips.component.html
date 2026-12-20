@@ -1,0 +1,26 @@
+<ul aria-label="Values" class="chip-list">
+  @for (chip of visibleChips(); track chip.id; let index = $index) {
+    <li class="chip" [hidden]="isHidden(index)">
+      @if (chip.text === '') {
+        <span class="chip-text chip-empty">empty</span>
+      } @else {
+        <!-- The tooltip opens on the text only: on the remove button it would open when the mouse passes over it -->
+        <span #text class="chip-text" [hlmTooltip]="tip" [showDelay]="300" [tooltipDisabled]="!isTruncated(chip)" (mouseenter)="measure(chip, text)">{{ chip.text }}</span>
+        <ng-template #tip><span class="chip-tip">{{ chip.text }}</span></ng-template>
+      }
+      @if (chip.code) {
+        <span class="chip-code">{{ chip.code }}</span>
+      }
+      <button #remove type="button" class="chip-remove" [attr.aria-label]="label(chip)" [attr.tabindex]="isTabStop(chip, index) ? 0 : -1"
+        (mousedown)="$event.preventDefault()" (focus)="onFocus(chip)"
+        (click)="onRemoveClick($event, chip, remove)" (keydown)="onKeydown($event, chip, index, remove)">
+        <ng-icon name="lucideX" aria-hidden="true" />
+      </button>
+    </li>
+  }
+</ul>
+@if (collapsible()) {
+  <button hlmBtn variant="ghost" size="xs" type="button" class="text-muted-foreground mt-1 -ml-2" (mousedown)="$event.preventDefault()" [attr.aria-expanded]="expanded" (click)="expanded = !expanded">
+    {{ expanded ? 'Show less' : 'Show all ' + chips().length }}
+  </button>
+}

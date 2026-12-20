@@ -20,11 +20,14 @@ import { FieldErrorComponent } from '../shared/field-error.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { EntityHintComponent } from '../shared/entity-hint.component';
 
 @Component({
     imports: [
         FieldErrorComponent,
         FieldErrorsDirective,
+        EntityHintComponent,
         UnplacedErrorsComponent,
         FloatFieldComponent,
         OptionLabelPipe,
@@ -44,6 +47,7 @@ export class FilterFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private unparsedEdits = inject(UnparsedEditsService);
 
   errors: FormErrors;
 
@@ -64,6 +68,8 @@ export class FilterFormComponent implements OnInit {
       [AttributeData.Filter.BypassQuickFind.EditorName]: 'immediately'
     }, this.destroyRef);
 
+    this.unparsedEdits.guardControls(this.filterTypeFormControl);
+
     bindControlToAttribute(this.filterTypeFormControl, this.selectedNode(), AttributeData.Filter.Type, this.destroyRef, {
       fromModel: value => value?.trim() ? value : AttributeData.Filter.Type.DefaultValue,
       changeDetector: this.cdr
@@ -77,6 +83,7 @@ export class FilterFormComponent implements OnInit {
   }
 
   private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
+    this.unparsedEdits.guardControls(control);
     bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
       fromModel: value => isFetchXmlTrue(value),
       toModel: value => value.toString(),

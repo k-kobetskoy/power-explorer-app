@@ -10,7 +10,7 @@
 }
 
 <ng-template #fields>
-  <app-operator-select [control]="operatorFormControl" [options]="filterOperators" [inputId]="source() + '-operator'" [field]="errors().field('operator')"></app-operator-select>
+  <app-operator-select [control]="operatorFormControl" [options]="operators" [inputId]="source() + '-operator'" [field]="errors().field('operator')"></app-operator-select>
 
   <!-- Display standard input for normal operators -->
   @if (showValueInput$ | async) {
@@ -18,7 +18,7 @@
     <div class="flex flex-col gap-1.5 ">
       <app-float-field label="Value" [for]="source() + '-value'" [appFieldErrors]="errors().field('value')">
         <div class="relative">
-          <hlm-select [formControl]="valueFormControl" [itemToString]="options | optionLabel: true" [isItemEqualToValue]="sameOptionValue">
+          <hlm-select [formControl]="valueFormControl" [itemToString]="options | optionLabel: true : sameOptionValue" [isItemEqualToValue]="sameOptionValue">
             <hlm-select-trigger [buttonId]="source() + '-value'" class="w-full">
               <hlm-select-value placeholder="" />
             </hlm-select-trigger>
@@ -63,6 +63,6 @@
 
   <!-- Use the dedicated multi-value-form component -->
   @if (showMultiValueInput$ | async) {
-    <app-multi-value-form [selectedNode]="selectedNode()" [errors]="errors()"></app-multi-value-form>
+    <app-multi-value-form [selectedNode]="selectedNode()" [errors]="errors()" [operator]="operatorFormControl.value"></app-multi-value-form>
   }
 </ng-template>

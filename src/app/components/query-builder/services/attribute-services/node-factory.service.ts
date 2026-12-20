@@ -34,6 +34,7 @@ export class NodeFactoryService {
     );
 
     node.nodeDisplayValue$ = this.createNodeDisplayValueObservable(node);
+    node.nodeOwner$ = this.createNodeOwnerObservable(node);
 
     node.validationResult$ = this.validationService.setupNodeValidation(node);
 
@@ -99,7 +100,7 @@ export class NodeFactoryService {
 
         // Return an observable that will emit the combined display values
         return combineLatest(displayValues$).pipe(
-          map(values => values.join(' ')),
+          map(values => this.joinDisplayValues(node, displayableAttributes, values)),
           distinctUntilChanged(),
           switchMap(combinedValue => 
             combinedValue ? of(combinedValue) : of(defaultLabel)
@@ -115,5 +116,39 @@ export class NodeFactoryService {
       map(value => value || defaultLabel),
       takeUntil(node.destroyed$)
     );
+  }
+
+  /** The labels of the attributes with a space between them; the entity and the column of a condition or an order are `c.lastname`. */
+  private joinDisplayValues(node: QueryNode, attributes: NodeAttribute[], values: string[]): string {
+    const ownerIndex = this.hasColumnOwner(node) ? attributes.findIndex(attr => attr.editorName === AttributeNames.conditionEntity) : -1;
+    if (ownerIndex < 0 || !values[ownerIndex]) {
+      return values.join(' ');
+    }
+
+    const columnIndex = attributes.findIndex(attr => attr.editorName === AttributeNames.conditionAttribute);
+    const joined = [...values];
+    joined[ownerIndex] = `${values[ownerIndex]}.${columnIndex >= 0 && values[columnIndex] ? values[columnIndex] : '?'}`;
+    if (columnIndex >= 0) {
+      joined.splice(columnIndex, 1);
+    }
+    return joined.join(' ');
+  }
+
+  private createNodeOwnerObservable(node: QueryNode): Observable<string> {
+    if (!this.hasColumnOwner(node)) {
+      return of('');
+    }
+
+    return node.attributes$.pipe(
+      map(attributes => attributes.find(attr => attr.editorName === AttributeNames.conditionEntity && attr.attributeDisplayValues.displayOnTreeView)),
+      distinctUntilChanged(),
+      switchMap(owner => owner ? owner.attributeDisplayValues.treeViewDisplayValue$ : of('')),
+      distinctUntilChanged(),
+      takeUntil(node.destroyed$)
+    );
+  }
+
+  private hasColumnOwner(node: QueryNode): boolean {
+    return node.tagName === QueryNodeData.Condition.TagName || node.tagName === QueryNodeData.Order.TagName;
   }
 }
