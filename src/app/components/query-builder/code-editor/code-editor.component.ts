@@ -21,6 +21,7 @@ import { XmlParseService } from '../services/xml-parsing-services/xml-parse.serv
 import { NODE_TYPES } from '../models/node-types';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { EditorTextService } from '../services/editor-text.service';
+import { attributeValueCompletion } from './attribute-value-completion';
 
 
 // Import theme configuration from dedicated file
@@ -136,9 +137,12 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const linter = this.linterProviderService.getLinter();
 
+    const fetchXml = xml({ elements: fetchXmlElementSpecs() });
+
     const editorExtensions: Extension = [
       customBasicSetup,
-      xml({ elements: fetchXmlElementSpecs() }),
+      fetchXml,
+      fetchXml.language.data.of({ autocomplete: attributeValueCompletion }),
       this.themeCompartment.of(powerExplorerThemeFor('dark')),
       foldGutterStyle,
       customFoldGutter,
