@@ -37,7 +37,7 @@ import { FormErrors } from './form-errors';
             <hlm-select-trigger buttonId="column-entity" class="w-full">
               <hlm-select-value class="block truncate" [placeholder]="choices.ownText" />
             </hlm-select-trigger>
-            <hlm-select-content *hlmSelectPortal class="w-72">
+            <hlm-select-content *hlmSelectPortal>
               <hlm-select-item value="">
                 <div class="flex min-w-0 flex-col">
                   <span class="truncate text-sm">{{ choices.own.label }}</span>
@@ -62,7 +62,7 @@ import { FormErrors } from './form-errors';
         @if (choices.notes.length) {
           <div id="column-entity-note" class="flex flex-col gap-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             @for (note of choices.notes; track note) {
-              <p>{{ note }}</p>
+              <p class="text-xs">{{ note }}</p>
             }
           </div>
         }

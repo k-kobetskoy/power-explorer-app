@@ -72,7 +72,7 @@ function linkChoices(node: QueryNode): { choices: EntityChoice[]; notes: string[
           notes.push(`${unaliased} links to ${name} have no alias. Set an alias on one of them to choose it here.`);
         } else {
           choices.push({ value: name, label: name, description: 'Same table as another link', disabled: true });
-          notes.push(`More than one link goes to ${name}. Set an alias on the one without it to choose it here.`);
+          notes.push(`More than one link goes to ${name}. Set an alias on the link that has none to choose it here.`);
         }
       }
     } else if (name === main) {

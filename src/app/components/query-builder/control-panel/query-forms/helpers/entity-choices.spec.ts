@@ -111,7 +111,7 @@ describe('Entity of a condition or an order', () => {
       const choices = entityChoices(firstCondition());
 
       expect(choices.links.map(shown)).toEqual(['c / contact', 'contact / Same table as another link (off)']);
-      expect(choices.notes.length).toBe(1);
+      expect(choices.notes).toEqual(['More than one link goes to contact. Set an alias on the link that has none to choose it here.']);
       flush();
     }));
 
