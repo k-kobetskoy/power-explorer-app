@@ -243,3 +243,27 @@ test.describe('PER-125 text in an element that does not hold text', () => {
     await expect(toast(window)).toHaveCount(0);
   });
 });
+
+test.describe('PER-124 errors for a tag that is not closed or has a lost quote', () => {
+  const valid = '<fetch top="5"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>';
+
+  test('a tag that is not closed is named, with the line it opens on, and the tree stays as it was', async ({ app, window }) => {
+    await loadQuery(app, window, valid);
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+
+    await loadQuery(app, window, '<fetch>\n  <entity name="systemuser">\n    <attribute name="fullname">\n</fetch>');
+
+    await expect(toast(window).first()).toContainText('Parse cancelled. Line 3: <attribute> is not closed. (and 1 more)');
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+  });
+
+  test('a lost quote is reported on its own line with the attribute and the tag, and the tree stays as it was', async ({ app, window }) => {
+    await loadQuery(app, window, valid);
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+
+    await loadQuery(app, window, '<fetch>\n  <entity name="systemuser>\n    <attribute name="fullname"/>\n  </entity>\n</fetch>');
+
+    await expect(toast(window).first()).toContainText('Parse cancelled. Line 2: attribute name on <entity> has a missing quote.');
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+  });
+});

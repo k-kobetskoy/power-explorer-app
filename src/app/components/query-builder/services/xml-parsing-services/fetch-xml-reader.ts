@@ -154,30 +154,113 @@ function error(from: number, to: number, message: string): FetchXmlDiagnostic {
   return { from, to, message, severity: 'error' };
 }
 
+/**
+ * Syntax errors in text order, then the elements that are not closed, from the innermost out. A missing quote
+ * is reported alone: what follows it is only what the parser made of the quote that is not there.
+ */
 function collectSyntaxErrors(state: EditorState, topNode: SyntaxNode, diagnostics: FetchXmlDiagnostic[]): void {
+  const syntaxErrors: FetchXmlDiagnostic[] = [];
+  let missingQuote: FetchXmlDiagnostic | null = null;
   const cursor = topNode.cursor();
 
   do {
     const node = cursor.node;
 
     if (node.type.isError) {
-      diagnostics.push(error(node.from, node.to, 'syntax error.'));
-    } else if (node.name === PARSER_NODE_NAMES.mismatchedCloseTag) {
-      diagnostics.push(error(node.from, node.to, `closing tag ${state.sliceDoc(node.from, node.to)} does not match the open tag.`));
-    } else if (node.name === PARSER_NODE_NAMES.entityReference && !isPredefinedEntity(state.sliceDoc(node.from, node.to))) {
-      diagnostics.push(error(node.from, node.to, `unknown entity ${state.sliceDoc(node.from, node.to)}.`));
-    } else if (node.name === PARSER_NODE_NAMES.missingCloseTag) {
-      diagnostics.push(error(node.from, node.to, 'missing closing tag.'));
-    } else if (node.name === PARSER_NODE_NAMES.element) {
-      const first = node.firstChild;
-      const last = node.lastChild;
-
-      if (first?.name === PARSER_NODE_NAMES.openTag && last?.name !== PARSER_NODE_NAMES.closeTag
-        && last?.name !== PARSER_NODE_NAMES.mismatchedCloseTag && last?.name !== PARSER_NODE_NAMES.missingCloseTag) {
-        diagnostics.push(error(first.from, first.to, 'missing closing tag.'));
+      if (!(node.from === node.to && isInsideUnclosedElement(node))) {
+        syntaxErrors.push(error(node.from, node.to, 'syntax error.'));
       }
+    } else if (node.name === PARSER_NODE_NAMES.mismatchedCloseTag) {
+      syntaxErrors.push(error(node.from, node.to, `closing tag ${state.sliceDoc(node.from, node.to)} does not match the open tag.`));
+    } else if (node.name === PARSER_NODE_NAMES.entityReference && !isPredefinedEntity(state.sliceDoc(node.from, node.to))) {
+      syntaxErrors.push(error(node.from, node.to, `unknown entity ${state.sliceDoc(node.from, node.to)}.`));
+    } else if (!missingQuote && (node.name === PARSER_NODE_NAMES.openTag || node.name === PARSER_NODE_NAMES.selfClosingTag)) {
+      missingQuote = findMissingQuote(state, node);
     }
   } while (cursor.next());
+
+  const reported = missingQuote
+    ? [...syntaxErrors.filter(d => d.from < missingQuote.from), missingQuote]
+    : [...syntaxErrors, ...collectUnclosedElements(state, topNode)];
+
+  const seen = new Set<string>();
+
+  for (const diagnostic of reported) {
+    const key = `${diagnostic.from}:${diagnostic.to}:${diagnostic.message}`;
+
+    if (!seen.has(key)) {
+      seen.add(key);
+      diagnostics.push(diagnostic);
+    }
+  }
+}
+
+function hasErrorNode(node: SyntaxNode): boolean {
+  if (node.type.isError) {
+    return true;
+  }
+
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (hasErrorNode(child)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/** The parser does not mark the place of a lost quote: the value runs on and swallows what follows it. */
+function findMissingQuote(state: EditorState, tag: SyntaxNode): FetchXmlDiagnostic | null {
+  if (!hasErrorNode(tag)) {
+    return null;
+  }
+
+  const tagNameNode = tag.getChild(PARSER_NODE_NAMES.tagName);
+
+  for (const attribute of tag.getChildren(PARSER_NODE_NAMES.attribute)) {
+    const nameNode = attribute.getChild(PARSER_NODE_NAMES.attributeName);
+    const valueNode = attribute.getChild(PARSER_NODE_NAMES.attributeValue);
+
+    if (tagNameNode && nameNode && valueNode
+      && (hasErrorNode(valueNode) || /<[/a-zA-Z]/.test(state.sliceDoc(valueNode.from, valueNode.to)))) {
+      const attributeName = state.sliceDoc(nameNode.from, nameNode.to);
+      const tagName = state.sliceDoc(tagNameNode.from, tagNameNode.to);
+
+      return error(valueNode.from, valueNode.to, `attribute ${attributeName} on <${tagName}> has a missing quote.`);
+    }
+  }
+
+  return null;
+}
+
+/** An element that has an open tag and no closing tag. The parser ends it at the end of the text or where its parent closes. */
+function isUnclosed(element: SyntaxNode): boolean {
+  return element.firstChild?.name === PARSER_NODE_NAMES.openTag
+    && element.lastChild?.name !== PARSER_NODE_NAMES.closeTag;
+}
+
+function isInsideUnclosedElement(node: SyntaxNode): boolean {
+  return node.parent?.name === PARSER_NODE_NAMES.element && isUnclosed(node.parent);
+}
+
+function collectUnclosedElements(state: EditorState, node: SyntaxNode): FetchXmlDiagnostic[] {
+  const found: FetchXmlDiagnostic[] = [];
+
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    found.push(...collectUnclosedElements(state, child));
+  }
+
+  if (node.name === PARSER_NODE_NAMES.element && isUnclosed(node)) {
+    const openTag = node.firstChild;
+    const tagNameNode = openTag?.getChild(PARSER_NODE_NAMES.tagName);
+
+    // A broken open tag and a wrong closing tag are reported where they are
+    if (openTag && tagNameNode && !hasErrorNode(openTag) && !node.getChild(PARSER_NODE_NAMES.mismatchedCloseTag)) {
+      found.push(error(openTag.from, openTag.to, `<${state.sliceDoc(tagNameNode.from, tagNameNode.to)}> is not closed.`));
+    }
+  }
+
+  return found;
 }
 
 /** Text next to the root element would be silently dropped, so it is an error. */
