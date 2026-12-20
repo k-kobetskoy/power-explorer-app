@@ -2,6 +2,7 @@ import { AttributeType } from './dataverse/attribute-types';
 import { CONDITION_OPERATORS, allOperatorNames, findOperator, operatorsFor } from './condition-operators';
 import { AttributeData } from './attribute-data';
 import { FilterStaticData } from './ui/filter-static-data';
+import { checkValueFormat, valueKindFor } from './value-format';
 
 // The lists the app had before the catalog, as [operator, label]
 const OLD_FilterBooleanOperators: [string, string][] = [
@@ -325,8 +326,11 @@ describe('The condition operator catalog', () => {
     for (const type of [AttributeType.DECIMAL, AttributeType.BIG_INT, AttributeType.MONEY, AttributeType.DOUBLE]) {
       expect(listOf(type)).withContext(type).toEqual(OLD_FilterNumberOperators);
     }
-    for (const type of [AttributeType.UNIQUE_IDENTIFIER, AttributeType.LOOKUP, AttributeType.CUSTOMER]) {
-      expect(listOf(type)).withContext(type).toEqual(OLD_FilterIdOperators);
+    expect(listOf(AttributeType.UNIQUE_IDENTIFIER)).toEqual(OLD_FilterIdOperators);
+    // PER-176: the hierarchy operators work on a primary key only
+    const hierarchy = ['above', 'eq-or-above', 'under', 'eq-or-under', 'not-under'];
+    for (const type of [AttributeType.LOOKUP, AttributeType.CUSTOMER]) {
+      expect(listOf(type)).withContext(type).toEqual(OLD_FilterIdOperators.filter(([value]) => !hierarchy.includes(value)));
     }
   });
 
@@ -444,6 +448,46 @@ describe('The operators that depend on the column (PER-172)', () => {
   });
 
   it('gives an operator without a condition to every column of its types', () => {
-    expect(offered(AttributeType.LOOKUP, { targets: ['contact'] })).toEqual(jasmine.arrayContaining(['eq', 'ne', 'under', 'above']));
+    expect(offered(AttributeType.LOOKUP, { targets: ['contact'] })).toEqual(jasmine.arrayContaining(['eq', 'ne', 'in']));
+  });
+});
+
+describe('The hierarchy operators (PER-176)', () => {
+  const HIERARCHY = ['above', 'eq-or-above', 'under', 'eq-or-under', 'not-under'];
+  const offered = (type: string, facts?: { name?: string; hierarchyKeys?: readonly string[] }) =>
+    operatorsFor(type, facts).map(definition => definition.value);
+  const hasAll = (list: string[]) => HIERARCHY.every(operator => list.includes(operator));
+  const hasNone = (list: string[]) => HIERARCHY.every(operator => !list.includes(operator));
+
+  it('offers them on the key a hierarchical relationship points to, whatever the case of the name', () => {
+    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'AccountId', hierarchyKeys: ['accountid'] }))).toBeTrue();
+  });
+
+  it('offers none on another Uniqueidentifier column of a table with a hierarchy', () => {
+    expect(hasNone(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'processid', hierarchyKeys: ['accountid'] }))).toBeTrue();
+  });
+
+  it('offers none on any Uniqueidentifier column of a table without a hierarchy', () => {
+    expect(hasNone(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'pet_taskid', hierarchyKeys: [] }))).toBeTrue();
+  });
+
+  it('offers all of them while the hierarchy or the name of the column is not known', () => {
+    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'accountid' }))).toBeTrue();
+    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER, { hierarchyKeys: [] }))).toBeTrue();
+    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER))).toBeTrue();
+  });
+
+  it('offers none on a lookup or a Customer column, with or without data', () => {
+    for (const type of [AttributeType.LOOKUP, AttributeType.CUSTOMER]) {
+      expect(hasNone(offered(type))).toBeTrue();
+      expect(hasNone(offered(type, { name: 'parentaccountid', hierarchyKeys: ['accountid'] }))).toBeTrue();
+    }
+  });
+
+  it('does not change the column types of the operators, so a bad GUID after under on a lookup is still an error', () => {
+    for (const operator of HIERARCHY) {
+      expect(findOperator(operator).types).toEqual(jasmine.arrayContaining([AttributeType.UNIQUE_IDENTIFIER, AttributeType.LOOKUP, AttributeType.CUSTOMER]));
+      expect(checkValueFormat(valueKindFor(operator, AttributeType.LOOKUP), 'not-a-guid')).not.toBeNull();
+    }
   });
 });

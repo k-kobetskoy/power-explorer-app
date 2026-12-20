@@ -229,3 +229,9 @@ The scenarios for PER-172:
 | Spec | Task | Needs |
 |---|---|---|
 | `lookup-operators.spec.ts`: the request for the lookup targets is answered with the targets of `createdby`; `createdby` (to `systemuser`) offers the user operators and not the business unit ones, `owningbusinessunit` the other way round, `primarycontactid` and the key `accountid` neither, the key `systemuserid` of `systemuser` the user operators; `eq-userid` from the XML on `primarycontactid` stays in the select, Execute is on and the query runs | PER-172 | metadata of `account` and `systemuser` |
+
+The scenarios for PER-176:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `hierarchy-operators.spec.ts`: the key `accountid` offers Under, Above and the other hierarchy operators (the request for the hierarchical keys names `accountid`) and a query with Under runs; the lookup `parentaccountid` offers none and asks for no hierarchy; the key `contactid` of a table without a hierarchy offers none; Under from the XML on `parentaccountid` stays in the select with its value (the query is not run, Dataverse rejects it). `lookup-operators.spec.ts` (PER-172) no longer expects Under and Above on a lookup | PER-176 | metadata of `account` and `contact` |

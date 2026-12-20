@@ -61,7 +61,7 @@ test.describe('PER-172 user and business unit operators only on suitable columns
 
   test('a lookup to contact and the key of account offer neither', async ({ app, window }) => {
     await openCondition(app, window, query('account', '<condition attribute="primarycontactid" operator="eq"/>'));
-    await expectOffered(window, ['Under', 'Above'], [...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]);
+    await expectOffered(window, [], ['Under', 'Above', ...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]);
   });
 
   test('the key of account offers neither', async ({ app, window }) => {
@@ -76,7 +76,7 @@ test.describe('PER-172 user and business unit operators only on suitable columns
 
   test('eq-userid from the XML on a lookup to contact stays, Execute is on and the query runs', async ({ app, window }) => {
     await openCondition(app, window, query('account', '<condition attribute="primarycontactid" operator="eq-userid"/>'));
-    await expectOffered(window, ['Under', 'Above'], [...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]);
+    await expectOffered(window, [], ['Under', 'Above', ...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]);
 
     await expect(window.locator('#scalar-operator')).toContainText('eq-userid');
     await expect(execute(window)).toBeEnabled();
