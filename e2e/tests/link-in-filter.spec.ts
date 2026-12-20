@@ -104,7 +104,8 @@ test.describe('PER-70, PER-154 a link inside a filter, and the link types that f
     const underLink = linkRows(window).nth(1);
     expect(await errorText(window, inFilter))
       .toContain("Link type 'inner' does not work inside a filter. Use any, not any, all or not all.");
-    // The tooltip of the first icon must be gone before the second one is read
+    // The tooltip of the first icon stays open while the mouse is on it: move away, then wait for it to close
+    await window.mouse.move(5, 5);
     await expect(window.getByRole('tooltip').filter({ hasNotText: 'Load the XML into the query tree' })).toHaveCount(0);
     expect(await errorText(window, underLink))
       .toContain("Link type 'any' does not work under another link-entity. Pick another type, or add the link under a Filter.");
