@@ -24,3 +24,59 @@
 .execute-button:focus-visible {
   border-color: var(--ring);
 }
+
+/* Off, but still a button that can be hovered, focused and clicked (aria-disabled): no opacity, so the focus ring stays clear */
+.execute-button[aria-disabled='true'],
+.execute-button[aria-disabled='true']:hover {
+  background-color: color-mix(in srgb, var(--brand) 50%, var(--background));
+  color: color-mix(in srgb, var(--brand-foreground) 50%, var(--background));
+  border-color: color-mix(in srgb, var(--brand-border) 50%, var(--background));
+  cursor: default;
+}
+
+/* The list of the errors that keep Execute off, in the tooltip of the button */
+.execute-hint {
+  max-width: min(320px, calc(100vw - 16px));
+  text-align: left;
+  white-space: normal;
+  text-wrap: wrap;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 2px 0;
+}
+
+.execute-hint-title {
+  font-weight: 600;
+}
+
+.execute-hint-group {
+  margin-top: 8px;
+}
+
+.execute-hint-node {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.execute-hint-type {
+  font-weight: 600;
+}
+
+.execute-hint-text,
+.execute-hint-more {
+  opacity: 0.75;
+}
+
+.execute-hint-error {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.execute-hint-more {
+  margin-top: 8px;
+}

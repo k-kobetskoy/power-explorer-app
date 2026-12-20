@@ -1,0 +1,64 @@
+import { ExecuteState, HintGroup, MAX_LISTED_ERRORS, buildHint, canRun, label } from './execute-hint';
+
+describe('Execute hint', () => {
+  const state = (overrides: Partial<ExecuteState> = {}): ExecuteState =>
+    ({ isValid: false, skipValidation: false, hasEntity: true, source: 'tree', editorText: '', ...overrides });
+  const group = (type: string, text: string, ...errors: string[]): HintGroup => ({ type, text, errors });
+
+  it('says nothing while Execute is on', () => {
+    expect(buildHint(state({ isValid: true }), [])).toBeNull();
+    expect(buildHint(state({ skipValidation: true }), [group('Entity', 'x', 'e')])).toBeNull();
+  });
+
+  it('counts the errors in the title, one or many', () => {
+    expect(buildHint(state(), [group('Entity', 'account', 'a')]).title).toBe('Fix 1 error to run the query');
+    expect(buildHint(state(), [group('Entity', 'account', 'a'), group('Attribute', 'x', 'b', 'c')]).title).toBe('Fix 3 errors to run the query');
+  });
+
+  it('lists the errors per node in the given order', () => {
+    const hint = buildHint(state(), [group('Entity', 'account', 'a'), group('Attribute', 'x', 'b', 'c')]);
+
+    expect(hint.groups.map(listed => [listed.type, listed.errors])).toEqual([['Entity', ['a']], ['Attribute', ['b', 'c']]]);
+    expect(hint.more).toBe(0);
+  });
+
+  it('lists at most five errors and counts the rest', () => {
+    const hint = buildHint(state(), [group('Attribute', 'a', '1', '2', '3'), group('Attribute', 'b', '4', '5', '6', '7')]);
+
+    expect(hint.groups.reduce((sum, listed) => sum + listed.errors.length, 0)).toBe(MAX_LISTED_ERRORS);
+    expect(hint.groups[1].errors).toEqual(['4', '5']);
+    expect(hint.more).toBe(2);
+    expect(hint.title).toBe('Fix 7 errors to run the query');
+    expect(hint.description).toContain('2 more, marked with ! in the tree');
+  });
+
+  it('drops a node that comes after the limit', () => {
+    const hint = buildHint(state(), [group('Attribute', 'a', '1', '2', '3', '4', '5'), group('Order', 'b', '6')]);
+
+    expect(hint.groups.length).toBe(1);
+    expect(hint.more).toBe(1);
+  });
+
+  it('waits for the environment when the query is not valid and there is nothing to fix', () => {
+    expect(buildHint(state(), []).note).toBe('Waiting for the environment to check the names in the query.');
+  });
+
+  it('says what is missing when Skip validation is on', () => {
+    expect(buildHint(state({ skipValidation: true, hasEntity: false }), []).note).toBe('Add an entity to run the query.');
+    expect(buildHint(state({ skipValidation: true, source: 'editor', editorText: ' ' }), []).note).toBe('The XML editor is empty. Enter a query to run it.');
+  });
+
+  it('names a node by its kind, and by what the tree shows when that says more', () => {
+    expect(label(group('Entity', 'account'))).toBe('Entity account');
+    expect(label(group('Query', ''))).toBe('Query');
+    expect(label(group('Fetch', 'Fetch'))).toBe('Fetch');
+  });
+
+  it('runs a valid query, or with Skip validation an entity, or the text of the editor', () => {
+    expect(canRun(state({ isValid: true }))).toBeTrue();
+    expect(canRun(state())).toBeFalse();
+    expect(canRun(state({ skipValidation: true }))).toBeTrue();
+    expect(canRun(state({ skipValidation: true, hasEntity: false }))).toBeFalse();
+    expect(canRun(state({ skipValidation: true, source: 'editor', editorText: 'x' }))).toBeTrue();
+  });
+});

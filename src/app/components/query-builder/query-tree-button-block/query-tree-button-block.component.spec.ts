@@ -6,6 +6,10 @@ import { QueryNode } from '../models/query-node';
 import { EditorTextService } from '../services/editor-text.service';
 import { SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
 import { QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-button-block.component';
+import { XmlExecutorService } from '../services/xml-executor.service';
+import { NodeTreeService } from '../services/node-tree.service';
+import { QueryRenderService } from '../services/query-render.service';
+import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 
 describe('QueryTreeButtonBlockComponent', () => {
   beforeEach(() => localStorage.removeItem('power-explorer.skip-validation-execute-source'));
@@ -21,6 +25,7 @@ describe('QueryTreeButtonBlockComponent', () => {
     render.renderXmlRequest.and.returnValue('<fetch />');
     const tree = {
       validationResult$: options.validation ? of(options.validation) : NEVER,
+      errorGroups$: of([]),
       getNodeTree: () => new BehaviorSubject({ root: { next: options.entity === false ? null : entityNode } })
     };
     const skipValidation = new SkipValidationService();
@@ -143,6 +148,55 @@ describe('QueryTreeButtonBlockComponent', () => {
       editorText.publish(XML);
 
       expect(last()).toBeFalse();
+    });
+  });
+
+  describe('rendered with the real tree', () => {
+    function render() {
+      TestBed.configureTestingModule({ imports: [QueryTreeButtonBlockComponent], providers: provideQueryBuilderTesting() });
+      const executor = TestBed.inject(XmlExecutorService);
+      spyOn(executor, 'execute');
+      const tree = TestBed.inject(NodeTreeService);
+      const fixture = TestBed.createComponent(QueryTreeButtonBlockComponent);
+      fixture.detectChanges();
+      const button = (fixture.nativeElement as HTMLElement).querySelector('button.execute-button') as HTMLButtonElement;
+      return { fixture, button, executor, tree };
+    }
+
+    it('keeps the button open to hover, focus and click while the query is not valid, and says why', () => {
+      const { fixture, button } = render();
+
+      expect(button.hasAttribute('disabled')).toBeFalse();
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('aria-description')).toContain('Fix 1 error to run the query');
+      expect(button.getAttribute('aria-description')).toContain('Entity name is required.');
+      fixture.destroy();
+    });
+
+    it('runs nothing on a click while the query is not valid, and shows the reason', () => {
+      const { fixture, button, executor } = render();
+      const component = fixture.componentInstance;
+      const showHint = spyOn(component, 'showHint');
+
+      button.click();
+
+      expect(executor.execute).not.toHaveBeenCalled();
+      expect(showHint).toHaveBeenCalledTimes(1);
+      fixture.destroy();
+    });
+
+    it('reads the state of the click, not what was last drawn', () => {
+      const { fixture, executor, tree } = render();
+      const component = fixture.componentInstance;
+      spyOn(component, 'showHint');
+      spyOn(TestBed.inject(QueryRenderService), 'renderXmlRequest').and.returnValue('<fetch />');
+
+      // Drawn as off: no change detection ran since the switch
+      TestBed.inject(SkipValidationService).set(true);
+      component.onExecuteClick();
+
+      expect(executor.execute).toHaveBeenCalledOnceWith('<fetch />', tree.getNodeTree().value.root.next);
+      fixture.destroy();
     });
   });
 });
