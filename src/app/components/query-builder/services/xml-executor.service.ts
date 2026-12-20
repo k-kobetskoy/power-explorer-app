@@ -12,7 +12,7 @@ import { ColumnPlan } from './result-table/column-plan';
 import { buildColumnPlanFromText } from './result-table/column-plan-from-text';
 import { EntityMetadata, RowData, entitiesNeedingMetadata, shapeResult } from './result-table/shape-result';
 import { SessionStore } from 'src/app/services/session-store';
-import { MAX_REQUEST_URL_LENGTH, getPageableQueryPage, readEntityName, readPagingCookie, sanitizeForTransmission, withFirstPage, withPage } from './fetch-xml-request';
+import { MAX_REQUEST_URL_LENGTH, asksForTotalRecordCount, getPageableQueryPage, readEntityName, readPagingCookie, sanitizeForTransmission, withFirstPage, withPage } from './fetch-xml-request';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
 
 interface FetchXmlQueryOptions {
@@ -50,11 +50,19 @@ export interface QueryContinuation {
   readonly receivedRows: any[];
 }
 
+/** What Dataverse counted for the first page. `count` is null when the limit was exceeded and the number is unknown. */
+export interface TotalRecordCount {
+  readonly count: number | null;
+  readonly limitExceeded: boolean;
+}
+
 export interface RowsState {
   status: 'rows';
   result: MatTableRawData;
   /** The same for all states of one execution, so that loaded pages can be told from a new result */
   executionId?: number;
+  /** Set only when the sent query asked for the count and the first page carried it */
+  totalRecordCount?: TotalRecordCount;
   /** Set while Dataverse has more rows than were received */
   continuation?: QueryContinuation;
   isLoadingMore?: boolean;
@@ -99,6 +107,22 @@ interface DataverseExecuteXmlResponse {
   '@Microsoft.Dynamics.CRM.globalmetadataversion'?: string;
   '@Microsoft.Dynamics.CRM.morerecords'?: boolean;
   '@Microsoft.Dynamics.CRM.fetchxmlpagingcookie'?: string;
+}
+
+/**
+ * The count of the first page. Read only when the query that was sent asked for it: the query in the editor
+ * may have changed since. Dataverse answers -1 when the limit of 5000 is exceeded.
+ */
+function readTotalRecordCount(response: DataverseExecuteXmlResponse, sentXml: string): TotalRecordCount | undefined {
+  const count = response['@Microsoft.Dynamics.CRM.totalrecordcount'];
+
+  if (!asksForTotalRecordCount(sentXml) || typeof count !== 'number') {
+    return undefined;
+  }
+
+  const limitExceeded = response['@Microsoft.Dynamics.CRM.totalrecordcountlimitexceeded'] === true || count < 0;
+
+  return { count: limitExceeded ? null : count, limitExceeded };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -259,6 +283,7 @@ export class XmlExecutorService {
               status: 'rows',
               result,
               executionId,
+              totalRecordCount: readTotalRecordCount(response, sentXml),
               continuation: this.buildContinuation(response, getPageableQueryPage(sentXml), {
                 xml: sentXml, entitySetName, environmentUrl, columnPlan, receivedRows: data
               })

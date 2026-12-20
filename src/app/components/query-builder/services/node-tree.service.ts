@@ -3,7 +3,7 @@ import { BehaviorSubject, Observable, combineLatest, of, Subject, Subscription, 
 import { QueryNodeTree } from '../models/query-node-tree';
 import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
-import { ConditionAttributeData, ValueAttributeData } from '../models/constants/attribute-data';
+import { ConditionAttributeData, IAttributeData, ValueAttributeData } from '../models/constants/attribute-data';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { NodeFactoryService } from './attribute-services/node-factory.service';
 import { VALID_RESULT, ValidationResult, ValidationService } from './validation.service';
@@ -181,6 +181,45 @@ export class NodeTreeService {
     }
 
     return newNode;
+  }
+
+  /**
+   * Puts a new link-entity between a link-entity and its parent. The node keeps its children, attributes and
+   * place in the selection: only its level (and the levels under it) and its parent change. The new link
+   * takes the place of the node among its siblings. Like addNode, it ends with one emission of the tree.
+   */
+  insertLinkAbove(node: QueryNode, values: [IAttributeData, string][]): QueryNode {
+    if (!node.parent) {
+      throw new Error('Node has no parent.');
+    }
+
+    const link = this.nodeFactory.createNode(QueryNodeData.Link.NodeName, this._nodeTree$.value.root);
+    for (const [attributeData, value] of values) {
+      link.setAttribute(attributeData, value);
+    }
+
+    const above = this.getPreviousNode(node);
+    above.next = link;
+    link.next = node;
+
+    link.level = node.level;
+    link.parent = node.parent;
+    link.visible = node.visible;
+    link.expandable = true;
+    link.isExpanded = true;
+
+    const level = node.level;
+    for (let current = node; current && (current === node || current.level > level); current = current.next) {
+      current.level++;
+    }
+
+    // After the list is in place: whoever follows the parent of the node sees the final tree
+    node.parent = link;
+
+    this._nodeTree$.next(this._nodeTree$.value);
+    this._treeChanged$.next();
+
+    return link;
   }
 
   addValueNode(parentConditionNode: QueryNode, value: string = ''): QueryNode {

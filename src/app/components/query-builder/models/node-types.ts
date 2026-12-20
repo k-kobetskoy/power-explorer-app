@@ -19,6 +19,8 @@ export type AttributeValidatorId =
   | 'entityName'
   | 'alias'
   | 'attributeName'
+  | 'nodeColumnName'
+  | 'nodeEntityName'
   | 'aggregateFunction'
   | 'conditionOperator'
   | 'aggregateWithFetchAggregate'
@@ -38,6 +40,7 @@ export type NodeValidatorId =
   | 'attributeRequiredName'
   | 'attributeAggregateRequiredAlias'
   | 'conditionRequiredParts'
+  | 'orderRequiredAttribute'
   | 'aliasCollision';
 
 export interface AttributeType {
@@ -55,6 +58,8 @@ export interface AttributeType {
   /** The element text, not an XML attribute: Parse does not accept it as an attribute. */
   text?: boolean;
   validators?: AttributeValidatorId[];
+  /** What FetchXML does when the attribute is missing or empty. Forms and the tree show it; it is never written. */
+  defaultValue?: string;
 }
 
 export interface NodeType {
@@ -113,7 +118,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
       { name: 'min-active-row-version' },
       { name: 'output-format' },
       { name: 'no-lock' },
-      { name: 'useraworderby' },
+      { name: 'useraworderby', ignoreFalse: true },
       { name: 'aggregatelimit' },
     ],
   },
@@ -187,7 +192,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     xmlChildren: ['condition', 'filter', 'link-entity'],
     validators: [],
     attributes: [
-      { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true, validators: ['filterType'] },
+      { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true, defaultValue: 'and', validators: ['filterType'] },
       { name: 'isquickfindfields', order: 2, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
       { name: 'overridequickfindrecordlimitenabled', order: 3, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
       { name: 'overridequickfindrecordlimitdisabled', order: 4, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
@@ -201,8 +206,8 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     children: ['value'],
     validators: ['conditionRequiredParts'],
     attributes: [
-      { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue },
-      { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue },
+      { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['nodeEntityName'] },
+      { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
       { name: 'operator', order: 3, treeViewName: 'Operator', treeViewStyle: onlyValue, validators: ['conditionOperator'] },
       { name: 'value', order: 4, treeViewName: 'Value', treeViewStyle: onlyValue },
       { name: 'valueof', order: 5, treeViewName: 'ValueOf', treeViewStyle: onlyValue },
@@ -232,12 +237,12 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Order',
     order: 2,
     children: [],
-    validators: [],
+    validators: ['orderRequiredAttribute'],
     attributes: [
-      { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue },
+      { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
       { name: 'alias', order: 2, treeViewName: 'OrderAlias', treeViewStyle: alias },
       { name: 'descending', order: 3, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
-      { name: 'entityname' },
+      { name: 'entityname', validators: ['nodeEntityName'] },
     ],
   },
 };
@@ -261,6 +266,11 @@ export function findNodeTypeByLabel(label: string): NodeType | undefined {
 
 export function findAttributeType(tag: NodeTag, attributeName: string): AttributeType | undefined {
   return NODE_TYPES[tag]?.attributes.find(attribute => attribute.name === attributeName);
+}
+
+/** Whether the element holds text: the registry marks it with an attribute that has `text: true`. */
+export function holdsElementText(tag: NodeTag): boolean {
+  return NODE_TYPES[tag].attributes.some(attribute => attribute.text);
 }
 
 /** Whether `<tag attributeName="...">` is allowed in FetchXML. The element text of a value node is not an attribute. */

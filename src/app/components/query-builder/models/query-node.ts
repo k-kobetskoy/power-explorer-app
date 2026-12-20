@@ -1,5 +1,6 @@
 import { INodeValidator } from '../services/attribute-services/abstract/i-node-validator';
 import { BehaviorSubject, Observable, Subject } from "rxjs";
+import { distinctUntilChanged, map, startWith } from "rxjs/operators";
 import { NodeAttribute } from "./node-attribute";
 import { INodeData, QueryNodeData } from "./constants/query-node-data";
 import { IAttributeData } from "./constants/attribute-data";
@@ -19,7 +20,20 @@ export class QueryNode {
     level?: number;
     isExpanded?: boolean;
     next?: QueryNode | null;
-    parent?: QueryNode | null; // This is the parent node not the node above. 
+    // This is the parent node not the node above. A link-entity can get a new parent (see NodeTreeService.insertLinkAbove).
+    private _parent: QueryNode | null = null;
+    private readonly parentChanged$ = new Subject<void>();
+
+    get parent(): QueryNode | null {
+        return this._parent;
+    }
+
+    set parent(value: QueryNode | null) {
+        if (value !== this._parent) {
+            this._parent = value;
+            this.parentChanged$.next();
+        }
+    }
     visible: boolean;
     entitySetName$: BehaviorSubject<string> = new BehaviorSubject<string>(null);
     nodeDisplayValue$: Observable<string>;
@@ -84,6 +98,15 @@ export class QueryNode {
         } else {
             return this.getParentEntity(parent);
         }
+    }
+
+    /** The entity or link-entity this node hangs under, now and after the node gets another parent. */
+    parentEntity$(): Observable<QueryNode> {
+        return this.parentChanged$.pipe(
+            startWith(undefined),
+            map(() => this.getParentEntity()),
+            distinctUntilChanged()
+        );
     }
 
     setAttribute(attributeData: IAttributeData, value: string): void {

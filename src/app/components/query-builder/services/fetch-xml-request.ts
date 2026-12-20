@@ -64,6 +64,13 @@ export function getPageableQueryPage(xml: string): number | null {
   return Number(fetch.getAttribute('page')) || 1;
 }
 
+/** Whether the query asks Dataverse to count all matching records (`returntotalrecordcount`). */
+export function asksForTotalRecordCount(xml: string): boolean {
+  const fetch = new DOMParser().parseFromString(xml, 'text/xml').documentElement;
+
+  return fetch?.tagName === 'fetch' && isFetchXmlTrue(fetch.getAttribute('returntotalrecordcount'));
+}
+
 /**
  * Asks for page 1 explicitly, as the Microsoft examples do: it is not documented that the paging
  * annotations are returned without it. A query that cannot be paged or sets `page` stays as it is.

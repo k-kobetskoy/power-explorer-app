@@ -107,10 +107,10 @@ The scenarios for the tasks of the integration branch (PER-160) are grouped by a
 
 | Spec | Tasks | Needs |
 |---|---|---|
-| `fetchxml-parsing.spec.ts`: Parse, the Fetch form, flags, rejected XML, the editor (cursor, undo, Skip validation, completion) | PER-72, 73, 129, 130, 131, 132, 133 | nothing from the sandbox data |
+| `fetchxml-parsing.spec.ts`: Parse, the Fetch form, flags, rejected XML, the editor (cursor, undo, Skip validation, completion), text in an element that does not hold text (warning in the editor and after Parse) | PER-72, 73, 125, 129, 130, 131, 132, 133 | nothing from the sandbox data |
 | `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, order warnings, a column picked from the list when its name is already typed (click, Enter) | PER-102, 136, 137, 138, 139, 169 | metadata of `account` and `contact` |
 | `metadata-validators.spec.ts`: exact names, primary keys, alias message, Esc, form and tree, metadata that fails to load and is reloaded | PER-74, 94, 95, 100, 134, 135, 139 | metadata of `account` and `contact` |
-| `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities | PER-75, 110, 112 | metadata of `account`, rows of `systemuser` |
+| `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities, the row number column pinned after a horizontal scroll (position, opaque background, edge only after a scroll, selected cell keeps the edge) | PER-75, 77, 110, 112 | metadata of `account`, rows of `systemuser` |
 | `main-process-log.spec.ts`: `main.log` has the token line and no token, address or account name | PER-115 | any environment |
 
 The scenarios for the tasks of the integration branch (PER-165):
@@ -120,8 +120,34 @@ The scenarios for the tasks of the integration branch (PER-165):
 | `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, `between` with two filled values and an empty one, a value on `null`, Skip validation | PER-64, 168 | metadata of `account` |
 | `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, the same attribute twice with one alias: an error icon on every node and Execute off, Skip validation turns it on, a new alias or a deleted node clears the other node; no mark for what Dataverse accepts (an attribute alias equal to a link-entity alias, the entity alias equal to a link-entity alias, the same attribute twice without an alias, aggregate aliases) | PER-69, PER-167 | metadata of `account` |
 | `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
+| `editor-completion.spec.ts`: the editor lists the values of an attribute; a pick in empty quotes and a pick over a value that is already there (single quotes kept), then Parse; no list for `name` | PER-128 | nothing from the sandbox data |
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
+| `filter-form.spec.ts`: a new filter shows And in the form and `and` in the tree and writes no `type`, Or and back write it; the quick find override flags are locked without Is quick find, exclude each other and are cleared with it, an override from the XML stays available; on the sandbox a filter without `type` and one with `type="and"` return nothing for a matching and a non-matching condition, and `or` returns the users | PER-141 | rows of `systemuser` |
 | `nested-filter.spec.ts`: the quick actions of a filter are Condition and Filter; an `or` filter with a nested filter is built in the tree, shows in the XML and runs | PER-140 | metadata and rows of `systemuser` |
+
+The scenario for PER-88:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `many-to-many.spec.ts`: picking the N:N relationship of `systemuser` and `team` in the link-entity form writes the pair `teammembership` > `team` (Intersect on the outer link, `outer` on both) and Execute runs it; a pair from pasted XML is recognised by the cards of both links and survives the round trip; clearing the entity of the intersect link takes the pair apart | PER-88 | metadata of `systemuser` and `team`, rows of `systemuser` |
+
+The scenarios for PER-150:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `total-count-advanced.spec.ts`: the footer shows `2 of N rows` for a query with `returntotalrecordcount` (`true` and `1`) and only the loaded rows without it; the Advanced Options of the Fetch form are open for a data source or `useraworderby` and closed otherwise; "Sort choices by number" writes and reads `useraworderby` | PER-150 | rows of `systemuser` |
+
+The scenarios for switching the environment and logging out (PER-171). All of them run on a copy of the profile. Logic of queries is checked on the first environment; on the second one a test only switches to it, reads metadata and runs a base query. Nothing is created there:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `environment-connect.spec.ts`: connecting from the list, from Recent and by URL; picking the active environment only closes the dialog; the choice survives a restart; two connects in a row through the bridge leave the last one (the first answers "superseded") | PER-16, 17, 26, 114 | `secondEnvironmentUrl` |
+| `environment-switch-queries.spec.ts`: after a switch the tree, the editor and the shown rows stay, no request goes to the environment that was left, the executed query is not sent again, the lists are asked for again on every return; the lists of the two environments are not mixed (faked answers that differ per environment); a switch while Execute runs leaves an empty panel, no error and no toast; a switch while Load more runs keeps the rows and shows "Environment changed: run the query again to load the rest", and Load more works after the return; the check of a table name follows the environment (a table that only the first one has is "not found" on the second, found again on return, and a late answer of the first one does not change it); "Could not check" on a table and on a column is checked again after a switch | PER-10, 14, 16, 20, 30, 85, 100, 134 | `secondEnvironmentUrl`; rows of `systemuser` (at least two for Load more); metadata of `account`. The table-name test is skipped with a reason when the two environments have the same tables |
+| `logout.spec.ts`: after a logout the lists and the Value list are empty (with the reason), Execute sends nothing and says "Connect to an environment to run the query", no request goes to a Dataverse environment and no sign-in starts; `main.log` after a switch and a logout has no token, address, environment or account name | PER-16, 38, 85, 110, 114, 115 | metadata of `account`; the `main.log` test also needs `secondEnvironmentUrl` |
+
+The restart after a logout (the sign-in does not come back) is the PER-170 test in `environment-switching.spec.ts`. A held answer is a request that the test keeps back with `window.route` and lets go later, so no scenario waits for a fixed time.
+
+PER-26 once said "Already connected" for the active environment. The dialog no longer does: it marks the entry "Active" and closes. The scenario checks that.
 
 The scenarios for PER-151:
 
@@ -129,11 +155,19 @@ The scenarios for PER-151:
 |---|---|---|
 | `selection-rules.spec.ts`: after a delete the selection goes to the previous sibling or the parent, Parse keeps the selected condition (and the form that opens does not change the query), collapsing a link-entity selects it only when the selected node was inside | PER-151 | nothing from the sandbox data |
 
+The scenarios for PER-68:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `order-condition-columns.spec.ts`: a mistyped column of an order and of a condition gives an error icon and turns Execute off, picking the column clears both; `entityname` on a link-entity alias, on the name of an aliased link-entity and on the main entity name; an `entityname` that nothing answers to; a condition before its link-entity in the XML; renaming the alias; an empty order, an alias alone in an ordinary query, an aggregate query with an order by alias that runs | PER-68 | metadata of `account` and `contact`, rows of `systemuser` |
+
 PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
 
 `execute-editor-text.spec.ts` changes the setting "Execute with Skip validation" in the shared test profile. Every test puts the default (Query tree) back when it ends; a run that is killed half-way can leave "Editor text" behind: set it back in Settings, Query builder.
 
-No task of this list has a scenario for: PER-99 (`.gitignore`), PER-113 (strict compiler option, build only), PER-114 (the sign-in pages need an interactive sign-in; the sign-out itself is covered by PER-170), PER-116 (lint limit). No table from `scripts/test-schema/` is needed yet.
+No task of this list has a scenario for: PER-99 (`.gitignore`), PER-113 (strict compiler option, build only), PER-114 (the sign-in pages need an interactive sign-in; switching and signing out are covered by PER-170 and PER-171), PER-116 (lint limit).
+
+Still manual, because a test cannot do it: an interactive sign-in and a sign-in that is cancelled or closed, switching accounts, a tenant other than the one of the sandbox, the extension build (its sign-in window, joining a sign-in that is open, replacing it by another environment), and an installed build. Also manual: the look of the dialog and the toasts in the light and the dark theme, and "Load more" in the "Editor text" mode for a query without `top` (PER-92). No table from `scripts/test-schema/` is needed yet.
 
 A scenario that needs a failing request fakes it with `window.route(...)` (cancel or fulfil). The request never reaches the sandbox, so the rule of the guard that nothing leaves for another host still holds. The scenarios only read: none of them creates or changes a record.
 

@@ -30,21 +30,23 @@ export interface JoinColumnSource {
  * environment (the column lists are empty then). A list that fails to load counts as no warning.
  */
 export function linkJoinWarnings$(link: QueryNode, source: JoinColumnSource): Observable<string[]> {
-  const parent = link.getParentEntity();
-  if (!parent) {
-    return of([]);
-  }
-
   const columns$ = (entityName: string) => listOrEmpty$(() => source.load(entityName),
     { empty: [] as AttributeModel[], retryOn$: source.retryOn$ }, `of entity ${entityName}`);
 
-  return combineLatest([
-    attributeState$(link, AttributeNames.linkEntity),
-    attributeState$(link, AttributeNames.linkFromAttribute),
-    attributeState$(link, AttributeNames.linkToAttribute),
-    attributeState$(parent, AttributeNames.entityName)
-  ]).pipe(
-    switchMap(([entity, from, to, parentEntity]) => {
+  // The parent changes when a link is put above this one
+  return link.parentEntity$().pipe(
+    switchMap(parent => parent ? combineLatest([
+      attributeState$(link, AttributeNames.linkEntity),
+      attributeState$(link, AttributeNames.linkFromAttribute),
+      attributeState$(link, AttributeNames.linkToAttribute),
+      attributeState$(parent, AttributeNames.entityName)
+    ]) : of(null)),
+    switchMap(states => {
+      if (!states) {
+        return of([] as string[]);
+      }
+
+      const [entity, from, to, parentEntity] = states;
       if ([entity, from, to, parentEntity].some(state => !state.value || !state.valid)) {
         return of([] as string[]);
       }

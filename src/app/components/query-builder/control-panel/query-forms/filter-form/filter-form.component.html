@@ -8,7 +8,6 @@
                     <hlm-select-value placeholder="" />
                   </hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal>
-                    <hlm-select-item [value]="''">--</hlm-select-item>
                     @for (type of filterTypeOptions; track type) {
                       <hlm-select-item [value]="type.value">{{type.name}}</hlm-select-item>
                     }
@@ -25,12 +24,12 @@
 
           <div class="flex items-center gap-2">
             <hlm-checkbox inputId="override-quick-find-record-limit-enabled-checkbox" [formControl]="overrideQuickFindRecordLimitEnabledFormControl" />
-            <label hlmLabel for="override-quick-find-record-limit-enabled-checkbox">Apply quick find record limit</label>
+            <label hlmLabel for="override-quick-find-record-limit-enabled-checkbox" [class.opacity-50]="overrideQuickFindRecordLimitEnabledFormControl.disabled">Apply quick find record limit</label>
           </div>
 
           <div class="flex items-center gap-2">
             <hlm-checkbox inputId="override-quick-find-record-limit-disabled-checkbox" [formControl]="overrideQuickFindRecordLimitDisabledFormControl" />
-            <label hlmLabel for="override-quick-find-record-limit-disabled-checkbox">Bypass quick find record limit</label>
+            <label hlmLabel for="override-quick-find-record-limit-disabled-checkbox" [class.opacity-50]="overrideQuickFindRecordLimitDisabledFormControl.disabled">Bypass quick find record limit</label>
           </div>
         </div>
 </app-form-shell>

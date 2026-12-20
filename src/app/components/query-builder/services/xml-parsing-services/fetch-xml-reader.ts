@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { SyntaxNode } from '@lezer/common';
-import { NodeTag, NODE_TYPES, allowedXmlChildren, findAttributeType, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
+import { NodeTag, NODE_TAGS, NODE_TYPES, allowedXmlChildren, findAttributeType, holdsElementText, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
 
 export const PARSER_NODE_NAMES = {
   document: 'Document',
@@ -23,6 +23,9 @@ export const PARSER_NODE_NAMES = {
 
 /** Longest time the reader may spend finishing the editor's syntax tree before it gives up. */
 const DEFAULT_SYNTAX_TREE_TIMEOUT_MS = 2000;
+
+/** Longest piece of ignored text that is quoted in a message. */
+const IGNORED_TEXT_PREVIEW_LENGTH = 40;
 
 const NAMED_ENTITIES: { [name: string]: string } = {
   amp: '&',
@@ -50,6 +53,8 @@ export interface FetchXmlDiagnostic {
   severity: 'error' | 'warning';
   /** The problem is about the text as a whole, not a place in it: no line number is shown. */
   global?: boolean;
+  /** The text of the warning is dropped by Parse, so Parse tells the user. A warning without it is kept in the query. */
+  ignoredText?: boolean;
 }
 
 export interface FetchXmlReadResult {
@@ -293,10 +298,21 @@ function readElement(
   }
 
   let text = '';
+  let run: TextRun | null = null;
+
+  const endRun = () => {
+    if (run && !holdsElementText(tagName)) {
+      diagnostics.push(ignoredTextWarning(tagName, run));
+    }
+    run = null;
+  };
 
   for (let child = tag.nextSibling; child; child = child.nextSibling) {
+    let piece: string | null = null;
+
     switch (child.name) {
       case PARSER_NODE_NAMES.element: {
+        endRun();
         const parsedChild = readElement(state, child, parsed, diagnostics, unknownAttributes);
         if (parsedChild) {
           parsed.children.push(parsedChild);
@@ -304,25 +320,66 @@ function readElement(
         break;
       }
       case PARSER_NODE_NAMES.text:
-        text += state.sliceDoc(child.from, child.to);
+        piece = state.sliceDoc(child.from, child.to);
         break;
       case PARSER_NODE_NAMES.entityReference:
       case PARSER_NODE_NAMES.characterReference:
         for (const reference of findInvalidCharacterReferences(state.sliceDoc(child.from, child.to))) {
           diagnostics.push(error(child.from, child.to, `invalid character reference ${reference}.`));
         }
-        text += decodeXmlEntities(state.sliceDoc(child.from, child.to));
+        piece = decodeXmlEntities(state.sliceDoc(child.from, child.to));
         break;
       case PARSER_NODE_NAMES.cdata:
-        text += state.sliceDoc(child.from, child.to).replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '');
+        piece = state.sliceDoc(child.from, child.to).replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '');
         break;
+    }
+
+    if (piece !== null) {
+      text += piece;
+      run = extendRun(state, run, child, piece);
     }
   }
 
-  // Text is only meaningful inside <value>; elsewhere it is ignored, as before
+  endRun();
+
+  // Only an element that holds text keeps it; for any other the text was reported above
   parsed.text = text.trim();
 
   return parsed;
+}
+
+/** The text between two child elements, from its first to its last visible character. */
+interface TextRun {
+  from: number;
+  to: number;
+  text: string;
+}
+
+/** Adds a piece of text to the run. A piece that is only white space is not visible, so it does not start the run or move its ends. */
+function extendRun(state: EditorState, run: TextRun | null, node: SyntaxNode, piece: string): TextRun | null {
+  if (!piece.trim()) {
+    return run && { ...run, text: run.text + piece };
+  }
+
+  const raw = state.sliceDoc(node.from, node.to);
+  const from = node.from + raw.length - raw.trimStart().length;
+  const to = node.to - (raw.length - raw.trimEnd().length);
+
+  return { from: run?.from ?? from, to, text: (run?.text ?? '') + piece };
+}
+
+function ignoredTextWarning(tagName: NodeTag, run: TextRun): FetchXmlDiagnostic {
+  const preview = run.text.replace(/\s+/g, ' ').trim();
+  const shown = preview.length > IGNORED_TEXT_PREVIEW_LENGTH ? `${preview.slice(0, IGNORED_TEXT_PREVIEW_LENGTH).trimEnd()}...` : preview;
+  const holders = NODE_TAGS.filter(holdsElementText).map(tag => `<${tag}>`).join(' or ');
+
+  return {
+    from: run.from,
+    to: run.to,
+    message: `"${shown}" inside <${tagName}> is ignored: only ${holders} can hold text.`,
+    severity: 'warning',
+    ignoredText: true
+  };
 }
 
 function removeQuotes(str: string): string {
