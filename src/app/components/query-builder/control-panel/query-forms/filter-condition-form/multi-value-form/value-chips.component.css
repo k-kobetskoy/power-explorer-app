@@ -24,6 +24,10 @@
   line-height: 16px;
 }
 
+.chip[hidden] {
+  display: none;
+}
+
 .chip-text {
   min-width: 0;
   overflow: hidden;
@@ -63,4 +67,14 @@
 .chip-remove:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+/* The content of the tooltip of a cut-off text: a value without spaces would make the tooltip as wide as the text */
+.chip-tip {
+  display: block;
+  max-width: min(320px, calc(100vw - 16px));
+  text-align: left;
+  text-wrap: wrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

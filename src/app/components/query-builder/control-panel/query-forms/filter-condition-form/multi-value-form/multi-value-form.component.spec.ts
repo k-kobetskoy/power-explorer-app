@@ -60,8 +60,8 @@ describe('MultiValueFormComponent', () => {
 
   const field = () => el.querySelector('#multi-values') as HTMLInputElement;
   const values = () => service.getValueNodes(condition).map(node => service.valueOf(node));
-  const chipTexts = () => Array.from(el.querySelectorAll('.chip-text')).map(chip => chip.textContent.trim());
-  const removeButtons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.chip-remove'));
+  const chipTexts = () => Array.from(el.querySelectorAll('li:not([hidden]) .chip-text')).map(chip => chip.textContent.trim());
+  const removeButtons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('li:not([hidden]) .chip-remove'));
   const counter = () => el.querySelector('.h-6')?.textContent.replace(/\s+/g, ' ').trim();
   const button = (name: string) => Array.from(el.querySelectorAll('button')).find(candidate => candidate.textContent.trim() === name);
   const live = () => el.querySelector('.sr-only').textContent.trim();
@@ -304,6 +304,52 @@ describe('MultiValueFormComponent', () => {
         expect(chipTexts().length).toBe(24);
         finish();
       }));
+
+      it('tells a screen reader whether the list is open: aria-expanded on Show all and Show less', fakeAsync(() => {
+        setup('in', many(31));
+
+        expect(button('Show all 31').getAttribute('aria-expanded')).toBe('false');
+
+        button('Show all 31').click();
+        settle();
+        expect(button('Show less').getAttribute('aria-expanded')).toBe('true');
+        finish();
+      }));
+
+      it('moves the focus to the chip that takes the place of the removed 24th one', fakeAsync(() => {
+        setup('in', many(40));
+        removeButtons()[23].focus();
+
+        press(removeButtons()[23], 'Delete');
+
+        expect(chipTexts().length).toBe(24);
+        expect(chipTexts()[23]).toBe('v24');
+        expect(document.activeElement).toBe(removeButtons()[23]);
+        finish();
+      }));
+
+      it('moves the focus to the previous chip after the last one of an open list', fakeAsync(() => {
+        setup('in', many(31));
+        button('Show all 31').click();
+        settle();
+        removeButtons()[30].focus();
+
+        press(removeButtons()[30], 'Delete');
+
+        expect(document.activeElement).toBe(removeButtons()[29]);
+        finish();
+      }));
+
+      it('keeps the hidden chip out of the arrow keys and out of the count', fakeAsync(() => {
+        setup('in', many(31));
+        removeButtons()[22].focus();
+
+        press(removeButtons()[22], 'End');
+
+        expect(document.activeElement).toBe(removeButtons()[23]);
+        expect(removeButtons().length).toBe(24);
+        finish();
+      }));
     });
   });
 
@@ -332,6 +378,17 @@ describe('MultiValueFormComponent', () => {
       expect(values()).toEqual(['a', 'b']);
       expect(counter()).toContain('2 values · 1 added, 2 already in the list');
       expect(live()).toBe('1 added, 2 already in the list.');
+      finish();
+    }));
+
+    it('says "Nothing added" when every value was already in the list', fakeAsync(() => {
+      setup('in', ['a', 'b']);
+
+      paste('a\nB\n');
+
+      expect(values()).toEqual(['a', 'b']);
+      expect(counter()).toContain('2 values · Nothing added: 2 already in the list');
+      expect(live()).toBe('Nothing added: 2 already in the list.');
       finish();
     }));
 

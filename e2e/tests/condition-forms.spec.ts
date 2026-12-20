@@ -205,6 +205,36 @@ test.describe('PER-145 the values of a condition as chips', () => {
     await expect.poll(() => valueNodes(window)).toBe(0);
   });
 
+  test('the tooltip of a long value without spaces stays narrow and inside the window', async ({ app, window }) => {
+    const long = 'x'.repeat(260);
+    await openCondition(app, window, `<condition attribute="name" operator="in"><value>${long}</value></condition>`);
+    await expect(chips(window)).toHaveCount(1, { timeout: METADATA_WAIT });
+
+    await chips(window).first().locator('.chip-text').hover();
+
+    const tooltip = window.getByRole('tooltip').filter({ hasText: long });
+    await expect(tooltip).toBeVisible();
+    const box = await tooltip.boundingBox();
+    const viewport = window.viewportSize();
+    // 320 px of text and 12 px of padding on each side
+    expect(box.width).toBeLessThanOrEqual(350);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  });
+
+  test('the tooltip opens on the text of a cut-off chip and not on its x', async ({ app, window }) => {
+    const long = 'Northwind Traders International Holdings and Subsidiaries of the Western Region Group';
+    await openCondition(app, window, `<condition attribute="name" operator="in"><value>${long}</value></condition>`);
+    await expect(chips(window)).toHaveCount(1, { timeout: METADATA_WAIT });
+    const tooltip = window.getByRole('tooltip').filter({ hasText: long });
+
+    await chips(window).first().getByRole('button', { name: /^Remove / }).hover();
+    await window.waitForTimeout(700);
+    await expect(tooltip).toHaveCount(0);
+
+    await chips(window).first().locator('.chip-text').hover();
+    await expect(tooltip).toBeVisible();
+  });
+
   test('Between keeps the plain field: no chips', async ({ app, window }) => {
     await openCondition(app, window, '<condition attribute="createdon" operator="between"><value>1</value><value>2</value></condition>');
 

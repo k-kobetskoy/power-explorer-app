@@ -49,14 +49,21 @@ export class ValueChipsComponent {
     return this.chips().length > CHIPS_LIMIT;
   }
 
+  /**
+   * The chips that are drawn. A collapsed list draws one more, hidden: after the removal of the last visible chip
+   * that one takes its place, and the focus has a button to land on.
+   */
   visibleChips(): ValueChip[] {
-    return this.collapsible() && !this.expanded ? this.chips().slice(0, COLLAPSED_COUNT) : this.chips();
+    return this.collapsible() && !this.expanded ? this.chips().slice(0, COLLAPSED_COUNT + 1) : this.chips();
+  }
+
+  isHidden(index: number): boolean {
+    return this.collapsible() && !this.expanded && index >= COLLAPSED_COUNT;
   }
 
   /** The one remove button that Tab reaches: the one that had the focus, else the first. */
   isTabStop(chip: ValueChip, index: number): boolean {
-    const visible = this.visibleChips();
-    const focusedIndex = visible.findIndex(other => other.id === this.focusedId);
+    const focusedIndex = this.visibleChips().findIndex((other, otherIndex) => other.id === this.focusedId && !this.isHidden(otherIndex));
     return index === (focusedIndex < 0 ? 0 : focusedIndex);
   }
 
@@ -65,9 +72,8 @@ export class ValueChipsComponent {
   }
 
   /** A tooltip with the whole text is needed only when the text is cut off. */
-  measure(chip: ValueChip, item: HTMLElement): void {
-    const text = item.querySelector<HTMLElement>('.chip-text');
-    if (text && text.scrollWidth > text.clientWidth) {
+  measure(chip: ValueChip, text: HTMLElement): void {
+    if (text.scrollWidth > text.clientWidth) {
       this.truncated.add(chip.id);
     } else {
       this.truncated.delete(chip.id);
@@ -102,12 +108,13 @@ export class ValueChipsComponent {
   }
 
   private remove(chip: ValueChip, button: HTMLElement, viaKeyboard: boolean): void {
-    const buttons = this.buttons();
-    const index = buttons.indexOf(button);
-    this.removed.emit({ id: chip.id, viaKeyboard, focusNext: buttons[index + 1] ?? buttons[index - 1] ?? null });
+    // Counts the hidden chip too: it is the one that takes the place of the last visible chip
+    const all = Array.from(this.host.querySelectorAll<HTMLElement>('.chip-remove'));
+    const index = all.indexOf(button);
+    this.removed.emit({ id: chip.id, viaKeyboard, focusNext: all[index + 1] ?? all[index - 1] ?? null });
   }
 
   private buttons(): HTMLElement[] {
-    return Array.from(this.host.querySelectorAll<HTMLElement>('.chip-remove'));
+    return Array.from(this.host.querySelectorAll<HTMLElement>('li:not([hidden]) .chip-remove'));
   }
 }

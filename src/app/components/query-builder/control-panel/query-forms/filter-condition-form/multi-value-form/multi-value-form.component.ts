@@ -1,6 +1,6 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, ViewChild, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Injector, ViewChild, afterNextRender, inject, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { map, startWith } from 'rxjs/operators';
@@ -51,6 +51,7 @@ export class MultiValueFormComponent {
     private nodeTree = inject(NodeTreeService);
     private unparsedEdits = inject(UnparsedEditsService);
     private cdr = inject(ChangeDetectorRef);
+    private injector = inject(Injector);
 
     readonly selectedNode = input<QueryNode>(undefined);
     readonly errors = input.required<FormErrors>();
@@ -157,6 +158,10 @@ export class MultiValueFormComponent {
         returnFocusToAfterQuestion(focusTarget, () => this.unparsedEdits.run(() => {
             removal();
             focusTarget?.focus();
+            // A chip that was hidden until now can take the focus only after it is drawn
+            if (focusTarget) {
+                afterNextRender(() => focusTarget.focus(), { injector: this.injector });
+            }
 
             if (inside) {
                 this.errors().field(VALUES_FIELD).reset();
@@ -172,7 +177,8 @@ export class MultiValueFormComponent {
             return;
         }
 
-        const text = result.duplicates ? `${result.added} added, ${result.duplicates} already in the list` : `${result.added} added`;
+        const already = `${result.duplicates} already in the list`;
+        const text = result.added === 0 ? `Nothing added: ${already}` : result.duplicates ? `${result.added} added, ${already}` : `${result.added} added`;
         this.summary = { text, count: this.rowCount() };
         this.announce(`${text}.`);
     }
