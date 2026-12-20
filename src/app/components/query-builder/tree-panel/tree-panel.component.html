@@ -34,13 +34,17 @@
 <ng-template #nodeIcons let-node>
   @let item = asNode(node);
   @let warnings = (warnings$|async)?.get(item);
-  @if (!(item.validationResult$|async)?.isValid) {
-    <span class="error-icon" role="img" aria-label="error"
-      [hlmTooltip]="((item.validationResult$|async)?.errors || []).join('
+  @let result = item.validationResult$|async;
+  <!-- A mark waits for its text: a tooltip that opens with an empty text does not open again when the text comes -->
+  @if (result && !result.isValid) {
+    @if (result.errors?.length) {
+      <span class="error-icon" role="img" aria-label="error"
+        [hlmTooltip]="result.errors.join('
 ')" [showDelay]="400" position="bottom">
-      <ng-icon name="peIconError" size="14" class="icon-error" />
-    </span>
-  } @else if (warnings?.length) {
+        <ng-icon name="peIconError" size="14" class="icon-error" />
+      </span>
+    }
+  } @else if (result && warnings?.length) {
     <span class="warning-icon" role="img" aria-label="warning"
       [hlmTooltip]="warnings.join('
 ')" [showDelay]="400" position="bottom">

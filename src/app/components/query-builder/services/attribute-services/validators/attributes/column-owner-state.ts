@@ -5,7 +5,7 @@ import { NodeTreeService } from '../../../node-tree.service';
 import { findEntityNamedBy } from './column-owner';
 
 /** The entity a column belongs to: the one `entityname` names, or the parent entity when there is no `entityname`. */
-interface ColumnOwner {
+export interface ColumnOwner {
   entity: QueryNode | null;
   /** The `entityname` that no entity answers to. */
   unknownName?: string;
@@ -31,11 +31,11 @@ export function columnOwnerState$(node: QueryNode, nodeTree: NodeTreeService): O
   return merge(entityNameValue$, nodeTree.treeChanged$).pipe(
     map((): ColumnOwner => findOwner(node)),
     distinctUntilChanged((a, b) => a.entity === b.entity && a.unknownName === b.unknownName),
-    switchMap(owner => stateOf$(owner))
+    switchMap(owner => ownerStateOf$(owner))
   );
 }
 
-function findOwner(node: QueryNode): ColumnOwner {
+export function findOwner(node: QueryNode): ColumnOwner {
   const entityName = node.findAttribute(AttributeNames.conditionEntity)?.value$.value;
   if (!entityName) {
     return { entity: node.getParentEntity() };
@@ -44,7 +44,8 @@ function findOwner(node: QueryNode): ColumnOwner {
   return entity ? { entity } : { entity: null, unknownName: entityName };
 }
 
-function stateOf$(owner: ColumnOwner): Observable<OwnerState> {
+/** The name of the owner and whether it is valid, followed while the owner has a name attribute. */
+export function ownerStateOf$(owner: ColumnOwner): Observable<OwnerState> {
   if (owner.unknownName !== undefined) {
     return of({ unresolved: true });
   }

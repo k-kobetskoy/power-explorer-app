@@ -1,9 +1,10 @@
 <app-form-shell [selectedNode]="selectedNode()">
         <form [formGroup]="entityForm">
+          @let columnsNote = columnsNote$ | async;
           <div class="form-flex">
             <!-- First row: Two inputs in separate columns -->
             <div class="flex flex-col gap-1.5 input-full-width">
-              <app-float-field label="Name" for="entity-name" [appFieldErrors]="errors.field('name')">
+              <app-float-field label="Name" for="entity-name" [appFieldErrors]="errors.field('name')" [appFieldHint]="columnsNote ? 'entity-columns-note' : null">
                 <hlm-autocomplete-search appAutocompleteField formControlName="name" (focusout)="onBlur($event)">
                   <hlm-autocomplete-input inputId="entity-name" placeholder="" [showSearch]="false">
                     @if ((isLoading$ | async)) {
@@ -41,6 +42,7 @@
                 </hlm-autocomplete-search>
               </app-float-field>
               <app-field-error [field]="errors.field('name')" />
+              <app-entity-columns-note [note]="columnsNote" />
             </div>
 
             <!-- Second column in first row -->

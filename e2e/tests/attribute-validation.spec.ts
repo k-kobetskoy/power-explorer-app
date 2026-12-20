@@ -15,5 +15,7 @@ test('the attribute validator checks names against the metadata of the sandbox',
   await parse(window);
 
   await expect(window.locator('.tree-row', { hasText: 'fullname' })).toBeVisible();
+  // A node shows no error until its check has answered, so Execute tells that the checks are done
+  await expect(window.getByRole('button', { name: 'Execute' })).toBeEnabled({ timeout: 60_000 });
   await expect(window.locator('.tree-row .error-icon')).toHaveCount(0);
 });
