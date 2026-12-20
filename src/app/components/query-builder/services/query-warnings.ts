@@ -49,6 +49,7 @@ export function findQueryWarnings(root: QueryNode): QueryWarnings {
   addColumnsOfFilteringLinkWarnings(root, warnings);
   addEmptyFromAndToWarnings(root, warnings);
   addLinkLimitWarnings(root, warnings);
+  addDistinctWithoutOrderWarning(root, warnings);
   groups.forEach((nodes, key) => {
     if (nodes.length > 1) {
       nodes.forEach(node => warnings.set(node, [...(warnings.get(node) ?? []), messages.get(key)]));
@@ -217,6 +218,28 @@ function addLinkLimitWarnings(root: QueryNode, warnings: Map<QueryNode, string[]
 
   counted.slice(MAX_LINK_ENTITIES).forEach(node =>
     addWarning(warnings, node, `The query has ${counted.length} link-entities; Dataverse allows at most ${MAX_LINK_ENTITIES}`));
+}
+
+/**
+ * `distinct` without any order: Dataverse adds no default order then, so rows come in any order and the pages the
+ * app loads one after another can repeat or miss rows. An order in a link-entity counts (not verified that it makes
+ * the pages stable). Not for `top` (one page) or an aggregate query. The fetch node is outside the walk of the
+ * other warnings, so it is marked here.
+ */
+function addDistinctWithoutOrderWarning(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+  if (!root || !isFetchXmlTrue(valueOf(root, AttributeNames.rootDistinct))
+    || valueOf(root, AttributeNames.rootTop) || isAggregateQuery(root)) {
+    return;
+  }
+
+  for (let node = root.next; node; node = node.next) {
+    if (node.tagName === QueryNodeData.Order.TagName
+      && (valueOf(node, AttributeNames.orderAttribute) || valueOf(node, AttributeNames.orderAlias))) {
+      return;
+    }
+  }
+
+  addWarning(warnings, root, 'Distinct without an order: rows may come in random order, so loading more pages can repeat or miss rows. Add an order');
 }
 
 function hasAncestor(node: QueryNode, tagName: string): boolean {
