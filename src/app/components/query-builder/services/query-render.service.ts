@@ -28,7 +28,7 @@ export function renderFetchXml(root: QueryNode): string {
     const hasChildren = !!node.next && node.next.level > node.level;
 
     if (textAttribute) {
-      const text = textAttribute.value$.value ? escapeXmlText(textAttribute.value$.value) : '';
+      const text = textAttribute.value$.value ? escapeValueText(textAttribute.value$.value) : '';
       lines.push(`${openTag}>${text}</${node.tagName}>`);
     } else if (hasChildren) {
       lines.push(`${openTag}>`);
@@ -43,6 +43,11 @@ export function renderFetchXml(root: QueryNode): string {
   }
 
   return lines.join('\n');
+}
+
+/** A line break is written as a reference: Parse removes the line breaks at the edges of the text as formatting. */
+function escapeValueText(text: string): string {
+  return escapeXmlText(text).replace(/\r/g, '&#13;').replace(/\n/g, '&#10;');
 }
 
 function renderAttributes(node: QueryNode): string {
