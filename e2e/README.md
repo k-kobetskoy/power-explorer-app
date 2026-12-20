@@ -130,6 +130,12 @@ The scenario for PER-88:
 |---|---|---|
 | `many-to-many.spec.ts`: picking the N:N relationship of `systemuser` and `team` in the link-entity form writes the pair `teammembership` > `team` (Intersect on the outer link, `outer` on both) and Execute runs it; a pair from pasted XML is recognised by the cards of both links and survives the round trip; clearing the entity of the intersect link takes the pair apart | PER-88 | metadata of `systemuser` and `team`, rows of `systemuser` |
 
+The scenarios for PER-150:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `total-count-advanced.spec.ts`: the footer shows `2 of N rows` for a query with `returntotalrecordcount` (`true` and `1`) and only the loaded rows without it; the Advanced Options of the Fetch form are open for a data source or `useraworderby` and closed otherwise; "Sort choices by number" writes and reads `useraworderby` | PER-150 | rows of `systemuser` |
+
 The scenarios for PER-151:
 
 | Spec | Tasks | Needs |
