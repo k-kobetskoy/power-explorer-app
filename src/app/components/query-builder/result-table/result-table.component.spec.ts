@@ -207,6 +207,24 @@ describe('ResultTableComponent', () => {
     expect(text()).not.toContain('more are available');
   }));
 
+  it('shows the total record count in the footer', fakeAsync(() => {
+    const continuation = { environmentUrl: undefined } as QueryContinuation;
+    emit({ status: 'rows', result: manyRows(60), executionId: 1, continuation, totalRecordCount: { count: 1234, limitExceeded: false } });
+    expect(text()).toContain('60 of 1234 rows loaded');
+    expect(button('load-more')).not.toBeNull();
+
+    emit({ status: 'rows', result: manyRows(120), executionId: 1, totalRecordCount: { count: 120, limitExceeded: false } });
+    expect(text()).toContain('120 of 120 rows');
+
+    emit({ status: 'rows', result: manyRows(60), executionId: 2, continuation, totalRecordCount: { count: null, limitExceeded: true } });
+    expect(text()).toContain('60 of 5000+ rows loaded');
+    expect(text()).not.toContain('-1');
+
+    emit({ status: 'rows', result: manyRows(60), executionId: 3 });
+    expect(text()).toContain('60 rows');
+    expect(text()).not.toContain('60 of');
+  }));
+
   it('keeps the page, the selected row and the row elements when the format is toggled', fakeAsync(() => {
     const cell = { attributeLogicalName: 'name', attributeRawValue: '1', attributeFormattedValue: 'One' };
     const rows = manyRows(60).rows.map(row => ({ ...row, attributes: new Map([['name', cell]]) }));

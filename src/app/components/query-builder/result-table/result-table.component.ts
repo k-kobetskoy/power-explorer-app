@@ -1,9 +1,10 @@
 import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectionStrategy, ElementRef, ViewChild, Output, EventEmitter, Injector, afterNextRender, computed, signal, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map, takeUntil, Subject, BehaviorSubject } from 'rxjs';
-import { ExecutionState, MatTableRawData, QueryContinuation, XmlExecutorService } from '../services/xml-executor.service';
+import { ExecutionState, MatTableRawData, QueryContinuation, TotalRecordCount, XmlExecutorService } from '../services/xml-executor.service';
 import { ResultRow, buildResultModel, headerTooltip, ROW_NUMBER_COLUMN } from '../services/result-table/result-rows';
 import { RAW_PANEL_MAX_WIDTH, rawPanelInitialWidth } from './raw-panel-width';
+import { rowCountLabel } from './row-count-label';
 import { DEFAULT_PAGE_SIZE_OPTIONS, FALLBACK_PAGE_SIZE, PageSizePreference, fitPageSize } from './page-size';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
@@ -122,6 +123,9 @@ export class ResultTableComponent implements OnInit, OnDestroy {
   // Set while Dataverse has more rows than the table holds
   readonly continuation = signal<QueryContinuation | null>(null);
   readonly isLoadingMore = signal(false);
+  /** Set only when the query asked for the count */
+  readonly totalRecordCount = signal<TotalRecordCount | null>(null);
+  readonly rowCountText = computed(() => rowCountLabel(this.totalRows(), this.totalRecordCount(), !!this.continuation()));
   private executionId: number | undefined;
 
   private readonly environmentUrl: Signal<string | undefined>;
@@ -180,6 +184,7 @@ export class ResultTableComponent implements OnInit, OnDestroy {
 
     if (state.status === 'rows') {
       this.continuation.set(state.continuation ?? null);
+      this.totalRecordCount.set(state.totalRecordCount ?? null);
       this.isLoadingMore.set(!!state.isLoadingMore);
       if (state.loadMoreError) {
         this.hasError.set(true);
@@ -204,6 +209,7 @@ export class ResultTableComponent implements OnInit, OnDestroy {
 
   private clearResult() {
     this.continuation.set(null);
+    this.totalRecordCount.set(null);
     this.isLoadingMore.set(false);
     this.result.set(null);
     this.selectedRow.set(null);

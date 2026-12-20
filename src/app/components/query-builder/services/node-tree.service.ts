@@ -3,7 +3,7 @@ import { BehaviorSubject, Observable, combineLatest, of, Subject, Subscription, 
 import { QueryNodeTree } from '../models/query-node-tree';
 import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
-import { ConditionAttributeData, ValueAttributeData } from '../models/constants/attribute-data';
+import { ConditionAttributeData, IAttributeData, ValueAttributeData } from '../models/constants/attribute-data';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { NodeFactoryService } from './attribute-services/node-factory.service';
 import { VALID_RESULT, ValidationResult, ValidationService } from './validation.service';
@@ -15,6 +15,7 @@ import { QueryWarnings, findQueryWarnings, isAggregateQuery, usedSiblingNames } 
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
 import { linkJoinWarnings$ } from '../control-panel/query-forms/helpers/join-type-warnings';
 import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
+import { childrenOf, findNodeByPath, selectionPathOf } from './selection-path';
 @Injectable({ providedIn: 'root' })
 export class NodeTreeService {
   private _nodeTree$: BehaviorSubject<QueryNodeTree> = new BehaviorSubject<QueryNodeTree>(null);
@@ -182,6 +183,45 @@ export class NodeTreeService {
     return newNode;
   }
 
+  /**
+   * Puts a new link-entity between a link-entity and its parent. The node keeps its children, attributes and
+   * place in the selection: only its level (and the levels under it) and its parent change. The new link
+   * takes the place of the node among its siblings. Like addNode, it ends with one emission of the tree.
+   */
+  insertLinkAbove(node: QueryNode, values: [IAttributeData, string][]): QueryNode {
+    if (!node.parent) {
+      throw new Error('Node has no parent.');
+    }
+
+    const link = this.nodeFactory.createNode(QueryNodeData.Link.NodeName, this._nodeTree$.value.root);
+    for (const [attributeData, value] of values) {
+      link.setAttribute(attributeData, value);
+    }
+
+    const above = this.getPreviousNode(node);
+    above.next = link;
+    link.next = node;
+
+    link.level = node.level;
+    link.parent = node.parent;
+    link.visible = node.visible;
+    link.expandable = true;
+    link.isExpanded = true;
+
+    const level = node.level;
+    for (let current = node; current && (current === node || current.level > level); current = current.next) {
+      current.level++;
+    }
+
+    // After the list is in place: whoever follows the parent of the node sees the final tree
+    node.parent = link;
+
+    this._nodeTree$.next(this._nodeTree$.value);
+    this._treeChanged$.next();
+
+    return link;
+  }
+
   addValueNode(parentConditionNode: QueryNode, value: string = ''): QueryNode {
     return this.addValueNodes(parentConditionNode, [value])[0];
   }
@@ -267,6 +307,7 @@ export class NodeTreeService {
       }
 
       const removesSelection = this.isSelectedOrItsAncestor(node);
+      const selectionAfter = removesSelection ? this.previousSiblingOrParent(node) : null;
 
       this.cleanupNodeAndChildren(node);
 
@@ -280,10 +321,7 @@ export class NodeTreeService {
 
       // Removing another node (from the tree) leaves the user on the node they are editing
       if (removesSelection) {
-        // The node above can be the last descendant of a collapsed node: the selection is always visible
-        let selection = previousNode;
-        while (selection.parent && !selection.visible) selection = selection.parent;
-        this._selectedNode$.next(selection);
+        this._selectedNode$.next(selectionAfter);
       }
     }
 
@@ -295,6 +333,12 @@ export class NodeTreeService {
     this._nodeTree$.next(this._nodeTree$.value);
 
     this._treeChanged$.next();
+  }
+
+  /** A node that is visible whenever the removed one is: its parent is expanded and visible too. */
+  private previousSiblingOrParent(node: QueryNode): QueryNode {
+    const siblings = childrenOf(node.parent);
+    return siblings[siblings.indexOf(node) - 1] ?? node.parent;
   }
 
   private isAncestor(ancestor: QueryNode, node: QueryNode): boolean {
@@ -341,8 +385,9 @@ export class NodeTreeService {
       nextNestedChild = nextNestedChild.next;
     }
 
-    if (this._selectedNode$ && !this._selectedNode$.value?.visible) {
-      this.selectedNode$ = null
+    const selected = this._selectedNode$.value;
+    if (!node.isExpanded && selected && this.isAncestor(node, selected)) {
+      this.selectedNode$ = node;
     }
   }
 
@@ -370,16 +415,19 @@ export class NodeTreeService {
 
   /**
    * Replaces the whole tree in one step (used by Parse). The new tree must be fully built and detached:
-   * one nodeTree$ emission, the new root becomes the selected node, then the old tree is released.
+   * one nodeTree$ emission, the node at the path of the selected node becomes the selected node (the nearest
+   * ancestor when the path breaks off), then the old tree is released.
    * treeChanged$ is not emitted; the caller renders the XML itself.
    */
   replaceNodeTree(newTree: QueryNodeTree) {
     const oldTree = this._nodeTree$.value;
 
+    const selectedPath = this._selectedNode$.value ? selectionPathOf(this._selectedNode$.value) : [];
+
     newTree.root.onTreeChanged = () => this._treeChanged$.next();
 
     this._nodeTree$.next(newTree);
-    this._selectedNode$.next(newTree.root);
+    this._selectedNode$.next(findNodeByPath(newTree.root, selectedPath));
 
     if (oldTree && oldTree !== newTree) {
       if (oldTree.root) {

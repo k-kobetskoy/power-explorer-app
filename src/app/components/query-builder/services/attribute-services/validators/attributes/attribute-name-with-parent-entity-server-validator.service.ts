@@ -1,13 +1,11 @@
 import { Injectable } from '@angular/core';
 import { AttributeEntityService } from '../../../entity-services/attribute-entity.service';
 import { IAttributeValidator } from '../../abstract/i-attribute-validator';
-import { catchError, distinctUntilChanged, NEVER, Observable, of, switchMap, map, combineLatest, takeUntil, tap } from 'rxjs';
+import { catchError, distinctUntilChanged, NEVER, Observable, of, switchMap, map, combineLatest, takeUntil } from 'rxjs';
 import { NodeAttribute } from '../../../../models/node-attribute';
 import { ValidationResult } from '../../../validation.service';
-import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
-import { VALID_RESULT } from '../../../validation.service';
-import { retryAfterChange } from '../../../entity-services/abstract/retry-after-change';
 import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
+import { columnNameCheck$ } from './column-name-check';
 
 @Injectable({ providedIn: 'root' })
 
@@ -64,29 +62,7 @@ export class AttributeNameWithParentEntityServerValidatorService implements IAtt
             const attrName = attributeName.toString();
             const entityName = entityLogicalName.toString();
 
-            return retryAfterChange(() => lookup(entityName).pipe(
-              map((attributes: AttributeModel[]) => {
-                if (!this.attributeService.hasActiveEnvironment) {
-                  return VALID_RESULT;
-                }
-                if (!attributes || attributes.length === 0) {
-                  return {
-                    isValid: false,
-                    errors: [`Please verify the entity name.`]
-                  };
-                }
-
-                const attributeWithProvidedName = attributes.find(attr =>
-                  attr.logicalName === attrName);
-
-                return attributeWithProvidedName
-                  ? VALID_RESULT
-                  : {
-                    isValid: false,
-                    errors: [`'${attrName}' is not a valid attribute.`]
-                  };
-              })
-            ), this.attributeService.changes$);
+            return columnNameCheck$(this.attributeService, lookup, attrName, entityName);
           })
         );
       }),

@@ -24,7 +24,11 @@ function attr(editorName: string, value: string, validationResult: ValidationRes
 }
 
 function nodeOf(attributes: NodeAttribute[], parentEntity?: QueryNode): QueryNode {
-  return { attributes$: new BehaviorSubject<NodeAttribute[]>(attributes), getParentEntity: () => parentEntity } as unknown as QueryNode;
+  return {
+    attributes$: new BehaviorSubject<NodeAttribute[]>(attributes),
+    getParentEntity: () => parentEntity,
+    parentEntity$: () => of(parentEntity)
+  } as unknown as QueryNode;
 }
 
 function collect(result$: Observable<ValidationResult>): ValidationResult[] {

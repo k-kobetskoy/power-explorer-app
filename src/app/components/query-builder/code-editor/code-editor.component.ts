@@ -1,6 +1,6 @@
 import { NodeTreeService } from '../services/node-tree.service';
 import { LinterProviderService, skipValidationChanged } from '../services/xml-parsing-services/linter-provider.service';
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, ViewEncapsulation } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, ViewEncapsulation, inject } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 import { QueryRenderService } from '../services/query-render.service';
 
@@ -20,6 +20,8 @@ import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
 import { NODE_TYPES } from '../models/node-types';
 import { SkipValidationService } from '../services/skip-validation.service';
+import { EditorTextService } from '../services/editor-text.service';
+import { attributeValueCompletion } from './attribute-value-completion';
 
 
 // Import theme configuration from dedicated file
@@ -66,6 +68,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   private xmlRequestSubscription: Subscription;
   // The undo history lives in a compartment so a render from the tree can drop it
   private historyCompartment = new Compartment();
+  private readonly editorText = inject(EditorTextService);
 
   // Publishes the gutter width and the horizontal scrollbar height so the floating Parse button
   // stays right of the line numbers and above the scrollbar
@@ -134,15 +137,21 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const linter = this.linterProviderService.getLinter();
 
+    const fetchXml = xml({ elements: fetchXmlElementSpecs() });
+
     const editorExtensions: Extension = [
       customBasicSetup,
-      xml({ elements: fetchXmlElementSpecs() }),
+      fetchXml,
+      fetchXml.language.data.of({ autocomplete: attributeValueCompletion }),
       this.themeCompartment.of(powerExplorerThemeFor('dark')),
       foldGutterStyle,
       customFoldGutter,
       linter,
       lintGutter({ hoverTime: 100 }),
-      this.gutterWidthWatcher];
+      this.gutterWidthWatcher,
+      EditorView.updateListener.of(update => {
+        if (update.docChanged) this.editorText.publish(update.state.doc.toString());
+      })];
 
     const initialState = EditorState.create({
       doc: '',
@@ -201,6 +210,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.skipValidationSubscription?.unsubscribe();
     this.xmlRequestSubscription?.unsubscribe();
     this.editorView?.destroy();
+    this.editorText.publish('');
   }
 
   // Method to handle the Parse XML button click
