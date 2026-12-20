@@ -15,7 +15,7 @@ import { FormErrors } from './shared/form-errors';
 import { VALUES_FIELD } from '../../models/node-errors';
 import { UnparsedEditsService } from '../../services/unparsed-edits.service';
 import { AttributeEntityService, isDateOnly } from '../../services/entity-services/attribute-entity.service';
-import { conditionEntityMetadata$ } from './helpers/entity-metadata';
+import { columnOwnerMetadata$ } from './helpers/entity-metadata';
 
 /**
  * The operator and the value of a condition for one attribute. The form lives as long as the node and
@@ -87,7 +87,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
     }
 
     private followOperatorFacts<T>(load: (entityName: string, loading?: Subject<boolean>) => Observable<T>, keep: (facts: T) => void) {
-        conditionEntityMetadata$<T>(this.selectedNode(), {
+        columnOwnerMetadata$<T>(this.selectedNode(), {
             load,
             empty: undefined,
             retryOn$: this.attributeService.changes$

@@ -3,7 +3,7 @@ import { catchError, distinctUntilChanged, map, shareReplay, switchMap, take, ta
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { NodeAttribute } from '../../../models/node-attribute';
 import { QueryNode } from '../../../models/query-node';
-import { QueryNodeData } from '../../../models/constants/query-node-data';
+import { findEntityNamedBy } from '../../../services/attribute-services/validators/attributes/column-owner';
 
 /** A list (or other metadata) that belongs to an entity, and how to load it. */
 export interface MetadataSource<T> {
@@ -113,43 +113,25 @@ export function parentEntityMetadata$<T>(parentEntityNode: QueryNode, source: Me
 }
 
 /**
- * The link-entity the `entityname` of a condition or an order refers to: the one with that alias or, when it has no alias,
- * that name. Null when the tree has no such link-entity.
+ * Metadata of the entity a condition or an order reads its column from: the one `entityname` names, or the
+ * parent entity when the node has none. Empty while that entity is missing or invalid.
  */
-export function findLinkEntityByEntityName(node: QueryNode, entityName: string): QueryNode | null {
-  for (let candidate = node.getRootNode(); candidate; candidate = candidate.next) {
-    if (candidate.nodeName !== QueryNodeData.Link.NodeName) {
-      continue;
-    }
-    const alias = candidate.findAttribute(AttributeNames.linkAlias)?.value$.value;
-    const name = candidate.findAttribute(AttributeNames.linkEntity)?.value$.value;
-    if (alias ? alias === entityName : name === entityName) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
-/**
- * Metadata of the entity a condition reads its column from: the link-entity named by `entityname`, or the
- * parent entity when the condition has none. Empty while that entity is missing or invalid.
- */
-export function conditionEntityMetadata$<T>(condition: QueryNode, source: MetadataSource<T>): Observable<T> {
-  return condition.attributes$.pipe(
+export function columnOwnerMetadata$<T>(node: QueryNode, source: MetadataSource<T>): Observable<T> {
+  return node.attributes$.pipe(
     map(attributes => attributes.find(attribute => attribute.editorName === AttributeNames.conditionEntity)),
     distinctUntilChanged(),
     switchMap(attribute => attribute ? attribute.value$ : of('')),
     distinctUntilChanged(),
     switchMap(entityName => {
       if (!entityName) {
-        return parentEntityMetadata$(condition.getParentEntity(), source);
+        return parentEntityMetadata$(node.getParentEntity(), source);
       }
-      const link = findLinkEntityByEntityName(condition, entityName);
-      if (!link) {
+      const owner = findEntityNamedBy(node, entityName);
+      if (!owner) {
         source.loading$?.next(false);
         return of(source.empty);
       }
-      return validEntityMetadata$(link, source);
+      return validEntityMetadata$(owner, source);
     }),
     shareReplay({ bufferSize: 1, refCount: true })
   );
