@@ -3,7 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
-import { Observable, Subject, Subscription, of } from 'rxjs';
+import { Observable, Subject, Subscription, map, of } from 'rxjs';
 import { SessionStore } from 'src/app/services/session-store';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../../models/constants/attribute-data';
@@ -75,6 +75,7 @@ describe('Note about columns an entity does not have', () => {
       hasActiveEnvironment: true,
       getAttributes: (entity: string) => columnAnswer(entity),
       getJoinAttributes: (entity: string) => joinAnswer(entity),
+      getJoinColumns: (entity: string) => joinAnswer(entity).pipe(map(usable => ({ usable, unsupported: [] }))),
     };
     const entityService = {
       changes$: new Subject<void>(),
@@ -213,6 +214,21 @@ describe('Note about columns an entity does not have', () => {
 
       expect(columnUsageOf(first('entity'))).toEqual({ columns: ['b', 'a'], joinColumns: ['c'] });
       expect(countMissingColumns({ columns: ['a', 'name'], joinColumns: ['c'] }, lists('account'))).toBe(2);
+    });
+  });
+
+  describe('a join column that a join does not support (PER-153)', () => {
+    it('is a column of the entity: the note does not count it, because the field says why it is wrong', () => {
+      const service = {
+        changes$: new Subject<void>(),
+        getAttributes: () => of([]),
+        getJoinColumns: () => of({ usable: [column('contactid')], unsupported: [column('entityimage')] })
+      } as unknown as AttributeEntityService;
+      let joinColumns: AttributeModel[] = [];
+      columnListSourceOf(service).loadJoinColumns('contact').subscribe(list => joinColumns = list);
+
+      expect(joinColumns.map(item => item.logicalName)).toEqual(['contactid', 'entityimage']);
+      expect(countMissingColumns({ columns: [], joinColumns: ['entityimage', 'nope'] }, { columns: null, joinColumns })).toBe(1);
     });
   });
 

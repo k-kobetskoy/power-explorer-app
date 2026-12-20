@@ -108,7 +108,7 @@ The scenarios for the tasks of the integration branch (PER-160) are grouped by a
 | Spec | Tasks | Needs |
 |---|---|---|
 | `fetchxml-parsing.spec.ts`: Parse, the Fetch form, flags, rejected XML, the editor (cursor, undo, Skip validation, completion), text in an element that does not hold text (warning in the editor and after Parse), errors for a tag that is not closed or a lost quote, spaces and line breaks around the text of `<value>` | PER-72, 73, 122, 124, 125, 129, 130, 131, 132, 133 | nothing from the sandbox data |
-| `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, order warnings, a column picked from the list when its name is already typed (click, Enter) | PER-102, 136, 137, 138, 139, 169 | metadata of `account` and `contact` |
+| `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, the values of In as chips (from the XML, the x of a chip, a pasted list of three lines with a comma inside a line, Remove all, Between without chips), order warnings, a column picked from the list when its name is already typed (click, Enter) | PER-102, 136, 137, 138, 139, 145, 169 | metadata of `account` and `contact` |
 | `metadata-validators.spec.ts`: exact names, primary keys, alias message, Esc, form and tree, metadata that fails to load and is reloaded | PER-74, 94, 95, 100, 134, 135, 139 | metadata of `account` and `contact` |
 | `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities, the row number column pinned after a horizontal scroll (position, opaque background, edge only after a scroll, selected cell keeps the edge) | PER-75, 77, 110, 112 | metadata of `account`, rows of `systemuser` |
 | `main-process-log.spec.ts`: `main.log` has the token line and no token, address or account name | PER-115 | any environment |
@@ -205,6 +205,12 @@ The scenarios for PER-143:
 | Spec | Task | Needs |
 |---|---|---|
 | `entity-columns-note.spec.ts`: an `account` with an attribute, an order and a condition on `name` is changed to `contact`: the Entity form says "3 nodes use columns that contact does not have", the three nodes get an error icon, Execute is off, the XML keeps all three, the field is not invalid and points to the note with `aria-describedby`; changing it back clears the note and turns Execute on; deleting nodes changes the number and the singular text; the same note in the form of a link-entity stands above the card of the link, the field points to both, and changing the entity back clears it | PER-143 | metadata of `account` and `contact` |
+
+The scenarios for PER-153:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `link-entity-messages.spec.ts`: a request of the relationships of `account` that fails is named on the card and in the Entity list ("Could not load the relationships of account", not "No relationship between"), and Reload metadata brings the relationship back; a list of tables that fails gives an attribute "Parent entity could not be checked", an order "The entity of this column could not be checked", From "Link entity could not be checked" and To "Parent entity could not be checked" (not "not valid"); the same typo in From and in To gives the same text; an Image column (`entityimage`) is "a column of contact, but this app does not support joins on its type" in From and To and is not offered; the Entity list stays on the screen with its reason (no match in Relationships and in All entities, parent not checked, the list of tables did not load); the Intersect line and the Duplicate attributes setting show the new texts; `<entity alias="a">` is accepted and the query shows rows | PER-153 | metadata of `account`, `contact` and `systemuser`, rows of `systemuser` |
 
 PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
 

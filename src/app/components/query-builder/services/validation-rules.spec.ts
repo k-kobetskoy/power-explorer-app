@@ -40,11 +40,16 @@ describe('Validation rules', () => {
       .toEqual({ isValid: false, errors: ['a', 'b', 'c'] });
   });
 
+  it('keeps the mark of a check that could not be made when results are merged', () => {
+    expect(mergeResults([VALID_RESULT, couldNotCheck('offline')]).couldNotCheck).toBeTrue();
+    expect(mergeResults([VALID_RESULT, { isValid: false, errors: ['a'] }]).couldNotCheck).toBeUndefined();
+  });
+
   it('makes a validator that throws an invalid result, not a valid one', () => {
     attribute.validators = [valid, { validate: () => throwError(() => new Error('boom')) }];
 
     expect(lastResult(validation.setupNodeAttributeValidation(attribute))).toEqual(couldNotCheck(new Error('boom')));
-    expect(couldNotCheck(new Error('boom'))).toEqual({ isValid: false, errors: ['Could not check: boom'] });
+    expect(couldNotCheck(new Error('boom'))).toEqual({ isValid: false, errors: ['Could not check: boom'], couldNotCheck: true });
   });
 
   it('makes a validator that throws before it returns a stream an invalid result too', () => {
@@ -56,7 +61,7 @@ describe('Validation rules', () => {
   it('keeps the answers of the other validators next to the one that could not check', () => {
     attribute.validators = [invalid, { validate: () => throwError(() => 'offline') }];
 
-    expect(lastResult(validation.setupNodeAttributeValidation(attribute))).toEqual({ isValid: false, errors: ['bad', 'Could not check: offline'] });
+    expect(lastResult(validation.setupNodeAttributeValidation(attribute))).toEqual({ isValid: false, errors: ['bad', 'Could not check: offline'], couldNotCheck: true });
   });
 
   it('makes a node validator that throws an invalid node', () => {

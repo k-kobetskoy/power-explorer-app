@@ -5,6 +5,8 @@ import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryNode } from '../models/query-node';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 
+import { isPastedList, splitPastedList } from './multi-value-nodes.service';
+
 describe('MultiValueNodesService', () => {
   let service: MultiValueNodesService;
   let tree: NodeTreeService;
@@ -32,4 +34,49 @@ describe('MultiValueNodesService', () => {
     expect(values()).toEqual(['a', '2', '3']);
     flush();
   }));
+
+  it('tells how many values were added and how many were already there', fakeAsync(() => {
+    expect(service.processMultiValues(parent, 'a, b, a')).toEqual({ added: 2, duplicates: 1 });
+    expect(service.processMultiValues(parent, 'B, c')).toEqual({ added: 1, duplicates: 1 });
+    expect(service.processMultiValues(parent, ' , ')).toEqual({ added: 0, duplicates: 0 });
+    flush();
+  }));
+
+  it('adds a pasted list one value per line and keeps the commas inside a value', fakeAsync(() => {
+    const result = service.processPastedList(parent, 'Smith, John\r\n  Doe, Jane  \n\n\nSmith, John\n');
+
+    expect(values()).toEqual(['Smith, John', 'Doe, Jane']);
+    expect(result).toEqual({ added: 2, duplicates: 1 });
+    flush();
+  }));
+
+  it('adds a pasted list in one change of the tree', fakeAsync(() => {
+    let emissions = 0;
+    tree.getNodeTree().subscribe(() => emissions++);
+    emissions = 0;
+
+    service.processPastedList(parent, 'a\nb\nc\nd');
+
+    expect(emissions).toBe(1);
+    flush();
+  }));
+
+  describe('pasted text', () => {
+    it('is a list when it has a line break or a tab', () => {
+      expect(isPastedList('a\nb')).toBeTrue();
+      expect(isPastedList('a\r\nb')).toBeTrue();
+      expect(isPastedList('a\tb')).toBeTrue();
+      expect(isPastedList('Smith, John\n')).toBeTrue();
+    });
+
+    it('is not a list without them', () => {
+      expect(isPastedList('a, b')).toBeFalse();
+      expect(isPastedList('')).toBeFalse();
+      expect(isPastedList(undefined)).toBeFalse();
+    });
+
+    it('splits on lines and tabs, not on commas', () => {
+      expect(splitPastedList('a\tb\r\nc\rd\n,\n')).toEqual(['a', 'b', 'c', 'd', ',']);
+    });
+  });
 });

@@ -3,8 +3,8 @@ import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRe
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
-import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
-import { debounceTime, distinctUntilChanged, map, tap } from 'rxjs/operators';
+import { BehaviorSubject, Observable } from 'rxjs';
+import { debounceTime, map, tap } from 'rxjs/operators';
 import { SessionStore } from 'src/app/services/session-store';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
@@ -19,6 +19,7 @@ import { suggestions$, warm$ } from '../helpers/suggestions';
 import { clearAndFocus } from '../helpers/clear-field';
 import { resolveEntityName, highlightedOption } from '../helpers/entity-name';
 import { listOrEmpty$ } from '../helpers/entity-metadata';
+import { EmptyListReason, emptyListReason$ } from '../helpers/empty-list-reason';
 import { EntityColumnsNote, columnListSourceOf, entityColumnsNote$ } from '../helpers/entity-columns-note';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
@@ -28,13 +29,11 @@ import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
 import { FieldErrorComponent } from '../shared/field-error.component';
 import { EntityColumnsNoteComponent } from '../shared/entity-columns-note.component';
+import { EmptyEntitiesComponent } from '../shared/empty-entities.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
-/** What the list of entities says when it has nothing to show. */
-export type EmptyEntitiesReason = 'no-environment' | 'loading' | 'load-failed' | 'no-match';
-
 const ENTITY_INPUT_ID = 'entity-name';
 
 @Component({
@@ -43,6 +42,7 @@ const ENTITY_INPUT_ID = 'entity-name';
         AutocompleteFieldDirective,
         FieldErrorComponent,
         EntityColumnsNoteComponent,
+        EmptyEntitiesComponent,
         FieldErrorsDirective,
         UnplacedErrorsComponent,
         NgIcon,
@@ -81,7 +81,7 @@ export class EntityFormComponent implements OnInit, OnDestroy {
 
     readonly isLoading$ = new BehaviorSubject<boolean>(false);
     private readonly loadFailed$ = new BehaviorSubject<boolean>(false);
-    emptyReason$: Observable<EmptyEntitiesReason>;
+    emptyReason$: Observable<EmptyListReason>;
     columnsNote$: Observable<EntityColumnsNote | null>;
 
     /** The latest list of entities of the environment: a snapshot for matching typed names. */
@@ -179,17 +179,8 @@ export class EntityFormComponent implements OnInit, OnDestroy {
         this.unparsedEdits.run(() => this.commitName(name));
     };
 
-    /** The first reason that holds wins: no environment, a load in progress, a failed load. */
     private setupEmptyReason() {
-        this.emptyReason$ = combineLatest([
-            this.session.environment$.pipe(map(environment => !!environment)),
-            this.isLoading$,
-            this.loadFailed$
-        ]).pipe(
-            map(([hasEnvironment, loading, failed]): EmptyEntitiesReason =>
-                !hasEnvironment ? 'no-environment' : loading ? 'loading' : failed ? 'load-failed' : 'no-match'),
-            distinctUntilChanged()
-        );
+        this.emptyReason$ = emptyListReason$(this.session.environment$.pipe(map(environment => !!environment)), this.isLoading$, this.loadFailed$);
     }
 
     private setupEntityAutocomplete() {
