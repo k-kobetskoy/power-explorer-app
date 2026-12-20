@@ -9,6 +9,7 @@ export const MAX_REQUEST_URL_LENGTH = 32768;
 const XML_TOKEN = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<(?:"[^"]*"|'[^']*'|[^'">])*>|[^<]+|</g;
 const QUOTED_OR_WHITESPACE = /("[^"]*"|'[^']*')|\s+/g;
 const TAG_ATTRIBUTE = /\s+([^\s=/<>]+)\s*=\s*("[^"]*"|'[^']*')/g;
+const ENTITY_OPENING_TAG = /<entity(?=[\s/>])((?:"[^"]*"|'[^']*'|[^'">])*)>/;
 const FETCH_OPENING_TAG = /<fetch(?=[\s/>])(?:"[^"]*"|'[^']*'|[^'">])*>/;
 
 function tokenize(xml: string): string[] {
@@ -38,6 +39,18 @@ export function sanitizeForTransmission(xml: string): string {
 }
 
 /**
+ * The name of the primary entity, read from the text without parsing it, so that text with a syntax error
+ * or an element the query builder does not know still gives a name. Null when there is none.
+ */
+export function readEntityName(xml: string): string | null {
+  const withoutComments = tokenize(xml).filter(token => !token.startsWith('<!--')).join('');
+  const attributes = ENTITY_OPENING_TAG.exec(withoutComments)?.[1] ?? '';
+  const name = Array.from(attributes.matchAll(TAG_ATTRIBUTE)).find(match => match[1] === 'name')?.[2];
+
+  return name?.slice(1, -1).trim() || null;
+}
+
+/**
  * The page this query asks for, or null when its result cannot be paged: `top` is incompatible with
  * paging and aggregate results are not paged either.
  */
@@ -49,6 +62,13 @@ export function getPageableQueryPage(xml: string): number | null {
   }
 
   return Number(fetch.getAttribute('page')) || 1;
+}
+
+/** Whether the query asks Dataverse to count all matching records (`returntotalrecordcount`). */
+export function asksForTotalRecordCount(xml: string): boolean {
+  const fetch = new DOMParser().parseFromString(xml, 'text/xml').documentElement;
+
+  return fetch?.tagName === 'fetch' && isFetchXmlTrue(fetch.getAttribute('returntotalrecordcount'));
 }
 
 /**

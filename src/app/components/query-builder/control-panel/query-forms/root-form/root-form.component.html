@@ -68,7 +68,7 @@
 
                     <!-- Advanced options in expansion panel -->
                     <hlm-accordion class="input-full-width">
-<hlm-accordion-item>
+<hlm-accordion-item [isOpened]="advancedOpened">
                         <hlm-accordion-trigger>Advanced Options</hlm-accordion-trigger>
 <hlm-accordion-content>
 
@@ -97,6 +97,11 @@
                                   </hlm-select>
                                 </div>
                               </app-float-field>
+                            </div>
+
+                            <div class="flex items-center gap-2 input-full-width">
+                              <hlm-checkbox inputId="use-raw-order-by-checkbox" [formControl]="useRawOrderByFormControl" />
+                              <label hlmLabel for="use-raw-order-by-checkbox">Sort choices by number</label>
                             </div>
                         </div>
                     </hlm-accordion-content>

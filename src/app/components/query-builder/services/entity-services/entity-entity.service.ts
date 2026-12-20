@@ -38,8 +38,8 @@ export class EntityEntityService {
     return this.loader.load<EntityDefinitionsResponseModel, EntityModel[]>({
       kind: CacheKeys.Entities,
       url: envUrl => API_ENDPOINTS.entities.getResourceUrl(envUrl),
-      map: ({ value }) => value.map(({ LogicalName: logicalName, DisplayName, EntitySetName: entitySetName }): EntityModel =>
-        ({ logicalName, displayName: userLabel(DisplayName), entitySetName })),
+      map: ({ value }) => value.map(({ LogicalName: logicalName, DisplayName, EntitySetName: entitySetName, PrimaryIdAttribute: primaryIdAttribute }): EntityModel =>
+        ({ logicalName, displayName: userLabel(DisplayName), entitySetName, primaryIdAttribute })),
       empty: [],
       loading,
       onError: (error, envUrl) => this.reportNoResponse(error, envUrl)

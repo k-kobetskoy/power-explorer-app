@@ -4,6 +4,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LockTimeoutError, acquireLock, describeHolder } from './e2e-lock.mjs';
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const E2E_HOME = join(homedir(), '.power-explorer-e2e');
@@ -56,5 +57,19 @@ export function ensureBuild() {
   }
   if (isStale(MAIN_ENTRY, ['electron', 'shared', 'package.json'])) {
     run('npm run build:electron');
+  }
+}
+
+/**
+ * Waits for the machine-wide e2e lock and holds it until the process ends. Call it after the build:
+ * the build belongs to one working folder and needs no lock. A wait that is too long exits with its own code.
+ */
+export async function holdE2eLock(command) {
+  try {
+    await acquireLock({ holder: describeHolder(command, REPO_ROOT) });
+  } catch (error) {
+    if (!(error instanceof LockTimeoutError)) throw error;
+    console.error(`[e2e] ${error.message}`);
+    process.exit(error.exitCode);
   }
 }

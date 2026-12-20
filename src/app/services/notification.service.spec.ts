@@ -15,7 +15,7 @@ describe('NotificationService', () => {
   // The toast store is a module-level singleton shared by all specs.
   afterEach(() => toast.dismiss());
 
-  for (const [method, type] of [['showSuccess', 'success'], ['showError', 'error'], ['showInfo', 'info']] as const) {
+  for (const [method, type] of [['showSuccess', 'success'], ['showError', 'error'], ['showWarning', 'warning'], ['showInfo', 'info']] as const) {
     it(`${method} shows a ${type} toast with a Close button in hlm-toaster`, async () => {
       service[method]('Something happened');
       toaster.detectChanges();

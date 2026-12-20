@@ -65,6 +65,21 @@
             }
           </hlm-toggle-group>
         </div>
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <div id="set-exec-title" class="text-sm font-medium">Execute with Skip validation</div>
+            <p id="set-exec-desc" class="text-muted-foreground mt-0.5 text-sm">What Execute runs while Skip validation is on. Query tree runs the query rendered from the tree. Editor text sends the text of the editor as it is, without Parse or checks, and Dataverse reports any error.</p>
+          </div>
+          <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="executeSource$ | async" (valueChange)="onExecuteSourceChange($event)"
+            aria-labelledby="set-exec-title" aria-describedby="set-exec-desc" class="bg-muted rounded-lg p-[3px]">
+            @for (option of executeSourceOptions; track option.value) {
+              <button hlmToggleGroupItem [value]="option.value"
+                class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+                {{ option.label }}
+              </button>
+            }
+          </hlm-toggle-group>
+        </div>
       </div>
     </section>
 

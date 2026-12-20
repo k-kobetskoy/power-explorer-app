@@ -18,15 +18,14 @@ constructor(private attributeService: AttributeEntityService) { }
   validate(attribute: NodeAttribute): Observable<ValidationResult> {
     // The lookup runs once per entity, not on every change of the name being typed
     const lookup = sharedLookup((entityName: string) => this.attributeService.getJoinAttributes(entityName), attribute.destroyed$ ?? NEVER);
-    const parentEntity = attribute.parentNode.getParentEntity();
-    if (!parentEntity) {
-      return of({
+
+    // The parent changes when a link is put above this one
+    return attribute.parentNode.parentEntity$().pipe(switchMap(parentEntity => !parentEntity
+      ? of({
         isValid: false,
         errors: ['Please setup a parent entity']
-      });
-    }
-
-    return parentEntity.attributes$.pipe(
+      })
+      : parentEntity.attributes$.pipe(
       switchMap((attributes: NodeAttribute[]) => {
         const entityNameAttr = attributes.find(attr => attr.editorName === 'name');
   
@@ -87,7 +86,7 @@ constructor(private attributeService: AttributeEntityService) { }
             ), this.attributeService.changes$);
           })
         );
-      }),
+      }))),
       takeUntil(attribute?.destroyed$),      
       catchError(error => {
         console.error('Error in attribute validation:', error);

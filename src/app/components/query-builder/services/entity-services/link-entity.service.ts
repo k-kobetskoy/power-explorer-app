@@ -4,7 +4,7 @@ import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { CacheKeys } from 'src/app/config/cache-keys';
 import { MetadataLoader } from './abstract/metadata-loader';
 import {
-  LinkEntityRawResponse, LinkEntityResponseModel, RelationshipModel, RelationshipResponse, RelationshipType
+  LinkEntityRawResponse, LinkEntityResponseModel, ManyToManyModel, ManyToManyResponse, RelationshipModel, RelationshipResponse, RelationshipType
 } from 'src/app/models/incoming/link/link-entity-response-model';
 
 @Injectable({ providedIn: 'root' })
@@ -20,10 +20,12 @@ export class LinkEntityService {
       parts: [entityLogicalName],
       url: envUrl => API_ENDPOINTS.link.getResourceUrl(envUrl, entityLogicalName),
       map: response => ({
+        LogicalName: response.LogicalName || '',
         OneToManyRelationships: toRelationshipModels(response.OneToManyRelationships, RelationshipType.OneToMany),
-        ManyToOneRelationships: toRelationshipModels(response.ManyToOneRelationships, RelationshipType.ManyToOne)
+        ManyToOneRelationships: toRelationshipModels(response.ManyToOneRelationships, RelationshipType.ManyToOne),
+        ManyToManyRelationships: toManyToManyModels(response.ManyToManyRelationships)
       }),
-      empty: { OneToManyRelationships: [], ManyToOneRelationships: [] },
+      empty: { OneToManyRelationships: [], ManyToOneRelationships: [], ManyToManyRelationships: [] },
       loading
     });
   }
@@ -42,5 +44,16 @@ function toRelationshipModels(relationships: RelationshipResponse[] | undefined,
     ReferencingAttribute: rel.ReferencingAttribute || '',
 
     RelationshipType: relationshipType
+  }));
+}
+
+function toManyToManyModels(relationships: ManyToManyResponse[] | undefined): ManyToManyModel[] {
+  return (relationships ?? []).map(rel => ({
+    SchemaName: rel.SchemaName || '',
+    IntersectEntityName: rel.IntersectEntityName || '',
+    Entity1LogicalName: rel.Entity1LogicalName || '',
+    Entity1IntersectAttribute: rel.Entity1IntersectAttribute || '',
+    Entity2LogicalName: rel.Entity2LogicalName || '',
+    Entity2IntersectAttribute: rel.Entity2IntersectAttribute || ''
   }));
 }

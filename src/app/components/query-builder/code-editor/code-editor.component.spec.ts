@@ -8,6 +8,7 @@ import { lucideArrowLeftRight } from '@ng-icons/lucide';
 import { CodeEditorComponent } from './code-editor.component';
 import { NodeTreeService } from '../services/node-tree.service';
 import { SkipValidationService } from '../services/skip-validation.service';
+import { EditorTextService } from '../services/editor-text.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 
 describe('CodeEditorComponent', () => {
@@ -52,6 +53,17 @@ describe('CodeEditorComponent', () => {
   });
 
   afterEach(() => fixture.destroy());
+
+  it('publishes its text for the code that runs the text, and clears it when destroyed', () => {
+    const editorText = TestBed.inject(EditorTextService);
+
+    render('<fetch />');
+    type('<!-- note -->', 0);
+    expect(editorText.text).toBe('<!-- note --><fetch />');
+
+    fixture.destroy();
+    expect(editorText.text).toBe('');
+  });
 
   it('keeps the selection when the tree renders the same text', () => {
     const text = '<fetch>\n  <entity name="account" />\n</fetch>';
@@ -119,5 +131,13 @@ describe('CodeEditorComponent', () => {
     const conditionAttributes = await complete('<fetch><entity name="account"><filter><condition ');
     expect(conditionAttributes).toEqual(jasmine.arrayContaining(['attribute', 'operator', 'value']));
     expect(conditionAttributes).not.toContain('valuenodeinnertext');
+  });
+
+  it('completes the values of an attribute that has a fixed list, and nothing for one that has not', async () => {
+    const operators = await complete('<fetch><entity name="account"><filter><condition operator="');
+    expect(operators).toEqual(jasmine.arrayContaining(['eq', 'not-null']));
+
+    expect(await complete('<fetch><entity name="account"><filter type="')).toEqual(['and', 'or']);
+    expect(await complete('<fetch><entity name="')).toEqual([]);
   });
 });

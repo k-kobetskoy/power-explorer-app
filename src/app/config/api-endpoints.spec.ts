@@ -28,6 +28,11 @@ describe('API_ENDPOINTS', () => {
     }
   });
 
+  it('asks for the primary key column of every entity and for the N:N relationships of one (PER-88)', () => {
+    expect(API_ENDPOINTS.entities.getResourceUrl(api)).toContain('PrimaryIdAttribute');
+    expect(API_ENDPOINTS.link.getResourceUrl(api, 'account')).toContain('$expand=OneToManyRelationships,ManyToOneRelationships,ManyToManyRelationships');
+  });
+
   it('chooses the option set type of a picklist per call', () => {
     const url = (type: string) => API_ENDPOINTS.picklist.getResourceUrl(api, 'account', 'a', type);
 
