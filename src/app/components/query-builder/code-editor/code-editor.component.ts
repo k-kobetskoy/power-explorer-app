@@ -149,6 +149,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       linter,
       lintGutter({ hoverTime: 100 }),
       this.gutterWidthWatcher,
+      EditorView.contentAttributes.of({ 'aria-description': 'Tab indents. To leave the editor, press Esc, then Tab.' }),
       EditorView.updateListener.of(update => {
         if (update.docChanged) this.editorText.publish(update.state.doc.toString());
       })];
