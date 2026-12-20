@@ -28,14 +28,7 @@
                         </hlm-autocomplete-item>
                       }
                       <hlm-autocomplete-empty class="px-3" data-testid="entity-empty">
-                        @switch (emptyReason$ | async) {
-                          @case ('no-environment') { Connect to an environment to load the entities. }
-                          @case ('loading') {
-                            <span class="flex items-center justify-center gap-2"><hlm-spinner /> Loading the entities…</span>
-                          }
-                          @case ('load-failed') { Could not load the entities. Use Reload metadata at the top of the panel to try again. }
-                          @default { No entity matches "{{ nameControl.value }}". }
-                        }
+                        <app-empty-entities [reason]="emptyReason$ | async" [search]="nameControl.value" />
                       </hlm-autocomplete-empty>
                     </div>
                   </hlm-autocomplete-content>

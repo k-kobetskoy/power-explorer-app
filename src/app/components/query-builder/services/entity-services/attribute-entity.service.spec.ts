@@ -1,6 +1,7 @@
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { AttributeDefinitionModel } from 'src/app/models/incoming/attrubute/attribute-definition-model';
-import { isQueryableAttribute } from './attribute-entity.service';
+import { AttributeResponseModel } from 'src/app/models/incoming/attrubute/attribute-response-model';
+import { isQueryableAttribute, toJoinColumns } from './attribute-entity.service';
 
 describe('column list filter', () => {
   const column = (extra: Partial<AttributeDefinitionModel>): AttributeDefinitionModel =>
@@ -30,5 +31,30 @@ describe('column list filter', () => {
     const url = API_ENDPOINTS.attributes.getResourceUrl('https://test.example.invalid', 'account');
     expect(url).toContain('IsValidForForm,IsValidForRead,AttributeOf');
     expect(decodeURIComponent(url)).toContain('(IsValidForForm eq true or IsValidForRead eq true)');
+  });
+});
+
+describe('join columns (PER-153)', () => {
+  const definition = (LogicalName: string, AttributeType: string): AttributeDefinitionModel =>
+    ({ LogicalName, MetadataId: '', AttributeType, DisplayName: {} as AttributeDefinitionModel['DisplayName'] });
+  const response: AttributeResponseModel = {
+    value: [
+      definition('contactid', 'Uniqueidentifier'), definition('fullname', 'String'),
+      definition('entityimage', 'Virtual'), definition('pet_channels', 'Virtual'), definition('owneridtype', 'EntityName')
+    ]
+  };
+
+  it('asks the server for every column and leaves the sorting to the client', () => {
+    const url = decodeURIComponent(API_ENDPOINTS.joinAttributes.getResourceUrl('https://test.example.invalid', 'contact'));
+
+    expect(url).toContain('$select=LogicalName,DisplayName,AttributeType');
+    expect(url).not.toContain('$filter');
+  });
+
+  it('offers the columns of a supported type and keeps the Virtual and EntityName ones apart', () => {
+    const { usable, unsupported } = toJoinColumns(response);
+
+    expect(usable.map(column => column.logicalName)).toEqual(['contactid', 'fullname']);
+    expect(unsupported.map(column => column.logicalName)).toEqual(['entityimage', 'pet_channels', 'owneridtype']);
   });
 });
