@@ -132,4 +132,12 @@ describe('CodeEditorComponent', () => {
     expect(conditionAttributes).toEqual(jasmine.arrayContaining(['attribute', 'operator', 'value']));
     expect(conditionAttributes).not.toContain('valuenodeinnertext');
   });
+
+  it('completes the values of an attribute that has a fixed list, and nothing for one that has not', async () => {
+    const operators = await complete('<fetch><entity name="account"><filter><condition operator="');
+    expect(operators).toEqual(jasmine.arrayContaining(['eq', 'not-null']));
+
+    expect(await complete('<fetch><entity name="account"><filter type="')).toEqual(['and', 'or']);
+    expect(await complete('<fetch><entity name="')).toEqual([]);
+  });
 });
