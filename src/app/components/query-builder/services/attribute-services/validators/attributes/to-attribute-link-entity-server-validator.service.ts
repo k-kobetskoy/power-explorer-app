@@ -8,6 +8,7 @@ import { PARENT_ENTITY_NOT_VALID } from '../consequence-errors';
 import { retryAfterChange } from '../../../entity-services/abstract/retry-after-change';
 import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
+import { hasColumn } from './column-name-check';
 
 @Injectable({
   providedIn: 'root'
@@ -74,10 +75,7 @@ constructor(private attributeService: AttributeEntityService) { }
                   };
                 }
   
-                const attributeWithProvidedName = attributes.find(attr =>
-                  attr.logicalName === attrName);
-  
-                return attributeWithProvidedName
+                return hasColumn(attributes, attrName)
                   ? VALID_RESULT
                   : {
                     isValid: false,

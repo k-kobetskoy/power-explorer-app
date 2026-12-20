@@ -378,3 +378,72 @@ describe('The condition operator catalog', () => {
     expect(operatorsFor(AttributeType.INTEGER).map(definition => definition.value)).not.toContain('like');
   });
 });
+
+describe('The operators that depend on the column (PER-172)', () => {
+  const USER = ['eq-userid', 'ne-userid'];
+  const BUSINESS_UNIT = ['eq-businessid', 'ne-businessid'];
+  const offered = (type: string, facts?: { name?: string; targets?: readonly string[] }) =>
+    operatorsFor(type, facts).map(definition => definition.value);
+  const hasAll = (list: string[], operators: string[]) => operators.every(operator => list.includes(operator));
+  const hasNone = (list: string[], operators: string[]) => operators.every(operator => !list.includes(operator));
+
+  it('offers the user operators for a lookup to systemuser and the business unit ones for a lookup to businessunit', () => {
+    const toUser = offered(AttributeType.LOOKUP, { name: 'createdby', targets: ['systemuser'] });
+    expect(hasAll(toUser, USER)).toBeTrue();
+    expect(hasNone(toUser, BUSINESS_UNIT)).toBeTrue();
+
+    const toUnit = offered(AttributeType.LOOKUP, { name: 'owningbusinessunit', targets: ['businessunit'] });
+    expect(hasAll(toUnit, BUSINESS_UNIT)).toBeTrue();
+    expect(hasNone(toUnit, USER)).toBeTrue();
+  });
+
+  it('offers neither for a lookup to another table, whatever the case of the target', () => {
+    expect(hasNone(offered(AttributeType.LOOKUP, { name: 'primarycontactid', targets: ['contact'] }), [...USER, ...BUSINESS_UNIT])).toBeTrue();
+    expect(hasAll(offered(AttributeType.LOOKUP, { targets: ['SystemUser'] }), USER)).toBeTrue();
+  });
+
+  it('offers both when a lookup can point to both tables', () => {
+    expect(hasAll(offered(AttributeType.LOOKUP, { targets: ['account', 'systemuser', 'businessunit'] }), [...USER, ...BUSINESS_UNIT])).toBeTrue();
+  });
+
+  it('offers neither for a Customer column with its targets, and both without them', () => {
+    expect(hasNone(offered(AttributeType.CUSTOMER, { targets: ['account', 'contact'] }), [...USER, ...BUSINESS_UNIT])).toBeTrue();
+    expect(hasAll(offered(AttributeType.CUSTOMER), [...USER, ...BUSINESS_UNIT])).toBeTrue();
+  });
+
+  it('gives the full list when there is no data or the list of targets is empty', () => {
+    expect(hasAll(offered(AttributeType.LOOKUP), [...USER, ...BUSINESS_UNIT])).toBeTrue();
+    expect(hasAll(offered(AttributeType.LOOKUP, { name: 'x', targets: [] }), [...USER, ...BUSINESS_UNIT])).toBeTrue();
+  });
+
+  it('tells the keys systemuserid and businessunitid by the name of the column, in any table', () => {
+    const user = offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'SystemUserId' });
+    expect(hasAll(user, USER)).toBeTrue();
+    expect(hasNone(user, BUSINESS_UNIT)).toBeTrue();
+
+    const unit = offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'businessunitid' });
+    expect(hasAll(unit, BUSINESS_UNIT)).toBeTrue();
+    expect(hasNone(unit, USER)).toBeTrue();
+  });
+
+  it('offers neither for the other keys, such as accountid', () => {
+    expect(hasNone(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'accountid' }), [...USER, ...BUSINESS_UNIT])).toBeTrue();
+  });
+
+  it('leaves the list of an owner as it was', () => {
+    expect(offered(AttributeType.OWNER, { name: 'ownerid', targets: ['systemuser', 'team'] })).toEqual(offered(AttributeType.OWNER));
+    expect(hasAll(offered(AttributeType.OWNER), USER)).toBeTrue();
+    expect(hasNone(offered(AttributeType.OWNER), BUSINESS_UNIT)).toBeTrue();
+  });
+
+  it('does not change the column types of the operators, which decide how a value is checked', () => {
+    for (const operator of [...USER, ...BUSINESS_UNIT]) {
+      expect(findOperator(operator).types).toContain(AttributeType.LOOKUP);
+      expect(findOperator(operator).types).toContain(AttributeType.UNIQUE_IDENTIFIER);
+    }
+  });
+
+  it('gives an operator without a condition to every column of its types', () => {
+    expect(offered(AttributeType.LOOKUP, { targets: ['contact'] })).toEqual(jasmine.arrayContaining(['eq', 'ne', 'under', 'above']));
+  });
+});

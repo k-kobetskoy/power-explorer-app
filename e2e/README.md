@@ -120,6 +120,7 @@ The scenarios for the tasks of the integration branch (PER-165):
 | `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, `between` with two filled values and an empty one, a value on `null`, Skip validation | PER-64, 168 | metadata of `account` |
 | `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, the same attribute twice with one alias: an error icon on every node and Execute off, Skip validation turns it on, a new alias or a deleted node clears the other node; no mark for what Dataverse accepts (an attribute alias equal to a link-entity alias, the entity alias equal to a link-entity alias, the same attribute twice without an alias, aggregate aliases) | PER-69, PER-167 | metadata of `account` |
 | `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
+| `error-icon-tooltip.spec.ts`: while the list of tables is held back, a node with an unknown table has no error icon and Execute is off; when the list comes, the icon appears with its text and one hover shows it. The marks of the other scenarios are read with `expectError`, `expectWarning` and `errorText` of `support/builder.ts`, which hover once | PER-187 | the list of tables |
 | `editor-completion.spec.ts`: the editor lists the values of an attribute; a pick in empty quotes and a pick over a value that is already there (single quotes kept), then Parse; no list for `alias`; the names of the environment (PER-183): an entity, a column of the main entity and the `from`, `to` and column of a link-entity are picked and Parse accepts the query, the list shows the display name, an `entityname` that refers to nothing gets no column list | PER-128, PER-183 | metadata of `systemuser` and `businessunit` |
 | `editor-keyboard.spec.ts`: Tab indents and the focus stays in the editor; Esc, then Tab leaves the text as it was, focuses Parse and shows its tooltip with the way out; the editor has the screen reader description | PER-127 | nothing from the sandbox data |
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
@@ -199,6 +200,12 @@ The scenarios for PER-147:
 |---|---|---|
 | `condition-value-format.spec.ts`: an Owner column offers its own operators (the user and team ones, no `under` or business unit ones) and the query with a team operator runs; an operator from the XML that the list does not offer stays; `abc` and `1,5` in a whole number column, a bad `<value>` of `In`, a broken GUID and a date that does not exist turn Execute off and the error shows at the field, fixing them turns it on and the query runs; `On` shows a date field without a time and the query with a time in the XML runs and keeps the time; a Boolean written `true` shows the option for `1` and the XML keeps `true` | PER-147 | metadata of `account` (`ownerid`, `numberofemployees`, `accountid`, `createdon`, `donotemail`) |
 
+The scenarios for PER-143:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `entity-columns-note.spec.ts`: an `account` with an attribute, an order and a condition on `name` is changed to `contact`: the Entity form says "3 nodes use columns that contact does not have", the three nodes get an error icon, Execute is off, the XML keeps all three, the field is not invalid and points to the note with `aria-describedby`; changing it back clears the note and turns Execute on; deleting nodes changes the number and the singular text; the same note in the form of a link-entity stands above the card of the link, the field points to both, and changing the entity back clears it | PER-143 | metadata of `account` and `contact` |
+
 The scenarios for PER-142:
 
 | Spec | Task | Needs |
@@ -222,3 +229,9 @@ Import `test` and `expect` from `e2e/support/fixtures.ts`. The fixtures `app` (t
 A test that skips because the second environment is not available says why (`test.skip(condition, reason)`). A connection failure for another reason fails the test.
 
 Never write a real environment address, tenant or account name into a test, a comment or an example. Take the sandbox from `sandbox`.
+
+The scenarios for PER-172:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `lookup-operators.spec.ts`: the request for the lookup targets is answered with the targets of `createdby`; `createdby` (to `systemuser`) offers the user operators and not the business unit ones, `owningbusinessunit` the other way round, `primarycontactid` and the key `accountid` neither, the key `systemuserid` of `systemuser` the user operators; `eq-userid` from the XML on `primarycontactid` stays in the select, Execute is on and the query runs | PER-172 | metadata of `account` and `systemuser` |
