@@ -154,6 +154,51 @@ describe('Query forms: a node selected again shows its values', () => {
     expectFields(condition('donotemail', 'eq', '1'), { 'condition-attribute': 'donotemail', 'boolean-operator': 'Equal', 'boolean-value': 'Yes (1)' });
   }));
 
+  it('condition with a boolean value spelled true or false in the XML: the select shows the option and the node keeps the text', fakeAsync(() => {
+    for (const [value, label] of [['true', 'Yes (1)'], ['True', 'Yes (1)'], ['false', 'No (0)'], ['FALSE', 'No (0)'], ['1', 'Yes (1)'], ['0', 'No (0)']]) {
+      const node = condition('donotemail', 'eq', value);
+      select(node);
+      expect(shown('boolean-value')).withContext(value).toBe(label);
+      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).withContext(value).toBe(value);
+      nodeTree.removeNode(node);
+    }
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('condition with a boolean value that is no option: the select shows the text', fakeAsync(() => {
+    expectFields(condition('donotemail', 'eq', 'maybe'), { 'boolean-value': 'maybe' });
+  }));
+
+  it('condition with on and a date and time from XML: the input shows the day and the node keeps the time', fakeAsync(() => {
+    for (const operator of ['on', 'on-or-after', 'on-or-before']) {
+      const node = condition('createdon', operator, '2026-01-05T10:30:00');
+      select(node);
+      const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#scalar-value');
+      expect(input.type).withContext(operator).toBe('date');
+      expect(input.value).withContext(operator).toBe('2026-01-05');
+      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).withContext(operator).toBe('2026-01-05T10:30:00');
+      nodeTree.removeNode(node);
+    }
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('condition with on: a pick in the input is written as a day', fakeAsync(() => {
+    const node = condition('createdon', 'on', '2026-01-05T10:30:00');
+    select(node);
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#scalar-value');
+    input.value = '2026-02-03';
+    input.dispatchEvent(new Event('input'));
+    settle();
+    expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).toBe('2026-02-03');
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }));
+
   it('condition with a date value from XML: the input shows it and the node keeps it', fakeAsync(() => {
     for (const [value, shownValue] of [['2026-01-01', '2026-01-01T00:00'], ['2026-01-01T10:30:00Z', '2026-01-01T10:30'],
       ['2026-01-01T10:30:00+02:00', '2026-01-01T10:30'], ['2026-01-01T10:30:15', '2026-01-01T10:30:15']]) {

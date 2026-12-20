@@ -124,7 +124,7 @@ The scenarios for the tasks of the integration branch (PER-165):
 | `editor-keyboard.spec.ts`: Tab indents and the focus stays in the editor; Esc, then Tab leaves the text as it was, focuses Parse and shows its tooltip with the way out; the editor has the screen reader description | PER-127 | nothing from the sandbox data |
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
 | `filter-form.spec.ts`: a new filter shows And in the form and `and` in the tree and writes no `type`, Or and back write it; the quick find override flags are locked without Is quick find, exclude each other and are cleared with it, an override from the XML stays available; on the sandbox a filter without `type` and one with `type="and"` return nothing for a matching and a non-matching condition, and `or` returns the users | PER-141 | rows of `systemuser` |
-| `nested-filter.spec.ts`: the quick actions of a filter are Condition and Filter; an `or` filter with a nested filter is built in the tree, shows in the XML and runs | PER-140 | metadata and rows of `systemuser` |
+| `nested-filter.spec.ts`: the quick actions of a filter are Condition, Filter and Link; an `or` filter with a nested filter is built in the tree, shows in the XML and runs | PER-140 | metadata and rows of `systemuser` |
 
 The scenario for PER-88:
 
@@ -132,11 +132,23 @@ The scenario for PER-88:
 |---|---|---|
 | `many-to-many.spec.ts`: picking the N:N relationship of `systemuser` and `team` in the link-entity form writes the pair `teammembership` > `team` (Intersect on the outer link, `outer` on both) and Execute runs it; a pair from pasted XML is recognised by the cards of both links and survives the round trip; clearing the entity of the intersect link takes the pair apart | PER-88 | metadata of `systemuser` and `team`, rows of `systemuser` |
 
+The scenarios for PER-148:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `link-entity-commit.spec.ts`: a search text typed in the Entity field of a link-entity that matches no entity changes nothing when the field is left, and the field shows the entity again; after the entity is cleared and entered again, Restore brings From and To of the relationship back | PER-148 | metadata of `account` and `contact` |
+
 The scenarios for PER-149:
 
 | Spec | Task | Needs |
 |---|---|---|
 | `link-entity-types.spec.ts`: a column under an `exists` link and a link with neither From nor To get a warning on their nodes, and Execute stays on; the 16th link-entity gets a warning and deleting a link clears it; the Link type field shows "Returns no columns of this table, only filters the parent rows" for `exists` and `in` and not for `inner` or `outer`; a `matchfirstrowusingcrossapply` link fills its named column in the result table and adds no raw `Name` column | PER-149 | metadata of `systemuser`, `businessunit` and `team`, rows of `systemuser` |
+
+The scenarios for PER-70 and PER-154:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `link-in-filter.spec.ts`: Filter > Link gets `link-type="any"`, a filter inside it is built in the tree and Execute runs it (a link that only filters offers Filter and Link, no Attribute); the list of a link in a filter has the four filter types and no link outside a filter has them; `inner` in a filter and `any` under a link-entity are errors on their nodes with the texts of the spec and turn Execute off, the wrong type stays first in the list until another is picked, a right type clears the error; an Attribute in a link of type `any` is an error without "Add another", and a type change clears it | PER-70, PER-154 | metadata and rows of `systemuser` and `businessunit` |
 
 The scenarios for PER-150:
 
@@ -168,6 +180,12 @@ The scenarios for PER-68:
 | Spec | Task | Needs |
 |---|---|---|
 | `order-condition-columns.spec.ts`: a mistyped column of an order and of a condition gives an error icon and turns Execute off, picking the column clears both; `entityname` on a link-entity alias, on the name of an aliased link-entity and on the main entity name; an `entityname` that nothing answers to; a condition before its link-entity in the XML; renaming the alias; an empty order, an alias alone in an ordinary query, an aggregate query with an order by alias that runs | PER-68 | metadata of `account` and `contact`, rows of `systemuser` |
+
+The scenarios for PER-147:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `condition-value-format.spec.ts`: an Owner column offers its own operators (the user and team ones, no `under` or business unit ones) and the query with a team operator runs; an operator from the XML that the list does not offer stays; `abc` and `1,5` in a whole number column, a bad `<value>` of `In`, a broken GUID and a date that does not exist turn Execute off and the error shows at the field, fixing them turns it on and the query runs; `On` shows a date field without a time and the query with a time in the XML runs and keeps the time; a Boolean written `true` shows the option for `1` and the XML keeps `true` | PER-147 | metadata of `account` (`ownerid`, `numberofemployees`, `accountid`, `createdon`, `donotemail`) |
 
 PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
 
