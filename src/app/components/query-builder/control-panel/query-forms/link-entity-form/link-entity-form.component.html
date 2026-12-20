@@ -53,24 +53,13 @@
                   <div hlmAutocompleteList>
                     @if (mode === 'relationships') {
                       @let relations = filteredRelations$ | async;
-                      @if (relations?.oneToMany?.length) {
+                      @for (group of relations?.groups; track group.kind; let first = $first) {
+                        @if (!first) {
+                          <div hlmAutocompleteSeparator></div>
+                        }
                         <div hlmAutocompleteGroup>
-                          <div hlmAutocompleteLabel>1:N · entities that look up {{ parentName }}</div>
-                          @for (option of relations.oneToMany; track option.relation) {
-                            <hlm-autocomplete-item [value]="option" [attr.data-link-option]="optionKey(option)"
-                              [ngClass]="isChosen(option) ? '' : '[&>ng-icon]:hidden'" (click)="pickRelation(option)">
-                              <ng-container *ngTemplateOutlet="relationText; context: { $implicit: option }" />
-                            </hlm-autocomplete-item>
-                          }
-                        </div>
-                      }
-                      @if (relations?.oneToMany?.length && relations?.manyToOne?.length) {
-                        <div hlmAutocompleteSeparator></div>
-                      }
-                      @if (relations?.manyToOne?.length) {
-                        <div hlmAutocompleteGroup>
-                          <div hlmAutocompleteLabel>N:1 · entities {{ parentName }} looks up</div>
-                          @for (option of relations.manyToOne; track option.relation) {
+                          <div hlmAutocompleteLabel>{{ groupLabel(group, parentName) }}</div>
+                          @for (option of group.options; track optionKey(option)) {
                             <hlm-autocomplete-item [value]="option" [attr.data-link-option]="optionKey(option)"
                               [ngClass]="isChosen(option) ? '' : '[&>ng-icon]:hidden'" (click)="pickRelation(option)">
                               <ng-container *ngTemplateOutlet="relationText; context: { $implicit: option }" />
@@ -123,10 +112,14 @@
                     <button hlmBtn variant="outline" size="xs" type="button" class="-my-1 -mr-1 shrink-0"
                       [attr.aria-label]="card.restore.ariaLabel" [hlmTooltip]="card.restore.tooltip" (click)="restoreRelation(card.restore.option)">Restore</button>
                   }
+                  @if (card.add) {
+                    <button hlmBtn variant="outline" size="xs" type="button" class="-my-1 -mr-1 shrink-0"
+                      [attr.aria-label]="card.add.ariaLabel" [hlmTooltip]="card.add.tooltip" (click)="addTargetLink(card.add.option)">Add link</button>
+                  }
                 </div>
                 @if (card.join) {
                   <div class="pl-5 font-mono text-foreground [overflow-wrap:anywhere]">
-                    <span class="whitespace-nowrap">{{ card.join.left.entity }}<span class="text-muted-foreground">.</span>@if (card.join.left.column) {{{ card.join.left.column }}} @else {<span class="text-muted-foreground">…</span>}</span><span class="text-muted-foreground"> = </span><span class="whitespace-nowrap">{{ card.join.right.entity }}<span class="text-muted-foreground">.</span>@if (card.join.right.column) {{{ card.join.right.column }}} @else {<span class="text-muted-foreground">…</span>}</span>
+                    <span>{{ card.join.left.entity }}<span class="text-muted-foreground">.</span>@if (card.join.left.column) {{{ card.join.left.column }}} @else {<span class="text-muted-foreground">…</span>}</span><span class="text-muted-foreground"> = </span><span>{{ card.join.right.entity }}<span class="text-muted-foreground">.</span>@if (card.join.right.column) {{{ card.join.right.column }}} @else {<span class="text-muted-foreground">…</span>}</span>
                   </div>
                 }
               </div>
@@ -305,7 +298,13 @@
               <span class="font-medium">{{ option.entity }}</span>
               <span class="truncate text-xs text-muted-foreground">{{ option.relation.SchemaName }}</span>
             </div>
-            <span class="font-mono text-xs text-muted-foreground">{{ option.from }} = {{ option.to }}</span>
+            <span class="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              @if (option.kind === 'N:N') {
+                via {{ option.junction.entity }}.{{ option.junction.from }}
+              } @else {
+                {{ option.from }} = {{ option.to }}
+              }
+            </span>
           </div>
         </ng-template>
 </app-form-shell>

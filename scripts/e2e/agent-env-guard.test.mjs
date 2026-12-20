@@ -10,6 +10,7 @@ import { DISCOVERY_HOST, PROTECTED_DIR, evaluateToolCall, loadAllowedHosts } fro
 
 const SCRIPT = fileURLToPath(new URL('./agent-env-guard.mjs', import.meta.url));
 const SANDBOX = 'https://sandbox.crm.dynamics.com';
+const SECOND = 'https://second.crm.dynamics.com';
 
 const homes = [];
 function homeWith(config) {
@@ -32,6 +33,22 @@ const shell = (command, tool = 'Bash', hosts = allowed) => run(tool, { command }
 describe('allowed hosts', () => {
   it('are the sandbox, its API address and discovery', () => {
     assert.deepEqual([...allowed].sort(), [DISCOVERY_HOST, 'sandbox.api.crm.dynamics.com', 'sandbox.crm.dynamics.com']);
+  });
+
+  it('include the second environment and its API address when the config has one', () => {
+    const home = homeWith(JSON.stringify({ environmentUrl: SANDBOX, secondEnvironmentUrl: SECOND }));
+    assert.deepEqual([...loadAllowedHosts(home)].sort(), [
+      DISCOVERY_HOST, 'second.api.crm.dynamics.com', 'second.crm.dynamics.com', 'sandbox.api.crm.dynamics.com', 'sandbox.crm.dynamics.com'
+    ].sort());
+  });
+
+  it('do not include a second environment that is not a valid https address', () => {
+    assert.deepEqual([...loadAllowedHosts(homeWith(JSON.stringify({ environmentUrl: SANDBOX, secondEnvironmentUrl: 'http://second.crm.dynamics.com' }))).values()].sort(),
+      [...allowed].sort());
+  });
+
+  it('do not include a second environment when the sandbox is missing', () => {
+    assert.deepEqual([...loadAllowedHosts(homeWith(JSON.stringify({ secondEnvironmentUrl: SECOND })))], [DISCOVERY_HOST]);
   });
 
   it('are only discovery without a config', () => {
@@ -85,8 +102,16 @@ describe('Dataverse hosts in shell commands', () => {
     assert.ok(shell(`curl ${SANDBOX}/`, 'Bash', loadAllowedHosts(homeWith())));
   });
 
+  it('lets both environments of the config through, and nothing else', () => {
+    const both = loadAllowedHosts(homeWith(JSON.stringify({ environmentUrl: SANDBOX, secondEnvironmentUrl: SECOND })));
+    assert.equal(shell('curl https://second.api.crm.dynamics.com/api/data/v9.2/WhoAmI', 'Bash', both), null);
+    assert.equal(shell('curl https://sandbox.crm.dynamics.com/', 'Bash', both), null);
+    assert.ok(shell('curl https://third.crm.dynamics.com/', 'Bash', both));
+    assert.ok(shell('curl https://second.crm.dynamics.com/', 'Bash', allowed));
+  });
+
   it('says what to do', () => {
-    assert.match(shell('curl https://other.crm.dynamics.com/'), /Only the sandbox from the e2e config and the discovery service/);
+    assert.match(shell('curl https://other.crm.dynamics.com/'), /Only the environments from the e2e config and the discovery service/);
   });
 });
 
