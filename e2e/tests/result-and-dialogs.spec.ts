@@ -1,3 +1,4 @@
+import { Locator } from '@playwright/test';
 import { dismissErrorDialog, field, loadQuery, nodeRow } from '../support/builder';
 import { editorText, withoutWhitespace } from '../support/editor';
 import { expect, test } from '../support/fixtures';
@@ -53,6 +54,69 @@ test.describe('PER-110 the message in the Value list', () => {
     await dismissErrorDialog(window);
 
     await expect(window.getByTestId('option-value-empty')).toContainText('Could not load the options', { timeout: METADATA_WAIT });
+  });
+});
+
+test.describe('PER-77 the row number column stays at the left edge', () => {
+  const wide =
+    '<fetch top="5"><entity name="systemuser">' +
+    ['fullname', 'domainname', 'internalemailaddress', 'firstname', 'lastname', 'title', 'address1_city', 'address1_country',
+      'address1_telephone1', 'jobtitle', 'businessunitid', 'systemuserid', 'createdon', 'modifiedon']
+      .map(name => `<attribute name="${name}"/>`).join('') +
+    '</entity></fetch>';
+
+  test('the number and the header corner are pinned, opaque, and get an edge only after a scroll', async ({ app, window }) => {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(960, 740));
+    await loadQuery(app, window, wide);
+    await window.getByRole('button', { name: 'Execute' }).click();
+    await window.locator('button.view-tab', { hasText: 'Result' }).click();
+    await expect(window.locator('tr.result-row').first()).toBeVisible({ timeout: 60_000 });
+
+    const scroller = window.locator('.table-scroll-container');
+    const numberCell = window.locator('tr.result-row').first().locator('.row-number-cell');
+    const corner = window.locator('th.result-header-cell').first();
+    const edge = (cell: Locator) => cell.evaluate(element => getComputedStyle(element).boxShadow);
+    const shade = (cell: Locator) => cell.evaluate(element => getComputedStyle(element, '::after').content);
+
+    await expect.poll(() => scroller.evaluate(element => element.scrollWidth - element.clientWidth)).toBeGreaterThan(100);
+    expect(await scroller.evaluate(element => element.scrollLeft)).toBe(0);
+    expect(await edge(numberCell)).toBe('none');
+    const cornerAtRest = await edge(corner);
+    expect(await shade(numberCell)).toBe('none');
+    expect(await shade(corner)).toBe('none');
+
+    await scroller.evaluate(element => { element.scrollLeft = 400; });
+    expect(await scroller.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+
+    const frame = await scroller.boundingBox();
+    for (const cell of [numberCell, corner]) {
+      const box = await cell.boundingBox();
+      expect(Math.abs(box.x - frame.x)).toBeLessThanOrEqual(1);
+    }
+    expect(Math.abs((await corner.boundingBox()).y - frame.y)).toBeLessThanOrEqual(1);
+
+    const alpha = await numberCell.evaluate(element => {
+      const context = document.createElement('canvas').getContext('2d');
+      context.fillStyle = getComputedStyle(element).backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data[3];
+    });
+    expect(alpha).toBe(255);
+
+    const topmost = await numberCell.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    });
+    expect(topmost).toBe(true);
+
+    await expect.poll(() => edge(numberCell)).not.toBe('none');
+    await expect.poll(() => edge(corner)).not.toBe(cornerAtRest);
+    await expect.poll(() => shade(numberCell)).not.toBe('none');
+    await expect.poll(() => shade(corner)).not.toBe('none');
+
+    await numberCell.click({ position: { x: 2, y: 2 } });
+    await expect(numberCell).toHaveClass(/selected/);
+    expect((await edge(numberCell)).match(/inset/g).length).toBe(2);
   });
 });
 
