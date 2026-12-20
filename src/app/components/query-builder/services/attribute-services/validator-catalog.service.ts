@@ -22,6 +22,7 @@ import { AliasCollisionNodeValidatorService } from './validators/nodes/alias-col
 import { AttributeNodeAggregateRequiredAliasValidatorService } from './validators/nodes/attribute-node-aggregate-required-alias-validator.service';
 import { AttributeNodeRequiredNameValidatorService } from './validators/nodes/attribute-node-required-name-validator.service';
 import { ConditionNodeRequiredPartsValidatorService } from './validators/nodes/condition-node-required-parts-validator.service';
+import { ConditionNodeValueFormatValidatorService } from './validators/nodes/condition-node-value-format-validator.service';
 import { EntityNodeRequiredNameValidatorService } from './validators/nodes/entity-node-required-name-validator.service';
 import { LinkPlacementNodeValidatorService } from './validators/nodes/link-placement-node-validator.service';
 import { FilteringLinkColumnsNodeValidatorService } from './validators/nodes/filtering-link-columns-node-validator.service';
@@ -55,6 +56,7 @@ const NODE_VALIDATORS: Record<NodeValidatorId, Type<INodeValidator>> = {
   attributeRequiredName: AttributeNodeRequiredNameValidatorService,
   attributeAggregateRequiredAlias: AttributeNodeAggregateRequiredAliasValidatorService,
   conditionRequiredParts: ConditionNodeRequiredPartsValidatorService,
+  conditionValueFormat: ConditionNodeValueFormatValidatorService,
   orderRequiredAttribute: OrderNodeRequiredAttributeValidatorService,
   aliasCollision: AliasCollisionNodeValidatorService,
   linkPlacement: LinkPlacementNodeValidatorService,
