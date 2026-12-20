@@ -15,7 +15,7 @@ import { FormErrors } from './shared/form-errors';
 import { VALUES_FIELD } from '../../models/node-errors';
 import { UnparsedEditsService } from '../../services/unparsed-edits.service';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
-import { conditionEntityMetadata$ } from './helpers/entity-metadata';
+import { columnOwnerMetadata$ } from './helpers/entity-metadata';
 
 /**
  * The operator and the value of a condition for one attribute. The form lives as long as the node and
@@ -66,7 +66,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
         if (type !== AttributeType.LOOKUP && type !== AttributeType.CUSTOMER) return;
 
         const column = this.attributeValue().toLowerCase();
-        conditionEntityMetadata$<readonly string[] | undefined>(this.selectedNode(), {
+        columnOwnerMetadata$<readonly string[] | undefined>(this.selectedNode(), {
             load: (entityName, loading) => this.attributeService.getLookupTargets(entityName, loading).pipe(map(targets => targets[column])),
             empty: undefined,
             retryOn$: this.attributeService.changes$
