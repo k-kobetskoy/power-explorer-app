@@ -21,6 +21,15 @@ export type ValueKind =
   | 'fiscalCount'
   | 'fiscalYear';
 
+/** What the catalog knows of a column: its type always, the rest only once the metadata has it. */
+export interface OperatorColumn {
+  readonly type: string;
+  /** The logical name of the column. */
+  readonly name?: string;
+  /** The tables a lookup points to. Unknown while the metadata is not loaded. */
+  readonly targets?: readonly string[];
+}
+
 export interface OperatorDefinition {
   /** The operator as written in FetchXML. */
   readonly value: string;
@@ -31,6 +40,11 @@ export interface OperatorDefinition {
   readonly operand: 'column' | ValueKind;
   /** The column types the form offers the operator for. None: FetchXML accepts it, the form does not offer it. */
   readonly types: readonly AttributeType[];
+  /**
+   * A further condition on the column, for an operator that suits a type only in some columns. It does not change
+   * `types`, which decides how a value is checked. Missing data counts as met: the form then shows the full list.
+   */
+  readonly column?: (column: OperatorColumn) => boolean;
 }
 
 const T = AttributeType;
@@ -47,10 +61,28 @@ const ALL = [...NUMBERS, ...CHOICES, ...IDS, ...DATES, ...TEXTS, T.BOOLEAN] as c
 const NOT_OFFERED = [] as const;
 
 function operator(
-  value: string, label: string, values: ValueCount, types: readonly AttributeType[], operand: OperatorDefinition['operand'] = 'column'
+  value: string, label: string, values: ValueCount, types: readonly AttributeType[], operand: OperatorDefinition['operand'] = 'column',
+  column?: OperatorDefinition['column']
 ): OperatorDefinition {
-  return { value, label, values, operand, types };
+  return { value, label, values, operand, types, ...(column && { column }) };
 }
+
+// A column that holds the id of a row of the table: its primary key, or a lookup that can point to the table.
+// The key is told by its name, in any table: `systemuserroles` has a `systemuserid` that holds a user id.
+function holdsIdOf(table: string, primaryKey: string): (column: OperatorColumn) => boolean {
+  return ({ type, name, targets }) => {
+    if (type === T.UNIQUE_IDENTIFIER) {
+      return name === undefined || name.toLowerCase() === primaryKey;
+    }
+    if (type === T.LOOKUP || type === T.CUSTOMER) {
+      return !targets?.length || targets.some(target => target.toLowerCase() === table);
+    }
+    return true;
+  };
+}
+
+const HOLDS_USER_ID = holdsIdOf('systemuser', 'systemuserid');
+const HOLDS_BUSINESS_UNIT_ID = holdsIdOf('businessunit', 'businessunitid');
 
 /**
  * Everything the app knows about a condition operator. The lists of the forms, the operators the parser and the
@@ -131,10 +163,10 @@ export const CONDITION_OPERATORS: readonly OperatorDefinition[] = [
   operator('under', 'Under', 'one', IDS_BUT_OWNER),
   operator('eq-or-under', 'Under Or Equal', 'one', IDS_BUT_OWNER),
   operator('not-under', 'Not Under', 'one', IDS_BUT_OWNER),
-  operator('eq-businessid', 'Equal Business ID', 'none', IDS_BUT_OWNER),
-  operator('ne-businessid', 'Not Equal Business ID', 'none', IDS_BUT_OWNER),
-  operator('eq-userid', 'Equal User ID', 'none', IDS),
-  operator('ne-userid', 'Not Equal User ID', 'none', IDS),
+  operator('eq-businessid', 'Equal Business ID', 'none', IDS_BUT_OWNER, 'column', HOLDS_BUSINESS_UNIT_ID),
+  operator('ne-businessid', 'Not Equal Business ID', 'none', IDS_BUT_OWNER, 'column', HOLDS_BUSINESS_UNIT_ID),
+  operator('eq-userid', 'Equal User ID', 'none', IDS, 'column', HOLDS_USER_ID),
+  operator('ne-userid', 'Not Equal User ID', 'none', IDS, 'column', HOLDS_USER_ID),
   operator('eq-useroruserteams', 'Equal User Or User Teams', 'none', OWNERS),
   operator('eq-userteams', 'Equal User Teams', 'none', OWNERS),
   operator('eq-useroruserhierarchy', 'Equal User Or User Hierarchy', 'none', OWNERS),
@@ -152,9 +184,11 @@ export function findOperator(value: string | null | undefined): OperatorDefiniti
   return BY_VALUE.get((value ?? '').toLowerCase());
 }
 
-/** The operators the select of a column type offers, in the order of the table. */
-export function operatorsFor(attributeType: string): OperatorDefinition[] {
-  return CONDITION_OPERATORS.filter(definition => (definition.types as readonly string[]).includes(attributeType));
+/** The operators the select of a column offers, in the order of the table. Without `facts` it is the list of the column type. */
+export function operatorsFor(attributeType: string, facts: Omit<OperatorColumn, 'type'> = {}): OperatorDefinition[] {
+  const column: OperatorColumn = { ...facts, type: attributeType };
+  return CONDITION_OPERATORS.filter(definition =>
+    (definition.types as readonly string[]).includes(attributeType) && (definition.column?.(column) ?? true));
 }
 
 /** The operator names FetchXML accepts, sorted: the list the parser and the editor completion use. */
