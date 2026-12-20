@@ -1,6 +1,6 @@
 import { Page, Route } from '@playwright/test';
 import { dismissErrorDialog, errorIcon, errorText, loadQuery, nodeRow, treeRow } from '../support/builder';
-import { editorText } from '../support/editor';
+import { completionLabels, editorText, openCompletionAt, setEditorText } from '../support/editor';
 import { connectFromRecent, connectTo, toolbarName } from '../support/environments';
 import { expect, test } from '../support/fixtures';
 import { ENTITY_LIST, QUERY_REQUEST, columnList, environmentOriginsOf, jsonResponse, logRequests, originOf, requestsTo } from '../support/requests';
@@ -138,6 +138,47 @@ test.describe('PER-30, PER-85 the lists of one environment are not mixed with th
     await connectFromRecent(window, sandbox.environmentUrl, 'first environment');
     expect(await lists()).toEqual({ tables: ['account', 'account_first_only'], columns: ['name', 'name_first_only'] });
     expect(entityListsOfFirst(), 'the lists of the first environment were taken from the cache').toBeGreaterThan(askedOfFirst);
+  });
+});
+
+test.describe('PER-183 the names the editor offers follow the environment', () => {
+  test.use({ disposableProfile: true });
+
+  const label = (text: string) => ({ UserLocalizedLabel: { Label: text } });
+  const table = (name: string) => ({ LogicalName: name, EntitySetName: `${name}s`, DisplayName: label(name) });
+  const column = (name: string) => ({ LogicalName: name, AttributeType: 'String', DisplayName: label(name), IsValidForForm: true, IsValidForRead: true, AttributeOf: null });
+
+  test('the tables and the columns in the editor list are those of the active environment, also after a return', async ({ app, window, sandbox }) => {
+    test.skip(!sandbox.secondEnvironmentUrl, 'The e2e config has no "secondEnvironmentUrl".');
+    const first = sandbox.environmentOrigins;
+    const isFirst = (route: Route) => first.includes(originOf(route));
+    await window.route(ENTITY_LIST, route => route.fulfill(jsonResponse(
+      isFirst(route) ? [table('account'), table('account_first_only')] : [table('account'), table('account_second_only')])));
+    await window.route(columnList('account'), route => route.fulfill(jsonResponse(
+      isFirst(route) ? [column('name'), column('name_first_only')] : [column('name'), column('name_second_only')])));
+
+    await waitForStart(window);
+    const reloaded = window.waitForResponse(response => ENTITY_LIST.test(response.url()));
+    await window.getByRole('button', { name: 'Reload metadata' }).click();
+    await reloaded;
+
+    const text = '<fetch><entity name="account"><attribute name="name"/></entity></fetch>';
+    const lists = async () => {
+      await setEditorText(app, window, text);
+      await openCompletionAt(window, '<fetch><entity name="account'.length);
+      const tables = (await completionLabels(window)).filter(name => name.startsWith('account'));
+      await openCompletionAt(window, '<fetch><entity name="account"><attribute name="name'.length);
+      const columns = await completionLabels(window);
+      return { tables, columns };
+    };
+
+    expect(await lists()).toEqual({ tables: ['account', 'account_first_only'], columns: ['name', 'name_first_only'] });
+
+    await connectTo(window, sandbox.secondEnvironmentUrl, 'second environment');
+    expect(await lists()).toEqual({ tables: ['account', 'account_second_only'], columns: ['name', 'name_second_only'] });
+
+    await connectFromRecent(window, sandbox.environmentUrl, 'first environment');
+    expect(await lists()).toEqual({ tables: ['account', 'account_first_only'], columns: ['name', 'name_first_only'] });
   });
 });
 
