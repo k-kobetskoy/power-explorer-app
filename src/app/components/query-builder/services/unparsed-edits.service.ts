@@ -69,6 +69,9 @@ export class UnparsedEditsService {
   /** Asks the page to show the Xml tab: the text to look at is there. */
   readonly showEditor$ = new Subject<void>();
 
+  /** A question is about to open: a list that is open over the form has to close. */
+  readonly questionOpened$ = new Subject<void>();
+
   /** The action runs only after a choice: no second question comes while one is open, its action waits too. */
   private asking = false;
   private waiting: (() => void)[] = [];
@@ -164,6 +167,8 @@ export class UnparsedEditsService {
   }
 
   private ask(reason: UnparsedEditsReason): Promise<UnparsedEditsChoice> {
+    this.questionOpened$.next();
+
     const dialogRef = this.dialog.open<UnparsedEditsChoice | undefined, UnparsedEditsDialogData>(UnparsedEditsDialogComponent, {
       context: { reason },
       role: 'alertdialog',

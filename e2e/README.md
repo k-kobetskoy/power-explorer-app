@@ -163,6 +163,12 @@ The scenarios for PER-151:
 | `form-errors.spec.ts`: a new attribute is not red and shows its error after the empty field is left; a query from XML with a wrong column shows the error at the field at once; a disabled Execute lists the errors on hover, Tab and click and sends no request; a valid name typed in Entity runs with the new name on the first click of Execute, an invalid one runs nothing and opens the reason | PER-144 | metadata of `account` and `systemuser`, rows of `team` |
 | `selection-rules.spec.ts`: after a delete the selection goes to the previous sibling or the parent, Parse keeps the selected condition (and the form that opens does not change the query), collapsing a link-entity selects it only when the selected node was inside | PER-151 | nothing from the sandbox data |
 
+The scenarios for PER-121:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `unparsed-edits.spec.ts`: the mark "Unparsed edits" at Parse shows while the editor text differs from the tree and goes with Undo and with Parse; Execute over such text asks first (Cancel, Esc, Discard and execute, Parse and execute, a text that does not parse says "Query not run." and shows the Xml tab); a disabled Execute shows the reason with the unparsed edits first and asks nothing; a character typed in a form field, in the Entity field (its list closes), a delete and an add of a node ask first, and Cancel, Discard edits and Parse edits do what the dialog says; a click, Tab and selecting a node ask nothing | PER-121 | rows of `systemuser`; metadata of `systemuser` |
+
 The scenarios for PER-68:
 
 | Spec | Task | Needs |
