@@ -24,6 +24,7 @@ import { FieldErrorComponent } from '../shared/field-error.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 
 @Component({
     imports: [
@@ -61,6 +62,8 @@ export class AttributeFormComponent implements OnInit {
 
   readonly selectedNode = input<QueryNode>(undefined);
 
+  private unparsedEdits = inject(UnparsedEditsService);
+
   attributeForm: FormGroup;
   filteredAttributes$: Observable<AttributeModel[]>;
 
@@ -88,6 +91,8 @@ export class AttributeFormComponent implements OnInit {
 
     // Before the bindings fill the inputs: the list starts unfiltered
     this.setupAttributeAutocomplete();
+
+    this.unparsedEdits.guardControls(this.attributeForm.get(this.nameInputName), this.attributeForm.get(this.aliasInputName));
 
     this.setupBindings();
   }

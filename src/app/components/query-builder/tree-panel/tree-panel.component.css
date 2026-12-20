@@ -103,6 +103,31 @@ app-tree-panel p {
   text-overflow: ellipsis;
 }
 
+app-tree-panel p.tree-label-split {
+  display: flex;
+}
+
+app-tree-panel .tree-label-owner,
+app-tree-panel .tree-label-rest {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+app-tree-panel .tree-label-owner {
+  flex: none;
+}
+
+/* A long alias gives way first, but not below 72 px */
+app-tree-panel .tree-label-owner-long {
+  flex: 0 1000 auto;
+  min-width: 72px;
+}
+
+app-tree-panel .tree-label-rest {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 app-tree-panel .tree-row.selected p {
   color: var(--foreground-strong);
 }
@@ -181,4 +206,9 @@ app-tree-panel .warning-icon {
   app-tree-panel .node-action {
     transition: color 120ms ease-out, background-color 120ms ease-out;
   }
+}
+
+/* The tree takes the focus (by script only) after a Parse: the selected row shows where the user is */
+.tree:focus {
+  outline: none;
 }

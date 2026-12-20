@@ -45,6 +45,12 @@
   padding: 2px 0;
 }
 
+.execute-hint-unparsed {
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--background) 20%, transparent);
+}
+
 .execute-hint-title {
   font-weight: 600;
 }
