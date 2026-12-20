@@ -16,8 +16,8 @@ describe('EntityEntityService', () => {
 
   const response = {
     value: [
-      { LogicalName: 'account', DisplayName: { UserLocalizedLabel: { Label: 'Account' } }, EntitySetName: 'accounts' },
-      { LogicalName: 'contact', DisplayName: {}, EntitySetName: 'contacts' },
+      { LogicalName: 'account', DisplayName: { UserLocalizedLabel: { Label: 'Account' } }, EntitySetName: 'accounts', PrimaryIdAttribute: 'accountid' },
+      { LogicalName: 'contact', DisplayName: {}, EntitySetName: 'contacts', PrimaryIdAttribute: 'contactid' },
     ]
   };
 
@@ -51,7 +51,7 @@ describe('EntityEntityService', () => {
 
     expect(results.length).toBe(5);
     expect(results.every(entities => entities.length === 2)).toBeTrue();
-    expect(results[0][0]).toEqual({ logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' });
+    expect(results[0][0]).toEqual({ logicalName: 'account', displayName: 'Account', entitySetName: 'accounts', primaryIdAttribute: 'accountid' });
 
     // Later subscribers are served from the cache
     let cached: EntityModel[];

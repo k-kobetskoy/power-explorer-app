@@ -1,11 +1,25 @@
 export enum RelationshipType {
     OneToMany = 'OneToMany',
-    ManyToOne = 'ManyToOne'
+    ManyToOne = 'ManyToOne',
+    ManyToMany = 'ManyToMany'
 }
 
 export interface LinkEntityResponseModel {
+    /** The entity the relationships belong to. */
+    LogicalName?: string,
     OneToManyRelationships: RelationshipModel[],
     ManyToOneRelationships: RelationshipModel[],
+    ManyToManyRelationships?: ManyToManyModel[],
+}
+
+/** An N:N relationship: the two entities and the columns of the intersect entity that point to each of them. */
+export interface ManyToManyModel {
+    SchemaName: string,
+    IntersectEntityName: string,
+    Entity1LogicalName: string,
+    Entity1IntersectAttribute: string,
+    Entity2LogicalName: string,
+    Entity2IntersectAttribute: string
 }
 
 export interface RelationshipModel {
@@ -34,8 +48,20 @@ export interface RelationshipResponse {
     ReferencingAttribute?: string
 }
 
+/** One N:N relationship the way Dataverse sends it (the properties the app reads). */
+export interface ManyToManyResponse {
+    SchemaName?: string,
+    IntersectEntityName?: string,
+    Entity1LogicalName?: string,
+    Entity1IntersectAttribute?: string,
+    Entity2LogicalName?: string,
+    Entity2IntersectAttribute?: string
+}
+
 /** The response of the relationships request. */
 export interface LinkEntityRawResponse {
+    LogicalName?: string,
     OneToManyRelationships?: RelationshipResponse[],
-    ManyToOneRelationships?: RelationshipResponse[]
+    ManyToOneRelationships?: RelationshipResponse[],
+    ManyToManyRelationships?: ManyToManyResponse[]
 }

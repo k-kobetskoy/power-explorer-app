@@ -142,7 +142,7 @@ describe('Server-backed attribute name validators', () => {
   // The node holding the attribute under test has a valid `name` attribute and is its own parent entity
   function attributeUnderTest(value: string): NodeAttribute {
     const entityName = { editorName: 'name', value$: new BehaviorSubject('account'), validationResult$: of({ isValid: true, errors: [] }) } as unknown as NodeAttribute;
-    const node = { attributes$: new BehaviorSubject([entityName]), getParentEntity: () => node } as unknown as QueryNode;
+    const node = { attributes$: new BehaviorSubject([entityName]), getParentEntity: () => node, parentEntity$: () => of(node) } as unknown as QueryNode;
     return { value$: new BehaviorSubject(value), parentNode: node, destroyed$: NEVER } as unknown as NodeAttribute;
   }
 
