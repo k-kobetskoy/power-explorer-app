@@ -150,6 +150,12 @@ The scenarios for PER-70 and PER-154:
 |---|---|---|
 | `link-in-filter.spec.ts`: Filter > Link gets `link-type="any"`, a filter inside it is built in the tree and Execute runs it (a link that only filters offers Filter and Link, no Attribute); the list of a link in a filter has the four filter types and no link outside a filter has them; `inner` in a filter and `any` under a link-entity are errors on their nodes with the texts of the spec and turn Execute off, the wrong type stays first in the list until another is picked, a right type clears the error; an Attribute in a link of type `any` is an error without "Add another", and a type change clears it | PER-70, PER-154 | metadata and rows of `systemuser` and `businessunit` |
 
+The scenarios for PER-198:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `quick-actions.spec.ts`: the quick actions of an entity and of a link-entity are Attribute, Filter, Order and Link, with no All Attributes, and every button of the toolbar, also the copy and delete buttons on the right, lies inside the left panel at its minimum width of 392 px (the boxes are compared, because a cut-off button still counts as visible); `<all-attributes/>` from the XML is still parsed, shown in the tree and rendered back | PER-198 | nothing from the sandbox data |
+
 The scenarios for PER-150:
 
 | Spec | Tasks | Needs |

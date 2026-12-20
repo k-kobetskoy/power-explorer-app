@@ -16,6 +16,9 @@ import { isFilteringLink } from '../../../models/filtering-link';
 /** A link that only filters the parent rows has no columns and no order to add. */
 const FILTERING_LINK_ACTIONS = [QueryNodeData.Filter.NodeName, 'Link'];
 
+/** The button is left out to keep the other buttons visible at the minimum panel width. The XML still takes <all-attributes/>. */
+const HIDDEN_ACTIONS = [QueryNodeData.AllAttributes.NodeName];
+
 @Component({
     imports: [
         NgIcon,
@@ -76,7 +79,7 @@ export class QuickActionsComponent implements OnInit {
     if (isFilteringLink(selectedNode)) {
       return selectedNode.actions.filter(action => FILTERING_LINK_ACTIONS.includes(action));
     }
-    return selectedNode.actions;
+    return selectedNode.actions.filter(action => !HIDDEN_ACTIONS.includes(action));
   }
 
   // The fetch root cannot be copied or deleted
