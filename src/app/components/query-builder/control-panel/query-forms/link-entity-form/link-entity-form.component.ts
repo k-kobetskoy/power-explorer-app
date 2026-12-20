@@ -21,6 +21,7 @@ import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { MetadataSource, entityNameIsValid$, listOrEmpty$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
 import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
+import { returnFocusAfterQuestion } from '../helpers/clear-field';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideInfo, lucideLink2, lucideRotateCcw, lucideUnlink2 } from '@ng-icons/lucide';
@@ -47,6 +48,7 @@ import {
   defaultMode, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, relationOptions, secondHalves, targetJoin
 } from './link-join';
 import { findTargetLink, isEmptyLink } from './link-pair';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { LinkTypeGroup, linkTypeGroups } from './link-type-groups';
 import { LinkPlace, isFilteringLink, linkPlaceOf, pairTypeOf } from '../../../models/filtering-link';
 
@@ -108,6 +110,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   private relationMemory = inject(LinkRelationMemory);
   private nodeTree = inject(NodeTreeService);
   private formErrors = inject(FormErrorsFactory);
+  private unparsedEdits = inject(UnparsedEditsService);
   private session = inject(SessionStore);
 
   errors: FormErrors;
@@ -596,15 +599,23 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   /** The clear button, and the text being deleted: nothing left to wait for. */
   clearEntity() {
-    this.entityNameFormControl.setValue('');
-    this.commitEntityName('');
-    this.focusField('link-entity-name');
+    returnFocusAfterQuestion('link-entity-name', () => this.unparsedEdits.run(() => {
+      this.entityNameFormControl.setValue('');
+      this.commitEntityName('');
+    }));
+    this.focusFieldUnlessAsked('link-entity-name');
   }
 
   /** The clear buttons of the fields: the button leaves with the value, so the focus goes back to the field. */
   clearField(control: FormControl<string | null>, inputId: string) {
-    control.setValue('');
-    this.focusField(inputId);
+    returnFocusAfterQuestion(inputId, () => control.setValue(''));
+    this.focusFieldUnlessAsked(inputId);
+  }
+
+  private focusFieldUnlessAsked(inputId: string) {
+    if (!this.unparsedEdits.asking) {
+      this.focusField(inputId);
+    }
   }
 
   private focusField(inputId: string) {
@@ -612,25 +623,29 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   }
 
   pickEntity(entity: string) {
-    this.entityNameFormControl.setValue(entity);
-    this.commitEntityName(entity);
+    this.unparsedEdits.run(() => {
+      this.entityNameFormControl.setValue(entity);
+      this.commitEntityName(entity);
+    });
   }
 
   /** A real pick of a relationship: its entity, from and to are written together. */
   pickRelation(option: RelationOption) {
-    if (option.kind === 'N:N') {
-      this.pickManyToMany(option);
-      return;
-    }
+    this.unparsedEdits.run(() => {
+      if (option.kind === 'N:N') {
+        this.pickManyToMany(option);
+        return;
+      }
 
-    // Before anything is overwritten: the pair this link was the intersect link of is read from it
-    const dissolved = this.dissolvePair();
-    this.entityNameFormControl.setValue(option.entity);
-    this.selectedNode().setAttribute(AttributeData.Link.Entity, option.entity);
-    this.selectedNode().setAttribute(AttributeData.Link.From, option.from);
-    this.selectedNode().setAttribute(AttributeData.Link.To, option.to);
-    this.relationMemory.remember(this.selectedNode(), option);
-    this.setNote('filled', dissolved);
+      // Before anything is overwritten: the pair this link was the intersect link of is read from it
+      const dissolved = this.dissolvePair();
+      this.entityNameFormControl.setValue(option.entity);
+      this.selectedNode().setAttribute(AttributeData.Link.Entity, option.entity);
+      this.selectedNode().setAttribute(AttributeData.Link.From, option.from);
+      this.selectedNode().setAttribute(AttributeData.Link.To, option.to);
+      this.relationMemory.remember(this.selectedNode(), option);
+      this.setNote('filled', dissolved);
+    });
   }
 
   /** The N:N option this link is the intersect link of, as its values or, once they were edited, its memory say. */
@@ -732,26 +747,30 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   /** Adds the link to the target of an N:N option under this intersect link and selects it. */
   addTargetLink(option: RelationOption) {
-    const node = this.selectedNode();
-    const target = targetJoin(option);
-    const targetLink = this.nodeTree.addNode(QueryNodeData.Link.NodeName, node);
+    this.unparsedEdits.run(() => {
+      const node = this.selectedNode();
+      const target = targetJoin(option);
+      const targetLink = this.nodeTree.addNode(QueryNodeData.Link.NodeName, node);
 
-    targetLink.setAttribute(AttributeData.Link.Entity, target.entity);
-    targetLink.setAttribute(AttributeData.Link.From, target.from);
-    targetLink.setAttribute(AttributeData.Link.To, target.to);
-    // A parent row without a pair stays in the result only when the link under it is outer too
-    if (this.currentValue(AttributeData.Link.Type) === 'outer') {
-      targetLink.setAttribute(AttributeData.Link.Type, 'outer');
-    }
-    this.relationMemory.remember(targetLink, { ...option, kind: 'N:N half' });
+      targetLink.setAttribute(AttributeData.Link.Entity, target.entity);
+      targetLink.setAttribute(AttributeData.Link.From, target.from);
+      targetLink.setAttribute(AttributeData.Link.To, target.to);
+      // A parent row without a pair stays in the result only when the link under it is outer too
+      if (this.currentValue(AttributeData.Link.Type) === 'outer') {
+        targetLink.setAttribute(AttributeData.Link.Type, 'outer');
+      }
+      this.relationMemory.remember(targetLink, { ...option, kind: 'N:N half' });
+    });
   }
 
   /** Puts From and To back to the relationship the user left; the entity stays. */
   restoreRelation(option: RelationOption) {
-    const join = nodeJoin(option);
-    this.selectedNode().setAttribute(AttributeData.Link.From, join.from);
-    this.selectedNode().setAttribute(AttributeData.Link.To, join.to);
-    this.setNote('restored');
+    this.unparsedEdits.run(() => {
+      const join = nodeJoin(option);
+      this.selectedNode().setAttribute(AttributeData.Link.From, join.from);
+      this.selectedNode().setAttribute(AttributeData.Link.To, join.to);
+      this.setNote('restored');
+    });
     // The button leaves with the broken card: the focus goes to the card, which says what happened
     this.focusField('link-join-status');
   }
@@ -779,9 +798,11 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     this.errors.field(AttributeData.Link.Entity.EditorName).enter();
 
     if (!key) {
-      this.commitEntityName(this.entityNameFormControl.value, true);
+      const text = this.entityNameFormControl.value;
+      this.unparsedEdits.run(() => this.commitEntityName(text, true));
     } else if (key.startsWith('entity:')) {
-      this.commitEntityName(key.substring('entity:'.length));
+      const name = key.substring('entity:'.length);
+      this.unparsedEdits.run(() => this.commitEntityName(name));
     } else {
       const option = this.latestOptions.find(candidate => this.optionKey(candidate) === key);
       if (option) {
@@ -800,6 +821,11 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   private setupBindings() {
     // The node follows the field only when it is committed; here the field follows the node
     const selectedNode = this.selectedNode();
+    // Before every subscriber of the controls: the question comes with the first change of a control
+    this.unparsedEdits.guardControls(
+      this.entityNameFormControl, this.fromAttributeFormControl, this.toAttributeFormControl, this.linkTypeFormControl,
+      this.aliasFormControl, this.intersectFormControl, this.visibleFormControl);
+
     bindControlToAttribute(this.entityNameFormControl, selectedNode, AttributeData.Link.Entity, this.destroyRef, {
       canWrite: () => false,
       changeDetector: this.cdr

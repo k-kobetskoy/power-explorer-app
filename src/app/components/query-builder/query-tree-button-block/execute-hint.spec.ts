@@ -1,4 +1,4 @@
-import { ExecuteState, HintGroup, MAX_LISTED_ERRORS, buildHint, canRun, label } from './execute-hint';
+import { ExecuteState, HintGroup, MAX_LISTED_ERRORS, buildHint, canRun, isStillChecking, label } from './execute-hint';
 
 describe('Execute hint', () => {
   const state = (overrides: Partial<ExecuteState> = {}): ExecuteState =>
@@ -67,5 +67,58 @@ describe('Execute hint', () => {
     expect(canRun(state({ skipValidation: true }))).toBeTrue();
     expect(canRun(state({ skipValidation: true, hasEntity: false }))).toBeFalse();
     expect(canRun(state({ skipValidation: true, source: 'editor', editorText: 'x' }))).toBeTrue();
+  });
+
+  it('tells apart "still checking" from an error: not valid, and nothing to fix', () => {
+    expect(isStillChecking(false, 0)).toBeTrue();
+    expect(isStillChecking(false, 2)).toBeFalse();
+    expect(isStillChecking(true, 0)).toBeFalse();
+  });
+
+  describe('with edits in the editor that the tree does not have', () => {
+    const unparsed = (overrides: Partial<ExecuteState> = {}) => state({ unparsedEdits: true, ...overrides });
+
+    it('puts the edits above the errors, and names the errors as those of the current tree', () => {
+      const hint = buildHint(unparsed(), [group('Entity', 'account', 'a'), group('Attribute', 'x', 'b', 'c')]);
+
+      expect(hint.unparsed).toEqual({ title: 'The XML editor has unparsed edits', body: 'Press Parse to load them into the query tree.' });
+      expect(hint.title).toBe('Or fix 3 errors in the current tree');
+      expect(buildHint(unparsed(), [group('Entity', 'account', 'a')]).title).toBe('Or fix 1 error in the current tree');
+    });
+
+    it('is part of what the screen reader gets, first', () => {
+      const hint = buildHint(unparsed(), [group('Entity', 'account', 'a')]);
+
+      expect(hint.description).toBe('The XML editor has unparsed edits. Press Parse to load them into the query tree. Or fix 1 error in the current tree. Entity account: a');
+    });
+
+    it('stands above the note when there is no list', () => {
+      const waiting = buildHint(unparsed(), []);
+      const noEntity = buildHint(unparsed({ skipValidation: true, hasEntity: false }), []);
+
+      expect(waiting.unparsed).not.toBeNull();
+      expect(waiting.note).toBe('Waiting for the environment to check the names in the query.');
+      expect(waiting.description).toBe('The XML editor has unparsed edits. Press Parse to load them into the query tree. Waiting for the environment to check the names in the query.');
+      expect(noEntity.unparsed).not.toBeNull();
+      expect(noEntity.note).toBe('Add an entity to run the query.');
+    });
+
+    it('is not there when the editor text is what runs', () => {
+      const hint = buildHint(unparsed({ skipValidation: true, source: 'editor', editorText: ' ' }), []);
+
+      expect(hint.unparsed).toBeNull();
+      expect(hint.note).toBe('The XML editor is empty. Enter a query to run it.');
+    });
+
+    it('is not there without edits, and the title is as it was', () => {
+      const hint = buildHint(state({ unparsedEdits: false }), [group('Entity', 'account', 'a')]);
+
+      expect(hint.unparsed).toBeNull();
+      expect(hint.title).toBe('Fix 1 error to run the query');
+    });
+
+    it('says nothing while Execute is on', () => {
+      expect(buildHint(unparsed({ isValid: true }), [])).toBeNull();
+    });
   });
 });
