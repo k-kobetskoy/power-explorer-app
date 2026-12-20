@@ -199,6 +199,12 @@ The scenarios for PER-147:
 |---|---|---|
 | `condition-value-format.spec.ts`: an Owner column offers its own operators (the user and team ones, no `under` or business unit ones) and the query with a team operator runs; an operator from the XML that the list does not offer stays; `abc` and `1,5` in a whole number column, a bad `<value>` of `In`, a broken GUID and a date that does not exist turn Execute off and the error shows at the field, fixing them turns it on and the query runs; `On` shows a date field without a time and the query with a time in the XML runs and keeps the time; a Boolean written `true` shows the option for `1` and the XML keeps `true` | PER-147 | metadata of `account` (`ownerid`, `numberofemployees`, `accountid`, `createdon`, `donotemail`) |
 
+The scenarios for PER-142:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `entityname-field.spec.ts`: the Entity field of a new condition and a new order picks a link-entity, writes its alias to the XML (first in an order) and the query runs, the tree shows `bu.name`; another Entity makes a column it does not have an error under Attribute at once and turns Execute off, the operator and the value stay, going back clears it; no field in a query without a link-entity; an order inside a link-entity with an `entityname` is an error under Entity, clearing it fixes it; the hint under an outer link-entity (filter and condition) and none under an inner one; the hint of an order in a link-entity | PER-142 | metadata of `systemuser` and `businessunit`, rows of `systemuser` |
+
 PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
 
 `execute-editor-text.spec.ts` changes the setting "Execute with Skip validation" in the shared test profile. Every test puts the default (Query tree) back when it ends; a run that is killed half-way can leave "Editor text" behind: set it back in Settings, Query builder.
