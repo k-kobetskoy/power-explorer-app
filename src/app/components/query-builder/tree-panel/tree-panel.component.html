@@ -1,6 +1,6 @@
 <div class="tree-container">
   <!-- Tree content only -->
-  <div class="tree">
+  <div #tree class="tree" tabindex="-1">
     @for (node of dataSource$ | async; track $index) {
       @if (node && node.visible) {
         <!-- The whole row, indent included, selects the node -->

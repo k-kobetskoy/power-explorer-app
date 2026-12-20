@@ -10,6 +10,7 @@ import { MultiValueNodesService } from '../../services/multi-value-nodes.service
 import { bindControlToAttribute } from './helpers/attribute-binding';
 import { FormErrors } from './shared/form-errors';
 import { VALUES_FIELD } from '../../models/node-errors';
+import { UnparsedEditsService } from '../../services/unparsed-edits.service';
 
 /**
  * The operator and the value of a condition for one attribute. The form lives as long as the node and
@@ -23,6 +24,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
     protected multiValueNodesService = inject(MultiValueNodesService);
     protected destroyRef = inject(DestroyRef);
     protected cdr = inject(ChangeDetectorRef);
+    private unparsedEdits = inject(UnparsedEditsService);
 
     operatorFormControl = new FormControl('');
     valueFormControl = new FormControl('');
@@ -54,6 +56,9 @@ export class OperatorValueBaseFormComponent implements OnInit {
 
     private setupBindings() {
         const selectedNode = this.selectedNode();
+        // Before every subscriber below: the operator removes values, which must not happen before the answer
+        this.unparsedEdits.guardControls(this.operatorFormControl, this.valueFormControl);
+
         bindControlToAttribute(this.operatorFormControl, selectedNode, AttributeData.Condition.Operator, this.destroyRef, {
             canWrite: value => value !== undefined,
             changeDetector: this.cdr
