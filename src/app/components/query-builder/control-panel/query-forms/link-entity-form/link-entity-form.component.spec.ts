@@ -3,13 +3,14 @@ import { By } from '@angular/platform-browser';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
-import { Subject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { ManyToManyModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { QueryNode } from '../../../models/query-node';
+import { VALID_RESULT, ValidationResult, invalidAt } from '../../../models/validation-result';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../../services/entity-services/link-entity.service';
@@ -770,8 +771,9 @@ describe('Link entity form', () => {
 
   describe('the note of the link types that only filter (PER-149)', () => {
     const note = () => fixture.nativeElement.querySelector('#link-type-note') as HTMLElement | null;
-    // The binding sits on the host of the select, as the one of the error always did
+    // The note id is bound on the host of the select; FieldErrorsDirective marks the button inside it
     const trigger = () => fixture.nativeElement.querySelector('hlm-select-trigger[buttonid="link-type"]') as HTMLElement;
+    const button = () => fixture.nativeElement.querySelector('button#link-type') as HTMLElement;
 
     for (const type of ['exists', 'in']) {
       it(`says that ${type} returns no columns, and describes the Link type field by it`, fakeAsync(() => {
@@ -811,9 +813,33 @@ describe('Link entity form', () => {
     it('keeps the reference to the error of the field when the type has one', fakeAsync(() => {
       select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': 'nosuchtype' }));
 
-      expect(fixture.nativeElement.querySelector('#link-type-error')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('#error-link-type')).not.toBeNull();
       expect(note()).toBeNull();
-      expect(trigger().getAttribute('aria-describedby')).toBe('link-type-error');
+      expect(button().getAttribute('aria-describedby')).toBe('error-link-type');
+      expect(button().getAttribute('aria-invalid')).toBe('true');
+      finish();
+    }));
+
+    it('keeps the note and shows the error of the field together, and keeps the note alone when the error is fixed', fakeAsync(() => {
+      const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': 'exists' });
+      const result$ = new BehaviorSubject<ValidationResult>(invalidAt('The link type is not valid.', AttributeData.Link.Type.EditorName));
+      link.validationResult$ = result$;
+      select(link);
+
+      expect(fixture.nativeElement.querySelector('#error-link-type')).not.toBeNull();
+      expect(note()).not.toBeNull();
+      expect(trigger().getAttribute('aria-describedby')).toBe('link-type-note');
+      expect(button().getAttribute('aria-describedby')).toBe('error-link-type');
+      expect(button().getAttribute('aria-invalid')).toBe('true');
+
+      result$.next(VALID_RESULT);
+      settle();
+
+      expect(fixture.nativeElement.querySelector('#error-link-type')).toBeNull();
+      expect(note()).not.toBeNull();
+      expect(trigger().getAttribute('aria-describedby')).toBe('link-type-note');
+      expect(button().hasAttribute('aria-describedby')).toBeFalse();
+      expect(button().hasAttribute('aria-invalid')).toBeFalse();
       finish();
     }));
   });
