@@ -3,7 +3,7 @@ import { BehaviorSubject, Observable, combineLatest, of, Subject, Subscription, 
 import { QueryNodeTree } from '../models/query-node-tree';
 import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
-import { ConditionAttributeData, IAttributeData, ValueAttributeData } from '../models/constants/attribute-data';
+import { ConditionAttributeData, IAttributeData, LinkAttributeData, ValueAttributeData } from '../models/constants/attribute-data';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { NodeFactoryService } from './attribute-services/node-factory.service';
 import { VALID_RESULT, ValidationResult, ValidationService, stateErrors, stateResult } from './validation.service';
@@ -16,6 +16,7 @@ import { QueryWarnings, findQueryWarnings, isAggregateQuery, usedSiblingNames } 
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
 import { linkJoinWarnings$ } from '../control-panel/query-forms/helpers/join-type-warnings';
 import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
+import { DEFAULT_FILTER_LINK_TYPE } from '../models/filtering-link';
 import { childrenOf, findNodeByPath, selectionPathOf } from './selection-path';
 @Injectable({ providedIn: 'root' })
 export class NodeTreeService {
@@ -173,6 +174,11 @@ export class NodeTreeService {
     // The default operator belongs to the new node; selecting a node never writes to it
     if (newNodeName === QueryNodeData.Condition.NodeName) {
       newNode.setAttribute(ConditionAttributeData.Operator, FilterStaticData.DefaultOperator);
+    }
+
+    // Dataverse rejects a link inside a filter without one of these types
+    if (newNodeName === QueryNodeData.Link.NodeName && parentNode.tagName === QueryNodeData.Filter.TagName) {
+      newNode.setAttribute(LinkAttributeData.Type, DEFAULT_FILTER_LINK_TYPE);
     }
 
     if (parent) {

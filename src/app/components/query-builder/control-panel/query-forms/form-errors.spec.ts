@@ -16,7 +16,7 @@ import { provideQueryBuilderTesting } from '../../services/query-builder-test-pr
 import { XmlParseService } from '../../services/xml-parsing-services/xml-parse.service';
 import { TreePanelComponent } from '../../tree-panel/tree-panel.component';
 import { ControlPanelComponent } from '../control-panel.component';
-import { errorsOf } from '../../models/node-errors';
+import { describeError, errorsOf } from '../../models/node-errors';
 import { ValidationResult } from '../../models/validation-result';
 import { By } from '@angular/platform-browser';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
@@ -238,6 +238,24 @@ describe('Form errors', () => {
       expect(text()).toContain('groupby="maybe": The value must be a boolean. No field for it here, edit it in the XML.');
       finish();
     }));
+
+    describe('a column in a link that only filters (PER-70)', () => {
+      const xmlOf = (column: string) => `<fetch><entity name="account"><filter><link-entity name="contact" from="parentcustomerid" to="accountid" link-type="any">${column}</link-entity></filter></entity></fetch>`;
+
+      for (const [tag, column, first] of [['attribute', '<attribute name="name" />', 'Attribute'], ['order', '<order attribute="name" />', 'Order']]) {
+        it(`${first} says to delete the node, and the tree error has no such ending`, fakeAsync(() => {
+          parse(xmlOf(column));
+          const node = nodesOf(tag)[0];
+          select(node);
+
+          expect(text()).toContain(`${first} is not allowed here: the link to 'contact' only filters the parent rows. Delete this node.`);
+          expect(text()).not.toContain('No field for it here');
+          const [error] = errorsOf(resultOf(node));
+          expect(describeError(node, error)).toBe(`${first} is not allowed here: the link to 'contact' only filters the parent rows.`);
+          finish();
+        }));
+      }
+    });
 
     it('an error of the order column is under the field', fakeAsync(() => {
       const [, , order] = parse('<fetch><entity name="account"><order /></entity></fetch>');
