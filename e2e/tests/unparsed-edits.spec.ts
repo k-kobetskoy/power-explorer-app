@@ -203,6 +203,30 @@ test.describe('PER-121 unparsed edits in the XML editor are never lost without a
       await expect(window.locator('hlm-autocomplete-item')).toHaveCount(0);
     });
 
+    test('the clear button asks first; Cancel keeps the value and the focus on the button, Discard edits clears it and focuses the field with its list closed', async ({ app, window }) => {
+      await startWithUnparsedEdits(app, window);
+      await treeRow(window, 'fullname').click();
+      const attribute = window.locator('#attribute-name');
+      const clear = window.getByRole('button', { name: 'Clear', exact: true });
+      await expect(attribute).toHaveValue('fullname');
+
+      await clear.click();
+      await answer(window, 'Cancel');
+
+      await expect(question(window)).toHaveCount(0);
+      await expect(attribute).toHaveValue('fullname');
+      await expect(clear).toBeFocused();
+
+      await clear.click();
+      await answer(window, 'Discard edits');
+
+      await expect(question(window)).toHaveCount(0);
+      await expect(attribute).toHaveValue('');
+      await expect(attribute).toBeFocused();
+      await expect(window.locator('hlm-autocomplete-item')).toHaveCount(0);
+      await expect(mark(window)).toHaveText('');
+    });
+
     test('clicking a field, tabbing through it and selecting a node ask nothing', async ({ app, window }) => {
       await startWithUnparsedEdits(app, window);
       await treeRow(window, 'fullname').click();

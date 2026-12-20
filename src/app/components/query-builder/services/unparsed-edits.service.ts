@@ -6,6 +6,7 @@ import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { EditorTextService } from './editor-text.service';
 import { NodeTreeService } from './node-tree.service';
 import { XmlParseResult } from './xml-parsing-services/xml-parse.service';
+import { RETURN_FOCUS, focusKeepingListClosed } from '../control-panel/query-forms/helpers/clear-field';
 import { UnparsedEditsDialogComponent, UnparsedEditsDialogData } from '../unparsed-edits-dialog/unparsed-edits-dialog.component';
 
 /** What the dialog asks for: Execute runs the editor text or the tree, any other change would replace the text. */
@@ -73,10 +74,16 @@ export class UnparsedEditsService {
   readonly questionOpened$ = new Subject<void>();
 
   /** The action runs only after a choice: no second question comes while one is open, its action waits too. */
-  private asking = false;
+  private questionOpen = false;
   private waiting: (() => void)[] = [];
+  /** The input of a clear button that started the question: after "Discard edits" it gets the focus, the button is gone. */
+  private returnFocusTo: HTMLElement | null = null;
   /** The actions that run after the answer are not asked about again. */
   private running = 0;
+
+  get asking(): boolean {
+    return this.questionOpen;
+  }
 
   get hasEdits(): boolean {
     return !!this.editor$.value && inEditorForm(this.editorText.text) !== inEditorForm(this.nodeTree.xmlRequest$.value);
@@ -104,7 +111,7 @@ export class UnparsedEditsService {
 
     this.waiting.push(action);
 
-    if (this.asking) {
+    if (this.questionOpen) {
       return;
     }
 
@@ -118,6 +125,7 @@ export class UnparsedEditsService {
         } finally {
           this.running--;
         }
+        this.restoreFocus();
       }
     });
   }
@@ -130,7 +138,7 @@ export class UnparsedEditsService {
       return 'clean';
     }
 
-    this.asking = true;
+    this.questionOpen = true;
     try {
       const choice = await this.ask(reason);
 
@@ -145,8 +153,18 @@ export class UnparsedEditsService {
 
       return this.parse(editor, reason);
     } finally {
-      this.asking = false;
+      this.questionOpen = false;
     }
+  }
+
+  // After the change is drawn, and after the dialog has given the focus back
+  private restoreFocus(): void {
+    const input = this.returnFocusTo;
+    setTimeout(() => {
+      if (input?.isConnected) {
+        focusKeepingListClosed(input);
+      }
+    });
   }
 
   private parse(editor: EditorHandle, reason: UnparsedEditsReason): UnparsedEditsResolution {
@@ -167,6 +185,7 @@ export class UnparsedEditsService {
   }
 
   private ask(reason: UnparsedEditsReason): Promise<UnparsedEditsChoice> {
+    this.returnFocusTo = document.querySelector<HTMLElement>(`[${RETURN_FOCUS}]`);
     this.questionOpened$.next();
 
     const dialogRef = this.dialog.open<UnparsedEditsChoice | undefined, UnparsedEditsDialogData>(UnparsedEditsDialogComponent, {

@@ -173,7 +173,7 @@ The scenarios for PER-121:
 
 | Spec | Task | Needs |
 |---|---|---|
-| `unparsed-edits.spec.ts`: the mark "Unparsed edits" at Parse shows while the editor text differs from the tree and goes with Undo and with Parse; Execute over such text asks first (Cancel, Esc, Discard and execute, Parse and execute, a text that does not parse says "Query not run." and shows the Xml tab); a disabled Execute shows the reason with the unparsed edits first and asks nothing; a character typed in a form field, in the Entity field (its list closes), a delete and an add of a node ask first, and Cancel, Discard edits and Parse edits do what the dialog says; a click, Tab and selecting a node ask nothing | PER-121 | rows of `systemuser`; metadata of `systemuser` |
+| `unparsed-edits.spec.ts`: the mark "Unparsed edits" at Parse shows while the editor text differs from the tree and goes with Undo and with Parse; Execute over such text asks first (Cancel, Esc, Discard and execute, Parse and execute, a text that does not parse says "Query not run." and shows the Xml tab); a disabled Execute shows the reason with the unparsed edits first and asks nothing; a character typed in a form field, in the Entity field (its list closes), a delete and an add of a node ask first, and Cancel, Discard edits and Parse edits do what the dialog says; the clear button of a field asks first (Cancel keeps the value and the focus on the button, Discard edits clears it and focuses the field with its list closed); a click, Tab and selecting a node ask nothing | PER-121 | rows of `systemuser`; metadata of `systemuser` |
 
 The scenarios for PER-68:
 

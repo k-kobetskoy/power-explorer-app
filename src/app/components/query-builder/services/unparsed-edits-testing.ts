@@ -4,20 +4,26 @@ import { NodeTreeService } from './node-tree.service';
 import { EditorHandle, UnparsedEditsChoice, UnparsedEditsService } from './unparsed-edits.service';
 import { XmlParseResult } from './xml-parsing-services/xml-parse.service';
 
-/** Stands in for the dialog: records the questions and lets the test answer them. */
+/** Stands in for the dialog: records the questions and lets the test answer them. Like the real one, it gives the focus back to the element that had it. */
 export class FakeDialogService {
   readonly questions: { reason: string }[] = [];
   private readonly answers: Subject<UnparsedEditsChoice | undefined>[] = [];
+  private readonly focusBack: (Element | null)[] = [];
 
   open(_component: unknown, options: { context: { reason: string } }) {
     const closed$ = new Subject<UnparsedEditsChoice | undefined>();
     this.questions.push(options.context);
     this.answers.push(closed$);
+    this.focusBack.push(document.activeElement);
     return { closed$ };
   }
 
   answer(choice: UnparsedEditsChoice | undefined): void {
     this.answers[this.answers.length - 1].next(choice);
+    const previous = this.focusBack[this.focusBack.length - 1];
+    if (previous instanceof HTMLElement && previous.isConnected) {
+      previous.focus();
+    }
   }
 }
 

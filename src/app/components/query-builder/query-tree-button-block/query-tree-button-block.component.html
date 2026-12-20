@@ -8,7 +8,7 @@
       [hlmTooltip]="hintContent" position="top" [showDelay]="300" [tooltipDisabled]="canRunNow"
       (click)="onExecuteClick()">
       @if (showSpinner$ | async) {
-        <hlm-spinner />
+        <hlm-spinner aria-hidden="true" />
       } @else {
         <ng-icon name="lucidePlay" />
       }

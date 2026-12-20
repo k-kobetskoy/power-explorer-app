@@ -273,6 +273,64 @@ describe('Query forms with unparsed edits in the XML editor', () => {
     finish();
   }));
 
+  describe('the clear button of a field', () => {
+    const cases = [
+      { form: 'attribute form', data: AttributeData.Attribute.Alias, id: 'attribute-alias', button: 'button[aria-label="Clear"]', nodeName: QueryNodeData.Attribute.NodeName },
+      { form: 'link-entity form', data: AttributeData.Link.Alias, id: 'link-alias', button: 'button[aria-label="Clear alias"]', nodeName: QueryNodeData.Link.NodeName }
+    ];
+
+    cases.forEach(({ form, data, id, button, nodeName }) => {
+      const attribute = 'alias';
+      function showWithAlias(): QueryNode {
+        const node = nodeTree.addNode(nodeName, entity);
+        node.setAttribute(data, 'kept');
+        select(node);
+        editInEditor();
+        return node;
+      }
+
+      function pressClear(selector: string): void {
+        // A click on the button focuses it, as the user's click does
+        fixture.nativeElement.querySelector(selector).focus();
+        click(selector);
+      }
+
+      it(`${form}: Discard clears the value once and gives the focus to the field`, fakeAsync(() => {
+        const node = showWithAlias();
+
+        pressClear(button);
+
+        expect(dialog.questions).toEqual([{ reason: 'change' }]);
+        expect(value(node, attribute)).toBe('kept');
+
+        dialog.answer('discard');
+        flushMicrotasks();
+        settle();
+        tick();
+
+        expect(value(node, attribute)).toBe('');
+        expect(input(id).value).toBe('');
+        expect(document.activeElement).toBe(input(id));
+        finish();
+      }));
+
+      it(`${form}: Cancel keeps the value`, fakeAsync(() => {
+        const node = showWithAlias();
+
+        pressClear(button);
+        dialog.answer('cancel');
+        flushMicrotasks();
+        settle();
+        tick();
+
+        expect(value(node, attribute)).toBe('kept');
+        expect(input(id).value).toBe('kept');
+        expect(document.activeElement).toBe(fixture.nativeElement.querySelector(button));
+        finish();
+      }));
+    });
+  });
+
   describe('the buttons of the nodes', () => {
     it('adding a child asks first, and Parse leaves the tree as it is', fakeAsync(() => {
       select(entity);

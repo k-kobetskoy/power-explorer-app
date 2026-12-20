@@ -21,6 +21,7 @@ import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { MetadataSource, entityNameIsValid$, listOrEmpty$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
 import { SUGGESTION_LIMIT, suggestions$, warm$ } from '../helpers/suggestions';
+import { returnFocusAfterQuestion } from '../helpers/clear-field';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideInfo, lucideLink2, lucideRotateCcw, lucideUnlink2 } from '@ng-icons/lucide';
@@ -603,17 +604,23 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   /** The clear button, and the text being deleted: nothing left to wait for. */
   clearEntity() {
-    this.unparsedEdits.run(() => {
+    returnFocusAfterQuestion('link-entity-name', () => this.unparsedEdits.run(() => {
       this.entityNameFormControl.setValue('');
       this.commitEntityName('');
-    });
-    this.focusField('link-entity-name');
+    }));
+    this.focusFieldUnlessAsked('link-entity-name');
   }
 
   /** The clear buttons of the fields: the button leaves with the value, so the focus goes back to the field. */
   clearField(control: FormControl<string | null>, inputId: string) {
-    control.setValue('');
-    this.focusField(inputId);
+    returnFocusAfterQuestion(inputId, () => control.setValue(''));
+    this.focusFieldUnlessAsked(inputId);
+  }
+
+  private focusFieldUnlessAsked(inputId: string) {
+    if (!this.unparsedEdits.asking) {
+      this.focusField(inputId);
+    }
   }
 
   private focusField(inputId: string) {
