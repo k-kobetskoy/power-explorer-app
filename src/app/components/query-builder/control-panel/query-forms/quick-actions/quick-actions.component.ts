@@ -11,6 +11,11 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { conditionOperator$, takesValueNodes } from '../helpers/condition-operator';
+import { isFilteringLink } from '../../../models/filtering-link';
+
+/** A link that only filters the parent rows has no columns and no order to add. */
+const FILTERING_LINK_ACTIONS = [QueryNodeData.Filter.NodeName, 'Link'];
+
 @Component({
     imports: [
         NgIcon,
@@ -40,6 +45,13 @@ export class QuickActionsComponent implements OnInit {
       const subscription = conditionOperator$(node).subscribe(() => this.changeDetector.markForCheck());
       onCleanup(() => subscription.unsubscribe());
     });
+
+    // The actions of a link depend on its link type
+    effect(onCleanup => {
+      if (this.selectedNode()?.tagName !== QueryNodeData.Link.TagName) return;
+      const subscription = this.nodeTreeProcessor.treeChanged$.subscribe(() => this.changeDetector.markForCheck());
+      onCleanup(() => subscription.unsubscribe());
+    });
   }
 
   // The actions of the root depend on the tree: its entity can be removed while the root stays selected
@@ -60,6 +72,9 @@ export class QuickActionsComponent implements OnInit {
     }
     if (selectedNode.tagName === QueryNodeData.Condition.TagName && !takesValueNodes(selectedNode)) {
       return selectedNode.actions.filter(action => action !== QueryNodeData.Value.NodeName);
+    }
+    if (isFilteringLink(selectedNode)) {
+      return selectedNode.actions.filter(action => FILTERING_LINK_ACTIONS.includes(action));
     }
     return selectedNode.actions;
   }

@@ -4,6 +4,8 @@ export interface ErrorTarget {
     field: string;
     /** The error is about a missing value: a form that still counts the node as new shows it only after the user leaves the field. */
     afterLeave?: boolean;
+    /** What to do about an error that no input shows. Replaces the general note of the form that sends the user to the XML. */
+    remedy?: string;
 }
 
 export interface ValidationResult {
