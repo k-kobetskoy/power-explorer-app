@@ -98,16 +98,17 @@ export class ExtensionAuthProvider extends AuthProvider {
       this.activeLogin.abort.abort();
     }
 
-    const attempt = { origin, abort: new AbortController(), result: null as Promise<LoginResult> };
-    this.activeLogin = attempt;
-    attempt.result = this.signInTo(origin, attempt.abort.signal)
+    const abort = new AbortController();
+    const result = this.signInTo(origin, abort.signal)
       .catch((error): LoginResult => ({ success: false, error: error?.message || 'Unknown error during login' }))
       .finally(() => {
         if (this.activeLogin === attempt) {
           this.activeLogin = null;
         }
       });
-    return attempt.result;
+    const attempt = { origin, abort, result };
+    this.activeLogin = attempt;
+    return result;
   }
 
   signIn(): Promise<LoginResult> {
@@ -164,16 +165,18 @@ export class ExtensionAuthProvider extends AuthProvider {
     if (redirect.get('state') !== state) {
       throw new Error('The sign-in response does not belong to this request');
     }
-    if (redirect.get('error')) {
-      throw new Error(firstLine(redirect.get('error_description')) || redirect.get('error'));
+    const redirectError = redirect.get('error');
+    if (redirectError) {
+      throw new Error(firstLine(redirect.get('error_description')) || redirectError);
     }
-    if (!redirect.get('code')) {
+    const code = redirect.get('code');
+    if (!code) {
       throw new Error('The sign-in response has no authorization code');
     }
 
     const body = await this.requestToken({
       grant_type: 'authorization_code',
-      code: redirect.get('code'),
+      code,
       redirect_uri: REDIRECT_URI,
       code_verifier: verifier,
       scope
@@ -189,7 +192,7 @@ export class ExtensionAuthProvider extends AuthProvider {
     const account = readAccount(body.id_token);
     this.startNewSession();
     await this.writeSession({ refreshToken: body.refresh_token, account });
-    this.remember(origin, body);
+    this.remember(origin, body.access_token, body.expires_in);
     this.ngZone.run(() => this.accountChanged.next(account));
     return { success: true, account };
   }
@@ -211,16 +214,17 @@ export class ExtensionAuthProvider extends AuthProvider {
     }
 
     if (!body.access_token) {
-      if (LOGIN_REQUIRED_ERROR_CODES.includes(body.error)) {
+      const errorCode = body.error ?? '';
+      if (LOGIN_REQUIRED_ERROR_CODES.includes(errorCode)) {
         return { success: false, loginRequired: true };
       }
-      if (REFUSAL_ERROR_CODES.includes(body.error)) {
+      if (REFUSAL_ERROR_CODES.includes(errorCode)) {
         return { success: false, refused: true, error: `Microsoft refused to issue a token for this environment (${body.error}).` };
       }
       return { success: false, error: `Could not get an access token (${body.error || 'unknown error'}).` };
     }
 
-    this.remember(origin, body);
+    this.remember(origin, body.access_token, body.expires_in);
     // Entra rotates refresh tokens: the new one replaces the one just used
     if (body.refresh_token) {
       await this.writeSession({ refreshToken: body.refresh_token, account: session.account });
@@ -239,8 +243,8 @@ export class ExtensionAuthProvider extends AuthProvider {
     return (await response.json().catch(() => null)) ?? {};
   }
 
-  private remember(origin: string, body: TokenResponseBody): void {
-    this.accessTokens.set(origin, { token: body.access_token, expiresAt: Date.now() + (body.expires_in ?? 0) * 1000 });
+  private remember(origin: string, accessToken: string, expiresIn: number | undefined): void {
+    this.accessTokens.set(origin, { token: accessToken, expiresAt: Date.now() + (expiresIn ?? 0) * 1000 });
   }
 
   private startNewSession(): void {
@@ -279,6 +283,9 @@ async function codeChallenge(verifier: string): Promise<string> {
 function readAccount(idToken: string | undefined): AccountInfo {
   let claims: { name?: string; oid?: string; tid?: string } = {};
   try {
+    if (!idToken) {
+      throw new Error('The response has no ID token');
+    }
     const payload = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const bytes = Uint8Array.from(atob(payload), char => char.charCodeAt(0));
     claims = JSON.parse(new TextDecoder().decode(bytes)) ?? {};

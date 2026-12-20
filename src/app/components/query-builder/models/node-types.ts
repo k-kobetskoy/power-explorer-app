@@ -19,6 +19,8 @@ export type AttributeValidatorId =
   | 'entityName'
   | 'alias'
   | 'attributeName'
+  | 'nodeColumnName'
+  | 'nodeEntityName'
   | 'aggregateFunction'
   | 'conditionOperator'
   | 'aggregateWithFetchAggregate'
@@ -36,7 +38,10 @@ export type AttributeValidatorId =
 export type NodeValidatorId =
   | 'entityRequiredName'
   | 'attributeRequiredName'
-  | 'attributeAggregateRequiredAlias';
+  | 'attributeAggregateRequiredAlias'
+  | 'conditionRequiredParts'
+  | 'orderRequiredAttribute'
+  | 'aliasCollision';
 
 export interface AttributeType {
   /** The XML attribute name. Case-sensitive. */
@@ -53,6 +58,8 @@ export interface AttributeType {
   /** The element text, not an XML attribute: Parse does not accept it as an attribute. */
   text?: boolean;
   validators?: AttributeValidatorId[];
+  /** What FetchXML does when the attribute is missing or empty. Forms and the tree show it; it is never written. */
+  defaultValue?: string;
 }
 
 export interface NodeType {
@@ -63,6 +70,12 @@ export interface NodeType {
   order: number;
   /** The elements that can be added under this one, in the order of the "add" actions. */
   children: NodeTag[];
+  /**
+   * The elements FetchXML allows under this one, when that is more than `children`: the XML can nest
+   * a link-entity in a filter (any, all), which the tree has no "add" action for.
+   * Default: `children`.
+   */
+  xmlChildren?: NodeTag[];
   validators: NodeValidatorId[];
   /**
    * Every attribute FetchXML allows on the element, including the ones without a form field: those are
@@ -105,7 +118,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
       { name: 'min-active-row-version' },
       { name: 'output-format' },
       { name: 'no-lock' },
-      { name: 'useraworderby' },
+      { name: 'useraworderby', ignoreFalse: true },
       { name: 'aggregatelimit' },
     ],
   },
@@ -136,7 +149,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Attribute',
     order: 3,
     children: [],
-    validators: ['attributeRequiredName', 'attributeAggregateRequiredAlias'],
+    validators: ['attributeRequiredName', 'attributeAggregateRequiredAlias', 'aliasCollision'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'AttributeName', treeViewStyle: onlyValue, validators: ['attributeName'] },
       { name: 'alias', order: 2, treeViewName: 'Alias', treeViewStyle: alias, validators: ['alias'] },
@@ -158,7 +171,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Link Entity',
     order: 5,
     children: ['all-attributes', 'attribute', 'filter', 'order', 'link-entity'],
-    validators: ['entityRequiredName'],
+    validators: ['entityRequiredName', 'aliasCollision'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'LinkEntity', treeViewStyle: onlyValue, validators: ['entityName'] },
       { name: 'from', order: 2, treeViewStyle: none, validators: ['linkFromAttribute'] },
@@ -175,10 +188,11 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     tag: 'filter',
     label: 'Filter',
     order: 6,
-    children: ['condition'],
+    children: ['condition', 'filter'],
+    xmlChildren: ['condition', 'filter', 'link-entity'],
     validators: [],
     attributes: [
-      { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true, validators: ['filterType'] },
+      { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true, defaultValue: 'and', validators: ['filterType'] },
       { name: 'isquickfindfields', order: 2, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
       { name: 'overridequickfindrecordlimitenabled', order: 3, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
       { name: 'overridequickfindrecordlimitdisabled', order: 4, treeViewStyle: none, ignoreFalse: true, validators: ['boolean'] },
@@ -190,10 +204,10 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Condition',
     order: 2,
     children: ['value'],
-    validators: [],
+    validators: ['conditionRequiredParts'],
     attributes: [
-      { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue },
-      { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue },
+      { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['nodeEntityName'] },
+      { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
       { name: 'operator', order: 3, treeViewName: 'Operator', treeViewStyle: onlyValue, validators: ['conditionOperator'] },
       { name: 'value', order: 4, treeViewName: 'Value', treeViewStyle: onlyValue },
       { name: 'valueof', order: 5, treeViewName: 'ValueOf', treeViewStyle: onlyValue },
@@ -223,12 +237,12 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Order',
     order: 2,
     children: [],
-    validators: [],
+    validators: ['orderRequiredAttribute'],
     attributes: [
-      { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue },
+      { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
       { name: 'alias', order: 2, treeViewName: 'OrderAlias', treeViewStyle: alias },
       { name: 'descending', order: 3, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
-      { name: 'entityname' },
+      { name: 'entityname', validators: ['nodeEntityName'] },
     ],
   },
 };
@@ -239,6 +253,11 @@ export function isNodeTag(tag: string): tag is NodeTag {
   return Object.prototype.hasOwnProperty.call(NODE_TYPES, tag);
 }
 
+/** The elements FetchXML allows directly under the element. */
+export function allowedXmlChildren(tag: NodeTag): NodeTag[] {
+  return NODE_TYPES[tag].xmlChildren ?? NODE_TYPES[tag].children;
+}
+
 /** Finds a node type by its label. "Link" (the name of the add action) is accepted for "Link Entity". */
 export function findNodeTypeByLabel(label: string): NodeType | undefined {
   const name = label === 'Link' ? 'Link Entity' : label;
@@ -247,6 +266,11 @@ export function findNodeTypeByLabel(label: string): NodeType | undefined {
 
 export function findAttributeType(tag: NodeTag, attributeName: string): AttributeType | undefined {
   return NODE_TYPES[tag]?.attributes.find(attribute => attribute.name === attributeName);
+}
+
+/** Whether the element holds text: the registry marks it with an attribute that has `text: true`. */
+export function holdsElementText(tag: NodeTag): boolean {
+  return NODE_TYPES[tag].attributes.some(attribute => attribute.text);
 }
 
 /** Whether `<tag attributeName="...">` is allowed in FetchXML. The element text of a value node is not an attribute. */

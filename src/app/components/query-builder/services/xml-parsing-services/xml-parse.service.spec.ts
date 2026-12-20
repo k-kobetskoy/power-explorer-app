@@ -6,6 +6,8 @@ import { XmlParseService } from './xml-parse.service';
 import { NodeTreeService } from '../node-tree.service';
 import { QueryRenderService } from '../query-render.service';
 import { QueryNode } from '../../models/query-node';
+import { AttributeData } from '../../models/constants/attribute-data';
+import { QueryNodeData } from '../../models/constants/query-node-data';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 
 describe('XmlParseService', () => {
@@ -194,6 +196,43 @@ describe('XmlParseService', () => {
         flush();
       }));
     });
+
+    it('keeps a query built in the tree with two levels of nested filters unchanged (PER-140)', fakeAsync(() => {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      entity.setAttribute(AttributeData.Entity.Name, 'account');
+      const outer = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+      outer.setAttribute(AttributeData.Filter.Type, 'or');
+      outer.next.setAttribute(AttributeData.Condition.Attribute, 'name');
+      outer.next.setAttribute(AttributeData.Condition.Value, 'a');
+      const middle = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, outer);
+      middle.next.setAttribute(AttributeData.Condition.Attribute, 'statecode');
+      middle.next.setAttribute(AttributeData.Condition.Value, '0');
+      const inner = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, middle);
+      inner.setAttribute(AttributeData.Filter.Type, 'or');
+      inner.next.setAttribute(AttributeData.Condition.Attribute, 'accountnumber');
+      inner.next.setAttribute(AttributeData.Condition.Value, 'b');
+      renderService.renderXmlRequest();
+      tick(50);
+      const built = nodeTreeService.xmlRequest$.value;
+
+      expect(built).toBe([
+        '<fetch top="10">',
+        '  <entity name="account">',
+        '    <filter type="or">',
+        '      <condition attribute="name" operator="eq" value="a" />',
+        '      <filter>',
+        '        <condition attribute="statecode" operator="eq" value="0" />',
+        '        <filter type="or">',
+        '          <condition attribute="accountnumber" operator="eq" value="b" />',
+        '        </filter>',
+        '      </filter>',
+        '    </filter>',
+        '  </entity>',
+        '</fetch>',
+      ].join('\n'));
+      expect(roundTrip(built)).toBe(built);
+      flush();
+    }));
 
     it('normalizes child order without losing nodes', fakeAsync(() => {
       const rendered = roundTrip([

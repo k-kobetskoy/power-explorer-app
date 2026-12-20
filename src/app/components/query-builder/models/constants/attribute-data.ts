@@ -8,7 +8,9 @@ export interface IAttributeData {
     TreeViewDisplayStyle?: AttributeTreeViewDisplayStyle,
     IgnoreFalseValues?: boolean,
     /** `false`: kept on the node, never written to the FetchXML. */
-    Render?: boolean
+    Render?: boolean,
+    /** What FetchXML does without the attribute; shown by forms and the tree, never written. */
+    DefaultValue?: string
 }
 
 /** The data of a registry attribute (models/node-types.ts), or a plain pass-through for a name the registry does not know. */
@@ -21,7 +23,8 @@ export function getAttributeData(tag: NodeTag, attributeName: string): IAttribut
         TreeViewName: attribute?.treeViewName,
         TreeViewDisplayStyle: attribute?.treeViewStyle ?? AttributeTreeViewDisplayStyle.none,
         IgnoreFalseValues: attribute?.ignoreFalse ?? false,
-        Render: attribute?.render ?? true
+        Render: attribute?.render ?? true,
+        DefaultValue: attribute?.defaultValue
     };
 }
 
@@ -90,6 +93,7 @@ export class FetchAttributeData {
     static readonly RecordsPerPage = view('fetch', 'count');
     static readonly Page = view('fetch', 'page');
     static readonly LateMaterialize = view('fetch', 'latematerialize');
+    static readonly UseRawOrderBy = view('fetch', 'useraworderby');
     static readonly PagingCookie = view('fetch', 'paging-cookie');
     static readonly DataSource = view('fetch', 'datasource');
     static readonly Options = view('fetch', 'options');

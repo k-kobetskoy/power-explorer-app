@@ -106,7 +106,7 @@
       <div class="footer-rows">
         <!-- Shown while the result is incomplete -->
         @if (continuation()) {
-          <span>{{totalRows()}} rows loaded, more are available</span>
+          <span>{{rowCountText()}}</span>
           @if (canLoadMore()) {
             <button hlmBtn variant="outline" size="sm" type="button" class="load-more"
               [disabled]="isLoadingMore()" (click)="loadMore()">{{isLoadingMore() ? 'Loading…' : 'Load more'}}</button>
@@ -114,7 +114,7 @@
             <span>Environment changed: run the query again to load the rest</span>
           }
         } @else {
-          <span>{{totalRows()}} rows</span>
+          <span>{{rowCountText()}}</span>
         }
       </div>
       <div class="footer-pager">

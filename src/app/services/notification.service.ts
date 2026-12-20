@@ -12,6 +12,10 @@ export class NotificationService {
         toast.error(message, { duration, action: { label: action, onClick: () => { } } });
     }
 
+    showWarning(message: string, action: string = 'Close', duration: number = 5000): void {
+        toast.warning(message, { duration, action: { label: action, onClick: () => undefined } });
+    }
+
     showInfo(message: string, action: string = 'Close', duration: number = 5000): void {
         toast.info(message, { duration, action: { label: action, onClick: () => { } } });
     }

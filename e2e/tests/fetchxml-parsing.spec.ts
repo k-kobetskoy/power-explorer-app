@@ -1,6 +1,6 @@
 import { Locator, Page } from '@playwright/test';
 import { loadQuery, nodeRow, selectRow, setSkipValidation, toast, treeRow } from '../support/builder';
-import { editorText, setEditorText, withoutWhitespace } from '../support/editor';
+import { editorText, parse, setEditorText, withoutWhitespace } from '../support/editor';
 import { expect, test } from '../support/fixtures';
 
 const renderedXml = async (window: Page) => withoutWhitespace(await editorText(window));
@@ -214,5 +214,32 @@ test.describe('PER-129 XML editor', () => {
     await window.keyboard.press('Control+Space');
 
     await expect(window.locator('.cm-tooltip-autocomplete')).toContainText('entity');
+  });
+});
+
+test.describe('PER-125 text in an element that does not hold text', () => {
+  const xml = '<fetch><entity name="systemuser"><filter><condition attribute="fullname" operator="eq">hello</condition></filter></entity></fetch>';
+
+  test('the text is underlined as a warning, and Parse still loads the query and shows the dropped text', async ({ app, window }) => {
+    await setEditorText(app, window, xml);
+    await expect(window.locator('.cm-lintRange-warning').first()).toBeVisible();
+    await expect(window.locator('.cm-lintRange-error')).toHaveCount(0);
+
+    await parse(window);
+
+    await expect(treeRow(window, 'systemuser')).toBeVisible();
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+    await expect(toast(window).first()).toContainText('Parsed with a warning');
+    await expect(toast(window).first()).toContainText('"hello" inside <condition> is ignored');
+    await expect.poll(() => renderedXml(window)).not.toContain('hello');
+  });
+
+  test('no warning for the text of <value>', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch><entity name="systemuser"><filter><condition attribute="fullname" operator="in"><value>a</value></condition></filter></entity></fetch>');
+
+    await expect(treeRow(window, 'systemuser')).toBeVisible();
+    await expect(window.locator('.cm-lintRange-warning')).toHaveCount(0);
+    await expect(toast(window)).toHaveCount(0);
   });
 });

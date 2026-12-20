@@ -109,18 +109,18 @@ export function parentEntityMetadata$<T>(parentEntityNode: QueryNode, source: Me
 }
 
 /**
- * The link-entity a condition's `entityname` refers to: the one with that alias or, when it has no alias,
+ * The link-entity the `entityname` of a condition or an order refers to: the one with that alias or, when it has no alias,
  * that name. Null when the tree has no such link-entity.
  */
-export function findConditionLinkEntity(condition: QueryNode, entityName: string): QueryNode | null {
-  for (let node = condition.getRootNode(); node; node = node.next) {
-    if (node.nodeName !== QueryNodeData.Link.NodeName) {
+export function findLinkEntityByEntityName(node: QueryNode, entityName: string): QueryNode | null {
+  for (let candidate = node.getRootNode(); candidate; candidate = candidate.next) {
+    if (candidate.nodeName !== QueryNodeData.Link.NodeName) {
       continue;
     }
-    const alias = node.findAttribute(AttributeNames.linkAlias)?.value$.value;
-    const name = node.findAttribute(AttributeNames.linkEntity)?.value$.value;
+    const alias = candidate.findAttribute(AttributeNames.linkAlias)?.value$.value;
+    const name = candidate.findAttribute(AttributeNames.linkEntity)?.value$.value;
     if (alias ? alias === entityName : name === entityName) {
-      return node;
+      return candidate;
     }
   }
   return null;
@@ -140,7 +140,7 @@ export function conditionEntityMetadata$<T>(condition: QueryNode, source: Metada
       if (!entityName) {
         return parentEntityMetadata$(condition.getParentEntity(), source);
       }
-      const link = findConditionLinkEntity(condition, entityName);
+      const link = findLinkEntityByEntityName(condition, entityName);
       if (!link) {
         source.loading$?.next(false);
         return of(source.empty);

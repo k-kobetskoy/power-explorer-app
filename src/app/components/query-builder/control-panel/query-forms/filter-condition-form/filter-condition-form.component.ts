@@ -85,6 +85,10 @@ export class FilterConditionFormComponent implements OnInit {
 
     bindControlToAttribute(this.attributeFormControl, this.selectedNode(), this.conditionAttribute, this.destroyRef, { changeDetector: this.cdr });
 
+    // Not (valueChange) of the autocomplete: a pick of the text that is already typed does not emit it
+    this.attributeFormControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(value => this.commitPickedAttribute(value));
+
     this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, this.attributes$).pipe(debounceTime(50)), this.destroyRef);
   }
 
@@ -109,9 +113,9 @@ export class FilterConditionFormComponent implements OnInit {
     });
   }
 
-  // The autocomplete reports every change of its text; only a value taken from the list is committed here,
-  // a typed name is committed by the change event of the input
-  onAttributeValueChange(value: string) {
+  // The control reports every change of the text; only a value taken from the list is committed here,
+  // a typed name is committed by Enter or by the change event of the input
+  private commitPickedAttribute(value: string) {
     if (value && this.attributeAutocomplete?.keyManager.activeItem?.value() === value) {
       this.commitAttribute(value);
     }

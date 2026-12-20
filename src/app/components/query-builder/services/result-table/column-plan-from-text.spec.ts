@@ -1,0 +1,68 @@
+import { buildColumnPlanFromText } from './column-plan-from-text';
+
+describe('buildColumnPlanFromText', () => {
+  const plan = (xml: string, primary: string | null = 'account') => buildColumnPlanFromText(xml, primary);
+
+  it('plans the attributes of a plain query in the order of the text', () => {
+    expect(plan('<fetch><entity name="account"><attribute name="name" /><attribute name="revenue" alias="r" /></entity></fetch>')).toEqual({
+      aggregate: false,
+      entities: [{
+        entityName: 'account',
+        alias: null,
+        attributes: [
+          { name: 'name', alias: null, aggregate: null, groupBy: false },
+          { name: 'revenue', alias: 'r', aggregate: null, groupBy: false }
+        ],
+        allAttributes: false
+      }]
+    });
+  });
+
+  it('asks for every attribute when the entity names none or has all-attributes', () => {
+    expect(plan('<fetch><entity name="account" /></fetch>').entities[0].allAttributes).toBeTrue();
+    expect(plan('<fetch><entity name="account"><attribute name="name" /><all-attributes /></entity></fetch>').entities[0].allAttributes).toBeTrue();
+  });
+
+  it('plans a link-entity with its alias after the primary entity, nested links included', () => {
+    const result = plan(`<fetch><entity name="account"><attribute name="name" />
+      <link-entity name="contact" from="contactid" to="primarycontactid" alias="pc"><attribute name="fullname" />
+        <link-entity name="systemuser" from="systemuserid" to="ownerid" /></link-entity>
+    </entity></fetch>`);
+
+    expect(result.entities.map(entity => [entity.entityName, entity.alias, entity.allAttributes])).toEqual([
+      ['account', null, false], ['contact', 'pc', false], ['systemuser', null, true]
+    ]);
+  });
+
+  it('reads aggregate and group by, and shows no all-attributes for an aggregate query', () => {
+    const result = plan(`<fetch aggregate="true"><entity name="account">
+      <attribute name="statecode" alias="state" groupby="true" /><attribute name="revenue" alias="total" aggregate="sum" /></entity></fetch>`);
+
+    expect(result.aggregate).toBeTrue();
+    expect(result.entities[0].allAttributes).toBeFalse();
+    expect(result.entities[0].attributes).toEqual([
+      { name: 'statecode', alias: 'state', aggregate: null, groupBy: true },
+      { name: 'revenue', alias: 'total', aggregate: 'sum', groupBy: false }
+    ]);
+  });
+
+  it('skips elements it does not know and keeps the rest', () => {
+    const result = plan('<fetch><entity name="account"><attribute name="name" /><mystery name="x"><attribute name="hidden" /></mystery></entity></fetch>');
+
+    expect(result.entities.length).toBe(1);
+    expect(result.entities[0].attributes.map(attribute => attribute.name)).toEqual(['name']);
+  });
+
+  it('shows what Dataverse returns for the primary entity when the text is not well-formed', () => {
+    expect(plan('<fetch><entity name="account"><attribute name="name"></fetch>')).toEqual({
+      aggregate: false,
+      entities: [{ entityName: 'account', alias: null, attributes: [], allAttributes: true }]
+    });
+  });
+
+  it('has no entities when the primary entity has no name', () => {
+    expect(plan('<fetch><entity /></fetch>', null).entities).toEqual([]);
+    expect(plan('<fetch><entity name="" /></fetch>', null).entities).toEqual([]);
+    expect(plan('<fetch', null).entities).toEqual([]);
+  });
+});

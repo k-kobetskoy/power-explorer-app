@@ -131,7 +131,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
   });
 
   describe('accepted text', () => {
-    it('replaces the tree in one step, selects the new root and releases every old node', fakeAsync(() => {
+    it('replaces the tree in one step, selects the node at the old path in the new tree and releases every old node', fakeAsync(() => {
       parse([
         '<fetch>',
         '  <entity name="account">',
@@ -164,7 +164,8 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
       expect(result.success).toBeTrue();
       expect(treeEmissions).toBe(1);
       expect(xmlEmissions).toBe(1);
-      expect(selected).toBe(nodeTreeService.getNodeTree().value.root);
+      expect(oldNodes).not.toContain(selected);
+      expect(selected).toBe(nodeTreeService.getNodeTree().value.root.next);
       expect(disposed.every(d => d)).toBeTrue();
       expect(nodeTreeService.xmlRequest$.value).toBe(validQuery);
 
@@ -311,7 +312,8 @@ describe('Execute availability after Parse', () => {
   afterEach(() => view?.destroy());
 
   function createButtonBlock(): QueryTreeButtonBlockComponent {
-    const component = new QueryTreeButtonBlockComponent(nodeTreeService, TestBed.inject(XmlExecutorService), renderService, TestBed.inject(SkipValidationService));
+    const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(
+      nodeTreeService, TestBed.inject(XmlExecutorService), renderService, TestBed.inject(SkipValidationService)));
     component.ngOnInit();
     component.buttonDisabled$.subscribe(result => latest = result);
     return component;
