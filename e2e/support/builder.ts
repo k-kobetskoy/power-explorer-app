@@ -65,3 +65,16 @@ export async function setExecuteSource(window: Page, source: 'Query tree' | 'Edi
   await window.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 }
+
+const SYSTEM_USER_QUERY = '<fetch top="3"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>';
+
+/** Runs a base query on `systemuser`, which every environment has, and waits for rows in the result table. */
+export async function runSystemUserQuery(app: ElectronApplication, window: Page): Promise<void> {
+  // A query run before leaves the Result tab open, and the editor is not visible there
+  await window.locator('button.view-tab', { hasText: 'Xml' }).click();
+  await loadQuery(app, window, SYSTEM_USER_QUERY);
+  await window.getByRole('button', { name: 'Execute' }).click();
+  await window.locator('button.view-tab', { hasText: 'Result' }).click();
+  await expect(window.locator('tr.result-row').first()).toBeVisible({ timeout: 60_000 });
+  await expect(window.locator('.error-message')).toHaveCount(0);
+}
