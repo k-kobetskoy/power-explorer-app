@@ -10,6 +10,7 @@ import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
  *   counts: the clear button next to it does not open the list.
  * - Escape with the list closed does not clear the value (brain's input does that); it never reaches the input then.
  * - `appAutocompleteDescribedBy` is the `aria-describedby` of the inner input (the helm component has no input for it).
+ *   The error id that FieldErrorsDirective adds (`error-...`) stays.
  */
 @Directive({
   selector: 'hlm-autocomplete-search[appAutocompleteField]'
@@ -62,10 +63,13 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
       return;
     }
 
-    if (!this.appAutocompleteDescribedBy) {
+    const errorIds = (input.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(token => token.startsWith('error-'));
+    const describedBy = [this.appAutocompleteDescribedBy, ...errorIds].filter(Boolean).join(' ');
+
+    if (!describedBy) {
       input.removeAttribute('aria-describedby');
-    } else if (input.getAttribute('aria-describedby') !== this.appAutocompleteDescribedBy) {
-      input.setAttribute('aria-describedby', this.appAutocompleteDescribedBy);
+    } else if (input.getAttribute('aria-describedby') !== describedBy) {
+      input.setAttribute('aria-describedby', describedBy);
     }
   }
 

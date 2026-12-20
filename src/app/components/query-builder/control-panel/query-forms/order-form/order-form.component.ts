@@ -21,11 +21,19 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
+import { clearAndFocus } from '../helpers/clear-field';
+import { FieldErrorComponent } from '../shared/field-error.component';
+import { FieldErrorsDirective } from '../shared/field-errors.directive';
+import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
+import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 
 @Component({
     imports: [
         FloatFieldComponent,
         AutocompleteFieldDirective,
+        FieldErrorComponent,
+        FieldErrorsDirective,
+        UnplacedErrorsComponent,
         HlmLabel,
         HlmCheckbox,
         NgIcon,
@@ -48,6 +56,10 @@ export class OrderFormComponent implements OnInit {
   private nodeTreeService = inject(NodeTreeService);
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
+  private formErrors = inject(FormErrorsFactory);
+
+  errors: FormErrors;
+  readonly clearAndFocus = clearAndFocus;
 
   readonly isLoadingAttributes$ = new BehaviorSubject<boolean>(false);
   filteredAttributes$: Observable<AttributeModel[]>;
@@ -58,6 +70,11 @@ export class OrderFormComponent implements OnInit {
   readonly selectedNode = input<QueryNode>(undefined);
 
   ngOnInit() {
+    this.errors = this.formErrors.create(this.selectedNode(), {
+      [AttributeData.Order.Attribute.EditorName]: 'afterLeave',
+      [AttributeData.Order.Desc.EditorName]: 'immediately'
+    }, this.destroyRef);
+
     this.setupBindings();
 
     this.setupAttributeAutocomplete();

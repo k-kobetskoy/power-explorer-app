@@ -190,8 +190,8 @@ app-float-field [data-slot=select-trigger] {
     background: var(--field);
     box-shadow: none;
 }
-app-float-field [data-slot=input-group]:not(.border-destructive):not(:has([data-matches-spartan-invalid=true])),
-app-float-field [data-slot=select-trigger]:not([data-matches-spartan-invalid=true]) {
+app-float-field:not(.fl-invalid) [data-slot=input-group]:not(.border-destructive):not(:has([data-matches-spartan-invalid=true])),
+app-float-field:not(.fl-invalid) [data-slot=select-trigger]:not([data-matches-spartan-invalid=true]) {
     border-color: transparent;
 }
 app-float-field:hover [data-slot=input-group],
@@ -207,6 +207,19 @@ app-float-field [data-slot=input-group].border-destructive:focus-within,
 app-float-field [data-slot=input-group]:has([data-matches-spartan-invalid=true]):focus-within,
 app-float-field [data-slot=select-trigger][data-matches-spartan-invalid=true]:focus-visible,
 app-float-field input[data-slot=input][data-matches-spartan-invalid=true]:focus-visible {
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--destructive) 20%, transparent);
+}
+
+/* A field that shows an error (appFieldErrors): the border is red, the ring only while the field has the focus */
+app-float-field.fl-invalid [data-slot=input-group],
+app-float-field.fl-invalid [data-slot=select-trigger],
+[appFieldErrors].fl-invalid brn-checkbox {
+    border-color: var(--destructive);
+}
+app-float-field.fl-invalid [data-slot=input-group]:focus-within,
+app-float-field.fl-invalid [data-slot=select-trigger]:focus-visible,
+[appFieldErrors].fl-invalid brn-checkbox:has(:focus-visible) {
     border-color: var(--destructive);
     box-shadow: 0 0 0 3px color-mix(in oklch, var(--destructive) 20%, transparent);
 }

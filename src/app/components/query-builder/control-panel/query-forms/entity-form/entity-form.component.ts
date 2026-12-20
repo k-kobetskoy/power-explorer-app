@@ -19,10 +19,17 @@ import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
+import { FieldErrorComponent } from '../shared/field-error.component';
+import { FieldErrorsDirective } from '../shared/field-errors.directive';
+import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
+import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 @Component({
     imports: [
         FloatFieldComponent,
         AutocompleteFieldDirective,
+        FieldErrorComponent,
+        FieldErrorsDirective,
+        UnplacedErrorsComponent,
         NgIcon,
         HlmSpinner,
         HlmInputGroupImports,
@@ -44,6 +51,9 @@ export class EntityFormComponent implements OnInit {
     private fb = inject(FormBuilder);
     private destroyRef = inject(DestroyRef);
     private cdr = inject(ChangeDetectorRef);
+    private formErrors = inject(FormErrorsFactory);
+
+    errors: FormErrors;
 
     readonly selectedNode = input<QueryNode>(undefined);
     entityForm: FormGroup;
@@ -56,6 +66,8 @@ export class EntityFormComponent implements OnInit {
     private nameInputName = this.nameAttributeData.EditorName;
 
     ngOnInit() {
+        this.errors = this.formErrors.create(this.selectedNode(), { [AttributeData.Entity.Name.EditorName]: 'afterLeave' }, this.destroyRef);
+
         this.entityForm = this.fb.group({
             [this.nameInputName]: ['']
         });

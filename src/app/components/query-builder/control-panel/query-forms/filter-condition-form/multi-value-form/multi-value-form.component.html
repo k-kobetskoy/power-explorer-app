@@ -1,5 +1,5 @@
 <div class="flex flex-col gap-1.5 ">
-  <app-float-field label="Values" for="multi-values">
+  <app-float-field label="Values" for="multi-values" [appFieldErrors]="errors().field('values')">
     <hlm-input-group>
       <input hlmInputGroupInput id="multi-values" type="text" [formControl]="multiValueControl" placeholder="Enter comma-separated values" (blur)="onMultiValueBlur()" (keydown.enter)="onMultiValueEnter($event)" />
       @if (multiValueControl.value) {
@@ -11,5 +11,10 @@
         }
     </hlm-input-group>
   </app-float-field>
-  <p class="text-muted-foreground text-xs">Enter multiple values separated by commas. Press Enter or tab when done.</p>
+  <!-- The hint and the error share the place: the error replaces the hint -->
+  @if (errors().field('values').message$ | async) {
+    <app-field-error [field]="errors().field('values')" />
+  } @else {
+    <p class="text-muted-foreground text-xs">Enter multiple values separated by commas. Press Enter or tab when done.</p>
+  }
 </div>

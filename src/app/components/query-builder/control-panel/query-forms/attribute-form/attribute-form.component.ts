@@ -19,11 +19,19 @@ import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
+import { clearAndFocus } from '../helpers/clear-field';
+import { FieldErrorComponent } from '../shared/field-error.component';
+import { FieldErrorsDirective } from '../shared/field-errors.directive';
+import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
+import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 
 @Component({
     imports: [
         FloatFieldComponent,
         AutocompleteFieldDirective,
+        FieldErrorComponent,
+        FieldErrorsDirective,
+        UnplacedErrorsComponent,
         NgIcon,
         HlmSpinner,
         HlmInputGroupImports,
@@ -46,6 +54,10 @@ export class AttributeFormComponent implements OnInit {
   private nodeTreeProcessorService = inject(NodeTreeService);
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
+  private formErrors = inject(FormErrorsFactory);
+
+  errors: FormErrors;
+  readonly clearAndFocus = clearAndFocus;
 
   readonly selectedNode = input<QueryNode>(undefined);
 
@@ -61,6 +73,10 @@ export class AttributeFormComponent implements OnInit {
   private aliasInputName = this.aliasAttributeData.EditorName;
 
   ngOnInit() {
+    this.errors = this.formErrors.create(this.selectedNode(), {
+      [this.nameAttributeData.EditorName]: 'afterLeave',
+      [this.aliasAttributeData.EditorName]: 'immediately'
+    }, this.destroyRef);
     this.initializeForm();
   }
 

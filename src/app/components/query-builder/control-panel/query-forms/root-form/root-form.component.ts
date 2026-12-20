@@ -1,9 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
-import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { STATUS_ICONS } from '../../../../shared/status-icons';
-import { Observable } from 'rxjs';
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, OnInit, inject, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { QueryNode } from '../../../models/query-node';
@@ -16,13 +12,17 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
 import { OptionLabelPipe } from '../helpers/option-label.pipe';
-import { attributeError$, bindControlToAttribute } from '../helpers/attribute-binding';
+import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { FieldErrorComponent } from '../shared/field-error.component';
+import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
+import { FieldErrorsDirective } from '../shared/field-errors.directive';
+import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 
 @Component({
     imports: [
-        AsyncPipe,
-        NgIcon,
-        NgTemplateOutlet,
+        FieldErrorComponent,
+        UnplacedErrorsComponent,
+        FieldErrorsDirective,
         FloatFieldComponent,
         OptionLabelPipe,
         HlmLabel,
@@ -36,12 +36,12 @@ import { attributeError$, bindControlToAttribute } from '../helpers/attribute-bi
     selector: 'app-root-form',
     templateUrl: './root-form.component.html',
     styleUrls: ['./root-form.component.css'],
-    providers: [provideIcons({ ...STATUS_ICONS })],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class RootFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
+  private formErrors = inject(FormErrorsFactory);
 
   readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'retained', label: 'Retained (long-term retention)' }, { value: 'bin', label: 'Deleted (recycle bin)' }];
 
@@ -61,14 +61,14 @@ export class RootFormComponent implements OnInit {
     /** Opens the Advanced Options when a node arrives with a value there. */
     advancedOpened = false;
 
-    topError$: Observable<string>;
-    recordsPerPageError$: Observable<string>;
-    pageError$: Observable<string>;
+    errors: FormErrors;
 
     ngOnInit() {
-        this.topError$ = attributeError$(this.selectedNode(), AttributeData.Root.Top, this.destroyRef);
-        this.recordsPerPageError$ = attributeError$(this.selectedNode(), AttributeData.Root.RecordsPerPage, this.destroyRef);
-        this.pageError$ = attributeError$(this.selectedNode(), AttributeData.Root.Page, this.destroyRef);
+        this.errors = this.formErrors.create(this.selectedNode(), {
+            [AttributeData.Root.Top.EditorName]: 'immediately',
+            [AttributeData.Root.RecordsPerPage.EditorName]: 'immediately',
+            [AttributeData.Root.Page.EditorName]: 'immediately'
+        }, this.destroyRef);
         this.bindText(this.topFormControl, AttributeData.Root.Top);
         this.bindText(this.recordsPerPageFormControl, AttributeData.Root.RecordsPerPage);
         this.bindText(this.pageFormControl, AttributeData.Root.Page);

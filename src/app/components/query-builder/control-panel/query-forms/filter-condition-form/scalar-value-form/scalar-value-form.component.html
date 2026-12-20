@@ -1,9 +1,9 @@
 <div>
-  <app-operator-select [control]="operatorFormControl" [options]="settings.operators" inputId="scalar-operator"></app-operator-select>
+  <app-operator-select [control]="operatorFormControl" [options]="settings.operators" inputId="scalar-operator" [field]="errors().field('operator')"></app-operator-select>
 
   @if (showValueInput$ | async) {
     <div class="flex flex-col gap-1.5 ">
-      <app-float-field label="Value" for="scalar-value" [pin]="inputType === 'datetime-local'">
+      <app-float-field label="Value" for="scalar-value" [pin]="inputType === 'datetime-local'" [appFieldErrors]="errors().field('value')">
         <hlm-input-group>
           <input hlmInputGroupInput appDateTimeLocal id="scalar-value" [type]="inputType" [formControl]="valueFormControl" [placeholder]="placeholder"  />
           @if (valueFormControl.value) {
@@ -15,10 +15,11 @@
             }
         </hlm-input-group>
       </app-float-field>
+      <app-field-error [field]="errors().field('value')" />
     </div>
   }
 
   @if (showMultiValueInput$ | async) {
-    <app-multi-value-form [selectedNode]="selectedNode()"></app-multi-value-form>
+    <app-multi-value-form [selectedNode]="selectedNode()" [errors]="errors()"></app-multi-value-form>
   }
 </div>

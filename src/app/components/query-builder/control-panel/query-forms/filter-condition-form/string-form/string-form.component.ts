@@ -12,10 +12,14 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
+import { FieldErrorComponent } from '../../shared/field-error.component';
+import { FieldErrorsDirective } from '../../shared/field-errors.directive';
 @Component({
     imports: [
         FloatFieldComponent,
         OperatorSelectComponent,
+        FieldErrorComponent,
+        FieldErrorsDirective,
         NgIcon,
         HlmInputGroupImports,
         HlmButtonImports,

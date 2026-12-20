@@ -1,6 +1,8 @@
 import { Injectable, Injector, inject } from '@angular/core';
 import { Observable, distinctUntilChanged, map, merge, takeUntil } from 'rxjs';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
+import { ErrorTarget } from '../../../../models/validation-result';
+import { VALUES_FIELD } from '../../../../models/node-errors';
 import { QueryNode } from 'src/app/components/query-builder/models/query-node';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
 import { ValueAttributeData } from 'src/app/components/query-builder/models/constants/attribute-data';
@@ -33,10 +35,12 @@ export class ConditionNodeRequiredPartsValidatorService implements INodeValidato
 
   private check(node: QueryNode, multiValueNodes: MultiValueNodesService): ValidationResult {
     const errors: string[] = [];
+    const targets: ErrorTarget[] = [];
+    const add = (message: string, field: string) => { errors.push(message); targets.push({ field }); };
     const operator = this.textOf(node, AttributeNames.conditionOperator);
 
     if (!this.textOf(node, AttributeNames.conditionAttribute)) {
-      errors.push(`Attribute 'attribute' is required.`);
+      add(`Attribute 'attribute' is required.`, AttributeNames.conditionAttribute);
     }
 
     if (FilterStaticData.isMultiValueOperator(operator)) {
@@ -46,17 +50,18 @@ export class ConditionNodeRequiredPartsValidatorService implements INodeValidato
 
       if (FilterStaticData.isTwoValueOperator(operator)) {
         // An empty <value> still goes into the XML, and Dataverse counts it
-        if (valueNodes.length !== 2 || filledCount !== 2) errors.push(`Operator '${operator}' needs exactly two values.`);
+        if (valueNodes.length !== 2 || filledCount !== 2) add(`Operator '${operator}' needs exactly two values.`, VALUES_FIELD);
       } else if (filledCount === 0) {
-        errors.push(`Operator '${operator}' needs at least one value.`);
+        add(`Operator '${operator}' needs at least one value.`, VALUES_FIELD);
       }
     } else if (!FilterStaticData.isValuelessOperator(operator)
       && !this.textOf(node, AttributeNames.conditionValue)
       && !this.textOf(node, AttributeNames.conditionValueOf)) {
-      errors.push(`Operator '${operator}' needs a value.`);
+      // Without an operator the select is the input that is missing, not the value
+      add(`Operator '${operator}' needs a value.`, operator ? AttributeNames.conditionValue : AttributeNames.conditionOperator);
     }
 
-    return errors.length ? { isValid: false, errors } : VALID_RESULT;
+    return errors.length ? { isValid: false, errors, targets } : VALID_RESULT;
   }
 
   private textOf(node: QueryNode, attributeName: string): string {

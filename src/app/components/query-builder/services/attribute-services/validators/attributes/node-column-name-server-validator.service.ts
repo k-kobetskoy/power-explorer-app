@@ -7,6 +7,7 @@ import { AttributeNames } from '../../../../models/constants/attribute-names';
 import { NodeAttribute } from '../../../../models/node-attribute';
 import { QueryNode } from '../../../../models/query-node';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
+import { COLUMN_ENTITY_NOT_VALID } from '../consequence-errors';
 import { IAttributeValidator } from '../../abstract/i-attribute-validator';
 import { columnNameCheck$ } from './column-name-check';
 import { findEntityNamedBy } from './column-owner';
@@ -54,7 +55,7 @@ export class NodeColumnNameServerValidatorService implements IAttributeValidator
           return of({ isValid: false, errors: [owner.problem] });
         }
         if (!owner.isValid) {
-          return of({ isValid: false, errors: ['The entity of this column is not valid'] });
+          return of({ isValid: false, errors: [COLUMN_ENTITY_NOT_VALID] });
         }
         return columnNameCheck$(this.attributeService, lookup, column, owner.entityLogicalName);
       }),

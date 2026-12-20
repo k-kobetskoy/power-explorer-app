@@ -16,9 +16,16 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { OptionLabelPipe } from '../helpers/option-label.pipe';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { FieldErrorComponent } from '../shared/field-error.component';
+import { FieldErrorsDirective } from '../shared/field-errors.directive';
+import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
+import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 
 @Component({
     imports: [
+        FieldErrorComponent,
+        FieldErrorsDirective,
+        UnplacedErrorsComponent,
         FloatFieldComponent,
         OptionLabelPipe,
         HlmLabel,
@@ -36,6 +43,9 @@ import { bindControlToAttribute } from '../helpers/attribute-binding';
 export class FilterFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
+  private formErrors = inject(FormErrorsFactory);
+
+  errors: FormErrors;
 
   readonly selectedNode = input<QueryNode>(undefined);
 
@@ -47,6 +57,13 @@ export class FilterFormComponent implements OnInit {
   readonly filterTypeOptions = FilterStaticData.FilterTypes;
 
   ngOnInit() {
+    this.errors = this.formErrors.create(this.selectedNode(), {
+      [AttributeData.Filter.Type.EditorName]: 'immediately',
+      [AttributeData.Filter.IsQuickFind.EditorName]: 'immediately',
+      [AttributeData.Filter.OverrideRecordLimit.EditorName]: 'immediately',
+      [AttributeData.Filter.BypassQuickFind.EditorName]: 'immediately'
+    }, this.destroyRef);
+
     bindControlToAttribute(this.filterTypeFormControl, this.selectedNode(), AttributeData.Filter.Type, this.destroyRef, {
       fromModel: value => value?.trim() ? value : AttributeData.Filter.Type.DefaultValue,
       changeDetector: this.cdr

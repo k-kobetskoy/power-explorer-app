@@ -3,7 +3,7 @@
           <div class="form-flex">
             <!-- First row: Two inputs in separate columns -->
             <div class="flex flex-col gap-1.5 input-full-width">
-              <app-float-field label="Name" for="entity-name">
+              <app-float-field label="Name" for="entity-name" [appFieldErrors]="errors.field('name')">
                 <hlm-autocomplete-search appAutocompleteField formControlName="name" >
                   <hlm-autocomplete-input inputId="entity-name" placeholder="" [showSearch]="false" >
                     @if ((isLoading$ | async)) {
@@ -30,13 +30,13 @@
                   </hlm-autocomplete-content>
                 </hlm-autocomplete-search>
               </app-float-field>
+              <app-field-error [field]="errors.field('name')" />
             </div>
 
             <!-- Second column in first row -->
 
 
-            <!-- Second row: Full width input spanning both columns -->
-
+            <app-unplaced-errors class="input-full-width" [errors]="errors" />
           </div>
         </form>
 </app-form-shell>

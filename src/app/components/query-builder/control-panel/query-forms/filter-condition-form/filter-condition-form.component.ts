@@ -3,7 +3,7 @@ import { ChangeDetectorRef, Component, DestroyRef, OnInit, ChangeDetectionStrate
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Observable, BehaviorSubject, debounceTime } from 'rxjs';
+import { Observable, BehaviorSubject, combineLatest, debounceTime, map } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeEntityService } from 'src/app/components/query-builder/services/entity-services/attribute-entity.service';
 import { AttributeType } from '../../../models/constants/dataverse/attribute-types';
@@ -27,11 +27,20 @@ import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
+import { clearAndFocus } from '../helpers/clear-field';
+import { FieldErrorComponent } from '../shared/field-error.component';
+import { FieldErrorsDirective } from '../shared/field-errors.directive';
+import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
+import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
+import { VALUES_FIELD } from '../../../models/node-errors';
 
 @Component({
     imports: [
         FloatFieldComponent,
         AutocompleteFieldDirective,
+        FieldErrorComponent,
+        FieldErrorsDirective,
+        UnplacedErrorsComponent,
         NgIcon,
         HlmSpinner,
         HlmInputGroupImports,
@@ -55,6 +64,10 @@ export class FilterConditionFormComponent implements OnInit {
   private multiValueNodesService = inject(MultiValueNodesService);
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
+  private formErrors = inject(FormErrorsFactory);
+
+  errors: FormErrors;
+  readonly clearAndFocus = clearAndFocus;
 
   @ViewChild('attributeAutocomplete', { read: BrnAutocompleteSearch }) attributeAutocomplete?: BrnAutocompleteSearch<string>;
 
@@ -77,6 +90,8 @@ export class FilterConditionFormComponent implements OnInit {
   attributeFormControl = new FormControl('');
 
   ngOnInit() {
+    this.setupErrors();
+
     this.committedAttribute = this.selectedNode().findAttribute(this.conditionAttribute.EditorName)?.value$.value ?? '';
 
     this.setupAttributesSubscription();
@@ -90,6 +105,27 @@ export class FilterConditionFormComponent implements OnInit {
       .subscribe(value => this.commitPickedAttribute(value));
 
     this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, this.attributes$).pipe(debounceTime(50)), this.destroyRef);
+  }
+
+  private setupErrors() {
+    const operator = this.conditionOperator.EditorName;
+    const value = this.conditionValue.EditorName;
+    this.errors = this.formErrors.create(this.selectedNode(), {
+      [this.conditionAttribute.EditorName]: 'afterLeave',
+      [operator]: 'immediately',
+      [value]: 'afterLeave',
+      [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false }
+    }, this.destroyRef);
+
+    // The operator and the value have no inputs until the column is known
+    const dependent = [operator, value, VALUES_FIELD];
+    this.selectedAttribute$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(attribute => this.errors.setPlaced(dependent, !!attribute));
+
+    // While the column shows an error or its list is loading, what depends on it would say nothing new
+    this.errors.holdWhile(dependent, combineLatest([this.errors.field(this.conditionAttribute.EditorName).message$, this.isLoadingAttributes$]).pipe(
+      map(([message, loading]) => !!message || loading)
+    ));
   }
 
   setupAttributesSubscription() {

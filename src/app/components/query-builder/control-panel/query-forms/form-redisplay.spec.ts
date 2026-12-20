@@ -105,10 +105,10 @@ describe('Query forms: a node selected again shows its values', () => {
     select(fetch);
     settle();
 
-    const group = (fixture.nativeElement as HTMLElement).querySelector('#root-top').closest('hlm-input-group');
-    expect(group.getAttribute('aria-invalid')).toBe('true');
-    expect(group.getAttribute('aria-describedby')).toBe('root-top-error');
-    expect((fixture.nativeElement as HTMLElement).querySelector('#root-top-error').textContent)
+    const input = (fixture.nativeElement as HTMLElement).querySelector('#root-top');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe('error-top');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#error-top').textContent)
       .toContain('Must be a whole number from 1 to 5000 (now "abc").');
     fixture.destroy();
     flush();

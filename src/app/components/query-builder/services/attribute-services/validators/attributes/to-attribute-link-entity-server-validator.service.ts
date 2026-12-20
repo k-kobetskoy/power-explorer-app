@@ -4,6 +4,7 @@ import { AttributeEntityService } from '../../../entity-services/attribute-entit
 import { NEVER, catchError, combineLatest, distinctUntilChanged, map, Observable, of, switchMap, takeUntil } from 'rxjs';
 import { NodeAttribute } from 'src/app/components/query-builder/models/node-attribute';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
+import { PARENT_ENTITY_NOT_VALID } from '../consequence-errors';
 import { retryAfterChange } from '../../../entity-services/abstract/retry-after-change';
 import { sharedLookup } from '../../../entity-services/abstract/shared-lookup';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
@@ -54,7 +55,7 @@ constructor(private attributeService: AttributeEntityService) { }
             if (!isValid.isValid) {
               return of({
                 isValid: false,
-                errors: ['Parent entity is not valid']
+                errors: [PARENT_ENTITY_NOT_VALID]
               });
             }
   

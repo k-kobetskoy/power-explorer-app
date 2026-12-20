@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { map, Observable, Subject, NEVER, takeUntil, tap } from 'rxjs';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
+import { invalidAt } from '../../../../models/validation-result';
 import { QueryNode } from 'src/app/components/query-builder/models/query-node';
 import { INodeValidator } from '../../abstract/i-node-validator';
 
@@ -23,10 +24,7 @@ export class AttributeNodeRequiredNameValidatorService implements INodeValidator
           return VALID_RESULT;
         }
 
-        return {
-          isValid: false,
-          errors: [`Attribute 'name' is required.`]
-        } as ValidationResult;
+        return invalidAt(`Attribute 'name' is required.`, 'name');
       }),
       takeUntil(destroyed$ || NEVER),
     );

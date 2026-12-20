@@ -1,0 +1,75 @@
+import { DestroyRef, Directive, DoCheck, ElementRef, Input, OnChanges, Renderer2, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
+import { FieldErrorState } from './form-errors';
+
+/** The control of a field: the input, the trigger of a select or the box of a checkbox. */
+const CONTROL_SELECTOR = 'input:not([type=hidden]), [data-slot=select-trigger], [role=checkbox]';
+
+/**
+ * Ties the host (a floating field, or a row with a checkbox) to the error state of its field: it tells the state
+ * when the user leaves or types, and marks the control invalid (`aria-invalid`, `aria-describedby`) while the
+ * field shows an error. The red outline comes from the `fl-invalid` class (forms-styles.css).
+ */
+@Directive({
+  selector: '[appFieldErrors]',
+  host: {
+    '(focusout)': 'state?.leave($event)',
+    '(keydown.enter)': 'state?.enter()',
+    '(input)': 'state?.typing()'
+  }
+})
+export class FieldErrorsDirective implements OnChanges, DoCheck {
+  @Input('appFieldErrors') state: FieldErrorState | null = null;
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly renderer = inject(Renderer2);
+  private readonly destroyRef = inject(DestroyRef);
+  private subscription: Subscription | null = null;
+  private message = '';
+
+  ngOnChanges(): void {
+    this.subscription?.unsubscribe();
+    this.message = '';
+    this.subscription = this.state?.message$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(message => {
+      this.message = message;
+      this.apply();
+    }) ?? null;
+  }
+
+  // The control is drawn by a child component, maybe after the message arrived
+  ngDoCheck(): void {
+    this.apply();
+  }
+
+  private apply(): void {
+    const invalid = !!this.message;
+    if (this.host.classList.contains('fl-invalid') !== invalid) {
+      if (invalid) {
+        this.renderer.addClass(this.host, 'fl-invalid');
+      } else {
+        this.renderer.removeClass(this.host, 'fl-invalid');
+      }
+    }
+
+    const control = this.host.querySelector(CONTROL_SELECTOR);
+    if (!control) {
+      return;
+    }
+
+    if (invalid) {
+      control.setAttribute('aria-invalid', 'true');
+    } else {
+      control.removeAttribute('aria-invalid');
+    }
+
+    // Whatever error id the control holds is ours: the field of the host has one id
+    const others = (control.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(token => token && !token.startsWith('error-'));
+    const tokens = invalid && this.state ? [...others, this.state.id] : others;
+    if (tokens.length) {
+      control.setAttribute('aria-describedby', tokens.join(' '));
+    } else {
+      control.removeAttribute('aria-describedby');
+    }
+  }
+}

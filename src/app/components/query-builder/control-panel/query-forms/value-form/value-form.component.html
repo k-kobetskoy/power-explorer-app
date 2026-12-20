@@ -3,12 +3,15 @@
 
         <div class="form-flex">
           <div class="flex flex-col gap-1.5 input-full-width">
-            <app-float-field label="Value" for="value-text">
+            <app-float-field label="Value" for="value-text" [appFieldErrors]="errors.field('valuenodeinnertext')">
               <hlm-input-group>
                 <input hlmInputGroupInput id="value-text" type="text" [formControl]="valueFormControl" placeholder="Enter value"  />
               
               </hlm-input-group>
             </app-float-field>
+            <app-field-error [field]="errors.field('valuenodeinnertext')" />
           </div>
+
+          <app-unplaced-errors class="input-full-width" [errors]="errors" />
         </div>
 </app-form-shell>

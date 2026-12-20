@@ -14,6 +14,8 @@ import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.co
 import { conditionEntityMetadata$, entityNameIsValid$ } from '../../helpers/entity-metadata';
 import { OptionLabelPipe, SelectOption, sameOptionValue } from '../../helpers/option-label.pipe';
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
+import { FieldErrorComponent } from '../../shared/field-error.component';
+import { FieldErrorsDirective } from '../../shared/field-errors.directive';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -33,6 +35,8 @@ export type EmptyOptionsReason = 'no-environment' | 'invalid-entity' | 'load-fai
         FloatFieldComponent,
         OptionLabelPipe,
         OperatorSelectComponent,
+        FieldErrorComponent,
+        FieldErrorsDirective,
         NgIcon,
         HlmButtonImports,
         HlmSpinner,

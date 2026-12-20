@@ -4,6 +4,7 @@ import { Observable, distinctUntilChanged, switchMap, map, of } from 'rxjs';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
 import { QueryNode } from 'src/app/components/query-builder/models/query-node';
 import { ValidationResult, VALID_RESULT } from '../../../validation.service';
+import { invalidAt } from '../../../../models/validation-result';
 import { INodeValidator } from '../../abstract/i-node-validator';
 
 /**
@@ -41,10 +42,7 @@ export class AttributeNodeAggregateRequiredAliasValidatorService implements INod
               distinctUntilChanged(),
               switchMap(aliasAttr => {
                 if (!aliasAttr) {
-                  return of({
-                    isValid: false,
-                    errors: ['Alias attribute is required when using aggregation.']
-                  });
+                  return of(invalidAt('Alias attribute is required when using aggregation.', AttributeNames.attributeAlias, { afterLeave: true }));
                 }
                 
                 // Check if alias has a value
@@ -52,10 +50,7 @@ export class AttributeNodeAggregateRequiredAliasValidatorService implements INod
                   distinctUntilChanged(),
                   map(alias => {
                     if (alias.trim() === '') {
-                      return {
-                        isValid: false,
-                        errors: ['Alias is required when using aggregation.']
-                      };
+                      return invalidAt('Alias is required when using aggregation.', AttributeNames.attributeAlias, { afterLeave: true });
                     }
                     return VALID_RESULT;
                   })
