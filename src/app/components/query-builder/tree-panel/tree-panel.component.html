@@ -19,9 +19,18 @@
           @if (getNodeIcon(node); as icon) {
             <ng-icon [name]="icon" size="16" class="type-icon" [class.attribute-icon]="node.tagName === 'attribute'" />
           }
-          <p class="prevent-select">
-            {{node.nodeDisplayValue$|async}}
-          </p>
+          @let label = node.nodeDisplayValue$ | async;
+          @let owner = node.nodeOwner$ | async;
+          @if (owner && label.startsWith(owner)) {
+            <!-- The entity of the column squeezes first, so that the column stays visible -->
+            <p class="prevent-select tree-label-split" [attr.title]="label">
+              <span class="tree-label-owner" [class.tree-label-owner-long]="owner.length > 10">{{owner}}</span><span class="tree-label-rest">{{label.slice(owner.length)}}</span>
+            </p>
+          } @else {
+            <p class="prevent-select">
+              {{label}}
+            </p>
+          }
           <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: node }" />
         </div>
       }
