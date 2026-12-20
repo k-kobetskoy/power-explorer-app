@@ -11,7 +11,7 @@ import { StatusEntityService } from '../../../../services/entity-services/status
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { clearAndFocus } from '../../helpers/clear-field';
-import { conditionEntityMetadata$, entityNameIsValid$ } from '../../helpers/entity-metadata';
+import { columnOwnerMetadata$, entityNameIsValid$ } from '../../helpers/entity-metadata';
 import { OptionLabelPipe, SelectOption, sameBooleanOptionValue, sameOptionValue } from '../../helpers/option-label.pipe';
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
 import { FieldErrorComponent } from '../../shared/field-error.component';
@@ -113,7 +113,7 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   }
 
   private setupOptions() {
-    this.options$ = conditionEntityMetadata$<SelectOption[]>(this.selectedNode(), {
+    this.options$ = columnOwnerMetadata$<SelectOption[]>(this.selectedNode(), {
       load: (entityName, loading) => this.loadOptions(entityName, loading),
       empty: [],
       loading$: this.isLoading$,

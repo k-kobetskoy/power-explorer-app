@@ -19,7 +19,7 @@ import { FormsModule } from '@angular/forms';
 import { MultiValueNodesService } from '../../../services/multi-value-nodes.service';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
-import { conditionEntityMetadata$ } from '../helpers/entity-metadata';
+import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
@@ -135,7 +135,7 @@ export class FilterConditionFormComponent implements OnInit {
   }
 
   setupAttributesSubscription() {
-    this.attributes$ = conditionEntityMetadata$<AttributeModel[]>(this.selectedNode(), {
+    this.attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.selectedNode(), {
       load: (entityName, loading) => this.attributeEntityService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,
