@@ -146,7 +146,7 @@ describe('Query forms: lists of suggestions', () => {
       entity.setAttribute(AttributeData.Entity.Name, 'account');
       select(entity);
 
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-entity-form [aria-label=Clear]').click();
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-entity-form [aria-label="Clear entity"]').click();
       settle();
 
       expect(options().length).toBe(0);

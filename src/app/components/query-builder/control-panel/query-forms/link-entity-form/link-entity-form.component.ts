@@ -33,6 +33,7 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
+import { resolveEntityName, highlightedOption } from '../helpers/entity-name';
 import { FieldErrorComponent } from '../shared/field-error.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
@@ -522,11 +523,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
    * so they are cleared; a relationship pick (pickRelation) fills them instead.
    */
   commitEntityName(text: string | null) {
-    const typed = (text ?? '').trim();
-    // A name that differs from an entity only by case is the entity: the list holds the exact logical name
-    const name = this.knownEntities.find(e => e.logicalName === typed)?.logicalName
-      ?? this.knownEntities.find(e => e.logicalName.toLowerCase() === typed.toLowerCase())?.logicalName
-      ?? typed;
+    const name = resolveEntityName(text, this.knownEntities);
     const current = this.currentName();
     if (name === current) {
       // Nothing changed: the field shows the entity again (the typed text may have had spaces around it)
@@ -746,9 +743,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const listId = input.getAttribute('aria-controls');
-    const highlighted = listId ? document.getElementById(listId)?.querySelector<HTMLElement>('[data-highlighted][data-link-option]') : null;
-    const key = highlighted?.getAttribute('data-link-option');
+    const key = highlightedOption(input, 'data-link-option');
     this.errors.field(AttributeData.Link.Entity.EditorName).enter();
 
     if (!key) {

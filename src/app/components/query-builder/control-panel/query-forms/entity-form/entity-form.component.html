@@ -4,13 +4,13 @@
             <!-- First row: Two inputs in separate columns -->
             <div class="flex flex-col gap-1.5 input-full-width">
               <app-float-field label="Name" for="entity-name" [appFieldErrors]="errors.field('name')">
-                <hlm-autocomplete-search appAutocompleteField formControlName="name" >
-                  <hlm-autocomplete-input inputId="entity-name" placeholder="" [showSearch]="false" >
+                <hlm-autocomplete-search appAutocompleteField formControlName="name" (focusout)="onBlur($event)">
+                  <hlm-autocomplete-input inputId="entity-name" placeholder="" [showSearch]="false">
                     @if ((isLoading$ | async)) {
                       <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                     } @else if (entityForm.value.name) {
                       <hlm-input-group-addon align="inline-end">
-                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="entityForm.patchValue({name: ''})">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear entity" (click)="clear()">
                         <ng-icon name="lucideX" />
                       </button>
                       </hlm-input-group-addon>
@@ -19,13 +19,23 @@
                   <hlm-autocomplete-content *hlmAutocompletePortal>
                     <div hlmAutocompleteList>
                       @for (entity of filteredEntities$ | async; track entity) {
-                        <hlm-autocomplete-item [value]="entity.logicalName">
+                        <hlm-autocomplete-item [value]="entity.logicalName" [attr.data-entity-option]="entity.logicalName" (click)="pick(entity.logicalName)">
                           <div class="option-content">
                             <span class="logical-name">{{entity.logicalName}}</span>
                             <span class="display-name">{{entity.displayName}}</span>
                           </div>
                         </hlm-autocomplete-item>
                       }
+                      <hlm-autocomplete-empty class="px-3" data-testid="entity-empty">
+                        @switch (emptyReason$ | async) {
+                          @case ('no-environment') { Connect to an environment to load the entities. }
+                          @case ('loading') {
+                            <span class="flex items-center justify-center gap-2"><hlm-spinner /> Loading the entities…</span>
+                          }
+                          @case ('load-failed') { Could not load the entities. Use Reload metadata at the top of the panel to try again. }
+                          @default { No entity matches "{{ nameControl.value }}". }
+                        }
+                      </hlm-autocomplete-empty>
                     </div>
                   </hlm-autocomplete-content>
                 </hlm-autocomplete-search>
