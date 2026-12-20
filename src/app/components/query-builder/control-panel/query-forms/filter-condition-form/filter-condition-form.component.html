@@ -2,6 +2,10 @@
 
         <div class="form-flex">
 
+          <app-entity-hint class="input-full-width" [node]="selectedNode()" />
+
+          <app-entity-field class="input-full-width" [node]="selectedNode()" [errors]="errors" />
+
           <div class="flex flex-col gap-1.5 input-full-width">
             <app-float-field label="Attribute" for="condition-attribute" [appFieldErrors]="errors.field('attribute')">
               <hlm-autocomplete-search appAutocompleteField #attributeAutocomplete [formControl]="attributeFormControl">

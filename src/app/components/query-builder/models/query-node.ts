@@ -37,6 +37,8 @@ export class QueryNode {
     visible: boolean;
     entitySetName$: BehaviorSubject<string> = new BehaviorSubject<string>(null);
     nodeDisplayValue$: Observable<string>;
+    /** The entity part of the label of a condition or an order (`c` in `c.lastname`): the label starts with it. Empty when there is none. */
+    nodeOwner$: Observable<string>;
 
     validators: INodeValidator[];
     validationResult$: Observable<ValidationResult>;

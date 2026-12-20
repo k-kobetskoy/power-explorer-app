@@ -11,7 +11,7 @@ import { AttributeData } from '../../../models/constants/attribute-data';
 import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
-import { parentEntityMetadata$ } from '../helpers/entity-metadata';
+import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
@@ -27,6 +27,8 @@ import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { EntityFieldComponent } from '../shared/entity-field.component';
+import { EntityHintComponent } from '../shared/entity-hint.component';
 
 @Component({
     imports: [
@@ -34,6 +36,8 @@ import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
         AutocompleteFieldDirective,
         FieldErrorComponent,
         FieldErrorsDirective,
+        EntityFieldComponent,
+        EntityHintComponent,
         UnplacedErrorsComponent,
         HlmLabel,
         HlmCheckbox,
@@ -73,6 +77,7 @@ export class OrderFormComponent implements OnInit {
 
   ngOnInit() {
     this.errors = this.formErrors.create(this.selectedNode(), {
+      [AttributeData.Order.Entity.EditorName]: 'immediately',
       [AttributeData.Order.Attribute.EditorName]: 'afterLeave',
       [AttributeData.Order.Desc.EditorName]: 'immediately'
     }, this.destroyRef);
@@ -95,7 +100,7 @@ export class OrderFormComponent implements OnInit {
   }
 
   private setupAttributeAutocomplete() {
-    const attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode().getParentEntity(), {
+    const attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.selectedNode(), {
       load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,

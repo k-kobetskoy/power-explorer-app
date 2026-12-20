@@ -206,6 +206,12 @@ The scenarios for PER-143:
 |---|---|---|
 | `entity-columns-note.spec.ts`: an `account` with an attribute, an order and a condition on `name` is changed to `contact`: the Entity form says "3 nodes use columns that contact does not have", the three nodes get an error icon, Execute is off, the XML keeps all three, the field is not invalid and points to the note with `aria-describedby`; changing it back clears the note and turns Execute on; deleting nodes changes the number and the singular text; the same note in the form of a link-entity stands above the card of the link, the field points to both, and changing the entity back clears it | PER-143 | metadata of `account` and `contact` |
 
+The scenarios for PER-142:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `entityname-field.spec.ts`: the Entity field of a new condition and a new order picks a link-entity, writes its alias to the XML (first in an order) and the query runs, the tree shows `bu.name`; another Entity makes a column it does not have an error under Attribute at once and turns Execute off, the operator and the value stay, going back clears it; no field in a query without a link-entity; an order inside a link-entity with an `entityname` is an error under Entity, clearing it fixes it; the hint under an outer link-entity (filter and condition) and none under an inner one; the hint of an order in a link-entity | PER-142 | metadata of `systemuser` and `businessunit`, rows of `systemuser` |
+
 The scenarios for PER-153:
 
 | Spec | Task | Needs |

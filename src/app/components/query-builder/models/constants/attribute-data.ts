@@ -81,6 +81,7 @@ export class LinkAttributeData {
 }
 
 export class OrderAttributeData {
+    static readonly Entity = view('order', 'entityname');
     static readonly Attribute = view('order', 'attribute');
     static readonly Alias = view('order', 'alias');
     static readonly Desc = view('order', 'descending');
