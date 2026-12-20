@@ -44,7 +44,7 @@ test.describe('PER-73 top, count and page are checked', () => {
 
     await selectRow(window, 'systemuser');
     await fetchRow(window).click();
-    await expect(window.locator('#root-top-error')).toBeVisible();
+    await expect(window.locator('#error-top')).toBeVisible();
   });
 });
 
