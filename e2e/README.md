@@ -229,3 +229,9 @@ Import `test` and `expect` from `e2e/support/fixtures.ts`. The fixtures `app` (t
 A test that skips because the second environment is not available says why (`test.skip(condition, reason)`). A connection failure for another reason fails the test.
 
 Never write a real environment address, tenant or account name into a test, a comment or an example. Take the sandbox from `sandbox`.
+
+The scenarios for PER-172:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `lookup-operators.spec.ts`: the request for the lookup targets is answered with the targets of `createdby`; `createdby` (to `systemuser`) offers the user operators and not the business unit ones, `owningbusinessunit` the other way round, `primarycontactid` and the key `accountid` neither, the key `systemuserid` of `systemuser` the user operators; `eq-userid` from the XML on `primarycontactid` stays in the select, Execute is on and the query runs | PER-172 | metadata of `account` and `systemuser` |

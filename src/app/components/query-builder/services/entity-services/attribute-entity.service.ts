@@ -62,6 +62,32 @@ export class AttributeEntityService {
       loading
     });
   }
+
+  /**
+   * The tables the lookup columns of an entity point to. The list of columns does not wait for this request
+   * and does not fail with it.
+   */
+  getLookupTargets(entityLogicalName: string, loading?: Subject<boolean>): Observable<LookupTargets> {
+    return this.loader.load<LookupTargetsResponse, LookupTargets>({
+      kind: CacheKeys.LookupTargets,
+      parts: [entityLogicalName],
+      url: envUrl => API_ENDPOINTS.lookupTargets.getResourceUrl(envUrl, entityLogicalName),
+      map: toLookupTargets,
+      empty: {},
+      loading
+    });
+  }
+}
+
+/** The tables of each lookup column, under the logical name of the column in lower case. */
+export type LookupTargets = Record<string, string[]>;
+
+interface LookupTargetsResponse {
+  value: { LogicalName: string; Targets?: string[] | null }[];
+}
+
+export function toLookupTargets(response: LookupTargetsResponse): LookupTargets {
+  return Object.fromEntries((response?.value ?? []).map(column => [column.LogicalName.toLowerCase(), column.Targets ?? []]));
 }
 
 /** A column is usable if it is valid for forms, or readable and not a companion (`AttributeOf` unset). */

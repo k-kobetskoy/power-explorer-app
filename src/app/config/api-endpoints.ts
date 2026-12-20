@@ -41,6 +41,12 @@ export const API_ENDPOINTS = {
             return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes?$select=${API_ENDPOINTS.attributes.attributeParameters.join(',')}`;
         }
     },
+    // The tables the lookup columns of an entity point to. Targets belongs to the lookup type, so the column list cannot ask for it
+    lookupTargets: {
+        getResourceUrl(apiUrl: string, entityLogicalName: string) {
+            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets`;
+        }
+    },
     picklist: {
         getResourceUrl(apiUrl: string, entityLogicalName: string, attributeName: string, attributeType: string) {
             const optionSetType = OPTION_SET_TYPES[attributeType] ?? 'PicklistAttributeMetadata';
