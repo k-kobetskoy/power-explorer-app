@@ -1,59 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { Locator, Page } from '@playwright/test';
 import { runSystemUserQuery } from '../support/builder';
+import { CONNECT_WAIT, connectTo, openEnvironmentDialog, toolbarName } from '../support/environments';
 import { expect, launchApp, refusedExternalLinks, test } from '../support/fixtures';
-
-const CONNECT_WAIT = 60_000;
-
-/** The part of an environment address that tells it from the others: the name of the organization. */
-const environmentLabel = (origin: string): string => new URL(origin).hostname.split('.')[0];
-
-const toolbarName = (window: Page): Locator => window.locator('app-connections .env-name');
-
-async function openEnvironmentDialog(window: Page): Promise<Locator> {
-  await window.locator('app-connections a.envName').click();
-  return window.getByRole('dialog');
-}
-
-/** Waits until the dialog shows the list of environments. A list that cannot be loaded fails the test. */
-async function availableEnvironments(dialog: Locator): Promise<Locator> {
-  const section = dialog.getByRole('region', { name: 'Available environments' });
-  await expect(section.getByText('Loading environments')).toHaveCount(0, { timeout: CONNECT_WAIT });
-  await expect(section.getByRole('alert'), 'The list of environments could not be loaded').toHaveCount(0);
-  return section;
-}
-
-/**
- * Picks the environment in the dialog and waits until the app is connected to it. The test is skipped when the
- * account cannot use the environment (not listed, disabled, access denied). Any other failure fails the test.
- */
-async function connectTo(window: Page, origin: string, name: string): Promise<void> {
-  const dialog = await openEnvironmentDialog(window);
-  const section = await availableEnvironments(dialog);
-  const entry = section.getByRole('listitem').filter({ hasText: environmentLabel(origin) }).first();
-
-  if (await entry.count() === 0 || /\(disabled\)/.test(await entry.innerText())) {
-    test.skip(true, `The ${name} is not offered to the signed-in account (not listed, or disabled, for example an expired trial).`);
-  }
-
-  await entry.getByRole('button', { name: environmentLabel(origin) }).click();
-
-  // The dialog closes when the app is connected. It stays open with a message when it is not.
-  const failure = dialog.getByRole('alert');
-  await expect.poll(async () => {
-    if (await dialog.count() === 0) return 'connected';
-    return await failure.count() > 0 ? 'failed' : 'waiting';
-  }, { timeout: CONNECT_WAIT }).not.toBe('waiting');
-
-  if (await dialog.count() > 0) {
-    const message = (await failure.first().innerText()).split('\n')[0];
-    if (/do not have access/i.test(message)) {
-      test.skip(true, `The signed-in account has no access to the ${name}.`);
-    }
-    throw new Error(`The app did not connect to the ${name}: ${message}`);
-  }
-}
 
 test.describe('PER-170 switching between two environments', () => {
   test.use({ disposableProfile: true });

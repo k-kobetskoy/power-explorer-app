@@ -1,0 +1,96 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { Page } from '@playwright/test';
+import {
+  connectByUrl, connectFromRecent, connectTo, environmentLabel, openEnvironmentDialog, recentEntry, toolbarName
+} from '../support/environments';
+import { expect, launchApp, refusedExternalLinks, test } from '../support/fixtures';
+
+interface ConnectResult {
+  success: boolean;
+  reason?: string;
+}
+
+/** The model the app keeps for an environment, built from an address of the config. */
+function environmentModel(origins: string[], friendlyName: string) {
+  const api = origins.find(origin => new URL(origin).hostname.split('.')[1] === 'api');
+  const web = origins.find(origin => origin !== api);
+  return { url: web, apiUrl: api, friendlyName, urlName: environmentLabel(web) };
+}
+
+/** Starts the connects through the bridge of the window, one right after the other, without waiting for an answer. */
+function connectInARow(window: Page, models: object[]): Promise<ConnectResult[]> {
+  return window.evaluate(models => {
+    const bridge = (window as unknown as { electron: { environment: { setActive(model: object): Promise<ConnectResult> } } }).electron;
+    return Promise.all(models.map(model => bridge.environment.setActive(model)));
+  }, models);
+}
+
+const savedSettings = (profileDir: string) => JSON.parse(fs.readFileSync(path.join(profileDir, 'power-explorer-settings.json'), 'utf-8'));
+
+test.describe('PER-16, PER-17, PER-26 connecting to an environment', () => {
+  test.use({ disposableProfile: true });
+
+  test('connects from the list, from Recent and by URL; the active one is not connected again; the choice survives a restart', async ({ app, window, network, sandbox, profileDir }) => {
+    test.skip(!sandbox.secondEnvironmentUrl, 'The e2e config has no "secondEnvironmentUrl".');
+    await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
+    const firstName = await toolbarName(window).innerText();
+
+    await connectTo(window, sandbox.secondEnvironmentUrl, 'second environment');
+    await expect(toolbarName(window)).not.toHaveText(firstName);
+
+    await connectFromRecent(window, sandbox.environmentUrl, 'first environment');
+    await expect(toolbarName(window)).toHaveText(firstName);
+
+    await connectByUrl(window, sandbox.secondEnvironmentUrl, 'Second by URL', 'second environment');
+    await expect(toolbarName(window)).toHaveText('Second by URL');
+
+    // The active environment is marked, and picking it again only closes the dialog: nothing is connected
+    const dialog = await openEnvironmentDialog(window);
+    const active = recentEntry(dialog, sandbox.secondEnvironmentUrl);
+    await expect(active.getByText('Active')).toBeVisible();
+    await active.getByRole('button', { name: environmentLabel(sandbox.secondEnvironmentUrl) }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(toolbarName(window)).toHaveText('Second by URL');
+
+    expect(await refusedExternalLinks(app), 'The app asked for an interactive sign-in').toBe(0);
+    await network.closeApp();
+
+    const restarted = await launchApp(profileDir);
+    try {
+      const restartedWindow = await restarted.firstWindow();
+      await restartedWindow.waitForLoadState('domcontentloaded');
+      await expect(toolbarName(restartedWindow)).toHaveText('Second by URL', { timeout: 30_000 });
+      await expect(restartedWindow.getByRole('button', { name: 'Account menu' })).toBeVisible();
+    } finally {
+      await restarted.close();
+    }
+
+    expect(environmentLabel(savedSettings(profileDir).activeEnvironment.url)).toBe(environmentLabel(sandbox.secondEnvironmentUrl));
+  });
+});
+
+test.describe('PER-114 two connects in a row', () => {
+  test.use({ disposableProfile: true });
+
+  test('the last connect stays and the one before it is replaced', async ({ window, sandbox, profileDir }) => {
+    test.skip(!sandbox.secondEnvironmentUrl, 'The e2e config has no "secondEnvironmentUrl".');
+    await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
+    const firstName = await toolbarName(window).innerText();
+    const first = environmentModel(sandbox.environmentOrigins, firstName);
+    const second = environmentModel(sandbox.secondEnvironmentOrigins, 'Second in a row');
+
+    // The environment that was asked for first never becomes active, the one asked for last does
+    const [replaced, kept] = await connectInARow(window, [second, first]);
+    expect(replaced.reason, 'the first connect was not replaced').toBe('superseded');
+    expect(kept.success).toBe(true);
+    await expect(toolbarName(window)).toHaveText(firstName);
+    expect(environmentLabel(savedSettings(profileDir).activeEnvironment.url)).toBe(environmentLabel(sandbox.environmentUrl));
+
+    const [replacedAgain, keptAgain] = await connectInARow(window, [first, second]);
+    expect(replacedAgain.reason).toBe('superseded');
+    expect(keptAgain.success).toBe(true);
+    await expect(toolbarName(window)).toHaveText('Second in a row');
+    expect(environmentLabel(savedSettings(profileDir).activeEnvironment.url)).toBe(environmentLabel(sandbox.secondEnvironmentUrl));
+  });
+});

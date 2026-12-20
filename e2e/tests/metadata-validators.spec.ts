@@ -1,23 +1,10 @@
-import { Locator, Page } from '@playwright/test';
-import { dismissErrorDialog, loadQuery, nodeRow, treeRow } from '../support/builder';
+import { Page } from '@playwright/test';
+import { dismissErrorDialog, errorIcon, errorText, loadQuery, nodeRow, treeRow } from '../support/builder';
 import { editorText, withoutWhitespace } from '../support/editor';
 import { expect, test } from '../support/fixtures';
 
 const METADATA_WAIT = 60_000;
-const errorIcon = (row: Locator): Locator => row.locator('.error-icon');
 const reloadMetadata = (window: Page) => window.getByRole('button', { name: 'Reload metadata' }).click();
-
-/** The text of the tooltip of an error icon. The tooltip of the Parse button can still be on screen from an earlier click. */
-async function errorText(window: Page, row: Locator): Promise<string> {
-  const tooltip = window.getByRole('tooltip').filter({ hasNotText: 'Load the XML into the query tree' }).first();
-  // The icon is redrawn while the checks settle, so the hover is repeated until the tooltip opens
-  await expect(async () => {
-    await window.mouse.move(5, 5);
-    await errorIcon(row).hover();
-    await expect(tooltip).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
-  return tooltip.innerText();
-}
 
 test.describe('PER-74 primary keys are valid attribute names', () => {
   test('accountid is accepted while an unknown column is still rejected', async ({ app, window }) => {
