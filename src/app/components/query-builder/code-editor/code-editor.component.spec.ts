@@ -54,6 +54,10 @@ describe('CodeEditorComponent', () => {
 
   afterEach(() => fixture.destroy());
 
+  it('tells how to leave the editor with the keyboard', () => {
+    expect(view.contentDOM.getAttribute('aria-description')).toBe('Tab indents. To leave the editor, press Esc, then Tab.');
+  });
+
   it('publishes its text for the code that runs the text, and clears it when destroyed', () => {
     const editorText = TestBed.inject(EditorTextService);
 
