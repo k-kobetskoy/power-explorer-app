@@ -93,30 +93,50 @@ export async function enterQueueOrExit(options) {
   }
 }
 
-/**
- * Builds the renderer and the main process when their output is missing or older than the sources.
- * A build is a heavy check, so it takes a heavy slot of the queue. Resolves with the time it waited and built.
- */
-export async function ensureBuild(command) {
+/** The build steps that are due: the output is missing or older than the sources. */
+function dueBuildSteps() {
   const steps = [];
   if (isStale(RENDERER_ENTRY, BUILD_INPUTS.filter(input => input !== 'electron'))) steps.push('npm run build');
   if (isStale(MAIN_ENTRY, ['electron', 'shared', 'package.json'])) steps.push('npm run build:electron');
+  return steps;
+}
+
+/** Runs the build steps one after the other and resolves with the failing command, or undefined. */
+async function runBuildSteps(steps) {
+  for (const step of steps) {
+    console.log(`[e2e] ${step}`);
+    if ((await runCommand(step, { ...process.env, ...HELD_ENV })) !== 0) return step;
+  }
+  return undefined;
+}
+
+/**
+ * Builds what is out of date in a heavy slot of the queue. Only `npm run e2e:login` uses it: an e2e run
+ * builds inside its own place in the queue (see runSuite). Resolves with the time it waited and built.
+ */
+export async function ensureBuild(command) {
+  const steps = dueBuildSteps();
   if (steps.length === 0) return { waitedMs: 0, builtMs: 0 };
 
   const slot = await enterQueueOrExit({ kind: 'heavy', holder: describeHolder(`${command} (build)`, REPO_ROOT) });
   const builtAt = Date.now();
-  try {
-    for (const step of steps) {
-      console.log(`[e2e] ${step}`);
-      if ((await runCommand(step, { ...process.env, ...HELD_ENV })) !== 0) {
-        await slot.release();
-        fail(`"${step}" failed.`);
-      }
-    }
-  } finally {
-    await slot.release();
-  }
+  const failed = await runBuildSteps(steps).finally(() => slot.release());
+  if (failed) fail(`"${failed}" failed.`);
   return { waitedMs: slot.waitedMs, builtMs: Date.now() - builtAt };
+}
+
+/**
+ * Takes a place in the queue and holds it while `work(place)` runs, then gives it back. The whole chain of
+ * an e2e run, the build and the tests, is under one place: the run keeps its turn between the two steps.
+ * `queueOptions` replace the defaults of enterQueue (tests use them).
+ */
+export async function runInTurn({ kind, holder, work, queueOptions = {} }) {
+  const place = await enterQueueOrExit({ kind, holder, ...queueOptions });
+  try {
+    return await work(place);
+  } finally {
+    await place.release();
+  }
 }
 
 /**
@@ -160,34 +180,53 @@ function summarize(parts) {
   for (const [label, text] of parts) console.log(`[e2e]   ${label.padEnd(24)} ${text}`);
 }
 
+/** Runs Playwright and resolves with its exit code. */
+function runPlaywright(args) {
+  return new Promise(resolve => {
+    const playwrightCli = createRequire(import.meta.url).resolve('@playwright/test/cli');
+    const playwrightArgs = [playwrightCli, 'test', '-c', join('e2e', 'playwright.config.ts'), ...args];
+    const child = spawn(process.execPath, playwrightArgs, { cwd: REPO_ROOT, stdio: 'inherit', env: { ...process.env, ...HELD_ENV } });
+    // Ctrl+C reaches Playwright from the console too. Wait for it to stop, so the queue place is held until then.
+    process.on('SIGINT', () => {});
+    process.on('SIGTERM', () => child.kill('SIGTERM'));
+    child.on('error', error => fail(`Could not start Playwright: ${error.message}`));
+    child.on('exit', (code, signal) => resolve(code ?? (signal ? 1 : 0)));
+  });
+}
+
 /**
- * The run behind `npm run e2e` and `npm run e2e:full`: checks the config, builds in a heavy slot, waits in
- * the queue, then runs Playwright with `args`. Its exit code is the result. Prints where the time went.
+ * The run behind `npm run e2e` and `npm run e2e:full`: checks the config, waits in the queue, then builds what
+ * is out of date and runs Playwright with `args`, all under one place in the queue. The build is a step of
+ * the run, not a separate heavy check, so a short run with a build passes a waiting full run as well as
+ * one without. Its exit code is the result. Prints where the time went.
  */
 export async function runSuite({ kind, command, args }) {
   const startedAt = Date.now();
   requireConfigFile();
-  const build = await ensureBuild(command);
-  const queued = await enterQueueOrExit({ kind, holder: describeHolder(command, REPO_ROOT) });
-
-  const playwrightCli = createRequire(import.meta.url).resolve('@playwright/test/cli');
-  const playwrightArgs = [playwrightCli, 'test', '-c', join('e2e', 'playwright.config.ts'), ...args];
-  const testsAt = Date.now();
-  const child = spawn(process.execPath, playwrightArgs, { cwd: REPO_ROOT, stdio: 'inherit', env: { ...process.env, ...HELD_ENV } });
-
-  // Ctrl+C reaches Playwright from the console too. Wait for it to stop, so the queue place is held until then.
-  process.on('SIGINT', () => {});
-  process.on('SIGTERM', () => child.kill('SIGTERM'));
-  child.on('error', error => fail(`Could not start Playwright: ${error.message}`));
-  child.on('exit', async (code, signal) => {
-    await queued.release();
-    summarize([
-      ['waiting for a build slot', formatDuration(build.waitedMs)],
-      ['build', formatDuration(build.builtMs)],
-      ['waiting in the queue', formatDuration(queued.waitedMs)],
-      ['tests', formatDuration(Date.now() - testsAt)],
-      ['total', formatDuration(Date.now() - startedAt)]
-    ]);
-    process.exit(code ?? (signal ? 1 : 0));
+  const times = { queued: 0, built: 0, tested: 0 };
+  const code = await runInTurn({
+    kind,
+    holder: describeHolder(command, REPO_ROOT),
+    work: async place => {
+      times.queued = place.waitedMs;
+      const buildAt = Date.now();
+      const failed = await runBuildSteps(dueBuildSteps());
+      times.built = Date.now() - buildAt;
+      if (failed) {
+        console.error(`[e2e] "${failed}" failed.`);
+        return 1;
+      }
+      const testsAt = Date.now();
+      const result = await runPlaywright(args);
+      times.tested = Date.now() - testsAt;
+      return result;
+    }
   });
+  summarize([
+    ['waiting in the queue', formatDuration(times.queued)],
+    ['build', formatDuration(times.built)],
+    ['tests', formatDuration(times.tested)],
+    ['total', formatDuration(Date.now() - startedAt)]
+  ]);
+  process.exit(code);
 }

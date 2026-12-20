@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { LOCK_TIMEOUT_EXIT_CODE, LockTimeoutError, acquireLock } from './e2e-lock.mjs';
 import { decide, enterQueue, heavySlotCount, queueIsSkipped } from './e2e-queue.mjs';
-import { specFilesIn } from './e2e-common.mjs';
+import { runInTurn, specFilesIn } from './e2e-common.mjs';
 
 const QUEUE_MODULE = new URL('./e2e-queue.mjs', import.meta.url).href;
 const HEAVY_SCRIPT = fileURLToPath(new URL('./heavy.mjs', import.meta.url));
@@ -301,6 +301,76 @@ describe('the queue', () => {
     await running.lock.release();
     const next = enter('short', 'next', { timeoutMs: 1000 });
     await (await next.promise).release();
+  });
+});
+
+describe('a short run with a build', () => {
+  /** The chain of `npm run e2e`: one place in the queue, the build, then the tests. */
+  const chain = (queue, events, name) =>
+    runInTurn({
+      kind: 'short',
+      holder: holder(name),
+      queueOptions: { queue: queue.queue, lockName: queue.lockName, pollMs: 15, reportMs: 1e9, log: quiet, heavySlots: 1, ...queue.options },
+      work: async () => {
+        events.push(`${name}: build`);
+        await sleep(40);
+        events.push(`${name}: tests`);
+        await sleep(40);
+        events.push(`${name}: done`);
+      }
+    });
+
+  const scenario = async overtakeMs => {
+    const queue = { ...makeQueue({ overtakeMs }), options: { overtakeMs } };
+    const events = [];
+    const running = queue.enter('short', 'running');
+    await running.promise;
+    const full = queue.enter('full', 'full').promise.then(lock => (events.push('full: starts'), lock));
+    await sleep(20);
+    const mine = chain(queue, events, 'mine');
+    await settle();
+    assert.deepEqual(events, [], 'nobody starts while the first run holds the place');
+    await running.lock.release();
+    return { events, full, mine };
+  };
+
+  it('passes a waiting full run with its build and its tests together', async () => {
+    const { events, full, mine } = await scenario(60_000);
+    await mine;
+    await (await full).release();
+    assert.deepEqual(events, ['mine: build', 'mine: tests', 'mine: done', 'full: starts']);
+  });
+
+  it('does not pass a full run that has waited longer than the limit, not even with a build', async () => {
+    const { events, full, mine } = await scenario(0);
+    await (await full).release();
+    await mine;
+    assert.deepEqual(events, ['full: starts', 'mine: build', 'mine: tests', 'mine: done']);
+  });
+
+  it('is not passed by the full run between the build and the tests', async () => {
+    const { events, full, mine } = await scenario(60_000);
+    await sleep(60);
+    assert.ok(!events.includes('full: starts'), 'the full run started while the short run was between its steps');
+    await mine;
+    await (await full).release();
+  });
+
+  it('does not let a lint or a unit test run pass a waiting full run', async () => {
+    const queue = makeQueue({ overtakeMs: 60_000 });
+    const running = queue.enter('short', 'running');
+    await running.promise;
+    const full = queue.enter('full', 'full');
+    await sleep(20);
+    const lint = queue.enter('heavy', 'lint');
+    await settle();
+    await running.lock.release();
+    await full.promise;
+    await settle();
+    assert.equal(lint.done, false);
+    await full.lock.release();
+    await (await lint.promise).release();
+    assert.deepEqual(queue.started, ['running', 'full', 'lint']);
   });
 });
 
