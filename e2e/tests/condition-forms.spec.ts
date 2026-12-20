@@ -263,8 +263,8 @@ test.describe('PER-196 the values of In and Not In are picked from the options',
 
     await option(window, /^Inactive/).click();
 
-    await expect.poll(() => renderedXml(window)).toContain('<value>0</value>');
-    expect(await renderedXml(window)).not.toContain('<value>1</value>');
+    await expect.poll(() => renderedXml(window)).not.toContain('<value>1</value>');
+    expect(await renderedXml(window)).toContain('<value>0</value>');
     await expect(field(window, 'status-values')).toContainText('1 selected');
   });
 
