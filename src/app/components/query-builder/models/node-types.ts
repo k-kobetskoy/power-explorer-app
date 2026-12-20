@@ -37,7 +37,8 @@ export type NodeValidatorId =
   | 'entityRequiredName'
   | 'attributeRequiredName'
   | 'attributeAggregateRequiredAlias'
-  | 'conditionRequiredParts';
+  | 'conditionRequiredParts'
+  | 'aliasCollision';
 
 export interface AttributeType {
   /** The XML attribute name. Case-sensitive. */
@@ -66,7 +67,7 @@ export interface NodeType {
   children: NodeTag[];
   /**
    * The elements FetchXML allows under this one, when that is more than `children`: the XML can nest
-   * a filter or a link-entity in a filter (any, all), which the tree has no "add" action for.
+   * a link-entity in a filter (any, all), which the tree has no "add" action for.
    * Default: `children`.
    */
   xmlChildren?: NodeTag[];
@@ -143,7 +144,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Attribute',
     order: 3,
     children: [],
-    validators: ['attributeRequiredName', 'attributeAggregateRequiredAlias'],
+    validators: ['attributeRequiredName', 'attributeAggregateRequiredAlias', 'aliasCollision'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'AttributeName', treeViewStyle: onlyValue, validators: ['attributeName'] },
       { name: 'alias', order: 2, treeViewName: 'Alias', treeViewStyle: alias, validators: ['alias'] },
@@ -165,7 +166,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Link Entity',
     order: 5,
     children: ['all-attributes', 'attribute', 'filter', 'order', 'link-entity'],
-    validators: ['entityRequiredName'],
+    validators: ['entityRequiredName', 'aliasCollision'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'LinkEntity', treeViewStyle: onlyValue, validators: ['entityName'] },
       { name: 'from', order: 2, treeViewStyle: none, validators: ['linkFromAttribute'] },
@@ -182,7 +183,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     tag: 'filter',
     label: 'Filter',
     order: 6,
-    children: ['condition'],
+    children: ['condition', 'filter'],
     xmlChildren: ['condition', 'filter', 'link-entity'],
     validators: [],
     attributes: [
