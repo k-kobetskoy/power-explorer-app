@@ -9,6 +9,7 @@ import { TypeBooleanValidatorService } from './attributes/parser/type-boolean-va
 import { AttributeConditionOperatorValidatorService } from './attributes/parser/attribute-condition-operator-validator.service';
 import { FilterStaticData } from 'src/app/components/query-builder/models/constants/ui/filter-static-data';
 import { AttributeData } from 'src/app/components/query-builder/models/constants/attribute-data';
+import { AttributeType } from 'src/app/components/query-builder/models/constants/dataverse/attribute-types';
 import { AttributeAggregateFunctionNameValidatorService } from './attributes/parser/attribute-aggregate-function-name-validator.service';
 import { AttributeDateGroupingNameValidatorService } from './attributes/parser/attribute-dategrouping-name-validator.service';
 import { EntityNodeRequiredNameValidatorService } from './nodes/entity-node-required-name-validator.service';
@@ -114,10 +115,7 @@ describe('Attribute validators', () => {
     });
 
     it('knows every operator offered by the UI lists', () => {
-      const lists = Object.entries(FilterStaticData)
-        .filter(([key]) => /^Filter.+Operators$/.test(key))
-        .map(([, list]) => list as { value: string }[]);
-      const offered = lists.flat().map(o => o.value);
+      const offered = Object.values(AttributeType).flatMap(type => FilterStaticData.operatorOptions(type).map(o => o.value));
       expect(offered.length).toBeGreaterThan(0);
       for (const value of offered) {
         expect(AttributeData.ConditionOperators).withContext(value).toContain(value);

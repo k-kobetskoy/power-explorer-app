@@ -1,5 +1,5 @@
 import { Component, EventEmitter, OnInit, Output, OnDestroy, ChangeDetectionStrategy, inject, viewChild } from '@angular/core';
-import { Observable, Subject, map, takeUntil, BehaviorSubject, combineLatest, distinctUntilChanged, of, shareReplay, switchMap } from 'rxjs';
+import { Observable, Subject, Subscription, map, takeUntil, BehaviorSubject, combineLatest, distinctUntilChanged, filter, finalize, merge, of, shareReplay, skip, startWith, switchMap, take, timeout, timer } from 'rxjs';
 import { BrnTooltip } from '@spartan-ng/brain/tooltip';
 import { NodeTreeService } from '../services/node-tree.service';
 import { CommonModule } from '@angular/common';
@@ -15,9 +15,16 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { describeError } from '../models/node-errors';
-import { ExecuteHint, ExecuteState, HintGroup, buildHint, canRun, label } from './execute-hint';
+import { ExecuteHint, ExecuteState, HintGroup, buildHint, canRun, isStillChecking, label } from './execute-hint';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { UnparsedEditsService } from '../services/unparsed-edits.service';
+/** How long Parse and execute waits for the names of the new tree to be checked. */
+export const NAMES_CHECK_LIMIT_MS = 10000;
+/** The spinner is for a wait that is noticed: a check that ends sooner does not flash it. */
+const SPINNER_DELAY_MS = 200;
+
 // Define a safer event type
 export interface XmlRequestEvent {
   xml: string;
@@ -35,6 +42,7 @@ export interface XmlRequestEvent {
         HlmButtonImports,
         HlmCheckbox,
         HlmLabel,
+        HlmSpinner,
         CommonModule,
         ReactiveFormsModule,
     ]
@@ -54,6 +62,14 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
 
   private readonly executeTooltip = viewChild('executeButton', { read: BrnTooltip });
 
+  /** Parse and execute is waiting for the names of the new tree to be checked. */
+  private readonly waitingForNames$ = new BehaviorSubject<boolean>(false);
+  readonly showSpinner$: Observable<boolean> = this.waitingForNames$.pipe(
+    switchMap(waiting => waiting ? timer(SPINNER_DELAY_MS).pipe(map(() => true), startWith(false)) : of(false)),
+    distinctUntilChanged()
+  );
+  private namesWait: Subscription | null = null;
+
   /**
    * Execute is open when the query is valid. With "Skip validation" on it is open whatever the validation
    * says (Dataverse is then the one to check), but still needs an entity to run, or, when it runs the
@@ -64,6 +80,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
   private readonly executeSourceService = inject(SkipValidationExecuteSourceService);
   private readonly editorTextService = inject(EditorTextService);
+  private readonly unparsedEdits = inject(UnparsedEditsService);
 
   constructor(
     private nodeTreeProcessor: NodeTreeService,
@@ -78,9 +95,10 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       this.skipValidationService.changes$,
       this.nodeTreeProcessor.getNodeTree().pipe(map(tree => !!tree?.root?.next)),
       this.executeSourceService.source$,
-      this.editorTextService.text$
+      this.editorTextService.text$,
+      this.unparsedEdits.hasEdits$
     ]).pipe(
-      map(([validation, skipValidation, hasEntity, source, editorText]) => ({ isValid: validation.isValid, skipValidation, hasEntity, source, editorText }))
+      map(([validation, skipValidation, hasEntity, source, editorText, unparsedEdits]) => ({ isValid: validation.isValid, skipValidation, hasEntity, source, editorText, unparsedEdits }))
     );
 
     this.canExecute$ = state$.pipe(map(canRun), distinctUntilChanged());
@@ -123,6 +141,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.namesWait?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   } 
@@ -138,7 +157,64 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.execute();
+    // The common case runs at once, as before
+    if (!this.unparsedEdits.hasEdits || this.runsEditorText()) {
+      this.execute();
+      return;
+    }
+
+    void this.executeAfterAnswer();
+  }
+
+  /** With "Skip validation" and the editor as the source, the text is what runs: nothing of it is lost. */
+  private runsEditorText(): boolean {
+    return this.skipValidationService.value && this.executeSourceService.source === 'editor';
+  }
+
+  private async executeAfterAnswer() {
+    const resolution = await this.unparsedEdits.resolve('execute');
+
+    if (resolution === 'discarded' || resolution === 'clean') {
+      this.execute();
+    } else if (resolution === 'parsed') {
+      this.executeParsedQuery();
+    }
+  }
+
+  /**
+   * The text became the tree, whose names are checked against the environment: until the answer comes the query
+   * is not valid and no error says why. Skip validation does not wait for it.
+   */
+  private executeParsedQuery() {
+    if (this.skipValidationService.value) {
+      this.execute();
+      return;
+    }
+
+    this.namesWait?.unsubscribe();
+    this.waitingForNames$.next(true);
+
+    const edited$ = merge(
+      this.editorTextService.text$.pipe(skip(1)),
+      this.nodeTreeProcessor.treeChanged$,
+      this.nodeTreeProcessor.getNodeTree().pipe(skip(1))
+    );
+
+    this.namesWait = combineLatest([this.nodeTreeProcessor.validationResult$, this.nodeTreeProcessor.errorGroups$]).pipe(
+      filter(([validation, groups]) => !isStillChecking(validation.isValid, groups.reduce((sum, group) => sum + group.errors.length, 0))),
+      map(([validation]) => validation.isValid),
+      take(1),
+      // No answer in time: the query does not go out later, by surprise
+      timeout({ first: NAMES_CHECK_LIMIT_MS, with: () => of(false) }),
+      takeUntil(edited$),
+      finalize(() => this.waitingForNames$.next(false))
+    ).subscribe(valid => {
+      if (valid) {
+        this.execute();
+      } else {
+        this.showHint();
+      }
+    });
   }
 
   private currentState(): ExecuteState {
@@ -147,7 +223,8 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       skipValidation: this.skipValidationService.value,
       hasEntity: !!this.nodeTreeProcessor.getNodeTree().value?.root?.next,
       source: this.executeSourceService.source,
-      editorText: this.editorTextService.text
+      editorText: this.editorTextService.text,
+      unparsedEdits: this.unparsedEdits.hasEdits
     };
   }
 

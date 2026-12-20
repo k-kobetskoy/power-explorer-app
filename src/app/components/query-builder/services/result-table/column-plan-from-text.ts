@@ -1,4 +1,5 @@
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
+import { LinkSite, isFilteringSite } from '../../models/filtering-link';
 import { ColumnPlan, PlannedAttribute, PlannedEntity } from './column-plan';
 
 /**
@@ -18,7 +19,7 @@ export function buildColumnPlanFromText(xml: string, primaryEntityName: string |
   }
 
   const aggregate = isFetchXmlTrue(root.getAttribute('aggregate'));
-  const entities = [entity, ...Array.from(entity.getElementsByTagName('link-entity'))]
+  const entities = [entity, ...Array.from(entity.getElementsByTagName('link-entity')).filter(link => !isFilteringSite(siteOf(link)))]
     .filter(element => !!element.getAttribute('name'))
     .map(element => plannedEntity(element, aggregate));
 
@@ -46,4 +47,13 @@ function plannedEntity(element: Element, aggregate: boolean): PlannedEntity {
 
 function childElements(parent: Element, tagName: string): Element[] {
   return Array.from(parent.children).filter(child => child.tagName === tagName);
+}
+
+/** The element as the rule for a link that only filters the parent rows sees it. */
+function siteOf(element: Element): LinkSite {
+  return {
+    tag: element.tagName,
+    linkType: (element.getAttribute('link-type') ?? '').trim(),
+    get parent() { return element.parentElement ? siteOf(element.parentElement) : null; }
+  };
 }

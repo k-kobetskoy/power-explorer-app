@@ -33,6 +33,7 @@ import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { VALUES_FIELD } from '../../../models/node-errors';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 
 @Component({
     imports: [
@@ -65,6 +66,9 @@ export class FilterConditionFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private unparsedEdits = inject(UnparsedEditsService);
+  /** The value of a pick that waits for the answer: the list is closed by the question, so the pick cannot be seen later. */
+  private pickedAtQuestion: unknown = null;
 
   errors: FormErrors;
   readonly clearAndFocus = clearAndFocus;
@@ -97,6 +101,8 @@ export class FilterConditionFormComponent implements OnInit {
     this.setupAttributesSubscription();
 
     this.setupSelectedAttribute();
+
+    this.unparsedEdits.guardControl(this.attributeFormControl, value => this.pickedAtQuestion = this.isPicked(value as string) ? value : null);
 
     bindControlToAttribute(this.attributeFormControl, this.selectedNode(), this.conditionAttribute, this.destroyRef, { changeDetector: this.cdr });
 
@@ -152,9 +158,16 @@ export class FilterConditionFormComponent implements OnInit {
   // The control reports every change of the text; only a value taken from the list is committed here,
   // a typed name is committed by Enter or by the change event of the input
   private commitPickedAttribute(value: string) {
-    if (value && this.attributeAutocomplete?.keyManager.activeItem?.value() === value) {
+    const pickedBeforeQuestion = this.pickedAtQuestion === value;
+    this.pickedAtQuestion = null;
+
+    if (value && (pickedBeforeQuestion || this.isPicked(value))) {
       this.commitAttribute(value);
     }
+  }
+
+  private isPicked(value: string): boolean {
+    return !!value && this.attributeAutocomplete?.keyManager.activeItem?.value() === value;
   }
 
   // The user has chosen an attribute: an option of the list, or a typed name confirmed by Enter or by leaving the input

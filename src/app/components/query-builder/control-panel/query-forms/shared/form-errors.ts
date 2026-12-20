@@ -100,7 +100,7 @@ export class FormErrors {
     this.unplaced$ = combineLatest([this.all$, this.placed$, this.held$]).pipe(
       map(([errors, placed, held]) => errors
         .filter(error => (!error.field || !placed.has(error.field)) && !held.has(error.field))
-        .map(error => `${describeError(node, error)} ${NO_FIELD_NOTE}`)),
+        .map(error => `${describeError(node, error)} ${error.remedy ?? NO_FIELD_NOTE}`)),
       distinctUntilChanged((a, b) => a.length === b.length && a.every((message, index) => message === b[index]))
     );
   }

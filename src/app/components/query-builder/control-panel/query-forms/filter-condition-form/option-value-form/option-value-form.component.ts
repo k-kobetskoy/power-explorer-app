@@ -4,7 +4,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, Subject, combineLatest, throwError } from 'rxjs';
 import { catchError, distinctUntilChanged, map } from 'rxjs/operators';
 import { SessionStore } from 'src/app/services/session-store';
-import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { AttributeType } from '../../../../models/constants/dataverse/attribute-types';
 import { BooleanEntityService } from '../../../../services/entity-services/boolean-entity.service';
 import { PicklistEntityService } from '../../../../services/entity-services/picklist-entity.service';
@@ -13,7 +12,7 @@ import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.c
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { clearAndFocus } from '../../helpers/clear-field';
 import { conditionEntityMetadata$, entityNameIsValid$ } from '../../helpers/entity-metadata';
-import { OptionLabelPipe, SelectOption, sameOptionValue } from '../../helpers/option-label.pipe';
+import { OptionLabelPipe, SelectOption, sameBooleanOptionValue, sameOptionValue } from '../../helpers/option-label.pipe';
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
 import { FieldErrorComponent } from '../../shared/field-error.component';
 import { FieldErrorsDirective } from '../../shared/field-errors.directive';
@@ -80,7 +79,10 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   private booleanService = inject(BooleanEntityService);
   private session = inject(SessionStore);
 
-  readonly sameOptionValue = sameOptionValue;
+  /** How a value of the query is matched to an option: a Boolean also takes `true` and `false`. */
+  get sameOptionValue() {
+    return this.source() === 'boolean' ? sameBooleanOptionValue : sameOptionValue;
+  }
 
   readonly source = input.required<OptionSource>();
 
@@ -91,10 +93,6 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
 
   /** The reason shown when the list is empty and not loading. The first one that holds wins: no environment, no valid parent entity, a failed load. */
   emptyReason$: Observable<EmptyOptionsReason>;
-
-  get filterOperators() {
-    return this.source() === 'boolean' ? FilterStaticData.FilterBooleanOperators : FilterStaticData.FilterPickListOperators;
-  }
 
   protected override initializeForm() {
     super.initializeForm();
