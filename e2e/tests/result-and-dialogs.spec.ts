@@ -76,11 +76,14 @@ test.describe('PER-77 the row number column stays at the left edge', () => {
     const numberCell = window.locator('tr.result-row').first().locator('.row-number-cell');
     const corner = window.locator('th.result-header-cell').first();
     const edge = (cell: Locator) => cell.evaluate(element => getComputedStyle(element).boxShadow);
+    const shade = (cell: Locator) => cell.evaluate(element => getComputedStyle(element, '::after').content);
 
     await expect.poll(() => scroller.evaluate(element => element.scrollWidth - element.clientWidth)).toBeGreaterThan(100);
     expect(await scroller.evaluate(element => element.scrollLeft)).toBe(0);
     expect(await edge(numberCell)).toBe('none');
     const cornerAtRest = await edge(corner);
+    expect(await shade(numberCell)).toBe('none');
+    expect(await shade(corner)).toBe('none');
 
     await scroller.evaluate(element => { element.scrollLeft = 400; });
     expect(await scroller.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
@@ -108,6 +111,8 @@ test.describe('PER-77 the row number column stays at the left edge', () => {
 
     await expect.poll(() => edge(numberCell)).not.toBe('none');
     await expect.poll(() => edge(corner)).not.toBe(cornerAtRest);
+    await expect.poll(() => shade(numberCell)).not.toBe('none');
+    await expect.poll(() => shade(corner)).not.toBe('none');
 
     await numberCell.click({ position: { x: 2, y: 2 } });
     await expect(numberCell).toHaveClass(/selected/);
