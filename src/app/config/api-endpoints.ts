@@ -47,6 +47,12 @@ export const API_ENDPOINTS = {
             return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets`;
         }
     },
+    // The columns that the hierarchical relationships of an entity point to: the only columns the hierarchy operators work on
+    hierarchyKeys: {
+        getResourceUrl(apiUrl: string, entityLogicalName: string) {
+            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/OneToManyRelationships?$select=ReferencedAttribute&$filter=IsHierarchical eq true`;
+        }
+    },
     picklist: {
         getResourceUrl(apiUrl: string, entityLogicalName: string, attributeName: string, attributeType: string) {
             const optionSetType = OPTION_SET_TYPES[attributeType] ?? 'PicklistAttributeMetadata';

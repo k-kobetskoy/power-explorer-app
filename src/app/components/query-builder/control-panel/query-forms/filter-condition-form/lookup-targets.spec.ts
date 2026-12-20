@@ -92,7 +92,7 @@ describe('Operators of a lookup column follow its targets', () => {
     setUp(column('primarycontactid'), of({ primarycontactid: ['contact'] }));
 
     for (const operator of [...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]) expect(offered()).not.toContain(operator);
-    expect(offered()).toContain('under');
+    expect(offered()).toContain('in');
     finish();
   }));
 

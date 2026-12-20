@@ -164,11 +164,11 @@ describe('Condition value fields follow the operator', () => {
     finish();
   }));
 
-  it('keeps the operators of a lookup as they were', fakeAsync(() => {
+  it('does not offer the hierarchy operators on a lookup', fakeAsync(() => {
     setUp(lookup, 'eq');
     const form: ScalarValueFormComponent = fixture.debugElement.query(By.directive(ScalarValueFormComponent)).componentInstance;
 
-    expect(form.operators.map(operator => operator.value)).toContain('under');
+    expect(form.operators.map(operator => operator.value)).not.toContain('under');
     expect(form.operators.map(operator => operator.value)).not.toContain('eq-userteams');
     finish();
   }));
