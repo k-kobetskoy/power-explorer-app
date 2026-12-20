@@ -16,7 +16,7 @@
                       </hlm-input-group-addon>
                     }
                   </hlm-autocomplete-input>
-                  <hlm-autocomplete-content *hlmAutocompletePortal>
+                  <hlm-autocomplete-content *hlmAutocompletePortal data-shows-empty>
                     <div hlmAutocompleteList>
                       @for (entity of filteredEntities$ | async; track entity) {
                         <hlm-autocomplete-item [value]="entity.logicalName" [attr.data-entity-option]="entity.logicalName" (click)="pick(entity.logicalName)">

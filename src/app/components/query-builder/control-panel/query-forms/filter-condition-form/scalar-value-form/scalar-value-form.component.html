@@ -8,7 +8,7 @@
           <input hlmInputGroupInput appDateTimeLocal id="scalar-value" [type]="inputType" [formControl]="valueFormControl" [placeholder]="placeholder"  />
           @if (valueFormControl.value) {
               <hlm-input-group-addon align="inline-end">
-                <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="valueFormControl.patchValue('')">
+                <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="clearAndFocus(valueFormControl, 'scalar-value')">
                 <ng-icon name="lucideX" />
               </button>
               </hlm-input-group-addon>

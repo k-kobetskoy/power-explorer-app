@@ -18,6 +18,8 @@ import { TreePanelComponent } from '../../tree-panel/tree-panel.component';
 import { ControlPanelComponent } from '../control-panel.component';
 import { errorsOf } from '../../models/node-errors';
 import { ValidationResult } from '../../models/validation-result';
+import { By } from '@angular/platform-browser';
+import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
 
 describe('Form errors', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
@@ -260,6 +262,66 @@ describe('Form errors', () => {
 
       select(nodes.filter(node => node.tagName === 'attribute')[1]);
       expect(errorOf('alias')).toContain(`The column name 'name' is used by another attribute`);
+      finish();
+    }));
+  });
+
+  describe('a node that comes from the XML and is opened', () => {
+    const marked = (id: string) => element().querySelector(`[aria-invalid="true"][aria-describedby~="error-${id}"]`);
+
+    it('tells a screen reader about the error of a filter, an order and a condition', fakeAsync(() => {
+      parse(`<fetch><entity name="account"><order />
+        <filter type="xor"><condition attribute="name" operator="zz" value="x" /></filter></entity></fetch>`);
+
+      select(nodesOf('order')[0]);
+      expect(marked('attribute')).withContext('order').not.toBeNull();
+
+      select(nodesOf('filter')[0]);
+      expect(marked('type')).withContext('filter').not.toBeNull();
+
+      select(nodesOf('condition')[0]);
+      expect(marked('operator')).withContext('condition').not.toBeNull();
+      finish();
+    }));
+
+    it('opens the Advanced block of a link-entity when the error is inside it', fakeAsync(() => {
+      parse('<fetch><entity name="account"><link-entity name="contact" from="accountid" to="accountid" intersect="yes" /></entity></fetch>');
+      select(nodesOf('link-entity')[0]);
+
+      const form: LinkEntityFormComponent = fixture.debugElement.query(By.directive(LinkEntityFormComponent)).componentInstance;
+      expect(form.advancedOpened).toBeTrue();
+      expect(errorOf('intersect')).toContain('boolean');
+      finish();
+    }));
+  });
+
+  describe('the clear button', () => {
+    const clearButton = (inputId: string) => element().querySelector(`#${inputId}`).closest('[data-slot=input-group]').querySelector<HTMLElement>('button[aria-label^="Clear"]');
+
+    it('hides an error that waits for the user to leave, and the leave brings it back', fakeAsync(() => {
+      const [, , attribute] = parse('<fetch><entity name="account"><attribute name="name" /><attribute name="accountid" alias="name" /></entity></fetch>');
+      select(attribute);
+      expect(errorOf('name')).toContain("The column name 'name' is used by another attribute");
+
+      clearButton('attribute-name').click();
+      settle();
+      expect(errorOf('name')).toBeNull();
+      expect(document.activeElement?.id).toBe('attribute-name');
+
+      (document.activeElement as HTMLElement).blur();
+      settle();
+      expect(errorOf('name')).toContain('Please enter an attribute name');
+      finish();
+    }));
+
+    it('gives the focus back to the Value of a condition', fakeAsync(() => {
+      const [, , , condition] = parse('<fetch><entity name="account"><filter><condition attribute="name" operator="eq" value="x" /></filter></entity></fetch>');
+      select(condition);
+
+      clearButton('string-value').click();
+      settle();
+
+      expect(document.activeElement?.id).toBe('string-value');
       finish();
     }));
   });

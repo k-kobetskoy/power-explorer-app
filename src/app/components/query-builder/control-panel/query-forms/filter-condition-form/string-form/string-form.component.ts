@@ -12,6 +12,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
+import { clearAndFocus } from '../../helpers/clear-field';
 import { FieldErrorComponent } from '../../shared/field-error.component';
 import { FieldErrorsDirective } from '../../shared/field-errors.directive';
 @Component({
@@ -34,6 +35,7 @@ import { FieldErrorsDirective } from '../../shared/field-errors.directive';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StringFormComponent extends OperatorValueBaseFormComponent {
+  readonly clearAndFocus = clearAndFocus;
   showWildcardInfo$ = new BehaviorSubject<boolean>(false);
   readonly filterOperators = FilterStaticData.FilterStringOperators;
 

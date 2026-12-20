@@ -169,7 +169,7 @@ describe('QueryTreeButtonBlockComponent', () => {
       expect(button.hasAttribute('disabled')).toBeFalse();
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect(button.getAttribute('aria-description')).toContain('Fix 1 error to run the query');
-      expect(button.getAttribute('aria-description')).toContain('Entity name is required.');
+      expect(button.getAttribute('aria-description')).toContain('Entity name is required');
       fixture.destroy();
     });
 

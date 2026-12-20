@@ -210,7 +210,8 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     // First: the lists below start from the text the fields hold
     this.setupBindings();
     this.setupErrors();
-    this.advancedOpened = this.intersectFormControl.value || this.visibleFormControl.value;
+    // setupErrors may have opened it already, for an error inside the block
+    this.advancedOpened = this.advancedOpened || this.intersectFormControl.value || this.visibleFormControl.value;
 
     this.setupRelationships();
     this.setupEntityAutocomplete();

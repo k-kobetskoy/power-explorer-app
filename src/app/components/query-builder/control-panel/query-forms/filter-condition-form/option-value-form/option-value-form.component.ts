@@ -11,6 +11,7 @@ import { PicklistEntityService } from '../../../../services/entity-services/pick
 import { StatusEntityService } from '../../../../services/entity-services/status-entity.service';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
+import { clearAndFocus } from '../../helpers/clear-field';
 import { conditionEntityMetadata$, entityNameIsValid$ } from '../../helpers/entity-metadata';
 import { OptionLabelPipe, SelectOption, sameOptionValue } from '../../helpers/option-label.pipe';
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
@@ -73,6 +74,7 @@ export type EmptyOptionsReason = 'no-environment' | 'invalid-entity' | 'load-fai
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
+  readonly clearAndFocus = clearAndFocus;
   private picklistService = inject(PicklistEntityService);
   private statusService = inject(StatusEntityService);
   private booleanService = inject(BooleanEntityService);

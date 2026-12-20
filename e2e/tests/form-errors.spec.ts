@@ -92,6 +92,15 @@ test.describe('PER-144 errors at the fields and the reason Execute is off', () =
         .toEqual([expect.stringContaining('/teams?fetchXml=')]);
     });
 
+    test('a name that matches no entity says so in the list, and the list is on the screen', async ({ app, window }) => {
+      await loadQuery(app, window, systemUser);
+      await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
+      await typeEntity(window, 'pe_no_such_entity');
+
+      await expect(window.locator('[data-testid="entity-empty"]')).toBeVisible();
+      await expect(window.locator('[data-testid="entity-empty"]')).toContainText('No entity matches "pe_no_such_entity".');
+    });
+
     test('an invalid name runs nothing and opens the reason', async ({ app, window }) => {
       const requests = logRequests(window);
       await loadQuery(app, window, systemUser);

@@ -64,13 +64,15 @@ export function buildHint(state: ExecuteState, groups: HintGroup[]): ExecuteHint
   const listed = limit(groups, MAX_LISTED_ERRORS);
   const more = total - MAX_LISTED_ERRORS;
   const lines = listed.map(group => `${label(group)}: ${group.errors.join(' ')}`);
+  // An error text ends with a full stop already
+  const sentences = [title, ...lines, ...(more > 0 ? [`${more} more, marked with ! in the tree`] : [])].map(text => text.replace(/\.+$/, ''));
 
   return {
     title,
     groups: listed,
     more: Math.max(more, 0),
     note: null,
-    description: [title, ...lines, ...(more > 0 ? [`${more} more, marked with ! in the tree`] : [])].join('. ')
+    description: sentences.join('. ')
   };
 }
 

@@ -32,6 +32,13 @@ describe('Execute hint', () => {
     expect(hint.description).toContain('2 more, marked with ! in the tree');
   });
 
+  it('reads for a screen reader without two full stops in a row', () => {
+    const hint = buildHint(state(), [group('Order', 'a', 'Order needs an attribute.', 'The value is not "0".')]);
+
+    expect(hint.description).not.toContain('..');
+    expect(hint.description).toBe('Fix 2 errors to run the query. Order a: Order needs an attribute. The value is not "0"');
+  });
+
   it('drops a node that comes after the limit', () => {
     const hint = buildHint(state(), [group('Attribute', 'a', '1', '2', '3', '4', '5'), group('Order', 'b', '6')]);
 

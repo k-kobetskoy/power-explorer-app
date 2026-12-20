@@ -1,4 +1,4 @@
-import { DestroyRef, Directive, DoCheck, ElementRef, Input, OnChanges, Renderer2, inject } from '@angular/core';
+import { DestroyRef, Directive, DoCheck, ElementRef, Input, OnChanges, Renderer2, afterEveryRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { FieldErrorState } from './form-errors';
@@ -10,13 +10,15 @@ const CONTROL_SELECTOR = 'input:not([type=hidden]), [data-slot=select-trigger], 
  * Ties the host (a floating field, or a row with a checkbox) to the error state of its field: it tells the state
  * when the user leaves or types, and marks the control invalid (`aria-invalid`, `aria-describedby`) while the
  * field shows an error. The red outline comes from the `fl-invalid` class (forms-styles.css).
+ * The clear button counts as typing: an error that waits for the user to leave is hidden, one that shows at once stays.
  */
 @Directive({
   selector: '[appFieldErrors]',
   host: {
     '(focusout)': 'state?.leave($event)',
     '(keydown.enter)': 'state?.enter()',
-    '(input)': 'state?.typing()'
+    '(input)': 'state?.typing()',
+    '(click)': 'onClick($event)'
   }
 })
 export class FieldErrorsDirective implements OnChanges, DoCheck {
@@ -28,6 +30,11 @@ export class FieldErrorsDirective implements OnChanges, DoCheck {
   private subscription: Subscription | null = null;
   private message = '';
 
+  constructor() {
+    // A form opened from the XML is drawn without another check of the parent, so the marks are set after the render
+    afterEveryRender(() => this.apply());
+  }
+
   ngOnChanges(): void {
     this.subscription?.unsubscribe();
     this.message = '';
@@ -35,6 +42,12 @@ export class FieldErrorsDirective implements OnChanges, DoCheck {
       this.message = message;
       this.apply();
     }) ?? null;
+  }
+
+  onClick(event: MouseEvent): void {
+    if ((event.target as Element | null)?.closest('button[aria-label^="Clear"]')) {
+      this.state?.typing();
+    }
   }
 
   // The control is drawn by a child component, maybe after the message arrived

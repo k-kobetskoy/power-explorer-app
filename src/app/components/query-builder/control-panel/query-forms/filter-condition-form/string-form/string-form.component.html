@@ -10,7 +10,7 @@
         <input hlmInputGroupInput id="string-value" type="text" [formControl]="valueFormControl" placeholder="Enter string value"  />
         @if (valueFormControl.value) {
             <hlm-input-group-addon align="inline-end">
-              <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="valueFormControl.patchValue('')">
+              <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="clearAndFocus(valueFormControl, 'string-value')">
               <ng-icon name="lucideX" />
             </button>
             </hlm-input-group-addon>
