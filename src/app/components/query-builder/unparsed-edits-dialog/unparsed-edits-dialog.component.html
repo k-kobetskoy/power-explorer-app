@@ -1,0 +1,9 @@
+<div hlmDialogHeader>
+  <h2 hlmDialogTitle>{{texts.title}}</h2>
+  <p hlmDialogDescription>{{texts.message}}</p>
+</div>
+<div hlmDialogFooter>
+  <button hlmBtn variant="ghost" type="button" data-autofocus data-testid="unparsed-cancel" (click)="choose('cancel')">Cancel</button>
+  <button hlmBtn variant="outline" type="button" data-testid="unparsed-discard" (click)="choose('discard')">{{texts.discard}}</button>
+  <button hlmBtn type="button" data-testid="unparsed-parse" (click)="choose('parse')">{{texts.parse}}</button>
+</div>

@@ -138,6 +138,7 @@ The scenarios for the tasks of the integration branch (PER-165):
 | `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, `between` with two filled values and an empty one, a value on `null`, Skip validation | PER-64, 168 | metadata of `account` |
 | `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, the same attribute twice with one alias: an error icon on every node and Execute off, Skip validation turns it on, a new alias or a deleted node clears the other node; no mark for what Dataverse accepts (an attribute alias equal to a link-entity alias, the entity alias equal to a link-entity alias, the same attribute twice without an alias, aggregate aliases) | PER-69, PER-167 | metadata of `account` |
 | `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
+| `error-icon-tooltip.spec.ts`: while the list of tables is held back, a node with an unknown table has no error icon and Execute is off; when the list comes, the icon appears with its text and one hover shows it. The marks of the other scenarios are read with `expectError`, `expectWarning` and `errorText` of `support/builder.ts`, which hover once | PER-187 | the list of tables |
 | `editor-completion.spec.ts`: the editor lists the values of an attribute; a pick in empty quotes and a pick over a value that is already there (single quotes kept), then Parse; no list for `alias`; the names of the environment (PER-183): an entity, a column of the main entity and the `from`, `to` and column of a link-entity are picked and Parse accepts the query, the list shows the display name, an `entityname` that refers to nothing gets no column list | PER-128, PER-183 | metadata of `systemuser` and `businessunit` |
 | `editor-keyboard.spec.ts`: Tab indents and the focus stays in the editor; Esc, then Tab leaves the text as it was, focuses Parse and shows its tooltip with the way out; the editor has the screen reader description | PER-127 | nothing from the sandbox data |
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
@@ -168,6 +169,12 @@ The scenarios for PER-70 and PER-154:
 |---|---|---|
 | `link-in-filter.spec.ts`: Filter > Link gets `link-type="any"`, a filter inside it is built in the tree and Execute runs it (a link that only filters offers Filter and Link, no Attribute); the list of a link in a filter has the four filter types and no link outside a filter has them; `inner` in a filter and `any` under a link-entity are errors on their nodes with the texts of the spec and turn Execute off, the wrong type stays first in the list until another is picked, a right type clears the error; an Attribute in a link of type `any` is an error without "Add another", and a type change clears it | PER-70, PER-154 | metadata and rows of `systemuser` and `businessunit` |
 
+The scenarios for PER-198:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `quick-actions.spec.ts`: the quick actions of an entity and of a link-entity are Attribute, Filter, Order and Link, with no All Attributes, and every button of the toolbar, also the copy and delete buttons on the right, lies inside the left panel at its minimum width of 392 px (the boxes are compared, because a cut-off button still counts as visible); `<all-attributes/>` from the XML is still parsed, shown in the tree and rendered back | PER-198 | nothing from the sandbox data |
+
 The scenarios for PER-150:
 
 | Spec | Tasks | Needs |
@@ -192,6 +199,12 @@ The scenarios for PER-151:
 |---|---|---|
 | `form-errors.spec.ts`: a new attribute is not red and shows its error after the empty field is left; a query from XML with a wrong column shows the error at the field at once; a disabled Execute lists the errors on hover, Tab and click and sends no request; a valid name typed in Entity runs with the new name on the first click of Execute, an invalid one runs nothing and opens the reason | PER-144 | metadata of `account` and `systemuser`, rows of `team` |
 | `selection-rules.spec.ts`: after a delete the selection goes to the previous sibling or the parent, Parse keeps the selected condition (and the form that opens does not change the query), collapsing a link-entity selects it only when the selected node was inside | PER-151 | nothing from the sandbox data |
+
+The scenarios for PER-121:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `unparsed-edits.spec.ts`: the mark "Unparsed edits" at Parse shows while the editor text differs from the tree and goes with Undo and with Parse; Execute over such text asks first (Cancel, Esc, Discard and execute, Parse and execute, a text that does not parse says "Query not run." and shows the Xml tab); a disabled Execute shows the reason with the unparsed edits first and asks nothing; a character typed in a form field, in the Entity field (its list closes), a delete and an add of a node ask first, and Cancel, Discard edits and Parse edits do what the dialog says; the clear button of a field asks first (Cancel keeps the value and the focus on the button, Discard edits clears it and focuses the field with its list closed); a click, Tab and selecting a node ask nothing | PER-121 | rows of `systemuser`; metadata of `systemuser` |
 
 The scenarios for PER-68:
 

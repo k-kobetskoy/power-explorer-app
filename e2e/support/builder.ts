@@ -47,16 +47,41 @@ export function field(window: Page, id: string): Locator {
 /** The error icon of a tree row. */
 export const errorIcon = (row: Locator): Locator => row.locator('.error-icon');
 
-/** The text of the tooltip of an error icon. The tooltip of the Parse button can still be on screen from an earlier click. */
-export async function errorText(window: Page, row: Locator): Promise<string> {
-  const tooltip = window.getByRole('tooltip').filter({ hasNotText: 'Load the XML into the query tree' }).first();
-  // The icon is redrawn while the checks settle, so the hover is repeated until the tooltip opens
-  await expect(async () => {
-    await window.mouse.move(5, 5);
-    await errorIcon(row).hover();
-    await expect(tooltip).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
-  return tooltip.innerText();
+/** The warning icon of a tree row. */
+export const warningIcon = (row: Locator): Locator => row.locator('.warning-icon');
+
+const MARK_WAIT = 60_000;
+
+/**
+ * Waits for a mark of a tree row and returns the text of its tooltip. One hover, never repeated: the tree shows a mark
+ * only together with its text, so the tooltip has to open on the first hover. The tooltip of the Parse button can still
+ * be on screen from an earlier click.
+ */
+async function markText(window: Page, mark: Locator): Promise<string> {
+  const tooltip = window.getByRole('tooltip').filter({ hasNotText: 'Load the XML into the query tree' });
+  await expect(mark).toBeVisible({ timeout: MARK_WAIT });
+  // The tooltip of an earlier mark must be gone, or it could be read instead of this one
+  await window.mouse.move(5, 5);
+  await expect(tooltip).toHaveCount(0);
+  await mark.hover();
+  await expect(tooltip.first()).toBeVisible();
+  return tooltip.first().innerText();
+}
+
+/** The text of the tooltip of an error icon. */
+export const errorText = (window: Page, row: Locator): Promise<string> => markText(window, errorIcon(row));
+
+/** Waits for the error icon of a row; with a text, the tooltip of the icon must contain it. */
+export async function expectError(window: Page, row: Locator, text?: string): Promise<void> {
+  const shown = await errorText(window, row);
+  if (text) {
+    expect(shown).toContain(text);
+  }
+}
+
+/** Waits for the warning icon of a row; the tooltip of the icon must contain the text. */
+export async function expectWarning(window: Page, row: Locator, text: string): Promise<void> {
+  expect(await markText(window, warningIcon(row))).toContain(text);
 }
 
 /** Closes the "Request Failed" style dialog when one is open; the load that failed on purpose opens it. */

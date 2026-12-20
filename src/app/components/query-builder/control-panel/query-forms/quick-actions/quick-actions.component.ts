@@ -10,11 +10,15 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { conditionOperator$, takesValueNodes } from '../helpers/condition-operator';
 import { isFilteringLink } from '../../../models/filtering-link';
 
 /** A link that only filters the parent rows has no columns and no order to add. */
 const FILTERING_LINK_ACTIONS = [QueryNodeData.Filter.NodeName, 'Link'];
+
+/** The button is left out to keep the other buttons visible at the minimum panel width. The XML still takes <all-attributes/>. */
+const HIDDEN_ACTIONS = [QueryNodeData.AllAttributes.NodeName];
 
 @Component({
     imports: [
@@ -30,6 +34,7 @@ const FILTERING_LINK_ACTIONS = [QueryNodeData.Filter.NodeName, 'Link'];
 })
 export class QuickActionsComponent implements OnInit {
   private nodeTreeProcessor = inject(NodeTreeService);
+  private unparsedEdits = inject(UnparsedEditsService);
 
 
   readonly selectedNode = input<QueryNode>(undefined);
@@ -62,7 +67,7 @@ export class QuickActionsComponent implements OnInit {
   }
 
   addNode(nodeName: string) {
-    this.nodeTreeProcessor.addNode(nodeName);
+    this.unparsedEdits.run(() => this.nodeTreeProcessor.addNode(nodeName));
   }
   
   getNodeActions(): string[] {
@@ -76,7 +81,7 @@ export class QuickActionsComponent implements OnInit {
     if (isFilteringLink(selectedNode)) {
       return selectedNode.actions.filter(action => FILTERING_LINK_ACTIONS.includes(action));
     }
-    return selectedNode.actions;
+    return selectedNode.actions.filter(action => !HIDDEN_ACTIONS.includes(action));
   }
 
   // The fetch root cannot be copied or deleted
@@ -85,6 +90,6 @@ export class QuickActionsComponent implements OnInit {
   }
 
   deleteNode() {
-    this.nodeTreeProcessor.removeNode(this.selectedNode());
+    this.unparsedEdits.run(() => this.nodeTreeProcessor.removeNode(this.selectedNode()));
   }
 }

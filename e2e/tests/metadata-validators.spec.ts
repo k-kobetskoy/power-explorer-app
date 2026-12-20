@@ -23,7 +23,7 @@ test.describe('PER-135 names are compared exactly', () => {
 
     const rows = window.locator('.tree-row', { has: window.locator('button[aria-label="Add another attribute"]') });
     await expect(rows).toHaveCount(3);
-    // Every row shows an error while its check is pending, so only this exact pattern means the checks are done
+    // A row shows no error while its check is pending. The rows share one list of columns, so they are expected to answer in the same render
     await expect.poll(async () => [await errorIcon(rows.nth(0)).count(), await errorIcon(rows.nth(1)).count(), await errorIcon(rows.nth(2)).count()],
       { timeout: METADATA_WAIT }).toEqual([1, 1, 0]);
   });
@@ -41,6 +41,7 @@ test.describe('PER-135 names are compared exactly', () => {
     await entity.press('Enter');
 
     await expect(entity).toHaveValue('contact');
+    await expect(window.getByRole('button', { name: 'Execute' })).toBeEnabled({ timeout: METADATA_WAIT });
     await expect(errorIcon(link)).toHaveCount(0);
     await expect.poll(async () => withoutWhitespace(await editorText(window))).toContain('<link-entityname="contact"from="parentcustomerid"to="accountid"');
   });

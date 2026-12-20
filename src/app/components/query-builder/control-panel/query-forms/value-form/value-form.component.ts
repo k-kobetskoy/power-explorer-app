@@ -11,6 +11,7 @@ import { FieldErrorComponent } from '../shared/field-error.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 
 @Component({
     imports: [
@@ -31,6 +32,7 @@ export class ValueFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private unparsedEdits = inject(UnparsedEditsService);
 
   errors: FormErrors;
 
@@ -40,6 +42,8 @@ export class ValueFormComponent implements OnInit {
 
   ngOnInit() {
     this.errors = this.formErrors.create(this.selectedNode(), { [AttributeData.Value.InnerText.EditorName]: 'afterLeave' }, this.destroyRef);
+
+    this.unparsedEdits.guardControls(this.valueFormControl);
 
     bindControlToAttribute(this.valueFormControl, this.selectedNode(), AttributeData.Value.InnerText, this.destroyRef, {
       canWrite: value => value !== undefined,
