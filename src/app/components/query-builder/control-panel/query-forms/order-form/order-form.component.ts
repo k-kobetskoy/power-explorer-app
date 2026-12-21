@@ -2,10 +2,16 @@ import { FloatFieldComponent } from '../../../../shared/float-field/float-field.
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule    } from '@angular/forms';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, merge } from 'rxjs';
+import { distinctUntilChanged, map, startWith } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
+import { AttributeNames } from '../../../models/constants/attribute-names';
+import { isAggregateQuery$ } from '../../../services/attribute-services/validators/nodes/node-values';
+import { AggregateAlias, orderAliasChoices } from '../../../services/aggregate-aliases';
+import { DATE_GROUPING_CHOICES, FUNCTION_CHOICES, GROUP_BY } from '../helpers/aggregate-role';
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { CommonModule } from '@angular/common';
@@ -14,6 +20,7 @@ import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
@@ -46,6 +53,7 @@ import { EntityHintComponent } from '../shared/entity-hint.component';
         HlmInputGroupImports,
         HlmAutocompleteImports,
         HlmButtonImports,
+        HlmSelectImports,
         CommonModule,
         ReactiveFormsModule,
         FormShellComponent,
@@ -71,27 +79,49 @@ export class OrderFormComponent implements OnInit {
   filteredAttributes$: Observable<AttributeModel[]>;
 
   attributeFormControl = new FormControl('');
+  aliasFormControl = new FormControl('');
   descendingFormControl = new FormControl(false);
+
+  /** An aggregate query sorts by an alias, an ordinary one by a column. */
+  isAggregate$: Observable<boolean>;
+  /** The aliases this order can sort by; null while it is not known which entity they belong to. */
+  aliasChoices$: Observable<AliasChoice[] | null>;
 
   readonly selectedNode = input<QueryNode>(undefined);
 
   ngOnInit() {
     this.errors = this.formErrors.create(this.selectedNode(), {
       [AttributeData.Order.Entity.EditorName]: 'immediately',
-      [AttributeData.Order.Attribute.EditorName]: 'afterLeave',
+      [AttributeData.Order.Attribute.EditorName]: 'immediately',
+      [AttributeData.Order.Alias.EditorName]: 'immediately',
       [AttributeData.Order.Desc.EditorName]: 'immediately'
     }, this.destroyRef);
 
     this.setupBindings();
 
     this.setupAttributeAutocomplete();
+
+    this.setupAliasChoices();
   }
 
   private setupBindings() {
     const selectedNode = this.selectedNode();
-    this.unparsedEdits.guardControls(this.attributeFormControl, this.descendingFormControl);
+    this.unparsedEdits.guardControls(this.attributeFormControl, this.aliasFormControl, this.descendingFormControl);
 
     bindControlToAttribute(this.attributeFormControl, selectedNode, AttributeData.Order.Attribute, this.destroyRef, { changeDetector: this.cdr });
+    bindControlToAttribute(this.aliasFormControl, selectedNode, AttributeData.Order.Alias, this.destroyRef, { changeDetector: this.cdr });
+
+    // Dataverse takes a column or an alias, never both: the one the user picks replaces the other
+    this.attributeFormControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(column => {
+      if (column) {
+        selectedNode.removeAttribute(AttributeNames.orderAlias);
+      }
+    });
+    this.aliasFormControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(alias => {
+      if (alias) {
+        selectedNode.removeAttribute(AttributeNames.orderAttribute);
+      }
+    });
 
     bindControlToAttribute<boolean>(this.descendingFormControl, selectedNode, AttributeData.Order.Desc, this.destroyRef, {
       fromModel: value => isFetchXmlTrue(value),
@@ -109,4 +139,34 @@ export class OrderFormComponent implements OnInit {
 
     this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode())), this.destroyRef);
   }
+
+  private setupAliasChoices() {
+    const node = this.selectedNode();
+    this.isAggregate$ = isAggregateQuery$(node);
+
+    // The aliases belong to other nodes: only the tree reports that one is added, removed or edited
+    this.aliasChoices$ = merge(this.nodeTreeService.treeChanged$, node.attributes$).pipe(
+      startWith(null),
+      map(() => orderAliasChoices(node)?.map(toAliasChoice) ?? null),
+      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b))
+    );
+  }
+}
+
+export interface AliasChoice {
+  alias: string;
+  description: string;
+}
+
+const lowerLabel = (value: string): string => DATE_GROUPING_CHOICES.find(choice => choice.value === value)?.label.toLowerCase() ?? value;
+
+/** `Sum · revenue`, `Group by · createdon by month`, `Count values · accountid, distinct`. */
+function toAliasChoice(entry: AggregateAlias): AliasChoice {
+  const column = entry.column || 'no column';
+  if (entry.role === GROUP_BY) {
+    return { alias: entry.alias, description: `Group by · ${column}${entry.dateGrouping ? ` by ${lowerLabel(entry.dateGrouping)}` : ''}` };
+  }
+
+  const label = FUNCTION_CHOICES.find(choice => choice.value === entry.role)?.label ?? entry.role;
+  return { alias: entry.alias, description: `${label} · ${column}${entry.distinct ? ', distinct' : ''}` };
 }
