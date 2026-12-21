@@ -49,6 +49,8 @@ export interface OperatorDefinition {
    * `types`, which decides how a value is checked. Missing data counts as met: the form then shows the full list.
    */
   readonly column?: (column: OperatorColumn) => boolean;
+  /** Dataverse answers "Unknown Condition Operator". The parser keeps the condition, the validator reports it and the editor does not offer it. */
+  readonly rejected?: boolean;
 }
 
 const T = AttributeType;
@@ -170,8 +172,7 @@ export const CONDITION_OPERATORS: readonly OperatorDefinition[] = [
   operator('today', 'Today', 'none', DATES),
   operator('tomorrow', 'Tomorrow', 'none', DATES),
   operator('yesterday', 'Yesterday', 'none', DATES),
-  // Dataverse answers "Unknown Condition Operator", so the form does not offer it; a query that has it keeps it
-  operator('not-on', 'Not On', 'one', NOT_OFFERED, 'day'),
+  { ...operator('not-on', 'Not On', 'one', NOT_OFFERED, 'day'), rejected: true },
   operator('begins-with', 'Begins With', 'one', TEXTS),
   operator('not-begin-with', 'Does Not Begin With', 'one', TEXTS),
   operator('ends-with', 'Ends With', 'one', TEXTS),
@@ -207,13 +208,25 @@ export function findOperator(value: string | null | undefined): OperatorDefiniti
 /** The operators the select of a column offers, in the order of the table. Without `facts` it is the list of the column type. */
 export function operatorsFor(attributeType: string, facts: Omit<OperatorColumn, 'type'> = {}): OperatorDefinition[] {
   const column: OperatorColumn = { ...facts, type: attributeType };
-  return CONDITION_OPERATORS.filter(definition =>
-    (definition.types as readonly string[]).includes(attributeType) && (definition.column?.(column) ?? true));
+  return CONDITION_OPERATORS.filter(definition => suitsColumn(definition, column));
 }
 
-/** The operator names FetchXML accepts, sorted: the list the parser and the editor completion use. */
+/** The operator names FetchXML accepts, sorted: the list the parser uses. */
 export function allOperatorNames(): string[] {
   return CONDITION_OPERATORS.map(definition => definition.value).sort();
+}
+
+/** The operator names the editor completion offers, sorted: those that Dataverse does not reject. */
+export function completionOperatorNames(): string[] {
+  return CONDITION_OPERATORS.filter(definition => !definition.rejected).map(definition => definition.value).sort();
+}
+
+/**
+ * Whether the operator may stand on the column: the type of the column is one the operator is offered for, and
+ * `column` holds. A hierarchy operator on a lookup or on an id that is not the key of a table with a hierarchy is not.
+ */
+export function suitsColumn(definition: OperatorDefinition, column: OperatorColumn): boolean {
+  return (definition.types as readonly string[]).includes(column.type) && (definition.column?.(column) ?? true);
 }
 
 const WHOLE_NUMBER_KINDS: readonly string[] = ['integer', 'count', 'fiscalCount', 'fiscalYear'];
@@ -221,4 +234,9 @@ const WHOLE_NUMBER_KINDS: readonly string[] = ['integer', 'count', 'fiscalCount'
 /** The operator takes a whole number (a count, a year, a fiscal period), whatever the column type. */
 export function takesWholeNumber(definition: OperatorDefinition | undefined): boolean {
   return !!definition && WHOLE_NUMBER_KINDS.includes(definition.operand);
+}
+
+/** The operator works only on the primary key of a table with a hierarchical relationship (above, under and the like). */
+export function isHierarchyOperator(definition: OperatorDefinition): boolean {
+  return definition.column === isHierarchyKey;
 }

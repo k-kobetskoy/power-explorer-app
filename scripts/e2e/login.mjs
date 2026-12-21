@@ -1,12 +1,13 @@
 // `npm run e2e:login`: opens the app in the e2e mode, with the test profile, so the owner can sign in
-// to the sandbox by hand. No tests run.
+// to the sandbox by hand. No tests run. It holds the profile lock, but takes no place in the queue,
+// so builds and unit tests of other tasks are not held back while the owner signs in.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { E2E_ENV_FLAG, REPO_ROOT, ensureBuild, fail, holdE2eLock, requireConfigFile } from './e2e-common.mjs';
+import { E2E_ENV_FLAG, REPO_ROOT, ensureBuild, fail, holdLoginLock, requireConfigFile } from './e2e-common.mjs';
 
 requireConfigFile();
-ensureBuild();
-await holdE2eLock('npm run e2e:login');
+await ensureBuild('npm run e2e:login');
+await holdLoginLock('npm run e2e:login');
 
 const electronPath = createRequire(import.meta.url)('electron');
 const env = { ...process.env, [E2E_ENV_FLAG]: '1' };
