@@ -79,6 +79,34 @@ test.describe('PER-95 the alias error says what to fix', () => {
   });
 });
 
+test.describe('PER-222 the alias of the entity is not checked', () => {
+  // Dataverse ignores the alias of the main entity: it accepted all of these on the sandbox
+  for (const alias of ['a-b', '1a']) {
+    test(`<entity alias="${alias}"> has no error, Execute is on and the query shows rows`, async ({ app, window }) => {
+      await loadQuery(app, window, `<fetch top="2"><entity name="systemuser" alias="${alias}"><attribute name="fullname"/></entity></fetch>`);
+
+      const execute = window.getByRole('button', { name: 'Execute' });
+      await expect(execute).toBeEnabled({ timeout: METADATA_WAIT });
+      await expect(window.locator('.tree-row .error-icon')).toHaveCount(0);
+
+      await execute.click();
+      await window.locator('button.view-tab', { hasText: 'Result' }).click();
+      await expect(window.locator('tr.result-row').first()).toBeVisible({ timeout: METADATA_WAIT });
+      await expect(window.locator('.error-message')).toHaveCount(0);
+    });
+  }
+
+  test('the same alias on an attribute is still an error, the entity beside it is not', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch top="2"><entity name="systemuser" alias="a-b"><attribute name="fullname" alias="a-b"/></entity></fetch>');
+
+    const attribute = treeRow(window, 'fullname');
+    await expect(errorIcon(attribute)).toBeVisible();
+    expect(await errorText(window, attribute)).toContain('Alias must start with a letter or underscore');
+    await expect(window.locator('.tree-row .error-icon')).toHaveCount(1);
+  });
+});
+
 test.describe('PER-94 Esc in a field with suggestions', () => {
   test('Esc with the list closed keeps the attribute name', async ({ app, window }) => {
     await loadQuery(app, window, '<fetch top="5"><entity name="account"><attribute name="name"/></entity></fetch>');
