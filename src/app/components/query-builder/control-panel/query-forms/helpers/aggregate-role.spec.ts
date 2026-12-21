@@ -40,6 +40,12 @@ describe('Aggregate role of an attribute (PER-66)', () => {
     return text;
   };
 
+  const parts = (node: QueryNode) => {
+    let value: { text: string; kind?: string }[] = [];
+    node.nodeLabelParts$.subscribe(next => value = next).unsubscribe();
+    return value;
+  };
+
   describe('the control value of Use as', () => {
     it('is the function, Group by, both, or empty', () => {
       expect(roleOf('', '')).toBe('');
@@ -223,6 +229,22 @@ describe('Aggregate role of an attribute (PER-66)', () => {
         '<order alias="n" descending="true" /><order entityname="c" alias="ln" /></entity></fetch>');
 
       expect(orders().map(label)).toEqual(['n Desc', 'c.ln']);
+      flush();
+    }));
+
+    it('cuts the label into the column, the muted role and the alias', fakeAsync(() => {
+      parse(`<fetch aggregate="true"><entity name="account"><attribute name="revenue" alias="revenue_sum" aggregate="sum" /><attribute name="city" alias="town" /></entity></fetch>`);
+
+      expect(parts(attributes()[0])).toEqual([{ text: 'revenue' }, { text: ' · sum', kind: 'muted' }, { text: ' (revenue_sum)' }]);
+      expect(parts(attributes()[1])).toEqual([{ text: 'city' }, { text: ' (town)' }]);
+      flush();
+    }));
+
+    it('cuts c.lastname into the entity and the rest', fakeAsync(() => {
+      parse('<fetch><entity name="account"><link-entity name="contact" from="parentcustomerid" to="accountid" alias="c" />' +
+        '<order entityname="c" attribute="lastname" descending="true" /></entity></fetch>');
+
+      expect(parts(orders()[0])).toEqual([{ text: 'c', kind: 'owner' }, { text: '.lastname Desc', kind: 'rest' }]);
       flush();
     }));
 

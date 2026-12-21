@@ -272,7 +272,7 @@ function addLinkLimitWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarn
  * the pages stable). Not for `top` (one page) or an aggregate query. The fetch node is outside the walk of the
  * other warnings, so it is marked here.
  */
-function addDistinctWithoutOrderWarning(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+function addDistinctWithoutOrderWarning(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   if (!root || !isFetchXmlTrue(valueOf(root, AttributeNames.rootDistinct))
     || valueOf(root, AttributeNames.rootTop) || isAggregateQuery(root)) {
     return;

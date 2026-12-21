@@ -31,7 +31,7 @@ test.describe('PER-66 aggregate queries in the forms', () => {
     await expect(card(window)).toContainText('2 attributes');
 
     await attributeRows(window).nth(0).click();
-    await chooseOption(window, 'attribute-use-as', 'Group by');
+    await chooseOption(window, 'attribute-use-as', /^Group by/);
     await chooseOption(window, 'attribute-date-grouping', 'Month');
     await window.locator('#attribute-alias').fill('created_month');
 
@@ -45,6 +45,9 @@ test.describe('PER-66 aggregate queries in the forms', () => {
     await chooseOption(window, 'order-alias', /^created_month/);
 
     await expect(treeRow(window, 'createdon').first()).toContainText('by month');
+    const createdOn = treeRow(window, 'createdon').first();
+    await expect(createdOn.locator('.tree-label-muted')).toHaveText(' · by month');
+    await expect(createdOn.locator('p')).toHaveAttribute('title', 'createdon · by month (created_month)');
     await expect.poll(() => renderedXml(window)).toContain('<attributename="createdon"alias="created_month"groupby="true"dategrouping="month"/>');
     await expect.poll(() => renderedXml(window)).toContain('<orderalias="created_month"/>');
     await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
@@ -66,7 +69,7 @@ test.describe('PER-66 aggregate queries in the forms', () => {
     await expect(window.locator('#error-alias')).toContainText('An aggregate query sorts by an alias');
 
     await attributeRows(window).nth(0).click();
-    await chooseOption(window, 'attribute-use-as', 'Group by');
+    await chooseOption(window, 'attribute-use-as', /^Group by/);
     await window.locator('#attribute-alias').fill('person');
     await nodeRow(window, 'order').click();
     await chooseOption(window, 'order-alias', /^person/);
@@ -86,7 +89,7 @@ test.describe('PER-66 aggregate queries in the forms', () => {
     await expect.poll(() => renderedXml(window)).toContain('<attributename="fullname"alias="n"aggregate="count"groupby="true"/>');
     await expect(execute(window)).toBeDisabled();
 
-    await chooseOption(window, 'attribute-use-as', 'Group by');
+    await chooseOption(window, 'attribute-use-as', /^Group by/);
     await expect(window.locator('#error-aggregate')).toHaveCount(0);
     await expect.poll(() => renderedXml(window)).toContain('<attributename="fullname"alias="n"groupby="true"/>');
     await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });

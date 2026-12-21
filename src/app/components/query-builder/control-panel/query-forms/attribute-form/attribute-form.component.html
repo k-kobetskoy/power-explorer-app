@@ -44,7 +44,12 @@
                         <hlm-select-item value="">None</hlm-select-item>
                         <hlm-select-separator />
                       }
-                      <hlm-select-item value="groupby">Group by</hlm-select-item>
+                      <hlm-select-item value="groupby">
+                        <div class="flex w-full min-w-0 items-baseline justify-between gap-3">
+                          <span class="truncate text-sm">Group by</span>
+                          <span class="shrink-0 text-xs text-muted-foreground">groupby</span>
+                        </div>
+                      </hlm-select-item>
                       <hlm-select-separator />
                       <hlm-select-group>
                         <hlm-select-label>Function</hlm-select-label>

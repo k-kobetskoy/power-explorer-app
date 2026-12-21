@@ -20,17 +20,14 @@
             <ng-icon [name]="icon" size="16" class="type-icon" [class.attribute-icon]="node.tagName === 'attribute'" />
           }
           @let label = node.nodeDisplayValue$ | async;
-          @let owner = node.nodeOwner$ | async;
-          @if (owner && label.startsWith(owner)) {
-            <!-- The entity of the column squeezes first, so that the column stays visible -->
-            <p class="prevent-select tree-label-split" [attr.title]="label">
-              <span class="tree-label-owner" [class.tree-label-owner-long]="owner.length > 10">{{owner}}</span><span class="tree-label-rest">{{label.slice(owner.length)}}</span>
-            </p>
-          } @else {
-            <p class="prevent-select">
-              {{label}}
-            </p>
-          }
+          @let parts = (node.nodeLabelParts$ | async) ?? [{ text: label }];
+          <!-- A part that is styled needs the full text in a title, as the label can be cut. The entity of a column squeezes first, so that the column stays visible -->
+          <p class="prevent-select" [class.tree-label-split]="parts[0].kind === 'owner'" [attr.title]="parts.length > 1 ? label : null">
+            @for (part of parts; track $index) {
+              <span [class.tree-label-owner]="part.kind === 'owner'" [class.tree-label-owner-long]="part.kind === 'owner' && part.text.length > 10"
+                [class.tree-label-rest]="part.kind === 'rest'" [class.tree-label-muted]="part.kind === 'muted'">{{part.text}}</span>
+            }
+          </p>
           <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: node }" />
         </div>
       }

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { QueryNode } from '../../models/query-node';
+import { LabelPart, QueryNode } from '../../models/query-node';
 import { NodeAttribute } from '../../models/node-attribute';
 import { INodeData, QueryNodeData } from '../../models/constants/query-node-data';
 import { NODE_TYPES, findNodeTypeByLabel } from '../../models/node-types';
@@ -34,7 +34,7 @@ export class NodeFactoryService {
     );
 
     node.nodeDisplayValue$ = this.createNodeDisplayValueObservable(node);
-    node.nodeOwner$ = this.createNodeOwnerObservable(node);
+    node.nodeLabelParts$ = this.createNodeLabelPartsObservable(node);
 
     node.validationResult$ = this.validationService.setupNodeValidation(node);
 
@@ -141,6 +141,26 @@ export class NodeFactoryService {
     return joined.join(' ');
   }
 
+  private createNodeLabelPartsObservable(node: QueryNode): Observable<LabelPart[]> {
+    return combineLatest([node.nodeDisplayValue$, this.createNodeOwnerObservable(node), node.attributes$]).pipe(
+      map(([label, owner, attributes]) => this.labelParts(node, label, owner, attributes)),
+      takeUntil(node.destroyed$)
+    );
+  }
+
+  private labelParts(node: QueryNode, label: string, owner: string, attributes: NodeAttribute[]): LabelPart[] {
+    if (node.tagName === QueryNodeData.Attribute.TagName) {
+      const parts = attributeLabelParts(attributes);
+      if (parts.map(part => part.text).join('') === label) {
+        return parts;
+      }
+    }
+    if (owner && label.startsWith(owner)) {
+      return [{ text: owner, kind: 'owner' }, { text: label.slice(owner.length), kind: 'rest' }];
+    }
+    return [{ text: label }];
+  }
+
   private createNodeOwnerObservable(node: QueryNode): Observable<string> {
     if (!this.hasColumnOwner(node)) {
       return of('');
@@ -168,6 +188,11 @@ const DATE_GROUPING_NAMES: Record<string, string> = { 'fiscal-period': 'fiscal p
  * Without a role it is `name (alias)`, as before.
  */
 export function attributeLabel(attributes: NodeAttribute[]): string {
+  return attributeLabelParts(attributes).map(part => part.text).join('');
+}
+
+/** The parts of the label of an attribute node: the column, its role (muted) and the alias. */
+export function attributeLabelParts(attributes: NodeAttribute[]): LabelPart[] {
   const valueOf = (name: string): string => (attributes.find(attribute => attribute.editorName === name)?.value$.value ?? '').trim();
   const isTrue = (name: string): boolean => ['true', '1'].includes(valueOf(name));
 
@@ -193,6 +218,15 @@ export function attributeLabel(attributes: NodeAttribute[]): string {
 
   const name = valueOf(AttributeNames.attributeName);
   const alias = valueOf(AttributeNames.attributeAlias);
-  const column = role.length ? (name ? `${name} · ${role.join(' ')}` : role.join(' ')) : name;
-  return [column, alias && `(${alias})`].filter(Boolean).join(' ');
+  const parts: LabelPart[] = [];
+  if (name) {
+    parts.push({ text: name });
+  }
+  if (role.length) {
+    parts.push({ text: name ? ` · ${role.join(' ')}` : role.join(' '), kind: 'muted' });
+  }
+  if (alias) {
+    parts.push({ text: parts.length ? ` (${alias})` : `(${alias})` });
+  }
+  return parts;
 }
