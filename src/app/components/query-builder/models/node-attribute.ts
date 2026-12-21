@@ -28,7 +28,7 @@ export class NodeAttribute {
         this.parentNode = node;
         this.editorName = attributeData.EditorName;
         this.validators = validators;
-        this.order = attributeData.Order;
+        this.order = attributeData.Order!;
         this.render = attributeData.Render ?? true;
         if (value) {
             this.value$.next(value);

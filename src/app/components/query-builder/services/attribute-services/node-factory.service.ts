@@ -57,14 +57,14 @@ export class NodeFactoryService {
     node.attributes$.pipe(
       map(attributes => attributes.find(attr => attr.editorName === AttributeNames.entityName)),
       distinctUntilChanged(),
-      switchMap(nameAttribute => nameAttribute ? nameAttribute.value$ : of<string>(null)),
+      switchMap(nameAttribute => nameAttribute ? nameAttribute.value$ : of<string | null>(null)),
       distinctUntilChanged(),
-      switchMap(entityName => !entityName ? of<string>(null) : this.entityService.getEntities().pipe(
+      switchMap(entityName => !entityName ? of<string | null>(null) : this.entityService.getEntities().pipe(
         map(entities => entities.find(entity => entity.logicalName === entityName)?.entitySetName ?? null),
         // Drops the previous name's value while the entity list is still loading
-        startWith<string>(null),
+        startWith<string | null>(null),
         // A failed request is reported by the name validation; the next name change asks again
-        catchError(() => of<string>(null))
+        catchError(() => of<string | null>(null))
       )),
       takeUntil(node.destroyed$)
     ).subscribe(entitySetName => node.entitySetName$.next(entitySetName));

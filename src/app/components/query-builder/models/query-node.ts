@@ -35,8 +35,8 @@ export class QueryNode {
     /** Known by this while the node lives; a snapshot of the query keeps it, so a rebuilt node is still the same node. */
     id: string = newNodeId();
     actions?: string[];
-    level?: number;
-    isExpanded?: boolean;
+    level: number;
+    isExpanded: boolean;
     comments?: NodeComments;
     /** Turned off: the node and its subtree stay in the query but are not part of what it asks for. */
     disabled?: boolean;
@@ -56,7 +56,7 @@ export class QueryNode {
         }
     }
     visible: boolean;
-    entitySetName$: BehaviorSubject<string> = new BehaviorSubject<string>(null);
+    entitySetName$: BehaviorSubject<string | null> = new BehaviorSubject<string | null>(null);
     nodeDisplayValue$: Observable<string>;
     /** The label cut into parts, so that the tree can style them: the entity of a column (`c` in `c.lastname`), the role of an attribute (`sum`). */
     nodeLabelParts$: Observable<LabelPart[]>;
@@ -105,7 +105,7 @@ export class QueryNode {
         return this.rootNode;
     }
 
-    getParentEntity(node: QueryNode = this): QueryNode {
+    getParentEntity(node: QueryNode = this): QueryNode | null {
         if (node.nodeName === QueryNodeData.Fetch.NodeName) {
             return null;
         }
@@ -124,7 +124,7 @@ export class QueryNode {
     }
 
     /** The entity or link-entity this node hangs under, now and after the node gets another parent. */
-    parentEntity$(): Observable<QueryNode> {
+    parentEntity$(): Observable<QueryNode | null> {
         return this.parentChanged$.pipe(
             startWith(undefined),
             map(() => this.getParentEntity()),

@@ -1,11 +1,12 @@
 // Runs tsc with strictNullChecks over the code (tsconfig.strict.json) and over the specs
-// (tsconfig.strict.spec.json), and fails on errors in every file except the folders listed
-// in EXCLUDED_FOLDERS. New folders are checked without any change here.
-// To bring an excluded folder under the check, fix its errors and remove it from the list.
+// (tsconfig.strict.spec.json), and fails on errors in every file except the *.spec.ts files
+// inside the folders listed in EXCLUDED_SPEC_FOLDERS. Code in those folders is checked, and so
+// is code reached from their specs. New folders are checked without any change here.
+// To bring the specs of a folder under the check, fix their errors and remove it from the list.
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
-const EXCLUDED_FOLDERS = [
+const EXCLUDED_SPEC_FOLDERS = [
   'src/app/components/query-builder',
 ];
 
@@ -24,7 +25,7 @@ function fail(message) {
 
 // "path(line,col): error TSxxxx: message". Continuation lines are indented.
 const fileDiagnostic = /^(.+?)\(\d+,\d+\): error TS\d+: /;
-const excludedPrefixes = EXCLUDED_FOLDERS.map(folder => folder + '/');
+const excludedPrefixes = EXCLUDED_SPEC_FOLDERS.map(folder => folder + '/');
 
 // Sets: a file reached from the code and from the specs reports the same error twice
 const strictErrors = new Set();
@@ -59,7 +60,7 @@ for (const config of CONFIGS) {
     }
     configErrors++;
     const file = path.relative(root, path.resolve(root, match[1])).split(path.sep).join('/');
-    if (excludedPrefixes.some(prefix => file.startsWith(prefix))) {
+    if (/\.spec\.ts$/.test(file) && excludedPrefixes.some(prefix => file.startsWith(prefix))) {
       ignoredErrors.add(line);
     } else if (/\.ts$/.test(file)) {
       strictErrors.add(line);
@@ -82,9 +83,9 @@ if (otherDiagnostics > 0) {
 
 if (strictErrors.size > 0) {
   strictErrors.forEach(line => console.error(line));
-  fail(`${strictErrors.size} error(s) outside ${EXCLUDED_FOLDERS.join(', ')}`);
+  fail(`${strictErrors.size} error(s) outside the *.spec.ts files of ${EXCLUDED_SPEC_FOLDERS.join(', ')}`);
 }
 
 console.log(
-  `check:strict passed for all files except ${EXCLUDED_FOLDERS.join(', ')} (${ignoredErrors.size} error(s) in the excluded folders ignored).`
+  `check:strict passed for all files except the *.spec.ts files of ${EXCLUDED_SPEC_FOLDERS.join(', ')} (${ignoredErrors.size} error(s) in those specs ignored).`
 );

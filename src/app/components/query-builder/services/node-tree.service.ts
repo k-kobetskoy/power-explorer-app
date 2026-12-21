@@ -175,7 +175,7 @@ export class NodeTreeService {
     this.addNode(QueryNodeData.Entity.NodeName);
   }
 
-  addNode(newNodeName: string, parent: QueryNode = null): QueryNode {
+  addNode(newNodeName: string, parent: QueryNode | null = null): QueryNode {
     // Map "Link" action to "Link Entity" node name
     if (newNodeName === 'Link') {
       newNodeName = 'Link Entity';

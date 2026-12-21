@@ -56,7 +56,7 @@ export class BuilderCommandsService {
    * Adds an empty node under the parent (the selected node when there is none) and puts the focus on the first empty field
    * of its form. Every button that adds a node goes through here.
    */
-  addNode(nodeName: string, parent: QueryNode = null): void {
+  addNode(nodeName: string, parent: QueryNode | null = null): void {
     this.unparsedEdits.run(() => {
       this.nodeTree.addNode(nodeName, parent);
       this.uiEvents.requestFormFocus('first-empty');

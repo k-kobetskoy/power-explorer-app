@@ -76,7 +76,7 @@ export class ShortcutRegistryService {
     const inForm = !!field?.closest('app-control-panel');
     change();
     if (!inForm) return;
-    if (field.id) this.uiEvents.requestFormFocus({ id: field.id });
+    if (field!.id) this.uiEvents.requestFormFocus({ id: field.id });
     else this.unparsedEdits.focusTree$.next();
   }
 
