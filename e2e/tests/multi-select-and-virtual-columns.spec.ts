@@ -90,7 +90,7 @@ test.describe('PER-215 a multi-select choice column in a condition', () => {
     await nodeRow(window, 'condition').click();
 
     await field(window, 'condition-attribute').fill('pet_c');
-    await expect(option(window, /^pet_channels\b/)).toBeVisible({ timeout: METADATA_WAIT });
+    await expect(option(window, /^pet_channels\b/).first()).toBeVisible({ timeout: METADATA_WAIT });
     await expect(option(window, /^pet_channelsname\b/)).toHaveCount(0);
     await expect(option(window, /^pet_contract\b/)).toHaveCount(0);
 
@@ -159,15 +159,16 @@ test.describe('PER-215 MultiSelect, File and EntityName columns in From and To',
 
     for (const id of ['link-from-attribute', 'link-to-attribute']) {
       await field(window, id).fill('pet_c');
-      await expect(option(window, /^pet_channels\b/)).toBeVisible({ timeout: METADATA_WAIT });
-      await expect(option(window, /^pet_contract\b/)).toBeVisible();
+      await expect(option(window, /^pet_channels\b/).first()).toBeVisible({ timeout: METADATA_WAIT });
+      await expect(option(window, /^pet_contract\b/).first()).toBeVisible();
       await expect(option(window, /^pet_channelsname\b/)).toHaveCount(0);
 
       await field(window, id).fill('pet_logo');
       await expect(option(window, /^pet_logo\b/)).toHaveCount(0);
 
       await field(window, id).fill('ownerid');
-      await expect(option(window, /^owneridtype\b/)).toBeVisible();
+      await expect(option(window, /^owneridtype\b/).first()).toBeVisible();
+      await window.keyboard.press('Escape');
     }
   });
 
