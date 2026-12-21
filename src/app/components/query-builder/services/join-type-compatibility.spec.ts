@@ -68,7 +68,7 @@ describe('joinTypeWarnings', () => {
   it('says nothing about an unknown, empty or missing type', () => {
     expect(joinTypeWarnings(column('a', 'Virtual'), column('b', 'Integer'))).toEqual([]);
     expect(joinTypeWarnings(column('a', 'Integer'), column('b', ''))).toEqual([]);
-    expect(joinTypeWarnings(column('a', undefined), column('b', 'String'))).toEqual([]);
+    expect(joinTypeWarnings(column('a', undefined!), column('b', 'String'))).toEqual([]);
     expect(joinTypeWarnings(null, column('b', 'String'))).toEqual([]);
     expect(joinTypeWarnings(column('a', 'CalendarRules'), column('b', 'Lookup'))).toEqual([]);
   });

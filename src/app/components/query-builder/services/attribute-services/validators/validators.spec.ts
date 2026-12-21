@@ -32,7 +32,7 @@ function nodeWithAttributes(editorNames: string[]): QueryNode {
 
 function treeOf(...nodeNames: string[]): BehaviorSubject<QueryNodeTree> {
   const tree = new QueryNodeTree();
-  let previous: QueryNode = null;
+  let previous: QueryNode = null!;
   for (const nodeName of nodeNames) {
     const node = { nodeName, next: null } as QueryNode;
     if (previous) {

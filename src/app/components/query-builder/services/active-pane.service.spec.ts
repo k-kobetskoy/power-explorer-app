@@ -18,10 +18,10 @@ describe('ActivePaneService', () => {
       <div data-pane="editor"><textarea id="editor"></textarea></div>
       <button id="toolbar"></button>`;
     document.body.appendChild(root);
-    treeButton = root.querySelector('#tree');
-    formInput = root.querySelector('#form');
-    editorArea = root.querySelector('#editor');
-    toolbarButton = root.querySelector('#toolbar');
+    treeButton = root.querySelector('#tree')!;
+    formInput = root.querySelector('#form')!;
+    editorArea = root.querySelector('#editor')!;
+    toolbarButton = root.querySelector('#toolbar')!;
     service = TestBed.inject(ActivePaneService);
     seen = [];
     service.pane$.subscribe(pane => seen.push(pane));

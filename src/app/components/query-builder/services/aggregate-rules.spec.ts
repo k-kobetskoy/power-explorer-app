@@ -42,7 +42,7 @@ describe('Aggregate query rules (PER-66)', () => {
   };
 
   function resultOf(node: QueryNode): ValidationResult {
-    let result: ValidationResult;
+    let result!: ValidationResult;
     node.validationResult$.subscribe(value => result = value).unsubscribe();
     return result;
   }

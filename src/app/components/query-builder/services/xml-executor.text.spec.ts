@@ -105,7 +105,7 @@ describe('XmlExecutorService executing text', () => {
     const state = lastState() as RowsState;
     expect(state.status).toBe('rows');
     expect(state.continuation).toBeUndefined();
-    expect(state.result.rows.map(row => row.attributes.get('name').attributeRawValue)).toEqual(['Contoso']);
+    expect(state.result.rows.map(row => row.attributes.get('name')!.attributeRawValue)).toEqual(['Contoso']);
   });
 
   it('keeps the text and loads the next page of a text query', async () => {

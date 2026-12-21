@@ -148,7 +148,7 @@ describe('XmlExecutorService execution pipeline', () => {
       code: '0x80041103'
     });
     expect(dialog.open).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(dialog.open).mock.lastCall![1].context).toEqual(expect.objectContaining({
+    expect(vi.mocked(dialog.open).mock.lastCall![1]!.context).toEqual(expect.objectContaining({
       message: "'account' entity doesn't contain attribute with Name = 'nmae'.",
       details: 'Error code: 0x80041103'
     }));
@@ -162,7 +162,7 @@ describe('XmlExecutorService execution pipeline', () => {
   it('asks to connect, without a request or a dialog, when no environment is active', () => {
     session.setEnvironment(null);
     // as after a logout: the entity set name is not known either
-    const unresolved = { entitySetName$: new BehaviorSubject<string>(null) } as unknown as QueryNode;
+    const unresolved = { entitySetName$: new BehaviorSubject<string>(null!) } as unknown as QueryNode;
 
     service.execute(XML, unresolved);
 
@@ -197,7 +197,7 @@ describe('XmlExecutorService execution pipeline', () => {
   it('sends a query that has comments without them (PER-123)', () => {
     const tree = TestBed.inject(NodeTreeService).getNodeTree().value.root;
     tree.comments = { before: [' top '], after: [' after fetch '], inside: [] };
-    tree.next.comments = { before: [' entity '], after: [' on the line '], inside: [] };
+    tree.next!.comments = { before: [' entity '], after: [' on the line '], inside: [] };
     const commented = renderFetchXml(tree);
     expect(commented).toContain('<!-- top -->');
     expect(commented).toContain('<!-- on the line -->');

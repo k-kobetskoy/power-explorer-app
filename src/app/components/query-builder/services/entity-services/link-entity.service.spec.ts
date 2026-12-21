@@ -26,7 +26,7 @@ describe('LinkEntityService (PER-88)', () => {
   afterEach(() => http.verify());
 
   it('asks for the N:N relationships next to the other two, and reads them', () => {
-    let result: LinkEntityResponseModel;
+    let result!: LinkEntityResponseModel;
     service.getLinkEntities('account').subscribe(model => result = model);
 
     const request = http.expectOne(candidate => candidate.url.startsWith(`${envUrl}/api/data/v9.2/EntityDefinitions`));
@@ -52,7 +52,7 @@ describe('LinkEntityService (PER-88)', () => {
   });
 
   it('reads a response without N:N relationships as none', () => {
-    let result: LinkEntityResponseModel;
+    let result!: LinkEntityResponseModel;
     service.getLinkEntities('contact').subscribe(model => result = model);
 
     http.expectOne(candidate => candidate.url.startsWith(`${envUrl}/api/data/v9.2/EntityDefinitions`))

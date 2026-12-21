@@ -35,7 +35,7 @@ describe('ConditionNodeValueFormatValidatorService', () => {
     expect(parseService.parseXmlManually(view).success).toBe(true);
   }
 
-  const first = (tagName: string): QueryNode => [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName);
+  const first = (tagName: string): QueryNode => [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName)!;
 
   /** The last result of the node validators of the first condition. */
   function conditionResult(): () => ValidationResult {
@@ -47,11 +47,11 @@ describe('ConditionNodeValueFormatValidatorService', () => {
 
   // The required parts of the condition ("needs a value", "takes one value") are tied to the same fields: they are not what is tested here
   const isFormatError = (result: ValidationResult, index: number): boolean =>
-    ['value', VALUES_FIELD].includes(result.targets?.[index]?.field)
+    ['value', VALUES_FIELD].includes(result.targets?.[index]?.field ?? '')
     && !result.errors[index].includes(' needs ') && !result.errors[index].includes(' takes one value ');
   const formatErrors = (result: ValidationResult): string[] => result.errors.filter((_, index) => isFormatError(result, index));
   const formatTargets = (result: ValidationResult): string[] =>
-    result.targets.filter((_, index) => isFormatError(result, index)).map(target => target.field);
+    result.targets!.filter((_, index) => isFormatError(result, index)).map(target => target.field);
 
   const query = (inner: string, link = '') =>
     `<fetch><entity name="account"><attribute name="name"/>${inner}${link}</entity></fetch>`;
@@ -321,7 +321,7 @@ describe('ConditionNodeValueFormatValidatorService', () => {
   describe('as part of the validation of the query', () => {
     it('blocks the query and shows on the tree row, and Skip validation is the way around it', fakeAsync(() => {
       parse(query(condition('numberofemployees', 'eq', 'abc')));
-      let treeResult: ValidationResult;
+      let treeResult!: ValidationResult;
       subscriptions.push(nodeTree.validationResult$.subscribe(result => treeResult = result));
 
       expect(treeResult.isValid).toBe(false);

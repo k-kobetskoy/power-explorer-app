@@ -66,7 +66,7 @@ describe('Text inside an element that does not hold text', () => {
       const text = '<fetch><entity name="account">hello<attribute name="a"/></entity></fetch>';
       const { root, diagnostics } = readFetchXml(stateOf(text));
 
-      expect(root.children[0].children.length).toBe(1);
+      expect(root!.children[0].children.length).toBe(1);
       expect(diagnostics.map(d => d.message)).toEqual(['"hello" inside <entity> is ignored: only <value> can hold text.']);
     });
 

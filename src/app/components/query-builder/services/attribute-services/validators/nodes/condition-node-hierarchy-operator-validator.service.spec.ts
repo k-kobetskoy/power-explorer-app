@@ -35,7 +35,7 @@ describe('ConditionNodeHierarchyOperatorValidatorService (PER-208, PER-202)', ()
     expect(parseService.parseXmlManually(view).success).toBe(true);
   }
 
-  const first = (tagName: string): QueryNode => [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName);
+  const first = (tagName: string): QueryNode => [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName)!;
 
   function conditionResult(): () => ValidationResult {
     let result: ValidationResult;

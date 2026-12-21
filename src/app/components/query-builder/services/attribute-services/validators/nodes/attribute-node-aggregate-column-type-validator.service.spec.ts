@@ -31,8 +31,8 @@ describe('AttributeNodeAggregateColumnTypeValidatorService', () => {
       state: EditorState.create({ doc: `<fetch aggregate="${aggregate}"><entity name="account">${attributeXml}</entity></fetch>`, extensions: [xml()] })
     });
     expect(parseService.parseXmlManually(view).success).toBe(true);
-    const attribute: QueryNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'attribute');
-    let result: ValidationResult;
+    const attribute: QueryNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'attribute')!;
+    let result!: ValidationResult;
     subscriptions.push(attribute.validationResult$.subscribe(value => result = value));
     flush();
     return result;

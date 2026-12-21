@@ -22,7 +22,7 @@ import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 const stateOf = (text: string) => EditorState.create({ doc: text, extensions: [xml()] });
 
 function elementAt(root: ParsedElement, path = ''): ParsedElement {
-  return path.split('/').filter(Boolean).reduce((element, tag) => element.children.find(child => child.tagName === tag), root);
+  return path.split('/').filter(Boolean).reduce((element, tag) => element.children.find(child => child.tagName === tag), root)!;
 }
 
 describe('Turned-off nodes (PER-177)', () => {
@@ -54,7 +54,7 @@ describe('Turned-off nodes (PER-177)', () => {
       const { root, diagnostics } = read('<fetch>\n  <entity name="account">\n    <!-- off: <attribute name="revenue" /> -->\n    <attribute name="name" />\n  </entity>\n</fetch>');
 
       expect(diagnostics).toEqual([]);
-      const [revenue, name] = elementAt(root, 'entity').children;
+      const [revenue, name] = elementAt(root!, 'entity').children;
       expect(revenue.disabled).toBe(true);
       expect(revenue.attributes).toEqual([{ name: 'name', value: 'revenue' }]);
       expect(name.disabled).toBeUndefined();
@@ -62,7 +62,7 @@ describe('Turned-off nodes (PER-177)', () => {
 
     it('reads the marker after any white space, and a body on several lines', () => {
       const { root } = read('<fetch>\n  <entity name="account">\n    <!--off:\n      <filter type="or">\n        <condition attribute="a" operator="eq" value="1" />\n      </filter>\n    -->\n  </entity>\n</fetch>');
-      const filter = elementAt(root, 'entity/filter');
+      const filter = elementAt(root!, 'entity/filter');
 
       expect(filter.disabled).toBe(true);
       expect(filter.children.length).toBe(1);
@@ -72,7 +72,7 @@ describe('Turned-off nodes (PER-177)', () => {
     it('keeps the comments around a turned-off element as its own', () => {
       const { root } = read('<fetch>\n  <entity name="account">\n    <!-- before -->\n    <!-- off: <attribute name="a" /> --> <!-- after -->\n  </entity>\n</fetch>');
 
-      expect(elementAt(root, 'entity/attribute').comments).toEqual({ before: [' before '], after: [' after '], inside: [] });
+      expect(elementAt(root!, 'entity/attribute').comments).toEqual({ before: [' before '], after: [' after '], inside: [] });
     });
 
     it('reads a turned-off element inside a turned-off element', () => {
@@ -80,10 +80,10 @@ describe('Turned-off nodes (PER-177)', () => {
       const { root, diagnostics } = read(`<fetch>\n  <entity name="account">\n    <!-- off:\n${body}\n    -->\n  </entity>\n</fetch>`);
 
       expect(diagnostics).toEqual([]);
-      const filter = elementAt(root, 'entity/filter');
+      const filter = elementAt(root!, 'entity/filter');
       expect(filter.disabled).toBe(true);
       expect(filter.children[0].disabled).toBe(true);
-      expect(filter.children[0].attributes.find(attribute => attribute.name === 'value').value).toBe('1--2');
+      expect(filter.children[0].attributes.find(attribute => attribute.name === 'value')!.value).toBe('1--2');
     });
 
     it('leaves a comment that only starts with the marker as a plain comment', () => {
@@ -100,19 +100,19 @@ describe('Turned-off nodes (PER-177)', () => {
         const { root, diagnostics } = read(`<fetch>\n  <entity name="account">\n    ${text}\n    <attribute name="x" />\n  </entity>\n</fetch>`);
 
         expect(diagnostics.filter(d => d.severity === 'error')).toEqual([]);
-        expect(elementAt(root, 'entity').children.length).toBe(1);
-        expect(elementAt(root, 'entity/attribute').comments.before).toEqual([text.replace(/^<!--/, '').replace(/-->$/, '')]);
+        expect(elementAt(root!, 'entity').children.length).toBe(1);
+        expect(elementAt(root!, 'entity/attribute').comments!.before).toEqual([text.replace(/^<!--/, '').replace(/-->$/, '')]);
       }
     });
 
     it('does not turn off the fetch, the entity or a value', () => {
       const { root } = read('<fetch>\n  <!-- off: <entity name="account" /> -->\n  <entity name="account">\n    <filter>\n      <condition attribute="a" operator="in">\n        <!-- off: <value>1</value> -->\n        <value>2</value>\n      </condition>\n    </filter>\n  </entity>\n</fetch>');
 
-      expect(root.children.length).toBe(1);
-      expect(elementAt(root, 'entity').comments.before).toEqual([' off: <entity name="account" /> ']);
-      const values = elementAt(root, 'entity/filter/condition').children;
+      expect(root!.children.length).toBe(1);
+      expect(elementAt(root!, 'entity').comments!.before).toEqual([' off: <entity name="account" /> ']);
+      const values = elementAt(root!, 'entity/filter/condition').children;
       expect(values.length).toBe(1);
-      expect(values[0].comments.before).toEqual([' off: <value>1</value> ']);
+      expect(values[0].comments!.before).toEqual([' off: <value>1</value> ']);
     });
 
     it('reports what is wrong inside a turned-off element on its comment', () => {
@@ -157,7 +157,7 @@ describe('Turned-off nodes (PER-177)', () => {
             return node;
           }
         }
-        return undefined;
+        throw new Error(`Node <${tag}> not found`);
       }, root());
     }
 
@@ -203,12 +203,12 @@ describe('Turned-off nodes (PER-177)', () => {
       expect(parse(query).success).toBe(true);
 
       expect(nodeAt('entity', 'attribute').disabled).toBeUndefined();
-      expect(nodeAt('entity', 'attribute').next.disabled).toBe(true);
+      expect(nodeAt('entity', 'attribute').next!.disabled).toBe(true);
       const link = nodeAt('entity', 'link-entity');
       expect(link.disabled).toBe(true);
-      expect(link.next.disabled).toBeUndefined();
-      expect(link.next.next.disabled).toBe(true);
-      expect(nodeAt('entity', 'filter').next.disabled).toBe(true);
+      expect(link.next!.disabled).toBeUndefined();
+      expect(link.next!.next!.disabled).toBe(true);
+      expect(nodeAt('entity', 'filter').next!.disabled).toBe(true);
       flush();
     }));
 
@@ -226,7 +226,7 @@ describe('Turned-off nodes (PER-177)', () => {
     it('writes a turned-off node on one line, or on several when it has children or comments inside', fakeAsync(() => {
       parse('<fetch>\n  <entity name="account">\n    <filter><!-- off: <condition attribute="a" operator="null" /> --></filter>\n    <order attribute="name"><!-- note --></order>\n  </entity>\n</fetch>');
       const [filter] = [nodeAt('entity', 'filter')];
-      tree.setDisabled(filter.next, true);
+      tree.setDisabled(filter.next!, true);
       tree.setDisabled(nodeAt('entity', 'order'), true);
 
       expect(rendered()).toContain('<!-- off: <condition attribute="a" operator="null" /> -->');
@@ -243,7 +243,7 @@ describe('Turned-off nodes (PER-177)', () => {
 
       parse(text);
       expect(rendered()).toBe(text);
-      expect(nodeAt('entity', 'attribute').comments.inside).toEqual([' one--two ']);
+      expect(nodeAt('entity', 'attribute').comments!.inside).toEqual([' one--two ']);
       flush();
     }));
 
@@ -268,7 +268,7 @@ describe('Turned-off nodes (PER-177)', () => {
       parse(query);
       parse(query.replace('<!-- off: <attribute name="revenue" /> -->', '<attribute name="revenue" />'));
 
-      expect(nodeAt('entity', 'attribute').next.disabled).toBeUndefined();
+      expect(nodeAt('entity', 'attribute').next!.disabled).toBeUndefined();
       expect(rendered()).toContain('    <attribute name="revenue" />');
       flush();
     }));
@@ -307,7 +307,7 @@ describe('Turned-off nodes (PER-177)', () => {
       it('does not let the errors of a turned-off node keep the query from running', fakeAsync(() => {
         parse('<fetch>\n  <entity name="account" />\n</fetch>');
         const entity = nodeAt('entity');
-        let valid: boolean;
+        let valid!: boolean;
         tree.validationResult$.subscribe(result => valid = result.isValid);
         tick(50);
         expect(valid).toBe(true);
@@ -316,11 +316,11 @@ describe('Turned-off nodes (PER-177)', () => {
         tick(50);
         expect(valid).toBe(false);
 
-        tree.setDisabled(entity.next, true);
+        tree.setDisabled(entity.next!, true);
         tick(50);
 
         expect(valid).toBe(true);
-        tree.setDisabled(entity.next, false);
+        tree.setDisabled(entity.next!, false);
         tick(50);
         expect(valid).toBe(false);
         flush();
@@ -328,10 +328,10 @@ describe('Turned-off nodes (PER-177)', () => {
 
       it('says so when an entityname names a link that is turned off', fakeAsync(() => {
         parse('<fetch>\n  <entity name="account">\n    <!-- off: <link-entity name="contact" from="a" to="b" alias="c" /> -->\n    <filter>\n      <condition entityname="c" attribute="a" operator="null" />\n      <condition entityname="d" attribute="a" operator="null" />\n    </filter>\n  </entity>\n</fetch>');
-        const [named, unknown] = [nodeAt('entity', 'filter').next, nodeAt('entity', 'filter').next.next];
+        const [named, unknown] = [nodeAt('entity', 'filter').next, nodeAt('entity', 'filter').next!.next];
 
-        expect(entityNameProblem(named, 'c')).toBe(`The link-entity 'c' is turned off. Turn it on, or clear Entity.`);
-        expect(entityNameProblem(unknown, 'd')).toBe(`No link-entity with alias or name 'd'.`);
+        expect(entityNameProblem(named!, 'c')).toBe(`The link-entity 'c' is turned off. Turn it on, or clear Entity.`);
+        expect(entityNameProblem(unknown!, 'd')).toBe(`No link-entity with alias or name 'd'.`);
         flush();
       }));
     });
@@ -343,8 +343,8 @@ describe('Turned-off nodes (PER-177)', () => {
 
         tree.setDisabled(root(), true);
         tree.setDisabled(nodeAt('entity'), true);
-        tree.setDisabled(filter.next.next, true);
-        expect([root().disabled, nodeAt('entity').disabled, filter.next.next.disabled]).toEqual([undefined, undefined, undefined]);
+        tree.setDisabled(filter.next!.next!, true);
+        expect([root().disabled, nodeAt('entity').disabled, filter.next!.next!.disabled]).toEqual([undefined, undefined, undefined]);
 
         tree.setDisabled(filter, true);
         expect(rendered()).toContain('<!-- off:');

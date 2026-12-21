@@ -12,14 +12,14 @@ describe('MultiValueNodesService', () => {
   let tree: NodeTreeService;
   let parent: QueryNode;
 
-  const values = () => service.getValueNodes(parent).map(n => n.findAttribute('valuenodeinnertext').value$.value);
+  const values = () => service.getValueNodes(parent).map(n => n.findAttribute('valuenodeinnertext')!.value$.value);
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     service = TestBed.inject(MultiValueNodesService);
     tree = TestBed.inject(NodeTreeService);
     const entity = tree.getNodeTree().value.root.next;
-    parent = tree.addNode(QueryNodeData.Filter.NodeName, entity).next;
+    parent = tree.addNode(QueryNodeData.Filter.NodeName, entity).next!;
   });
 
   it('drops duplicates inside one batch', fakeAsync(() => {
@@ -72,7 +72,7 @@ describe('MultiValueNodesService', () => {
     it('is not a list without them', () => {
       expect(isPastedList('a, b')).toBe(false);
       expect(isPastedList('')).toBe(false);
-      expect(isPastedList(undefined)).toBe(false);
+      expect(isPastedList(undefined!)).toBe(false);
     });
 
     it('splits on lines and tabs, not on commas', () => {

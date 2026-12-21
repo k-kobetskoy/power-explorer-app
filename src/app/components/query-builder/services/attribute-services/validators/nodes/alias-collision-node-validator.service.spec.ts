@@ -412,10 +412,10 @@ describe('AliasCollisionNodeValidatorService with the entity metadata (PER-190)'
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xmlLanguage()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
-    const column = nodeTree.getNodeTree().value.root.next.next.next.next;
-    expect(column.tagName).toBe('attribute');
-    let result: ValidationResult;
-    column.validationResult$.subscribe(value => result = value);
+    const column = nodeTree.getNodeTree().value.root.next!.next!.next!.next;
+    expect(column!.tagName).toBe('attribute');
+    let result!: ValidationResult;
+    column!.validationResult$.subscribe(value => result = value);
     tick(50);
     return result.errors;
   }

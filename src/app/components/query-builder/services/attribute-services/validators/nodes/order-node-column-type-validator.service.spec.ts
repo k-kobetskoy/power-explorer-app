@@ -32,8 +32,8 @@ describe('OrderNodeColumnTypeValidatorService (PER-215)', () => {
       state: EditorState.create({ doc: `<fetch aggregate="${aggregate}"><entity name="account"><attribute name="name"/>${orderXml}</entity></fetch>`, extensions: [xml()] })
     });
     expect(parseService.parseXmlManually(view).success).toBe(true);
-    const order: QueryNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'order');
-    let result: ValidationResult;
+    const order: QueryNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'order')!;
+    let result!: ValidationResult;
     subscriptions.push(order.validationResult$.subscribe(value => result = value));
     flush();
     return result;
