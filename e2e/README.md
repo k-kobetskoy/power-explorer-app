@@ -250,6 +250,8 @@ The scenarios for PER-153:
 
 PER-117 (`strictNullChecks` for `platform`, `services`, `models`) changes no behaviour of the window. It has no scenario of its own: the full run and `npm run check:strict` cover it. Sign-in in the extension is not reachable from these tests.
 
+PER-164 (`check:strict` covers everything but `components/query-builder`, specs included) changes no behaviour of the window. It has no scenario of its own: `connection.spec.ts`, `environment-connect.spec.ts` and `environment-switching.spec.ts` cover the toolbar dialog it touched, and `npm run check:strict` covers the rest.
+
 `execute-editor-text.spec.ts` changes the setting "Execute with Skip validation" in the shared test profile. Every test puts the default (Query tree) back when it ends; a run that is killed half-way can leave "Editor text" behind: set it back in Settings, Query builder.
 
 No task of this list has a scenario for: PER-99 (`.gitignore`), PER-113 (strict compiler option, build only), PER-114 (the sign-in pages need an interactive sign-in; switching and signing out are covered by PER-170 and PER-171), PER-116 (lint limit).

@@ -20,7 +20,7 @@ describe('AppMenuComponent', () => {
   };
 
   const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('[hlmDropdownMenu] button'))
-    .find(button => button.textContent.includes(label));
+    .find(button => button.textContent.includes(label))!;
 
   const pressCtrlComma = (init: KeyboardEventInit = { ctrlKey: true }) => {
     const event = new KeyboardEvent('keydown', { key: ',', cancelable: true, ...init });

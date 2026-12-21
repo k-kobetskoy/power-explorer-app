@@ -25,7 +25,7 @@ describe('SettingsDialogComponent', () => {
   };
 
   const button = (label: string) => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
-    .find(b => b.textContent.trim() === label);
+    .find(b => b.textContent.trim() === label)!;
 
   beforeEach(() => {
     reset();
