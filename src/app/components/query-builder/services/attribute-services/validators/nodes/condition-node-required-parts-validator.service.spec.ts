@@ -82,6 +82,26 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
     flush();
   }));
 
+  it('asks for a column from an empty valueof, on the valueof field (PER-173)', fakeAsync(() => {
+    configure('eq');
+    condition.setAttribute(AttributeData.Condition.ValueOf, '');
+
+    expect(errors()).toEqual([`Operator 'eq' needs a column to compare with.`]);
+    expect(conditionResult.targets).toEqual([{ field: 'valueof' }]);
+
+    condition.setAttribute(AttributeData.Condition.ValueOf, 'revenue');
+    expect(conditionResult.isValid).toBeTrue();
+    flush();
+  }));
+
+  it('leaves an operator that cannot compare columns to the column comparison check (PER-173)', fakeAsync(() => {
+    configure('like');
+    condition.setAttribute(AttributeData.Condition.ValueOf, '');
+
+    expect(errors().filter(message => message.includes('needs a'))).toEqual([]);
+    flush();
+  }));
+
   it('does not ask for a value when the operator takes none, whatever its case', fakeAsync(() => {
     configure('null');
     expect(conditionResult.isValid).toBeTrue();
@@ -161,9 +181,77 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
     it('counts the values the same way after the operator changes', fakeAsync(() => {
       configure('eq');
       addValue('a');
-      expect(errors()).toEqual([`Operator 'eq' needs a value.`]);
+      expect(errors()).toEqual([`Operator 'eq' takes one value in the 'value' attribute, not <value> elements.`]);
 
       condition.setAttribute(AttributeData.Condition.Operator, 'in');
+      expect(conditionResult.isValid).toBeTrue();
+      flush();
+    }));
+  });
+
+  describe('<value> elements under an operator with one value (PER-146)', () => {
+    const reason = `Operator 'eq' takes one value in the 'value' attribute, not <value> elements.`;
+
+    it('names the reason on the Value field, instead of asking for a value', fakeAsync(() => {
+      configure('eq');
+      addValue('abc');
+
+      expect(errors()).toEqual([reason]);
+      expect(conditionResult.targets).toEqual([{ field: 'value' }]);
+      expect(treeResult.isValid).toBeFalse();
+      flush();
+    }));
+
+    it('flags the value attribute together with a <value> element', fakeAsync(() => {
+      configure('eq');
+      condition.setAttribute(AttributeData.Condition.Value, 'abc');
+      addValue('def');
+
+      expect(errors()).toEqual([reason]);
+      flush();
+    }));
+
+    it('flags an empty <value> element', fakeAsync(() => {
+      configure('eq');
+      addValue('');
+
+      expect(errors()).toEqual([reason]);
+      flush();
+    }));
+
+    it('goes when the <value> element is removed', fakeAsync(() => {
+      configure('eq');
+      condition.setAttribute(AttributeData.Condition.Value, 'abc');
+      const valueNode = addValue('def');
+      expect(conditionResult.isValid).toBeFalse();
+
+      nodeTree.removeNode(valueNode);
+
+      expect(conditionResult.isValid).toBeTrue();
+      flush();
+    }));
+
+    it('leaves In with <value> elements alone', fakeAsync(() => {
+      configure('in');
+      addValue('a');
+
+      expect(conditionResult.isValid).toBeTrue();
+      flush();
+    }));
+
+    it('flags a <value> element next to valueof too', fakeAsync(() => {
+      configure('eq');
+      condition.setAttribute(AttributeData.Condition.ValueOf, 'revenue');
+      addValue('a');
+
+      expect(errors()).toEqual([reason]);
+      flush();
+    }));
+
+    it('does not touch an operator without a value', fakeAsync(() => {
+      configure('null');
+      addValue('a');
+
       expect(conditionResult.isValid).toBeTrue();
       flush();
     }));

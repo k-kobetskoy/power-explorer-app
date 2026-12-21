@@ -14,6 +14,7 @@ import { listOpened, setTyping } from './suggestions';
  * - The list opens when the input gets the focus or is clicked, without a typed character. Only the input
  *   counts: the clear button next to it does not open the list, and neither does the focus it gives back (clearAndFocus).
  * - Escape with the list closed does not clear the value (brain's input does that); it never reaches the input then.
+ *   The focus goes to the query tree instead, as the Escape of the other fields does.
  * - A question about unparsed edits closes the list, and the focus the dialog gives back does not open it again;
  *   the next key or click does.
  * - The suggestion list is filtered from the first typed character until the list closes, and full otherwise
@@ -31,6 +32,7 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly autocomplete = inject(BrnAutocompleteSearch, { self: true });
   private readonly ngControl = inject(NgControl, { self: true, optional: true });
+  private readonly unparsedEdits = inject(UnparsedEditsService);
 
   constructor() {
     // Capture phase: runs before the keydown handler of the inner input, which resets the value on Escape
@@ -45,7 +47,7 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
       element.removeEventListener('input', onInput, true);
     });
 
-    inject(UnparsedEditsService).questionOpened$.pipe(takeUntilDestroyed()).subscribe(() => this.closeForQuestion());
+    this.unparsedEdits.questionOpened$.pipe(takeUntilDestroyed()).subscribe(() => this.closeForQuestion());
 
     effect(() => {
       const expanded = this.autocomplete.isExpanded();
@@ -113,6 +115,8 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
   keepValueOnEscape(event: KeyboardEvent): void {
     if (event.key === 'Escape' && !this.autocomplete.isExpanded()) {
       event.stopPropagation();
+      // The key stops here, so the shortcut table never sees it: leaving the form for the tree is done here
+      this.unparsedEdits.focusTree$.next();
     }
   }
 

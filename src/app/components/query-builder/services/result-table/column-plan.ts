@@ -1,3 +1,4 @@
+import { activeDescendants } from '../../models/active-nodes';
 import { AttributeNames } from '../../models/constants/attribute-names';
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNodeData } from '../../models/constants/query-node-data';
@@ -44,7 +45,7 @@ export function buildColumnPlan(root: QueryNode): ColumnPlan {
   const withAllAttributes = new Set<QueryNode>();
 
   // pre-order, so an entity node comes before its attributes and entity nodes come in document order
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Link.TagName && isFilteringLink(node)) {
       // Returns no columns, so it has no part in the plan (and must not take a generated prefix of another link)
       continue;
