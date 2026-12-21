@@ -1,3 +1,4 @@
+import { activeDescendants } from '../models/active-nodes';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNodeData } from '../models/constants/query-node-data';
@@ -40,7 +41,7 @@ export function findNodeWarnings(root: QueryNode): NodeWarnings {
   const messages = new Map<string, string>();
 
   // The tree is a linked list in document order; the children of a node are not stored
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (!node.parent) continue;
 
     if (node.tagName === QueryNodeData.Attribute.TagName) {
@@ -94,7 +95,7 @@ export function findAliasCollisions(root: QueryNode): ReadonlyMap<QueryNode, str
   const columnNames = new Map<QueryNode, string>();
   const bareDuplicateKeys = new Map<QueryNode, string>();
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (!node.parent) continue;
 
     if (node.tagName === QueryNodeData.Link.TagName) {
@@ -140,7 +141,7 @@ function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, Node
   const byParent = new Map<QueryNode, QueryNode[]>();
   const withAttributes = new Set<QueryNode>();
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (!node.parent) continue;
     if (node.tagName === QueryNodeData.AllAttributes.TagName) {
       add(byParent, node.parent, node);
@@ -171,7 +172,7 @@ function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, Node
 function addAggregateAttributeWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   if (!isAggregateQuery(root)) return;
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName !== QueryNodeData.Attribute.TagName || !node.parent) continue;
 
     const dateGrouping = valueOf(node, AttributeNames.attributeDateGrouping);
@@ -196,13 +197,13 @@ function addAggregateAttributeWarnings(root: QueryNode, warnings: Map<QueryNode,
 function addValuelessConditionWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   const withValueNodes = new Set<QueryNode>();
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Value.TagName && valueOf(node, ValueAttributeData.InnerText.EditorName)) {
       withValueNodes.add(node.parent);
     }
   }
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName !== QueryNodeData.Condition.TagName) continue;
 
     const operator = valueOf(node, AttributeNames.conditionOperator);
@@ -221,7 +222,7 @@ const FILTERING_LINK_TYPES = ['exists', 'in'];
 
 /** An `<attribute>` or `<all-attributes>` under a link-entity of type `exists` or `in`. Every such node is marked. */
 function addColumnsOfFilteringLinkWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     const isColumn = node.tagName === QueryNodeData.AllAttributes.TagName
       || (node.tagName === QueryNodeData.Attribute.TagName && !!valueOf(node, AttributeNames.attributeName));
     if (!isColumn || node.parent?.tagName !== QueryNodeData.Link.TagName) continue;
@@ -239,7 +240,7 @@ function addColumnsOfFilteringLinkWarnings(root: QueryNode, warnings: Map<QueryN
  * Without an entity the node already shows its own error.
  */
 function addEmptyFromAndToWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Link.TagName && node.parent
       && valueOf(node, AttributeNames.linkEntity)
       && !valueOf(node, AttributeNames.linkFromAttribute)
@@ -256,7 +257,7 @@ function addEmptyFromAndToWarnings(root: QueryNode, warnings: Map<QueryNode, Nod
 function addLinkLimitWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   const counted: QueryNode[] = [];
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Link.TagName && node.parent && !hasAncestor(node, QueryNodeData.Filter.TagName)) {
       counted.push(node);
     }
@@ -278,7 +279,7 @@ function addDistinctWithoutOrderWarning(root: QueryNode, warnings: Map<QueryNode
     return;
   }
 
-  for (let node = root.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Order.TagName
       && (valueOf(node, AttributeNames.orderAttribute) || valueOf(node, AttributeNames.orderAlias))) {
       return;
@@ -307,7 +308,7 @@ export function usedSiblingNames(node: QueryNode, root: QueryNode): Set<string> 
   // An order column of a link-entity (entityname) is another column than the same name of the entity
   const entityOf = (n: QueryNode) => isOrder ? valueOf(n, AttributeNames.orderEntity).toLowerCase() : '';
 
-  for (let other = root?.next; other; other = other.next) {
+  for (const other of activeDescendants(root)) {
     if (other !== node && other.tagName === node.tagName && other.parent === node.parent && entityOf(other) === entityOf(node)) {
       const name = valueOf(other, attributeName);
       if (name) used.add(name.toLowerCase());

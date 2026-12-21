@@ -1,4 +1,10 @@
 <div class="node-actions-container">
+  @if (canTurnOff()) {
+    @let off = !!selectedNode().disabled;
+    <button hlmBtn variant="ghost" size="icon-xs" type="button" class="text-muted-foreground" (click)="toggleOff()" [attr.aria-label]="off ? 'Turn on' : 'Turn off'" [hlmTooltip]="off ? 'Turn on' : 'Turn off'" [showDelay]="300" data-testid="turn-off">
+      <ng-icon [name]="off ? 'lucideEyeOff' : 'lucideEye'" class="text-[14px]" [strokeWidth]="2.25" />
+    </button>
+  }
   @if (canAddSibling()) {
     <button hlmBtn variant="ghost" size="icon-xs" type="button" class="text-muted-foreground" (click)="addSiblingNode()" [attr.aria-label]="'Add another ' + selectedNode().nodeName.toLowerCase()" [hlmTooltip]="'Add another ' + selectedNode().nodeName.toLowerCase()" [showDelay]="300">
       <ng-icon name="lucideCopy" class="text-[14px]" [strokeWidth]="2.25" />

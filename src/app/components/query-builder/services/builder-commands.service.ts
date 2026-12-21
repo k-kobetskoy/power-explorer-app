@@ -1,4 +1,6 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
+import { NodeTreeService } from './node-tree.service';
+import { QueryNode } from '../models/query-node';
 import { QueryHistoryService } from './query-history.service';
 import { UnparsedEditsService } from './unparsed-edits.service';
 
@@ -9,11 +11,23 @@ import { UnparsedEditsService } from './unparsed-edits.service';
  */
 @Injectable({ providedIn: 'root' })
 export class BuilderCommandsService {
-  private readonly history = inject(QueryHistoryService);
+  private readonly injector = inject(Injector);
   private readonly unparsedEdits = inject(UnparsedEditsService);
+  private readonly nodeTree = inject(NodeTreeService);
 
-  readonly canUndo$ = this.history.canUndo$;
-  readonly canRedo$ = this.history.canRedo$;
+  // Looked up on first use: the history starts recording when the strip or a shortcut asks for it, so a form that only
+  // turns a node off does not start it (and the renderer it needs) in code that never shows the strip
+  private get history(): QueryHistoryService {
+    return this.injector.get(QueryHistoryService);
+  }
+
+  get canUndo$() {
+    return this.history.canUndo$;
+  }
+
+  get canRedo$() {
+    return this.history.canRedo$;
+  }
 
   get canUndo(): boolean {
     return this.history.canUndo;
@@ -33,5 +47,10 @@ export class BuilderCommandsService {
 
   reset(): void {
     this.unparsedEdits.run(() => this.history.reset());
+  }
+
+  /** Turns the node off, or on when it is off. */
+  toggleOff(node: QueryNode): void {
+    this.unparsedEdits.run(() => this.nodeTree.setDisabled(node, !node.disabled));
   }
 }

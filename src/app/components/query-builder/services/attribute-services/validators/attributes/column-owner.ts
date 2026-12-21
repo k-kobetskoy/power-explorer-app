@@ -1,3 +1,4 @@
+import { activeNodes, isOff } from '../../../../models/active-nodes';
 import { AttributeNames } from '../../../../models/constants/attribute-names';
 import { QueryNodeData } from '../../../../models/constants/query-node-data';
 import { isFilteringLink } from '../../../../models/filtering-link';
@@ -21,7 +22,7 @@ export function isInsideLink(node: QueryNode): boolean {
  */
 export function linksNamedBy(node: QueryNode): QueryNode[] {
   const links: QueryNode[] = [];
-  for (let candidate = node.getRootNode(); candidate; candidate = candidate.next) {
+  for (const candidate of activeNodes(node.getRootNode())) {
     if (candidate.nodeName !== QueryNodeData.Link.NodeName || isFilteringLink(candidate)) {
       continue;
     }
@@ -88,7 +89,19 @@ export function entityNameProblem(node: QueryNode, entityName: string): string |
     return `${node.tagName === QueryNodeData.Order.TagName ? 'An order' : 'A condition'} inside a link-entity cannot use entityname. Clear Entity.`;
   }
   if (!findEntityNamedBy(node, entityName)) {
-    return `No link-entity with alias or name '${entityName}'.`;
+    return namesTurnedOffLink(node, entityName)
+      ? `The link-entity '${entityName}' is turned off. Turn it on, or clear Entity.`
+      : `No link-entity with alias or name '${entityName}'.`;
   }
   return entityNameAmbiguity(node, entityName);
+}
+
+function namesTurnedOffLink(node: QueryNode, entityName: string): boolean {
+  for (let candidate = node.getRootNode(); candidate; candidate = candidate.next) {
+    if (candidate.nodeName === QueryNodeData.Link.NodeName && isOff(candidate)
+      && (linkAlias(candidate) ? linkAlias(candidate) === entityName : linkName(candidate) === entityName)) {
+      return true;
+    }
+  }
+  return false;
 }

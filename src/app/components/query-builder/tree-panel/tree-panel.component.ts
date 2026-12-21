@@ -13,6 +13,10 @@ import { STATUS_ICONS } from '../../shared/status-icons';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { canAddSiblingNode } from '../control-panel/query-forms/helpers/condition-operator';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { lucideEye, lucideEyeOff } from '@ng-icons/lucide';
+import { BuilderCommandsService } from '../services/builder-commands.service';
+import { isOff } from '../models/active-nodes';
+import { NodeTag, canBeTurnedOff } from '../models/node-types';
 import { BuilderStripComponent } from '../builder-strip/builder-strip.component';
 // Lucide icon names, registered in app.module.ts
 const NODE_ICONS: Record<string, string> = {
@@ -30,7 +34,7 @@ const NODE_ICONS: Record<string, string> = {
     styleUrls: ['./tree-panel.component.css'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    providers: [provideIcons(STATUS_ICONS)],
+    providers: [provideIcons(STATUS_ICONS), provideIcons({ lucideEye, lucideEyeOff })],
     imports: [
     HlmTooltip,
         BuilderStripComponent,
@@ -45,6 +49,7 @@ selectedNode$: Observable<QueryNode>
 warnings$: Observable<QueryWarnings>
 
 private readonly unparsedEdits = inject(UnparsedEditsService)
+private readonly commands = inject(BuilderCommandsService)
 private readonly destroyRef = inject(DestroyRef)
 private readonly treeElement = viewChild<ElementRef<HTMLElement>>('tree')
 
@@ -80,6 +85,19 @@ addSiblingNode(node: QueryNode) {
 
 removeNode(node: QueryNode) {
   this.unparsedEdits.run(() => this.nodeTreeProcessor.removeNode(node))
+}
+
+// The node is turned off, or under one that is
+isOff(node: QueryNode): boolean {
+  return isOff(node)
+}
+
+canTurnOff(node: QueryNode): boolean {
+  return canBeTurnedOff(node.tagName as NodeTag)
+}
+
+toggleOff(node: QueryNode) {
+  this.commands.toggleOff(node)
 }
 
 // Types the untyped context of the row template

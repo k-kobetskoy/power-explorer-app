@@ -138,6 +138,47 @@ app-tree-panel .tree-row.selected .tree-label-muted {
   color: var(--foreground);
 }
 
+/* Turned off, or under a node that is: quiet, not struck through and without the red and yellow marks */
+app-tree-panel .tree-row.off p,
+app-tree-panel .tree-row.off .tree-label-muted,
+app-tree-panel .tree-row.off .tree-label-owner {
+  color: var(--muted-foreground);
+}
+
+app-tree-panel .tree-row.off.selected p,
+app-tree-panel .tree-row.off.selected .tree-label-muted,
+app-tree-panel .tree-row.off.selected .tree-label-owner {
+  color: var(--field-label);
+}
+
+app-tree-panel .tree-row.off .type-icon,
+app-tree-panel .tree-row.off.selected .type-icon {
+  color: var(--muted-foreground);
+}
+
+app-tree-panel .node-off-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--muted-foreground);
+}
+
+app-tree-panel .node-off-mark:hover {
+  color: var(--foreground);
+  background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+app-tree-panel .node-off-mark:focus-visible {
+  outline: 2px solid var(--muted-foreground);
+  outline-offset: -2px;
+}
+
 app-tree-panel .tree-row.selected p {
   color: var(--foreground-strong);
 }

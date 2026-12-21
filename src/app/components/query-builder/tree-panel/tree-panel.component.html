@@ -4,7 +4,7 @@
     @for (node of dataSource$ | async; track $index) {
       @if (node && node.visible) {
         <!-- The whole row, indent included, selects the node -->
-        <div class="tree-row" [class.selected]="(selectedNode$ | async) === node" (click)="selectNode(node)">
+        <div class="tree-row" [class.selected]="(selectedNode$ | async) === node" [class.off]="isOff(node)" (click)="selectNode(node)">
           <!-- Indent guides: one line per ancestor column, the root column excluded -->
           @if (node.level > 0) {
             <span class="tree-indent" [style.width.px]="node.level * 16"></span>
@@ -28,6 +28,13 @@
                 [class.tree-label-rest]="part.kind === 'rest'" [class.tree-label-muted]="part.kind === 'muted'">{{part.text}}</span>
             }
           </p>
+          <!-- Always visible, so a turned-off node is not mistaken for a muted one; a click turns it on -->
+          @if (node.disabled) {
+            <button type="button" class="node-off-mark" aria-label="Turn on" hlmTooltip="Turn on" [showDelay]="300"
+              (click)="$event.stopPropagation(); toggleOff(node)">
+              <ng-icon name="lucideEyeOff" size="14" />
+            </button>
+          }
           <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: node }" />
         </div>
       }
@@ -42,8 +49,10 @@
   @let item = asNode(node);
   @let warnings = (warnings$|async)?.get(item);
   @let result = item.validationResult$|async;
-  <!-- A mark waits for its text: a tooltip that opens with an empty text does not open again when the text comes -->
-  @if (result && !result.isValid) {
+  <!-- A mark waits for its text: a tooltip that opens with an empty text does not open again when the text comes.
+       A turned-off branch shows neither: it is not part of the query -->
+  @if (isOff(item)) {
+  } @else if (result && !result.isValid) {
     @if (result.errors?.length) {
       <span class="error-icon" role="img" aria-label="error"
         [hlmTooltip]="result.errors.join('
@@ -60,6 +69,12 @@
   }
   @if (item.parent) {
     <div class="node-actions">
+      @if (canTurnOff(item) && !item.disabled) {
+        <button type="button" class="node-action" (click)="$event.stopPropagation(); toggleOff(item)"
+          aria-label="Turn off" hlmTooltip="Turn off" [showDelay]="300">
+          <ng-icon name="lucideEye" size="14" [strokeWidth]="2.25" />
+        </button>
+      }
       @if (canAddSibling(item)) {
         <button type="button" class="node-action add-sibling-button" (click)="$event.stopPropagation(); addSiblingNode(item)"
           [attr.aria-label]="'Add another ' + item.nodeName.toLowerCase()"

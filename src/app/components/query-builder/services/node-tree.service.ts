@@ -1,3 +1,4 @@
+import { activeDescendants } from '../models/active-nodes';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, combineLatest, of, Subject, Subscription, merge } from 'rxjs';
 import { QueryNodeTree } from '../models/query-node-tree';
@@ -18,6 +19,7 @@ import { linkJoinWarnings$ } from '../control-panel/query-forms/helpers/join-typ
 import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { DEFAULT_FILTER_LINK_TYPE } from '../models/filtering-link';
 import { childrenOf, findNodeByPath, selectionPathOf } from './selection-path';
+import { NodeTag, canBeTurnedOff } from '../models/node-types';
 @Injectable({ providedIn: 'root' })
 export class NodeTreeService {
   private _nodeTree$: BehaviorSubject<QueryNodeTree> = new BehaviorSubject<QueryNodeTree>(null);
@@ -252,6 +254,22 @@ export class NodeTreeService {
     this._treeChanged$.next();
 
     return link;
+  }
+
+  /**
+   * Turns a node and its subtree off or on. A turned-off node stays in the tree but is not part of the query: it is
+   * written as a comment, sent nowhere, and its errors do not keep the query from running. Like addNode, ends with one
+   * emission of the tree. The fetch, the entity and the values cannot be turned off.
+   */
+  setDisabled(node: QueryNode, disabled: boolean): void {
+    if (!canBeTurnedOff(node.tagName as NodeTag) || !node.parent || !!node.disabled === disabled) {
+      return;
+    }
+
+    node.disabled = disabled || undefined;
+
+    this._nodeTree$.next(this._nodeTree$.value);
+    this._treeChanged$.next();
   }
 
   /** True from the creation of the node by addNode until its form is first closed. */
@@ -531,7 +549,7 @@ export class NodeTreeService {
 
 function linkEntityNodes(root: QueryNode): QueryNode[] {
   const nodes: QueryNode[] = [];
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Link.TagName) nodes.push(node);
   }
   return nodes;

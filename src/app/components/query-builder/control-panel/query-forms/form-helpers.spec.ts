@@ -216,7 +216,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     condition.setAttribute(AttributeData.Condition.Attribute, 'name');
     select(condition);
     const actions = fixture.debugElement.query(By.directive(NodeActionsComponent));
-    const button = actions.query(By.directive(HlmTooltip));
+    const button = actions.queryAll(By.directive(HlmTooltip)).find(candidate => candidate.nativeElement.getAttribute('aria-label') === 'Add another condition');
     expect(button.injector.get(BrnTooltip).brnTooltip()).toBe('Add another condition');
 
     button.nativeElement.click();
@@ -238,7 +238,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     const labels = rows.map(row => Array.from(row.querySelectorAll('button'), button => button.getAttribute('aria-label')));
 
     // fetch, entity, attribute
-    expect(labels).toEqual([[], ['Delete node'], ['Add another attribute', 'Delete node']]);
+    expect(labels).toEqual([[], ['Delete node'], ['Turn off', 'Add another attribute', 'Delete node']]);
     tree.destroy();
     finish();
   }));
