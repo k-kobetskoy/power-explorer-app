@@ -28,7 +28,7 @@ import { withNewIds } from '../models/query-snapshot';
 export class NodeTreeService {
   private readonly treeBuilder = inject(QueryTreeBuilderService);
 
-  // Null only until initializeNodeTree runs in the constructor
+  // Null only until initializeNodeTree runs in the constructor, which also selects the root
   private _nodeTree$: BehaviorSubject<QueryNodeTree> = new BehaviorSubject<QueryNodeTree>(null!);
 
   xmlRequest$: BehaviorSubject<string> = new BehaviorSubject<string>('');
@@ -36,7 +36,7 @@ export class NodeTreeService {
   /** The last render of the tree: the text of xmlRequest$ and the place of each node in it. Emits right after xmlRequest$. */
   renderedXml$: BehaviorSubject<RenderedXml | null> = new BehaviorSubject<RenderedXml | null>(null);
 
-  private _selectedNode$: BehaviorSubject<QueryNode | null> = new BehaviorSubject<QueryNode | null>(null);
+  private _selectedNode$: BehaviorSubject<QueryNode> = new BehaviorSubject<QueryNode>(null!);
 
   /** Validation of the whole query. One stream for the lifetime of the service; it follows tree replacements. */
   validationResult$: Observable<ValidationResult>;
@@ -104,11 +104,11 @@ export class NodeTreeService {
     return this._treeChanged$.asObservable();
   }
 
-  public get selectedNode$(): Observable<QueryNode | null> {
+  public get selectedNode$(): Observable<QueryNode> {
     return this._selectedNode$.asObservable();
   }
 
-  public get selectedNode(): QueryNode | null {
+  public get selectedNode(): QueryNode {
     return this._selectedNode$.value;
   }
 
@@ -327,7 +327,7 @@ export class NodeTreeService {
   /** Closes every node but the fetch and the entity, which stay open. The selection moves up to the nearest node that is still shown. */
   collapseAll(): void {
     this.setExpansion(node => !node.parent || node.tagName === QueryNodeData.Entity.TagName);
-    for (let node = this._selectedNode$.value; node; node = node.parent) {
+    for (let node: QueryNode | null = this._selectedNode$.value; node; node = node.parent) {
       if (node.visible) {
         this.selectedNode$ = node;
         break;
@@ -499,7 +499,7 @@ export class NodeTreeService {
 
       // Removing another node (from the tree) leaves the user on the node they are editing
       if (removesSelection) {
-        this._selectedNode$.next(selectionAfter);
+        this._selectedNode$.next(selectionAfter!);
       }
     }
 
@@ -530,7 +530,7 @@ export class NodeTreeService {
   }
 
   private isSelectedOrItsAncestor(node: QueryNode): boolean {
-    let current = this._selectedNode$.value;
+    let current: QueryNode | null = this._selectedNode$.value;
 
     while (current && current !== node) {
       current = current.parent;

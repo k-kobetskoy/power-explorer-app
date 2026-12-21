@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
-import { PicklistResponseModel, OptionSetModel } from 'src/app/models/incoming/picklist/picklist-response-model';
+import { PicklistResponseModel } from 'src/app/models/incoming/picklist/picklist-response-model';
 import { PicklistModel } from 'src/app/models/incoming/picklist/picklist-model';
 import { CacheKeys } from 'src/app/config/cache-keys';
 import { MetadataLoader } from './abstract/metadata-loader';
@@ -28,8 +28,7 @@ export class PicklistEntityService {
 
 /** Options of a local choice, else of a global one, else none. Reads a missing body or set as empty. */
 export function picklistOptions(response: PicklistResponseModel | null): PicklistModel[] {
-  const hasOptions = (set?: OptionSetModel | null) => !!set?.Options?.length;
-  const localSet = response?.OptionSet;
-  const set = localSet && hasOptions(localSet) ? localSet : response?.GlobalOptionSet;
-  return (set && hasOptions(set) ? set.Options : []).map(({ Value, Label }): PicklistModel => ({ value: Value, label: userLabel(Label) }));
+  const localOptions = response?.OptionSet?.Options;
+  const options = localOptions?.length ? localOptions : response?.GlobalOptionSet?.Options;
+  return (options?.length ? options : []).map(({ Value, Label }): PicklistModel => ({ value: Value, label: userLabel(Label) }));
 }

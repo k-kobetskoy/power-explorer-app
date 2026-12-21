@@ -292,7 +292,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.resizeObserver.observe(this.editorView.scrollDOM);
   }
 
-  private selectionChanged(node: QueryNode | null) {
+  private selectionChanged(node: QueryNode) {
     if (node === this.selectedNode) {
       return;
     }

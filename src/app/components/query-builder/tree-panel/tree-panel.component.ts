@@ -52,7 +52,7 @@ const NODE_ICONS: Record<string, string> = {
 export class TreePanelComponent implements OnInit {
 
 dataSource$: Observable<QueryNodeTree>
-selectedNode$: Observable<QueryNode | null>
+selectedNode$: Observable<QueryNode>
 warnings$: Observable<QueryWarnings>
 
 private readonly unparsedEdits = inject(UnparsedEditsService)
