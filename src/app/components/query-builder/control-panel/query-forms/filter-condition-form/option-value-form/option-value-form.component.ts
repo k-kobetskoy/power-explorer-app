@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, Subject, combineLatest, throwError } from 'rxjs';
 import { catchError, distinctUntilChanged, map } from 'rxjs/operators';
@@ -8,8 +8,10 @@ import { AttributeType } from '../../../../models/constants/dataverse/attribute-
 import { BooleanEntityService } from '../../../../services/entity-services/boolean-entity.service';
 import { PicklistEntityService } from '../../../../services/entity-services/picklist-entity.service';
 import { StatusEntityService } from '../../../../services/entity-services/status-entity.service';
+import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
+import { OptionMultiSelectComponent } from './option-multi-select.component';
 import { clearAndFocus } from '../../helpers/clear-field';
 import { columnOwnerMetadata$, entityNameIsValid$ } from '../../helpers/entity-metadata';
 import { OptionLabelPipe, SelectOption, sameBooleanOptionValue, sameOptionValue } from '../../helpers/option-label.pipe';
@@ -22,6 +24,9 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+
+/** The id of the field of the codes, in MultiValueFormComponent. */
+const MULTI_VALUES_ID = 'multi-values';
 
 /** Where the options of the value come from: the attribute is a picklist, a state or status, or a boolean. */
 export type OptionSource = 'picklist' | 'status' | 'boolean';
@@ -44,6 +49,7 @@ export type EmptyOptionsReason = 'no-environment' | 'invalid-entity' | 'load-fai
         CommonModule,
         ReactiveFormsModule,
         MultiValueFormComponent,
+        OptionMultiSelectComponent,
         FormsModule
     ],
     selector: 'app-option-value-form',
@@ -78,6 +84,7 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   private statusService = inject(StatusEntityService);
   private booleanService = inject(BooleanEntityService);
   private session = inject(SessionStore);
+  private injector = inject(Injector);
 
   /** How a value of the query is matched to an option: a Boolean also takes `true` and `false`. */
   get sameOptionValue() {
@@ -85,6 +92,9 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   }
 
   readonly source = input.required<OptionSource>();
+
+  /** The user asked to type the codes. Only this open form knows: the node and the next open do not. */
+  enterCodes = false;
 
   options$: Observable<SelectOption[]>;
   readonly isLoading$ = new BehaviorSubject<boolean>(false);
@@ -98,6 +108,48 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
     super.initializeForm();
     this.setupOptions();
     this.setupEmptyReason();
+  }
+
+  /** In and Not In take their values from a list of options; the operators with two values keep the field of the codes. */
+  picksFromList(operator: string): boolean {
+    return !FilterStaticData.isTwoValueOperator(operator);
+  }
+
+  /**
+   * The list, while the options are there or on their way. The codes when the user asked for them, or when there are no
+   * options. A field of codes that has the focus stays, also when the options come: the list returns after the user has left it.
+   */
+  showsList(options: SelectOption[] | null, loading: boolean): boolean {
+    if (this.enterCodes) {
+      return false;
+    }
+    return options?.length ? document.activeElement?.id !== MULTI_VALUES_ID : loading;
+  }
+
+  /** The reason the values are typed. Null when the user chose to type them. */
+  codesNote(options: SelectOption[] | null, reason: EmptyOptionsReason | null): string | null {
+    if (options?.length) {
+      return null;
+    }
+    switch (reason) {
+      case 'no-environment': return 'Connect to an environment to choose from the options, or enter the codes.';
+      case 'invalid-entity': return 'Choose a valid entity to see the options, or enter the codes.';
+      case 'load-failed': return 'Could not load the options. Reload to try again, or enter the codes.';
+      default: return 'This choice has no options. You can still enter codes.';
+    }
+  }
+
+  switchTo(codes: boolean): void {
+    // A field that keeps the focus keeps the codes on the screen
+    document.getElementById(MULTI_VALUES_ID)?.blur();
+    this.enterCodes = codes;
+    this.cdr.markForCheck();
+    afterNextRender(() => document.getElementById(codes ? MULTI_VALUES_ID : this.source() + '-values')?.focus(), { injector: this.injector });
+  }
+
+  /** The list may come back now: the focus has left the field of the codes. */
+  onCodesFocusOut(): void {
+    this.cdr.markForCheck();
   }
 
   private setupEmptyReason() {

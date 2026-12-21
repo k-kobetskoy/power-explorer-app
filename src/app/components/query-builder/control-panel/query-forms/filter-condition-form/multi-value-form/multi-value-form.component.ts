@@ -27,6 +27,7 @@ interface ValueRows {
 /**
  * Input for the values of In, Between and the like; each value becomes a value node of the condition.
  * The values show as chips, except for the operators with exactly two values, which keep the plain field.
+ * What the parent puts inside shows under the hint, in the group that decides when the error shows.
  */
 @Component({
     imports: [
@@ -56,6 +57,8 @@ export class MultiValueFormComponent {
     readonly selectedNode = input<QueryNode>(undefined);
     readonly errors = input.required<FormErrors>();
     readonly operator = input<string>(undefined);
+    /** Replaces the hint under the field and stays when an error shows: the reason the values are typed. */
+    readonly note = input<string>(undefined);
 
     @ViewChild('group') private group: ElementRef<HTMLElement>;
 
