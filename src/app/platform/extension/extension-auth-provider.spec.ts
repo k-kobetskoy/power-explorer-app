@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { AccountInfo } from '../../models/account-info';
 import { EnvironmentModel } from '../../models/environment-model';
 import { CHROME_API } from './chrome-api';
 import { ExtensionAuthProvider } from './extension-auth-provider';
@@ -31,7 +32,7 @@ describe('ExtensionAuthProvider', () => {
     tokenRequests = [];
     tokenAnswers = [];
     fetchSpy = spyOn(window, 'fetch').and.callFake(async (_url, init) => {
-      tokenRequests.push(init.body as URLSearchParams);
+      tokenRequests.push(init!.body as URLSearchParams);
       return new Response(JSON.stringify(tokenAnswers.shift() ?? {}));
     });
     TestBed.configureTestingModule({
@@ -45,9 +46,10 @@ describe('ExtensionAuthProvider', () => {
     return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
-  function redirectWith(params: (authorize: URLSearchParams) => Record<string, string>): void {
+  function redirectWith(params: (authorize: URLSearchParams) => Record<string, string | null>): void {
     chrome.onWindowOpened = url => chrome.navigate(FakeChrome.SIGN_IN_TAB,
-      'http://localhost:47615/?' + new URLSearchParams(params(new URL(url).searchParams)));
+      'http://localhost:47615/?' + new URLSearchParams(
+        Object.entries(params(new URL(url).searchParams)).map(([key, value]) => [key, String(value)])));
   }
 
   const tokens = (suffix: string, expiresIn = 3600) =>
@@ -108,12 +110,12 @@ describe('ExtensionAuthProvider', () => {
       expect(authorize.get('redirect_uri')).toBe('http://localhost:47615/');
       expect(authorize.get('scope')).toBe('https://org.crm.dynamics.com/user_impersonation offline_access openid profile');
       expect(authorize.get('code_challenge_method')).toBe('S256');
-      expect(authorize.get('state').length).toBeGreaterThanOrEqual(20);
+      expect(authorize.get('state')!.length).toBeGreaterThanOrEqual(20);
 
       const request = tokenRequests[0];
       expect(request.get('grant_type')).toBe('authorization_code');
       expect(request.get('code')).toBe('the-code');
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(request.get('code_verifier')));
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(request.get('code_verifier')!));
       expect(authorize.get('code_challenge'))
         .toBe(btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
     });
@@ -144,7 +146,7 @@ describe('ExtensionAuthProvider', () => {
 
       const result = await provider.login(environment);
 
-      expect(result.account.homeAccountId).toBeUndefined();
+      expect(result.account!.homeAccountId).toBeUndefined();
     });
 
     it('keeps the refresh token and account in session storage, the access token in memory only', async () => {
@@ -164,7 +166,7 @@ describe('ExtensionAuthProvider', () => {
     it('announces the account', async () => {
       redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
       tokenAnswers.push(tokens('1'));
-      const announced = [];
+      const announced: (AccountInfo | null)[] = [];
       provider.activeAccountChanged$.subscribe(account => announced.push(account));
 
       await provider.login(environment);
@@ -226,7 +228,7 @@ describe('ExtensionAuthProvider', () => {
     it('cancels the running sign-in when another environment is asked for', async () => {
       chrome.onWindowOpened = url => {
         const authorize = new URL(url).searchParams;
-        if (authorize.get('scope').startsWith(otherEnvironment.apiUrl)) {
+        if (authorize.get('scope')!.startsWith(otherEnvironment.apiUrl)) {
           chrome.navigate(FakeChrome.SIGN_IN_TAB, `http://localhost:47615/?code=second&state=${authorize.get('state')}`);
         }
       };
@@ -322,7 +324,7 @@ describe('ExtensionAuthProvider', () => {
 
     it('does not bring a session back when the refresh answers after logout', async () => {
       signedIn();
-      let answer: (response: Response) => void;
+      let answer!: (response: Response) => void;
       const requested = new Promise<void>(started => fetchSpy.and.callFake(() => {
         started();
         return new Promise<Response>(resolve => answer = resolve);
@@ -342,7 +344,7 @@ describe('ExtensionAuthProvider', () => {
     signedIn();
     tokenAnswers.push(tokens('1'));
     await provider.getToken(environment);
-    const announced = [];
+    const announced: (AccountInfo | null)[] = [];
     provider.activeAccountChanged$.subscribe(account => announced.push(account));
 
     await provider.logout();

@@ -20,8 +20,13 @@ describe('AttributeAliasValueValidatorService', () => {
     expect(check('a b')).toEqual({ isValid: false, errors: [ALIAS_RULE_MESSAGE] });
   });
 
-  it('accepts empty and valid values', () => {
-    expect(check('')).toEqual({ isValid: true, errors: [] });
-    expect(check('x1')).toEqual({ isValid: true, errors: [] });
+  it('rejects the characters that Dataverse rejects (PER-156)', () => {
+    ['a-b', '\u00e4', '#x', 'a$', 'a b', '.x', '1a'].forEach(alias =>
+      expect(check(alias)).toEqual({ isValid: false, errors: [ALIAS_RULE_MESSAGE] }, alias));
+  });
+
+  it('accepts what Dataverse accepts', () => {
+    ['', 'x1', '_x', 'A_1', 'a.b', 'a.', 'x.y.z', 'a..b'].forEach(alias =>
+      expect(check(alias)).toEqual({ isValid: true, errors: [] }, alias));
   });
 });

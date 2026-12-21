@@ -4,6 +4,7 @@ import { NodeTreeService } from './node-tree.service';
 import { QueryNode } from '../models/query-node';
 import { ValueAttributeData } from '../models/constants/attribute-data';
 import { escapeXmlText } from '../models/attribute-display-values';
+import { NodeSpan, RenderedXml, TextRange } from '../models/rendered-xml';
 
 /**
  * Renders the node tree as FetchXML text. Pure: reads the current attribute values, no subscriptions.
@@ -13,12 +14,24 @@ import { escapeXmlText } from '../models/attribute-display-values';
  * inside it after its last child. A node with comments inside is never self-closing.
  */
 export function renderFetchXml(root: QueryNode): string {
-  const lines: string[] = [];
-  const openNodes: QueryNode[] = [];
+  return renderFetchXmlWithSpans(root).text;
+}
+
+/** The same text, with the place of every node in it (see NodeSpan). */
+export function renderFetchXmlWithSpans(root: QueryNode): RenderedXml {
+  const writer = new LineWriter();
+  const spans = new Map<QueryNode, NodeSpan>();
+  const openElements: { node: QueryNode; openTag: TextRange }[] = [];
+
+  const closeLast = () => {
+    const { node, openTag } = openElements.pop();
+    const closeTag = renderClosing(writer, node);
+    spans.set(node, { block: { from: openTag.from, to: closeTag.to }, tags: [openTag, closeTag] });
+  };
 
   for (let node = root; node; node = node.next) {
-    while (openNodes.length > 0 && openNodes[openNodes.length - 1].level >= node.level) {
-      lines.push(...renderClosing(openNodes.pop()));
+    while (openElements.length > 0 && openElements[openElements.length - 1].node.level >= node.level) {
+      closeLast();
     }
 
     const indent = getIndent(node.level);
@@ -30,24 +43,46 @@ export function renderFetchXml(root: QueryNode): string {
     const hasChildren = !!node.next && node.next.level > node.level;
     const inside = node.comments?.inside ?? [];
 
-    lines.push(...(node.comments?.before ?? []).map(comment => renderComment(comment, indent)));
+    (node.comments?.before ?? []).forEach(comment => writer.add(renderComment(comment, indent)));
 
     if (textAttribute || (node.tagName === 'value' && inside.length > 0)) {
       const text = textAttribute?.value$.value ? escapeValueText(textAttribute.value$.value) : '';
-      lines.push(...renderEnd(node, `${openTag}>${text}${inside.map(comment => renderComment(comment)).join('')}</${node.tagName}>`));
+      spans.set(node, singleLineSpan(renderEnd(writer, node, `${openTag}>${text}${inside.map(comment => renderComment(comment)).join('')}</${node.tagName}>`)));
     } else if (hasChildren || inside.length > 0) {
-      lines.push(`${openTag}>`);
-      openNodes.push(node);
+      openElements.push({ node, openTag: writer.add(`${openTag}>`) });
     } else {
-      lines.push(...renderEnd(node, `${openTag} />`));
+      spans.set(node, singleLineSpan(renderEnd(writer, node, `${openTag} />`)));
     }
   }
 
-  while (openNodes.length > 0) {
-    lines.push(...renderClosing(openNodes.pop()));
+  while (openElements.length > 0) {
+    closeLast();
   }
 
-  return lines.join('\n');
+  return { text: writer.text, spans };
+}
+
+function singleLineSpan(range: TextRange): NodeSpan {
+  return { block: range, tags: [range] };
+}
+
+/** Collects the lines of the text and knows where each of them sits, in the form the editor shows the text. */
+class LineWriter {
+  private readonly lines: string[] = [];
+  private length = 0;
+
+  get text(): string {
+    return this.lines.join('\n');
+  }
+
+  /** The line may hold line breaks of a comment: they are counted too. */
+  add(line: string): TextRange {
+    const from = this.length;
+    const to = from + line.replace(/\r\n?/g, '\n').length;
+    this.lines.push(line);
+    this.length = to + 1;
+    return { from, to };
+  }
 }
 
 /** The lines of a comment are written as they are: only the first one gets the indent. */
@@ -56,15 +91,20 @@ function renderComment(text: string, indent = ''): string {
 }
 
 /**
- * The last line of an element with the comments after it. They stay on that line, except after the root:
+ * Writes the last line of an element with the comments after it. They stay on that line, except after the root:
  * Parse cannot tell which of them were on the line of the closing tag, so each gets a line of its own.
+ * Returns the range of the line of the element.
  */
-function renderEnd(node: QueryNode, line: string): string[] {
+function renderEnd(writer: LineWriter, node: QueryNode, line: string): TextRange {
   const after = node.comments?.after ?? [];
 
-  return node.level === 0
-    ? [line, ...after.map(comment => renderComment(comment))]
-    : [after.reduce((text, comment) => `${text} ${renderComment(comment)}`, line)];
+  if (node.level === 0) {
+    const range = writer.add(line);
+    after.forEach(comment => writer.add(renderComment(comment)));
+    return range;
+  }
+
+  return writer.add(after.reduce((text, comment) => `${text} ${renderComment(comment)}`, line));
 }
 
 /** A line break is written as a reference: Parse removes the line breaks at the edges of the text as formatting. */
@@ -81,11 +121,12 @@ function renderAttributes(node: QueryNode): string {
     .join(' ');
 }
 
-function renderClosing(node: QueryNode): string[] {
+/** Writes the comments inside the element and its closing tag; returns the range of the line of the closing tag. */
+function renderClosing(writer: LineWriter, node: QueryNode): TextRange {
   const indent = getIndent(node.level);
-  const inside = (node.comments?.inside ?? []).map(comment => renderComment(comment, getIndent(node.level + 1)));
+  (node.comments?.inside ?? []).forEach(comment => writer.add(renderComment(comment, getIndent(node.level + 1))));
 
-  return [...inside, ...renderEnd(node, `${indent}</${node.tagName}>`)];
+  return renderEnd(writer, node, `${indent}</${node.tagName}>`);
 }
 
 function getIndent(level: number): string {
@@ -105,24 +146,29 @@ export class QueryRenderService implements OnDestroy {
     ).subscribe(() => this.renderIfChanged());
   }
 
-  /** Renders the current tree, publishes it to xmlRequest$ (always, so the editor is refreshed) and returns it. */
+  /**
+   * Renders the current tree, publishes it to xmlRequest$ (always, so the editor is refreshed) and returns the text.
+   * The places of the nodes follow in renderedXml$, after the text.
+   */
   renderXmlRequest(): string {
-    const xml = this.renderCurrentTree();
-    this.nodeTreeService.xmlRequest$.next(xml);
-    return xml;
+    const rendered = this.renderCurrentTree();
+    this.nodeTreeService.xmlRequest$.next(rendered.text);
+    this.nodeTreeService.renderedXml$.next(rendered);
+    return rendered.text;
   }
 
   private renderIfChanged(): void {
-    const xml = this.renderCurrentTree();
+    const rendered = this.renderCurrentTree();
 
-    if (xml !== this.nodeTreeService.xmlRequest$.value) {
-      this.nodeTreeService.xmlRequest$.next(xml);
+    if (rendered.text !== this.nodeTreeService.xmlRequest$.value) {
+      this.nodeTreeService.xmlRequest$.next(rendered.text);
     }
+    this.nodeTreeService.renderedXml$.next(rendered);
   }
 
-  private renderCurrentTree(): string {
+  private renderCurrentTree(): RenderedXml {
     const root = this.nodeTreeService.getNodeTree().value?.root;
-    return root ? renderFetchXml(root) : '';
+    return root ? renderFetchXmlWithSpans(root) : { text: '', spans: new Map() };
   }
 
   ngOnDestroy(): void {

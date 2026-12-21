@@ -87,7 +87,7 @@ describe('metadata cache', () => {
 
     it('does not publish the environment again', () => {
       setUp();
-      const published: EnvironmentModel[] = [];
+      const published: (EnvironmentModel | null)[] = [];
       session.environment$.subscribe(value => published.push(value));
       TestBed.inject(CacheStorageService).reload();
       expect(published.length).toBe(1);

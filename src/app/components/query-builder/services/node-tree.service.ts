@@ -17,12 +17,16 @@ import { AttributeEntityService } from './entity-services/attribute-entity.servi
 import { linkJoinWarnings$ } from '../control-panel/query-forms/helpers/join-type-warnings';
 import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { DEFAULT_FILTER_LINK_TYPE } from '../models/filtering-link';
+import { RenderedXml } from '../models/rendered-xml';
 import { childrenOf, findNodeByPath, selectionPathOf } from './selection-path';
 @Injectable({ providedIn: 'root' })
 export class NodeTreeService {
   private _nodeTree$: BehaviorSubject<QueryNodeTree> = new BehaviorSubject<QueryNodeTree>(null);
 
   xmlRequest$: BehaviorSubject<string> = new BehaviorSubject<string>('');
+
+  /** The last render of the tree: the text of xmlRequest$ and the place of each node in it. Emits right after xmlRequest$. */
+  renderedXml$: BehaviorSubject<RenderedXml | null> = new BehaviorSubject<RenderedXml | null>(null);
 
   private _selectedNode$: BehaviorSubject<QueryNode> = new BehaviorSubject<QueryNode>(null);
 

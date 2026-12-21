@@ -27,7 +27,7 @@
             <hlm-select-trigger [buttonId]="source() + '-value'" class="w-full">
               <hlm-select-value placeholder="" />
             </hlm-select-trigger>
-            <hlm-select-content *hlmSelectPortal>
+            <hlm-select-content *hlmSelectPortal appCenterHighlightedOption>
               @if (!options?.length && (isLoading$ | async) !== true) {
                 <div class="text-muted-foreground flex w-full items-center justify-center py-2 text-center text-sm" data-testid="option-value-empty">
                   @switch (emptyReason$ | async) {
