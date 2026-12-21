@@ -17,6 +17,8 @@ import { OptionLabelPipe, SelectOption, sameBooleanOptionValue, sameOptionValue 
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
 import { FieldErrorComponent } from '../../shared/field-error.component';
 import { FieldErrorsDirective } from '../../shared/field-errors.directive';
+import { CompareModeToggleComponent } from '../../shared/compare-mode-toggle.component';
+import { ValueOfFieldComponent } from '../../shared/valueof-field.component';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -42,6 +44,8 @@ export type EmptyOptionsReason = 'no-environment' | 'invalid-entity' | 'load-fai
         OperatorSelectComponent,
         FieldErrorComponent,
         FieldErrorsDirective,
+        CompareModeToggleComponent,
+        ValueOfFieldComponent,
         NgIcon,
         HlmButtonImports,
         HlmSpinner,
