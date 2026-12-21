@@ -28,18 +28,18 @@ describe('NodeEntityNameValidatorService', () => {
 
   function parse(text: string): void {
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     tick(50);
   }
 
   /** The error of the entityname of the first node with the tag, or '' when there is none. */
   function errorOf(tag: 'condition' | 'order'): string {
-    let node: QueryNode;
+    let node!: QueryNode;
     for (let candidate = nodeTree.getNodeTree().value.root.next; candidate && !node; candidate = candidate.next) {
       if (candidate.tagName === tag) node = candidate;
     }
     let message = '';
-    node.findAttribute('entityname').validationResult$.subscribe(result => message = result.errors.join(' | '));
+    node.findAttribute('entityname')!.validationResult$.subscribe(result => message = result.errors.join(' | '));
     tick(50);
     return message;
   }
@@ -51,7 +51,7 @@ describe('NodeEntityNameValidatorService', () => {
     expect(errorOf('condition')).toBe('');
     for (const name of ['lead', 'account', 'contact']) {
       parse(query(link('name="contact" alias="c"') + link('name="lead"') + filtered(name)));
-      expect(errorOf('condition')).withContext(name).toBe('');
+      expect(errorOf('condition'), name).toBe('');
     }
     flush();
   }));
@@ -65,7 +65,7 @@ describe('NodeEntityNameValidatorService', () => {
   it('rejects a name that no link has, and a name in another case', fakeAsync(() => {
     for (const name of ['zz', 'C', 'Account']) {
       parse(query(link('name="contact" alias="c"') + filtered(name)));
-      expect(errorOf('condition')).withContext(name).toBe(`No link-entity with alias or name '${name}'.`);
+      expect(errorOf('condition'), name).toBe(`No link-entity with alias or name '${name}'.`);
     }
     flush();
   }));
@@ -81,8 +81,8 @@ describe('NodeEntityNameValidatorService', () => {
   it('rejects an order that names a link of a type it cannot sort by, and accepts the same link in a condition', fakeAsync(() => {
     for (const type of ['exists', 'in', 'matchfirstrowusingcrossapply']) {
       parse(query(link(`name="contact" alias="c" link-type="${type}"`) + order('c') + filtered('c')));
-      expect(errorOf('order')).withContext(type).toBe(`No link-entity with alias or name 'c'.`);
-      expect(errorOf('condition')).withContext(type).toBe('');
+      expect(errorOf('order'), type).toBe(`No link-entity with alias or name 'c'.`);
+      expect(errorOf('condition'), type).toBe('');
     }
     flush();
   }));
@@ -91,7 +91,7 @@ describe('NodeEntityNameValidatorService', () => {
     it('rejects a condition with an entityname, whatever it names', fakeAsync(() => {
       for (const name of ['c', 'account', 'zz']) {
         parse(query(link('name="contact" alias="c"', `<filter>${condition(name)}</filter>`)));
-        expect(errorOf('condition')).withContext(name).toBe('A condition inside a link-entity cannot use entityname. Clear Entity.');
+        expect(errorOf('condition'), name).toBe('A condition inside a link-entity cannot use entityname. Clear Entity.');
       }
       flush();
     }));

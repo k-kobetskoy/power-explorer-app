@@ -57,13 +57,13 @@ describe('NodeTreeService', () => {
     const disposed = new Set<string>();
     const watch = { filter, firstCondition, secondCondition, valueNode };
     for (const [name, node] of Object.entries(watch)) {
-      node.destroyed$.subscribe({ complete: () => disposed.add(name) });
+      node!.destroyed$.subscribe({ complete: () => disposed.add(name) });
     }
 
     nodeTreeService.removeNode(filter);
 
     expect([...disposed].sort()).toEqual(['filter', 'firstCondition', 'secondCondition', 'valueNode']);
-    expect(entity.next).toBeNull();
+    expect(entity!.next).toBeNull();
     flush();
   }));
 
@@ -75,9 +75,9 @@ describe('NodeTreeService', () => {
       const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
       const kept = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
       filter.comments = { before: [' filter '], after: [' after filter '], inside: [] };
-      filter.next.comments = { before: [' condition '], after: [], inside: [] };
+      filter.next!.comments = { before: [' condition '], after: [], inside: [] };
       kept.comments = { before: [' kept '], after: [], inside: [] };
-      entity.comments = { before: [], after: [], inside: [' in entity '] };
+      entity!.comments = { before: [], after: [], inside: [' in entity '] };
 
       nodeTreeService.removeNode(filter);
 
@@ -91,7 +91,7 @@ describe('NodeTreeService', () => {
     it('keep a parent open when its last child is removed', fakeAsync(() => {
       const entity = nodeTreeService.getNodeTree().value.root.next;
       const attribute = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
-      entity.comments = { before: [], after: [], inside: [' note '] };
+      entity!.comments = { before: [], after: [], inside: [' note '] };
 
       nodeTreeService.removeNode(attribute);
 
@@ -135,7 +135,7 @@ describe('NodeTreeService', () => {
     const entity = nodeTreeService.getNodeTree().value.root.next;
     const first = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
     const second = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
-    let selected: QueryNode;
+    let selected!: QueryNode;
     const sub = nodeTreeService.selectedNode$.subscribe(node => selected = node);
 
     nodeTreeService.removeNode(second);
@@ -156,15 +156,15 @@ describe('NodeTreeService', () => {
     const inner = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, link);
     const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
     nodeTreeService.toggleNode(link);
-    expect(inner.visible).toBeFalse();
+    expect(inner.visible).toBe(false);
     nodeTreeService.selectedNode$ = filter;
-    let selected: QueryNode;
+    let selected!: QueryNode;
     const sub = nodeTreeService.selectedNode$.subscribe(node => selected = node);
 
     nodeTreeService.removeNode(filter);
 
     expect(selected).toBe(link);
-    expect(selected.visible).toBeTrue();
+    expect(selected.visible).toBe(true);
     sub.unsubscribe();
     flush();
   }));
@@ -174,7 +174,7 @@ describe('NodeTreeService', () => {
     const first = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
     const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
     const second = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
-    let selected: QueryNode;
+    let selected!: QueryNode;
     const sub = nodeTreeService.selectedNode$.subscribe(node => selected = node);
 
     nodeTreeService.removeNode(first);
@@ -191,16 +191,16 @@ describe('NodeTreeService', () => {
     const attribute = TestBed.inject(AttributeFactoryService).createAttribute('custom', node, 'x');
 
     expect(attribute.value$.value).toBe('x');
-    let valid: boolean;
+    let valid!: boolean;
     attribute.validationResult$.subscribe(result => valid = result.isValid);
-    expect(valid).toBeTrue();
+    expect(valid).toBe(true);
   });
 
   describe('batches', () => {
     function condition(): QueryNode {
       const entity = nodeTreeService.getNodeTree().value.root.next;
       const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
-      return filter.next;
+      return filter.next!;
     }
 
     function countEmissions(): { count: () => number, stop: () => void } {
@@ -217,9 +217,9 @@ describe('NodeTreeService', () => {
       const valueNodes = nodeTreeService.addValueNodes(parent, ['a', 'b', 'c']);
 
       expect(emissions.count()).toBe(1);
-      expect(valueNodes.map(node => node.findAttribute('valuenodeinnertext').value$.value)).toEqual(['a', 'b', 'c']);
+      expect(valueNodes.map(node => node.findAttribute('valuenodeinnertext')!.value$.value)).toEqual(['a', 'b', 'c']);
       expect([...nodeTreeService.getNodeTree().value].filter(node => node.tagName === 'value')).toEqual(valueNodes);
-      expect(valueNodes.every(node => node.parent === parent && node.level === parent.level + 1)).toBeTrue();
+      expect(valueNodes.every(node => node.parent === parent && node.level === parent.level + 1)).toBe(true);
       emissions.stop();
       flush();
     }));
@@ -245,9 +245,9 @@ describe('NodeTreeService', () => {
 
       expect(emissions.count()).toBe(1);
       expect(disposed.length).toBe(3);
-      expect([...nodeTreeService.getNodeTree().value].some(node => node.tagName === 'value')).toBeFalse();
+      expect([...nodeTreeService.getNodeTree().value].some(node => node.tagName === 'value')).toBe(false);
       expect(parent.next).toBeNull();
-      expect(parent.expandable).toBeFalse();
+      expect(parent.expandable).toBe(false);
       emissions.stop();
       flush();
     }));
@@ -258,10 +258,10 @@ describe('NodeTreeService', () => {
       const inner = filter.next;
       const emissions = countEmissions();
 
-      nodeTreeService.removeNodes([inner, filter]);
+      nodeTreeService.removeNodes([inner!, filter]);
 
       expect(emissions.count()).toBe(1);
-      expect(entity.next).toBeNull();
+      expect(entity!.next).toBeNull();
       emissions.stop();
       flush();
     }));
@@ -276,7 +276,7 @@ describe('NodeTreeService', () => {
 
     function levels(): number[] {
       const result: number[] = [];
-      for (let node = nodeTreeService.getNodeTree().value.root; node; node = node.next) {
+      for (let node = nodeTreeService.getNodeTree().value.root; node; node = node.next!) {
         result.push(node.level);
       }
       return result;
@@ -284,11 +284,11 @@ describe('NodeTreeService', () => {
 
     it('puts the new link between the link and its parent and moves the whole subtree one level down', fakeAsync(() => {
       const entity = nodeTreeService.getNodeTree().value.root.next;
-      const first = link(entity, 'contact');
-      const target = link(entity, 'lead');
+      const first = link(entity!, 'contact');
+      const target = link(entity!, 'lead');
       const attribute = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, target);
       const nested = nodeTreeService.addNode(QueryNodeData.Link.NodeName, target);
-      const last = link(entity, 'task');
+      const last = link(entity!, 'task');
 
       const intersect = nodeTreeService.insertLinkAbove(target, [[AttributeData.Link.Entity, 'accountleads']]);
 
@@ -300,14 +300,14 @@ describe('NodeTreeService', () => {
       expect(target.parent).toBe(intersect);
       expect(attribute.parent).toBe(target);
       expect(levels()).toEqual([0, 1, 2, 2, 3, 4, 4, 2]);
-      expect(intersect.expandable).toBeTrue();
+      expect(intersect.expandable).toBe(true);
       expect(intersect.attributes$.value.map(a => a.value$.value)).toEqual(['accountleads']);
       flush();
     }));
 
     it('emits the tree once and tells that the query changed, like addNode', fakeAsync(() => {
       const entity = nodeTreeService.getNodeTree().value.root.next;
-      const target = link(entity, 'lead');
+      const target = link(entity!, 'lead');
       let emissions = 0;
       let changes = 0;
       const trees = nodeTreeService.getNodeTree().subscribe(() => emissions++);
@@ -326,12 +326,12 @@ describe('NodeTreeService', () => {
 
     it('keeps the selection on the link and tells whoever follows its parent entity', fakeAsync(() => {
       const entity = nodeTreeService.getNodeTree().value.root.next;
-      const target = link(entity, 'lead');
+      const target = link(entity!, 'lead');
       nodeTreeService.selectedNode$ = target;
-      let selected: QueryNode;
+      let selected!: QueryNode;
       const selection = nodeTreeService.selectedNode$.subscribe(node => selected = node);
       const parents: QueryNode[] = [];
-      const parentSubscription = target.parentEntity$().subscribe(parent => parents.push(parent));
+      const parentSubscription = target.parentEntity$().subscribe(parent => parents.push(parent!));
 
       const intersect = nodeTreeService.insertLinkAbove(target, [[AttributeData.Link.Entity, 'accountleads']]);
 
@@ -344,7 +344,7 @@ describe('NodeTreeService', () => {
 
     it('renders the pair with the children under the link they belonged to', fakeAsync(() => {
       const entity = nodeTreeService.getNodeTree().value.root.next;
-      const target = link(entity, 'lead');
+      const target = link(entity!, 'lead');
       nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, target).setAttribute(AttributeData.Attribute.Name, 'subject');
 
       nodeTreeService.insertLinkAbove(target, [[AttributeData.Link.Entity, 'accountleads'], [AttributeData.Link.Intersect, 'true']]);
@@ -364,7 +364,7 @@ describe('NodeTreeService', () => {
       expect(intersect.parent).toBe(filter);
       expect(target.parent).toBe(intersect);
       expect(target.getParentEntity()).toBe(intersect);
-      expect(filter.next.next).toBe(intersect);
+      expect(filter.next!.next).toBe(intersect);
       flush();
     }));
   });
@@ -373,7 +373,7 @@ describe('NodeTreeService', () => {
     function entityWithFilter(): { entity: QueryNode, filter: QueryNode } {
       const entity = nodeTreeService.getNodeTree().value.root.next;
       const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
-      return { entity, filter };
+      return { entity: entity!, filter };
     }
 
     it('offers exactly Condition, Filter and Link as the "add" actions of a filter (PER-70)', () => {
@@ -391,10 +391,10 @@ describe('NodeTreeService', () => {
       expect(nested.level).toBe(filter.level + 1);
       expect(nested.findAttribute('type')).toBeFalsy();
       const nestedCondition = nested.next;
-      expect(nestedCondition.tagName).toBe('condition');
-      expect(nestedCondition.parent).toBe(nested);
-      expect(nestedCondition.level).toBe(nested.level + 1);
-      let selected: QueryNode;
+      expect(nestedCondition!.tagName).toBe('condition');
+      expect(nestedCondition!.parent).toBe(nested);
+      expect(nestedCondition!.level).toBe(nested.level + 1);
+      let selected!: QueryNode;
       nodeTreeService.selectedNode$.subscribe(node => selected = node).unsubscribe();
       expect(selected).toBe(nestedCondition);
       flush();
@@ -408,10 +408,10 @@ describe('NodeTreeService', () => {
       const later = nodeTreeService.addNode(QueryNodeData.Condition.NodeName, filter);
 
       const order = [...nodeTreeService.getNodeTree().value];
-      expect(order.indexOf(first)).toBeLessThan(order.indexOf(later));
+      expect(order.indexOf(first!)).toBeLessThan(order.indexOf(later));
       expect(order.indexOf(later)).toBeLessThan(order.indexOf(nested));
       expect(later.parent).toBe(filter);
-      expect(later.level).toBe(first.level);
+      expect(later.level).toBe(first!.level);
       expect(nested.parent).toBe(filter);
       flush();
     }));

@@ -25,7 +25,7 @@ const CHOICE: ColumnDescription = { icon: 'lucideList', typeLabel: 'Choice', num
 
 /** Every icon a description can name, for `provideIcons` */
 export const COLUMN_ICON_NAMES: readonly string[] = [TEXT, MULTILINE, NUMBER, CURRENCY, YES_NO, DATE_TIME, LOOKUP, UNIQUE_IDENTIFIER, CHOICE]
-  .map(description => description.icon);
+  .flatMap(description => description.icon ?? []);
 
 /** How a column is drawn, by its Dataverse attribute type (compared without case) and its name */
 export function describeColumn(type: string | undefined, columnName: string): ColumnDescription {

@@ -22,7 +22,7 @@ describe('DuplicateAttributesService', () => {
   it('falls back to mark on garbage in storage', () => {
     for (const garbage of ['abc', '', 'HIDE', 'null']) {
       localStorage.setItem(DUPLICATE_ATTRIBUTES_STORAGE_KEY, garbage);
-      expect(create().mode).withContext(garbage).toBe('mark');
+      expect(create().mode, garbage).toBe('mark');
     }
   });
 

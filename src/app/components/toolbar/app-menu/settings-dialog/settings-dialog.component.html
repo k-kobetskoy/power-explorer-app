@@ -35,6 +35,13 @@
             }
           </hlm-toggle-group>
         </div>
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <label for="set-hints" class="text-sm font-medium">Shortcut hints</label>
+            <p id="set-hints-desc" class="text-muted-foreground mt-0.5 text-sm">Show the key you pressed, and what it did, in the corner of the pane for a moment.</p>
+          </div>
+          <hlm-switch inputId="set-hints" [checked]="shortcutHints$ | async" (checkedChange)="onShortcutHintsChange($event)" aria-describedby="set-hints-desc" />
+        </div>
       </div>
     </section>
 

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -67,12 +68,12 @@ describe('EditorMetadataNames', () => {
     const columns = http.expectOne(isColumns);
     expect(columns.request.url).toContain("EntityDefinitions(LogicalName='account')");
     columns.flush(columnList('name', 'accountid'));
-    expect(received[0].map(column => column.logicalName)).toEqual(['accountid', 'name']);
+    expect(received[0]!.map(column => column.logicalName)).toEqual(['accountid', 'name']);
 
     ask(names.columns('account', true));
     const join = http.expectOne(isColumns);
     join.flush(columnList('accountid'));
-    expect(received[1].map(column => column.logicalName)).toEqual(['accountid']);
+    expect(received[1]!.map(column => column.logicalName)).toEqual(['accountid']);
   });
 
   it('does not ask for the columns of an entity that is not in the list', () => {
@@ -106,9 +107,9 @@ describe('EditorMetadataNames', () => {
   });
 
   describe('after a load that failed', () => {
-    let consoleError: jasmine.Spy;
+    let consoleError: Mock;
 
-    beforeEach(() => consoleError = spyOn(console, 'error'));
+    beforeEach(() => consoleError = vi.spyOn(console, 'error').mockReturnValue(undefined));
 
     it('gives nothing and sends no new request on the next calls, as when typing goes on', () => {
       ask(names.entities());
@@ -122,7 +123,7 @@ describe('EditorMetadataNames', () => {
       }
 
       expect(received.length).toBe(11);
-      expect(received.every(value => value === null)).toBeTrue();
+      expect(received.every(value => value === null)).toBe(true);
       http.expectNone(() => true);
       expect(consoleError).toHaveBeenCalledTimes(1);
     });
@@ -135,7 +136,7 @@ describe('EditorMetadataNames', () => {
       ask(names.entities());
       http.expectOne(request => isEntities(request) && request.url.startsWith(second.url)).flush(entityList('contact'));
 
-      expect(received[1].map(entity => entity.logicalName)).toEqual(['contact']);
+      expect(received[1]!.map(entity => entity.logicalName)).toEqual(['contact']);
     });
 
     it('does not retry the entity list for a column failure, and fails each list on its own', () => {
@@ -150,7 +151,7 @@ describe('EditorMetadataNames', () => {
 
       ask(names.columns('contact', false));
       http.expectOne(isColumns).flush(columnList('fullname'));
-      expect(received[2].map(column => column.logicalName)).toEqual(['fullname']);
+      expect(received[2]!.map(column => column.logicalName)).toEqual(['fullname']);
     });
   });
 
@@ -162,7 +163,7 @@ describe('EditorMetadataNames', () => {
     ask(names.entities());
     http.expectOne(request => isEntities(request) && request.url.startsWith(second.url)).flush(entityList('invoice'));
 
-    expect(received.map(list => list.map(entity => entity.logicalName))).toEqual([['account'], ['invoice']]);
+    expect(received.map(list => list!.map(entity => entity.logicalName))).toEqual([['account'], ['invoice']]);
   });
 
   it('gives nothing after the environment is closed', () => {

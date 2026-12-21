@@ -25,8 +25,12 @@ describe('ResultValueFormatService', () => {
   });
 
   it('works when storage is unavailable', () => {
-    spyOn(Storage.prototype, 'getItem').and.throwError('denied');
-    spyOn(Storage.prototype, 'setItem').and.throwError('denied');
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
     const service = create();
     expect(service.format).toBe('formatted');
     service.setFormat('raw');

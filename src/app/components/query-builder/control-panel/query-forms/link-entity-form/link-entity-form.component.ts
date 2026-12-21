@@ -55,6 +55,7 @@ import {
 } from './link-join';
 import { findTargetLink, isEmptyLink } from './link-pair';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { BuilderUiEventsService } from '../../../services/builder-ui-events.service';
 import { LinkTypeGroup, linkTypeGroups } from './link-type-groups';
 import { LinkPlace, isFilteringLink, linkPlaceOf, pairTypeOf } from '../../../models/filtering-link';
 
@@ -119,11 +120,12 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   private nodeTree = inject(NodeTreeService);
   private formErrors = inject(FormErrorsFactory);
   private unparsedEdits = inject(UnparsedEditsService);
+  private uiEvents = inject(BuilderUiEventsService);
   private session = inject(SessionStore);
 
   errors: FormErrors;
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
 
   /** The text of the Entity field. The node follows it when the user commits it (Enter, blur, a pick, a clear). */
   entityNameFormControl = new FormControl<string | null>('');
@@ -189,7 +191,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     if (typeof value === 'string') {
       return value;
     }
-    return value?.kind === 'N:N' && this.currentJunctionOption() ? value.junction.entity : value?.entity ?? '';
+    return value?.kind === 'N:N' && this.currentJunctionOption() ? value.junction!.entity : value?.entity ?? '';
   };
 
   constructor() {
@@ -207,7 +209,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     this.setupBindings();
     this.setupErrors();
     // setupErrors may have opened it already, for an error inside the block
-    this.advancedOpened = this.advancedOpened || this.intersectFormControl.value || this.visibleFormControl.value;
+    this.advancedOpened = this.advancedOpened || !!this.intersectFormControl.value || !!this.visibleFormControl.value;
 
     this.setupRelationships();
     this.setupEntityAutocomplete();
@@ -245,7 +247,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   private latestOptions$: Observable<RelationOption[]>;
 
   // The parent changes when a link is put above this node (an N:N pair), so every stream follows it
-  private parentEntity$(): Observable<QueryNode> {
+  private parentEntity$(): Observable<QueryNode | null> {
     return this.selectedNode().parentEntity$();
   }
 
@@ -632,7 +634,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   onEntityBlur(event?: FocusEvent) {
     // The clear button is part of the field: focus moving between it and the input is not leaving the field
     const field = event?.currentTarget as HTMLElement | null;
-    if (field?.contains(event.relatedTarget as Node | null)) {
+    if (field?.contains(event?.relatedTarget as Node | null)) {
       return;
     }
 
@@ -740,7 +742,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     }
 
     const linkType = this.currentValue(AttributeData.Link.Type);
-    const junction = option.junction;
+    const junction = option.junction!;
     const intersectLink = this.nodeTree.insertLinkAbove(node, [
       [AttributeData.Link.Entity, junction.entity],
       [AttributeData.Link.From, junction.from],
@@ -766,7 +768,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   private changePair(intersectLink: QueryNode, previous: RelationOption, option: RelationOption) {
     const targetLink = findTargetLink(intersectLink, previous);
-    const junction = option.junction;
+    const junction = option.junction!;
 
     this.entityNameFormControl.setValue(junction.entity);
     intersectLink.setAttribute(AttributeData.Link.Entity, junction.entity);
@@ -803,6 +805,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
         targetLink.setAttribute(AttributeData.Link.Type, 'outer');
       }
       this.relationMemory.remember(targetLink, { ...option, kind: 'N:N half' });
+      this.uiEvents.requestFormFocus('first-empty');
     });
   }
 
@@ -898,7 +901,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     this.bindCheckbox(this.visibleFormControl, AttributeData.Link.Visible);
   }
 
-  private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
+  private bindCheckbox(control: FormControl<boolean | null>, attributeData: IAttributeData) {
     bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
       fromModel: value => isFetchXmlTrue(value),
       toModel: value => value.toString(),

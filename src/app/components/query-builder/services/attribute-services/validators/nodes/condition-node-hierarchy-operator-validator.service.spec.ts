@@ -32,10 +32,10 @@ describe('ConditionNodeHierarchyOperatorValidatorService (PER-208, PER-202)', ()
   function parse(text: string): void {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
   }
 
-  const first = (tagName: string): QueryNode => [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName);
+  const first = (tagName: string): QueryNode => [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName)!;
 
   function conditionResult(): () => ValidationResult {
     let result: ValidationResult;
@@ -89,7 +89,7 @@ describe('ConditionNodeHierarchyOperatorValidatorService (PER-208, PER-202)', ()
   it('accepts every hierarchy operator on the primary key of a table with a hierarchy', fakeAsync(() => {
     for (const operator of ['under', 'above', 'eq-or-under', 'eq-or-above', 'not-under']) {
       parse(query('accountid', operator));
-      expect(operatorErrors(conditionResult()())).withContext(operator).toEqual([]);
+      expect(operatorErrors(conditionResult()()), operator).toEqual([]);
     }
     flush();
   }));
@@ -98,9 +98,8 @@ describe('ConditionNodeHierarchyOperatorValidatorService (PER-208, PER-202)', ()
     for (const operator of ['under', 'above', 'eq-or-under', 'eq-or-above', 'not-under']) {
       parse(query('processid', operator));
       const result = conditionResult()();
-      expect(result.isValid).withContext(operator).toBeFalse();
-      expect(operatorErrors(result)).withContext(operator)
-        .toEqual([`Operator '${operator}' works only on the primary key of a table with a hierarchy. 'processid' is not one.`]);
+      expect(result.isValid, operator).toBe(false);
+      expect(operatorErrors(result), operator).toEqual([`Operator '${operator}' works only on the primary key of a table with a hierarchy. 'processid' is not one.`]);
     }
     flush();
   }));
@@ -108,7 +107,7 @@ describe('ConditionNodeHierarchyOperatorValidatorService (PER-208, PER-202)', ()
   it('flags a lookup, a customer, an owner and a string, whatever the hierarchy of the table', fakeAsync(() => {
     for (const column of ['parentaccountid', 'parentcustomerid', 'ownerid', 'name']) {
       parse(query(column, 'under'));
-      expect(operatorErrors(conditionResult()()).length).withContext(column).toBe(1);
+      expect(operatorErrors(conditionResult()()).length, column).toBe(1);
     }
     flush();
   }));
@@ -125,7 +124,7 @@ describe('ConditionNodeHierarchyOperatorValidatorService (PER-208, PER-202)', ()
 
   it('does not touch an operator that is not a hierarchy operator', fakeAsync(() => {
     parse(query('processid', 'eq'));
-    expect(conditionResult()().isValid).toBeTrue();
+    expect(conditionResult()().isValid).toBe(true);
     flush();
   }));
 
@@ -142,7 +141,7 @@ describe('ConditionNodeHierarchyOperatorValidatorService (PER-208, PER-202)', ()
   it('has no error without an active environment, for an unknown column, or for an unknown entity', fakeAsync(() => {
     hasActiveEnvironment = false;
     parse(query('processid', 'under'));
-    expect(conditionResult()().isValid).toBeTrue();
+    expect(conditionResult()().isValid).toBe(true);
 
     hasActiveEnvironment = true;
     parse(query('no_such_column', 'under'));

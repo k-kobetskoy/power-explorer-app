@@ -1,6 +1,7 @@
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { HeaderMetadata, MatTableRawData } from '../xml-executor.service';
 import { ColumnPlan, PlannedAttribute, PlannedEntity } from './column-plan';
+import { CROSS_APPLY_LINK_TYPE } from '../../models/constants/ui/link-type-options';
 
 export interface CellData {
   attributeLogicalName: string;
@@ -30,14 +31,12 @@ interface Column {
 }
 
 const LOOKUP_TYPES = ['Lookup', 'Customer', 'Owner'];
-/** The columns of such a link come back under their SchemaName, without the alias prefix */
-const CROSS_APPLY_LINK_TYPE = 'matchfirstrowusingcrossapply';
 const LOOKUP_KEY = /^_(.+)_value$/;
 
 /** The entities whose attribute metadata shapeResult uses. */
 export function entitiesNeedingMetadata(plan: ColumnPlan): string[] {
   const names = plan.entities
-    .filter((entity, index) => index === 0 || entity.attributes.length > 0)
+    .filter((entity, index) => index === 0 || entity.attributes.length > 0 || isCrossApplyAllAttributes(entity))
     .map(entity => entity.entityName);
 
   return [...new Set(names)];
@@ -92,7 +91,9 @@ function mapColumns(dataKeys: string[], plan: ColumnPlan, metadata: EntityMetada
   const unclaimed = new Set(dataKeys);
   const claim = (...candidates: string[]) => {
     const found = candidates.find(candidate => unclaimed.has(candidate));
-    unclaimed.delete(found);
+    if (found !== undefined) {
+      unclaimed.delete(found);
+    }
     return found ?? null;
   };
   const prefixes = resolveLinkPrefixes(dataKeys, plan);
@@ -103,6 +104,11 @@ function mapColumns(dataKeys: string[], plan: ColumnPlan, metadata: EntityMetada
     namedColumn(entity, attribute, index, prefixes[index], labels[index], metadata, claim)));
 
   const namedKeys = new Set(named.flat().map(([key]) => key));
+
+  // Their keys have no prefix: they are taken before the primary block, which would take every key without one
+  const crossApplyBlocks = plan.entities.map((entity, index) => isCrossApplyAllAttributes(entity)
+    ? crossApplyBlock(entity, labels[index], metadata, claim)
+    : null);
 
   const columns = new Map<string, Column>();
   const add = (key: string, column: Column) => {
@@ -117,7 +123,7 @@ function mapColumns(dataKeys: string[], plan: ColumnPlan, metadata: EntityMetada
     if (entity.allAttributes) {
       const block = index === 0
         ? primaryBlock(entity, metadata, namedKeys, unclaimed, claim)
-        : linkBlock(entity, prefixes[index], labels[index], unclaimed, claim);
+        : crossApplyBlocks[index] ?? linkBlock(entity, prefixes[index], labels[index], prefixes, unclaimed, claim);
       block.forEach(([key, column]) => add(key, column));
     }
   });
@@ -151,7 +157,8 @@ function namedColumn(
   metadata: EntityMetadata,
   claim: (...candidates: string[]) => string | null
 ): [string, Column] {
-  const { name, alias } = attribute;
+  const { alias } = attribute;
+  const name = attribute.name!;
   const model = metadata.get(entity.entityName)?.get(name);
   const isPrimary = index === 0;
 
@@ -163,7 +170,7 @@ function namedColumn(
   if (isPrimary) {
     // a lookup arrives as _name_value, whether or not the metadata knows that it is one
     dataKey = alias ? claim(alias) : claim(`_${name}_value`, name);
-    key = dataKey ?? alias ?? (LOOKUP_TYPES.includes(model?.attributeType) ? `_${name}_value` : name);
+    key = dataKey ?? alias ?? (model && LOOKUP_TYPES.includes(model.attributeType) ? `_${name}_value` : name);
     logicalName = alias ?? key;
     displayName = alias ?? (model?.displayName || name);
   } else {
@@ -219,7 +226,7 @@ function primaryBlock(
 
   return names.flatMap((name): [string, Column][] => {
     const model = models.get(name);
-    const dataKey = dataKeys.get(name);
+    const dataKey = dataKeys.get(name)!;
     const key = namedKeys.has(name) ? dataKey : name;
 
     return key ? [[key, {
@@ -236,6 +243,7 @@ function linkBlock(
   entity: PlannedEntity,
   prefix: string | null,
   linkName: string,
+  allPrefixes: (string | null)[],
   unclaimed: Set<string>,
   claim: (...candidates: string[]) => string | null
 ): [string, Column][] {
@@ -244,7 +252,7 @@ function linkBlock(
   }
 
   return [...unclaimed]
-    .filter(key => key.startsWith(`${prefix}.`))
+    .filter(key => owningPrefix(key, allPrefixes) === prefix)
     .sort((a, b) => a.localeCompare(b))
     .map(key => {
       const property = key.substring(prefix.length + 1);
@@ -259,6 +267,37 @@ function linkBlock(
     });
 }
 
+function isCrossApplyAllAttributes(entity: PlannedEntity): boolean {
+  return entity.allAttributes && entity.linkType === CROSS_APPLY_LINK_TYPE;
+}
+
+/**
+ * The columns of an all-attributes block of a cross apply link: the properties whose name is the SchemaName of
+ * a column of the table, which is how that link returns them. A property the metadata does not explain is left
+ * to the blocks that follow.
+ */
+function crossApplyBlock(
+  entity: PlannedEntity,
+  linkName: string,
+  metadata: EntityMetadata,
+  claim: (...candidates: string[]) => string | null
+): [string, Column][] {
+  const models = [...(metadata.get(entity.entityName) ?? new Map<string, AttributeModel>())]
+    .filter(([, model]) => model.schemaName)
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  return models.flatMap(([name, model]): [string, Column][] => {
+    const dataKey = claim(model.schemaName!);
+
+    return dataKey ? [[dataKey, {
+      dataKey,
+      entityName: entity.entityName,
+      attributeLogicalName: name,
+      header: { logicalName: dataKey, displayName: `${linkName}.${name}`, type: model.attributeType }
+    }]] : [];
+  });
+}
+
 /**
  * The property prefix of every entity of the plan (null for the primary one). A link without an alias
  * gets one from Dataverse, "<table><number>". The number is not computed: the prefixes found in the
@@ -267,12 +306,14 @@ function linkBlock(
 function resolveLinkPrefixes(dataKeys: string[], plan: ColumnPlan): (string | null)[] {
   const prefixes = plan.entities.map((entity, index) => index === 0 ? null : entity.alias);
   const aliases = new Set(prefixes);
+  const attributeAliases = new Set(plan.entities.flatMap(entity => entity.attributes.map(attribute => attribute.alias)));
 
   const properties = new Map<string, string[]>();
   for (const key of dataKeys) {
     const dot = key.indexOf('.');
 
-    if (dot > 0) {
+    // an alias may contain dots, so the first dot of such a key does not end a generated prefix
+    if (dot > 0 && !attributeAliases.has(key) && !owningPrefix(key, prefixes)) {
       const prefix = key.substring(0, dot);
       properties.set(prefix, [...properties.get(prefix) ?? [], key.substring(dot + 1)]);
     }
@@ -305,7 +346,7 @@ function resolveLinkPrefixes(dataKeys: string[], plan: ColumnPlan): (string | nu
     // the sort is stable: equal matches stay in document order of the links, then ascending number
     links
       .flatMap(({ entity, index }) => generated.map(prefix =>
-        ({ index, prefix, explained: countExplained(entity, properties.get(prefix)) })))
+        ({ index, prefix, explained: countExplained(entity, properties.get(prefix)!) })))
       .filter(match => match.explained > 0)
       .sort((a, b) => b.explained - a.explained)
       .forEach(({ index, prefix }) => take(index, prefix));
@@ -318,6 +359,19 @@ function resolveLinkPrefixes(dataKeys: string[], plan: ColumnPlan): (string | nu
   return prefixes;
 }
 
+/** The longest prefix the key starts with, so that "a.b.x" belongs to the link "a.b" and not to the link "a". */
+function owningPrefix(key: string, prefixes: (string | null)[]): string | null {
+  let owner: string | null = null;
+
+  for (const prefix of prefixes) {
+    if (prefix && key.startsWith(`${prefix}.`) && (owner === null || prefix.length > owner.length)) {
+      owner = prefix;
+    }
+  }
+
+  return owner;
+}
+
 /** How many of the properties found under a prefix belong to attributes the link names. */
 function countExplained(entity: PlannedEntity, properties: string[]): number {
   return properties.filter(property => entity.attributes.some(({ name, alias }) =>
@@ -326,7 +380,7 @@ function countExplained(entity: PlannedEntity, properties: string[]): number {
 
 function toCell(row: any, column: Column, environmentBrowserUrl: string): CellData {
   const { dataKey, entityName, attributeLogicalName } = column;
-  const cell: CellData = { attributeLogicalName, entityName, attributeRawValue: row[dataKey] ?? '' };
+  const cell: CellData = { attributeLogicalName, entityName, attributeRawValue: row[dataKey!] ?? '' };
 
   const formattedValue = row[`${dataKey}@OData.Community.Display.V1.FormattedValue`];
   if (formattedValue !== undefined) {
@@ -348,7 +402,7 @@ function recordLink(row: any, plan: ColumnPlan, environmentBrowserUrl: string): 
   const primaryId = `${primary.entityName}id`;
   // an aliased primary id is returned under the alias
   const alias = primary.attributes.find(attribute => attribute.name === primaryId && attribute.alias)?.alias;
-  const id = row[primaryId] ?? row[alias];
+  const id = row[primaryId] ?? row[alias!];
 
   return !plan.aggregate && id && environmentBrowserUrl
     ? recordUrl(environmentBrowserUrl, primary.entityName, id)

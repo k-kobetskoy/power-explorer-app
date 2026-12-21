@@ -1,6 +1,6 @@
-import { Locator, Page } from '@playwright/test';
+import { ElectronApplication, Locator, Page } from '@playwright/test';
 import { toast, treeRow } from '../support/builder';
-import { editorText, openCompletionAt, parse, setEditorText } from '../support/editor';
+import { completionLabels, editorText, openCompletionAt, parse, setEditorText } from '../support/editor';
 import { expect, test } from '../support/fixtures';
 
 const TAIL = ' attribute="fullname"/></filter></entity></fetch>';
@@ -119,5 +119,36 @@ test.describe('PER-183 the editor offers the entity and column names of the envi
     await window.keyboard.press('Control+Space');
 
     await expect(window.locator('.cm-tooltip-autocomplete')).toHaveCount(0);
+  });
+});
+
+test.describe('PER-203 the column list of an entityname follows the rule of the form', () => {
+  const LINK = '<link-entity name="businessunit" from="businessunitid" to="businessunitid"';
+  const entity = (body: string) => `<fetch><entity name="systemuser">${body}</entity></fetch>`;
+
+  /** The cursor goes between the quotes of the `attribute` of the condition or the order that holds the entityname. */
+  async function openColumnList(app: ElectronApplication, window: Page, text: string): Promise<void> {
+    await setEditorText(app, window, text);
+    await openCompletionAt(window, text.indexOf('attribute=""') + 'attribute="'.length);
+  }
+
+  async function expectNoColumnList(app: ElectronApplication, window: Page, text: string): Promise<void> {
+    await setEditorText(app, window, text);
+    await window.locator('.cm-content').click();
+    await window.keyboard.press('Control+Home');
+    for (let step = 0; step < text.indexOf('attribute=""') + 'attribute="'.length; step++) {
+      await window.keyboard.press('ArrowRight');
+    }
+    await window.keyboard.press('Control+Space');
+    await expect(window.locator('.cm-tooltip-autocomplete')).toHaveCount(0);
+  }
+
+  test('an alias of a link that returns columns gives the columns, a filtering link or an ambiguous name gives none', async ({ app, window }) => {
+    await openColumnList(app, window, entity(`${LINK} alias="b"/><order entityname="b" attribute=""/>`));
+    expect(await completionLabels(window)).toContain('name');
+
+    await expectNoColumnList(app, window, entity(`${LINK} alias="b" link-type="any"/><filter><condition entityname="b" attribute=""/></filter>`));
+    await expectNoColumnList(app, window, entity(`${LINK}/>${LINK}/><order entityname="businessunit" attribute=""/>`));
+    await expectNoColumnList(app, window, entity(`<link-entity name="systemuser" from="systemuserid" to="parentsystemuserid"/><order entityname="systemuser" attribute=""/>`));
   });
 });

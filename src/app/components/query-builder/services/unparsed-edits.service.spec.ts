@@ -28,32 +28,32 @@ describe('UnparsedEditsService', () => {
   describe('what counts as an edit', () => {
     it('is nothing without an editor: the text is empty before the first render and after the editor is closed', () => {
       editorText.publish('');
-      expect(service.hasEdits).toBeFalse();
+      expect(service.hasEdits).toBe(false);
 
       const { unregister } = registerFakeEditor(service, editorText, nodeTree);
       editorText.publish('<fetch />');
-      expect(service.hasEdits).toBeTrue();
+      expect(service.hasEdits).toBe(true);
 
       unregister();
       editorText.publish('');
-      expect(service.hasEdits).toBeFalse();
+      expect(service.hasEdits).toBe(false);
     });
 
     it('is any difference from the XML of the tree, formatting included', () => {
       registerFakeEditor(service, editorText, nodeTree);
-      expect(service.hasEdits).toBeFalse();
+      expect(service.hasEdits).toBe(false);
 
       editorText.publish(TREE_XML + ' ');
-      expect(service.hasEdits).toBeTrue();
+      expect(service.hasEdits).toBe(true);
     });
 
     it('is gone when the text is put back as it was', () => {
       registerFakeEditor(service, editorText, nodeTree);
       editorText.publish('<fetch />');
-      expect(service.hasEdits).toBeTrue();
+      expect(service.hasEdits).toBe(true);
 
       editorText.publish(TREE_XML);
-      expect(service.hasEdits).toBeFalse();
+      expect(service.hasEdits).toBe(false);
     });
 
     it('ignores the line break style: the editor shows \\n', () => {
@@ -61,14 +61,14 @@ describe('UnparsedEditsService', () => {
       nodeTree.xmlRequest$.next('<fetch>\r\n</fetch>');
       editorText.publish('<fetch>\n</fetch>');
 
-      expect(service.hasEdits).toBeFalse();
+      expect(service.hasEdits).toBe(false);
     });
 
     it('is compared with the last XML of the tree: a new render makes the old text an edit', () => {
       registerFakeEditor(service, editorText, nodeTree);
       nodeTree.xmlRequest$.next('<fetch top="1" />');
 
-      expect(service.hasEdits).toBeTrue();
+      expect(service.hasEdits).toBe(true);
     });
 
     it('is published as a stream for the mark at Parse', () => {
@@ -87,7 +87,7 @@ describe('UnparsedEditsService', () => {
   describe('run', () => {
     it('runs the action at once when nothing would be lost, and asks nothing', () => {
       registerFakeEditor(service, editorText, nodeTree);
-      const action = jasmine.createSpy('action');
+      const action = vi.fn().mockName('action');
 
       service.run(action);
 
@@ -98,7 +98,7 @@ describe('UnparsedEditsService', () => {
     it('asks before the action when the editor has edits, and runs it after Discard', fakeAsync(() => {
       const { editor } = registerFakeEditor(service, editorText, nodeTree);
       editorText.publish('<fetch />');
-      const action = jasmine.createSpy('action');
+      const action = vi.fn().mockName('action');
 
       service.run(action);
       expect(action).not.toHaveBeenCalled();
@@ -109,13 +109,13 @@ describe('UnparsedEditsService', () => {
 
       expect(editor.showTree).toHaveBeenCalledTimes(1);
       expect(action).toHaveBeenCalledTimes(1);
-      expect(service.hasEdits).toBeFalse();
+      expect(service.hasEdits).toBe(false);
     }));
 
     it('leaves the text and the action alone after Cancel, and Esc or a click outside count as Cancel', fakeAsync(() => {
       const { editor } = registerFakeEditor(service, editorText, nodeTree);
       editorText.publish('<fetch />');
-      const action = jasmine.createSpy('action');
+      const action = vi.fn().mockName('action');
 
       service.run(action);
       dialog.answer('cancel');
@@ -127,13 +127,13 @@ describe('UnparsedEditsService', () => {
       expect(action).not.toHaveBeenCalled();
       expect(editor.showTree).not.toHaveBeenCalled();
       expect(editor.parse).not.toHaveBeenCalled();
-      expect(service.hasEdits).toBeTrue();
+      expect(service.hasEdits).toBe(true);
     }));
 
     it('parses the edits after Parse and does not repeat the action: the tree is new', fakeAsync(() => {
       const { editor } = registerFakeEditor(service, editorText, nodeTree);
       editorText.publish('<fetch />');
-      const action = jasmine.createSpy('action');
+      const action = vi.fn().mockName('action');
       let focused = 0;
       service.focusTree$.subscribe(() => focused++);
 
@@ -141,7 +141,7 @@ describe('UnparsedEditsService', () => {
       dialog.answer('parse');
       flushMicrotasks();
 
-      expect(editor.parse).toHaveBeenCalledOnceWith({ queryNotRun: false });
+      expect(editor.parse).toHaveBeenCalledExactlyOnceWith({ queryNotRun: false });
       expect(action).not.toHaveBeenCalled();
       expect(focused).toBe(1);
     }));
@@ -149,7 +149,7 @@ describe('UnparsedEditsService', () => {
     it('shows the text of the error when Parse fails, and does nothing else', fakeAsync(() => {
       const { editor } = registerFakeEditor(service, editorText, nodeTree, { success: false, errors: ['Line 4: x'], errorPosition: 17 });
       editorText.publish('<fetch />');
-      const action = jasmine.createSpy('action');
+      const action = vi.fn().mockName('action');
       let tabShown = 0;
       let focused = 0;
       service.showEditor$.subscribe(() => tabShown++);
@@ -163,7 +163,7 @@ describe('UnparsedEditsService', () => {
       expect(action).not.toHaveBeenCalled();
       expect(tabShown).toBe(1);
       expect(focused).toBe(0);
-      expect(editor.reveal).toHaveBeenCalledOnceWith(17);
+      expect(editor.reveal).toHaveBeenCalledExactlyOnceWith(17);
     }));
 
     it('asks once for the actions that come while the question is open, and runs them all after Discard', fakeAsync(() => {
@@ -197,7 +197,7 @@ describe('UnparsedEditsService', () => {
   describe('resolve, for Execute', () => {
     it('says clean without a question when there are no edits', fakeAsync(() => {
       registerFakeEditor(service, editorText, nodeTree);
-      let resolution: string;
+      let resolution!: string;
 
       void service.resolve('execute').then(value => resolution = value);
       flushMicrotasks();
@@ -219,13 +219,13 @@ describe('UnparsedEditsService', () => {
 
       expect(dialog.questions).toEqual([{ reason: 'execute' }, { reason: 'execute' }, { reason: 'execute' }]);
       expect(answers).toEqual({ discard: 'discarded', cancel: 'cancelled', parse: 'parsed' });
-      expect(editor.parse).toHaveBeenCalledOnceWith({ queryNotRun: true });
+      expect(editor.parse).toHaveBeenCalledExactlyOnceWith({ queryNotRun: true });
     }));
 
     it('says failed when the edits do not parse', fakeAsync(() => {
       registerFakeEditor(service, editorText, nodeTree, { success: false, errors: ['x'] });
       editorText.publish('<fetch />');
-      let resolution: string;
+      let resolution!: string;
 
       void service.resolve('execute').then(value => resolution = value);
       dialog.answer('parse');
@@ -237,8 +237,8 @@ describe('UnparsedEditsService', () => {
   });
 
   describe('guarded controls', () => {
-    let control: FormControl<string>;
-    let emitted: string[];
+    let control: FormControl<string | null>;
+    let emitted: (string | null)[];
 
     beforeEach(() => {
       registerFakeEditor(service, editorText, nodeTree);
@@ -344,7 +344,7 @@ describe('UnparsedEditsService', () => {
       dialog.answer('discard');
       flushMicrotasks();
 
-      expect(other.value).toBeTrue();
+      expect(other.value).toBe(true);
       expect(dialog.questions.length).toBe(1);
     }));
 

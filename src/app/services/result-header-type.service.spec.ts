@@ -33,8 +33,12 @@ describe('ResultHeaderTypeService', () => {
   });
 
   it('falls back to the icon when the storage cannot be read, and still takes a choice', () => {
-    spyOn(Storage.prototype, 'getItem').and.throwError('denied');
-    spyOn(Storage.prototype, 'setItem').and.throwError('denied');
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
     const service = create();
 
     expect(service.type).toBe('icon');

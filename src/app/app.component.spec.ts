@@ -12,13 +12,17 @@ describe('AppComponent', () => {
   let updateAvailable: (info: UpdateInfo) => void;
 
   beforeEach(() => {
-    const updater = jasmine.createSpyObj<Updater>('Updater', ['checkForUpdates', 'onUpdateAvailable', 'onUpdateError']);
-    updater.checkForUpdates.and.resolveTo();
-    updater.onUpdateAvailable.and.callFake(callback => {
+    const updater = {
+      checkForUpdates: vi.fn().mockName('Updater.checkForUpdates'),
+      onUpdateAvailable: vi.fn().mockName('Updater.onUpdateAvailable'),
+      onUpdateError: vi.fn().mockName('Updater.onUpdateError')
+    };
+    updater.checkForUpdates.mockResolvedValue(undefined);
+    updater.onUpdateAvailable.mockImplementation(callback => {
       updateAvailable = callback;
       return () => { };
     });
-    updater.onUpdateError.and.returnValue(() => { });
+    updater.onUpdateError.mockReturnValue(() => { });
 
     TestBed.configureTestingModule({
       imports: [AppComponent],
@@ -26,7 +30,10 @@ describe('AppComponent', () => {
         provideRouter([]),
         { provide: Updater, useValue: updater },
         { provide: PlatformInfo, useValue: { kind: 'desktop', supportsUpdates: true, appReady: () => { } } },
-        { provide: SessionService, useValue: jasmine.createSpyObj<SessionService>('SessionService', ['updateActiveAccount', 'updateActiveEnvironment']) },
+        { provide: SessionService, useValue: {
+            updateActiveAccount: vi.fn().mockName('SessionService.updateActiveAccount'),
+            updateActiveEnvironment: vi.fn().mockName('SessionService.updateActiveEnvironment')
+          } },
         { provide: ThemeService, useValue: { resolvedTheme$: of('light') } }
       ]
     });
@@ -44,7 +51,7 @@ describe('AppComponent', () => {
 
     expect(notification()?.textContent).toContain('Version 9.9.9');
 
-    (notification().querySelector('.dismiss-btn') as HTMLButtonElement).click();
+    (notification()!.querySelector('.dismiss-btn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(notification()).toBeNull();

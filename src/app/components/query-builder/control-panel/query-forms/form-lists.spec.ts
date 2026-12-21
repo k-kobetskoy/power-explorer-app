@@ -22,7 +22,7 @@ describe('Query forms: lists of suggestions', () => {
 
   /** The list is read from the cache, as the loader does it: the spinner of the call is raised by the request and lowered when the list arrives. */
   function fromCache() {
-    spyOn(entityService, 'getEntities').and.callFake(loading => {
+    vi.spyOn(entityService, 'getEntities').mockImplementation(loading => {
       return new Observable<EntityModel[]>(subscriber => {
         loading?.next(true);
         loading?.next(false);
@@ -33,7 +33,7 @@ describe('Query forms: lists of suggestions', () => {
 
   /** A request that has not been answered yet */
   function pending() {
-    spyOn(entityService, 'getEntities').and.callFake(loading => {
+    vi.spyOn(entityService, 'getEntities').mockImplementation(loading => {
       return new Observable<EntityModel[]>(subscriber => {
         loading?.next(true);
         return NEVER.subscribe(subscriber);
@@ -52,7 +52,7 @@ describe('Query forms: lists of suggestions', () => {
     });
     entityService = TestBed.inject(EntityEntityService);
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
 
@@ -104,7 +104,7 @@ describe('Query forms: lists of suggestions', () => {
       select(entity);
       expect(options().length).toBe(0);
 
-      input().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      input()!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       settle();
 
       expect(options().length).toBe(entities.length);
@@ -114,7 +114,7 @@ describe('Query forms: lists of suggestions', () => {
     it('shows the suggestions when the field is clicked', fakeAsync(() => {
       select(entity);
 
-      input().click();
+      input()!.click();
       settle();
 
       expect(options().length).toBe(entities.length);
@@ -125,12 +125,12 @@ describe('Query forms: lists of suggestions', () => {
       document.body.appendChild(fixture.nativeElement);
       select(entity);
       const field = input();
-      field.focus();
+      field!.focus();
       settle();
       expect(options().length).toBe(entities.length);
 
       // the browser takes the focus on mousedown, a synthetic click does not
-      field.blur();
+      field!.blur();
       document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       document.body.click();
       settle();
@@ -146,7 +146,7 @@ describe('Query forms: lists of suggestions', () => {
       entity.setAttribute(AttributeData.Entity.Name, 'account');
       select(entity);
 
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-entity-form [aria-label="Clear entity"]').click();
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-entity-form [aria-label="Clear entity"]')!.click();
       settle();
 
       expect(options().length).toBe(0);
@@ -155,11 +155,11 @@ describe('Query forms: lists of suggestions', () => {
 
     it('still filters by what is typed', fakeAsync(() => {
       select(entity);
-      input().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      input()!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       settle();
 
-      input().value = 'con';
-      input().dispatchEvent(new Event('input'));
+      input()!.value = 'con';
+      input()!.dispatchEvent(new Event('input'));
       settle();
       settle();
 

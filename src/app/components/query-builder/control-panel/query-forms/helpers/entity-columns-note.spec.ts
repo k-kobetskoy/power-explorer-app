@@ -42,7 +42,7 @@ describe('Note about columns an entity does not have', () => {
   function parse(text: string): void {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
   }
 
   const nodes = (tagName: string) => [...nodeTree.getNodeTree().value].filter(node => node.tagName === tagName);
@@ -122,8 +122,8 @@ describe('Note about columns an entity does not have', () => {
     it('counts a link put under a filter for the entity above the filter', () => {
       parse(query(`<filter type="and">${link('to="nope"')}</filter>`));
       const [filter] = nodes('filter');
-      expect(filter.next.nodeName).toBe('Link Entity');
-      expect(filter.next.getParentEntity()).toBe(first('entity'));
+      expect(filter.next!.nodeName).toBe('Link Entity');
+      expect(filter.next!.getParentEntity()).toBe(first('entity'));
 
       expect(count(first('entity'))).toBe(1);
     });
@@ -335,7 +335,7 @@ describe('Note about columns an entity does not have', () => {
           subscriber.complete();
         }
       });
-      spyOn(console, 'error');
+      vi.spyOn(console, 'error').mockReturnValue(undefined);
       parse(query(`<attribute name="nope"/>${link('to="nope"')}`));
       const note = watch(first('entity'));
       tick(150);
@@ -486,7 +486,7 @@ describe('Requests of the note about columns', () => {
     // The validators ask once for both nodes
     expect(attributeRequests().length).toBe(1);
 
-    const note = entityColumnsNote$(account, nodeTree, columnListSourceOf(TestBed.inject(AttributeEntityService))).subscribe();
+    const note = entityColumnsNote$(account!, nodeTree, columnListSourceOf(TestBed.inject(AttributeEntityService))).subscribe();
     tick(200);
 
     expect(attributeRequests().length).toBe(0);

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
-  BehaviorSubject, EMPTY, Observable, Subject, catchError, combineLatest, defer, distinctUntilChanged, finalize,
+  BehaviorSubject, EMPTY, Observable, Subject, catchError, combineLatest, defer, distinctUntilChanged, filter, finalize,
   map, merge, shareReplay, skip, startWith, switchMap, tap, throwError, of
 } from 'rxjs';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
@@ -81,7 +81,7 @@ export class MetadataLoader {
     const entry = this.cache.getItem<T>(cacheKey(environmentUrl, request));
     if (entry.value) {
       loading?.next(false);
-      return entry.asObservable();
+      return entry.pipe(filter((data): data is T => data !== null));
     }
 
     loading?.next(true);
@@ -115,7 +115,7 @@ export class MetadataLoader {
    * the cache is cleared a new request is sent, and a late response to the old one does not get into the cache.
    * A failed request is not kept, so the next call sends a new one.
    */
-  private coalesce<T>(entry: BehaviorSubject<T>, request$: Observable<T>): Observable<T> {
+  private coalesce<T>(entry: BehaviorSubject<T | null>, request$: Observable<T>): Observable<T> {
     let shared$ = this.inFlightByEntry.get(entry) as Observable<T>;
     if (!shared$) {
       shared$ = request$.pipe(

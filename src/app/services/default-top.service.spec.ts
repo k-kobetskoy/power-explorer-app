@@ -27,7 +27,7 @@ describe('DefaultTopService', () => {
   it('falls back to 10 on garbage in storage', () => {
     for (const garbage of ['abc', '0', '5001', '1.5', '', '-3']) {
       localStorage.setItem(DEFAULT_TOP_STORAGE_KEY, garbage);
-      expect(create().top).withContext(garbage).toBe(10);
+      expect(create().top, garbage).toBe(10);
     }
   });
 
@@ -41,8 +41,12 @@ describe('DefaultTopService', () => {
   });
 
   it('works when storage is unavailable', () => {
-    spyOn(Storage.prototype, 'getItem').and.throwError('denied');
-    spyOn(Storage.prototype, 'setItem').and.throwError('denied');
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
     const service = create();
     expect(service.top).toBe(10);
     service.setTop(20);

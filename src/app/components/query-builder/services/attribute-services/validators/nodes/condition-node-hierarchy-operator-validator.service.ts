@@ -82,7 +82,7 @@ export class ConditionNodeHierarchyOperatorValidatorService implements INodeVali
   }
 
   private verdict(operator: string, column: string, type: string, hierarchyKeys: readonly string[] | undefined): ValidationResult {
-    if (suitsColumn(findOperator(operator), { type, name: column, hierarchyKeys })) {
+    if (suitsColumn(findOperator(operator)!, { type, name: column, hierarchyKeys })) {
       return VALID_RESULT;
     }
     return {

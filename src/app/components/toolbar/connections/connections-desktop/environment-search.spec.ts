@@ -11,17 +11,17 @@ describe('environment search', () => {
   };
 
   for (const term of ['', '  ', 'sales', 'UNQ7', 'toso', 'ab12cd34', 'crm4.dynamics', ' Test ']) {
-    it(`matches "${term}"`, () => expect(matchesSearch(environment, term)).toBeTrue());
+    it(`matches "${term}"`, () => expect(matchesSearch(environment, term)).toBe(true));
   }
 
   it('does not match what is in none of the fields', () => {
-    expect(matchesSearch(environment, 'production')).toBeFalse();
+    expect(matchesSearch(environment, 'production')).toBe(false);
   });
 
   it('works for a saved environment, which has no id or unique name', () => {
     const { url, apiUrl, friendlyName, urlName } = environment;
 
-    expect(matchesSearch({ url, apiUrl, friendlyName, urlName }, 'sales')).toBeTrue();
-    expect(matchesSearch({ url, apiUrl, friendlyName, urlName }, 'unq7')).toBeFalse();
+    expect(matchesSearch({ url, apiUrl, friendlyName, urlName }, 'sales')).toBe(true);
+    expect(matchesSearch({ url, apiUrl, friendlyName, urlName }, 'unq7')).toBe(false);
   });
 });

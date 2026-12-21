@@ -23,10 +23,10 @@ function labels(textWithCursor: string): string[] {
 /** The text after the user picks `label` from the list. */
 function pick(textWithCursor: string, label: string): string {
   const { state, result } = completeAt(textWithCursor);
-  const option = result.options.find(candidate => candidate.label === label) as Completion;
+  const option = result!.options.find(candidate => candidate.label === label) as Completion;
   expect(option).toBeDefined();
   const insert = option.apply as string;
-  return state.sliceDoc(0, result.from) + insert + state.sliceDoc(result.to ?? result.from);
+  return state.sliceDoc(0, result!.from) + insert + state.sliceDoc(result!.to ?? result!.from);
 }
 
 describe('attribute value completion', () => {
@@ -182,13 +182,13 @@ describe('attribute value completion', () => {
         ['order', 'descending']
       ];
       for (const [tag, attribute] of flags) {
-        expect(attributeValues(tag, attribute)).withContext(`${tag} ${attribute}`).toEqual(['true', 'false']);
+        expect(attributeValues(tag, attribute), `${tag} ${attribute}`).toEqual(['true', 'false']);
       }
     });
 
     it('boolean flags of fetch that have no boolean validator', () => {
       for (const attribute of ['returntotalrecordcount', 'aggregate', 'distinct', 'latematerialize', 'useraworderby']) {
-        expect(attributeValues('fetch', attribute)).withContext(attribute).toEqual(['true', 'false']);
+        expect(attributeValues('fetch', attribute), attribute).toEqual(['true', 'false']);
       }
     });
 
@@ -244,17 +244,17 @@ describe('attribute value completion from the metadata of the environment', () =
 
   async function pickWith(textWithCursor: string, label: string): Promise<string> {
     const { state, result } = await completeWith(textWithCursor);
-    const option = result.options.find(candidate => candidate.label === label) as Completion;
-    expect(option).withContext(label).toBeDefined();
-    return state.sliceDoc(0, result.from) + option.apply + state.sliceDoc(result.to ?? result.from);
+    const option = result!.options.find(candidate => candidate.label === label) as Completion;
+    expect(option, label).toBeDefined();
+    return state.sliceDoc(0, result!.from) + option.apply + state.sliceDoc(result!.to ?? result!.from);
   }
 
   describe('entities', () => {
     it('entity name and link-entity name: the logical name with the display name next to it', async () => {
       for (const tag of ['entity', 'link-entity']) {
         const { result } = await completeWith(`<fetch><${tag} name="|"`);
-        expect(result.options.map(option => option.label)).toEqual(['account', 'contact', 'systemuser']);
-        expect(result.options[0].detail).toBe('Account');
+        expect(result!.options.map(option => option.label)).toEqual(['account', 'contact', 'systemuser']);
+        expect(result!.options[0].detail).toBe('Account');
       }
     });
 
@@ -283,8 +283,8 @@ describe('attribute value completion from the metadata of the environment', () =
   describe('columns', () => {
     it('attribute name: the columns of the entity it sits in', async () => {
       const { result } = await completeWith('<fetch><entity name="account"><attribute name="|"');
-      expect(result.options.map(option => option.label)).toEqual(['accountid', 'name']);
-      expect(result.options[1].detail).toBe('Account Name');
+      expect(result!.options.map(option => option.label)).toEqual(['accountid', 'name']);
+      expect(result!.options[1].detail).toBe('Account Name');
       expect(columnRequests).toEqual(['account']);
     });
 
@@ -359,8 +359,76 @@ describe('attribute value completion from the metadata of the environment', () =
       expect(await labelsWith(`${head}<filter><condition attribute="|" entityname="c"`)).toEqual(['fullname', 'parentcustomerid']);
     });
 
+    describe('follows the rule of the form (PER-203)', () => {
+      const link = (attributes: string, body = '') => `<link-entity ${attributes} from="a" to="b">${body}</link-entity>`;
+      const condition = (entityname: string) => `<filter><condition entityname="${entityname}" attribute="|"`;
+      const order = (entityname: string) => `<order entityname="${entityname}" attribute="|"`;
+      const query = (links: string, holder: string) => `<fetch><entity name="account">${links}${holder}`;
+
+      it('gives nothing for a link that only filters the parent rows, directly under the entity', async () => {
+        const text = query(link('name="contact" alias="c" link-type="any"'), condition('c'));
+        expect(await labelsWith(text)).toEqual([]);
+        expect(columnRequests).toEqual([]);
+      });
+
+      it('gives nothing for a link inside a filter, also when it is nested deeper', async () => {
+        const inFilter = link('name="contact" alias="c" link-type="any"', link('name="systemuser" alias="u"'));
+        const text = query(`<filter>${inFilter}</filter>`, condition('c'));
+        expect(await labelsWith(text)).toEqual([]);
+        expect(await labelsWith(query(`<filter>${inFilter}</filter>`, condition('u')))).toEqual([]);
+        expect(columnRequests).toEqual([]);
+      });
+
+      it('gives nothing for the name of a filtering link, and not the columns of another entity of that name', async () => {
+        const text = query(link('name="contact" link-type="not any"'), order('contact'));
+        expect(await labelsWith(text)).toEqual([]);
+      });
+
+      it('gives the columns of a link under another link-entity, even when its own type is a filter type', async () => {
+        const inner = link('name="systemuser" alias="u" link-type="any"');
+        expect(await labelsWith(query(link('name="contact"', inner), condition('u')))).toEqual(['domainname']);
+      });
+
+      it('gives nothing when two link-entities have the name', async () => {
+        const text = query(link('name="contact"') + link('name="contact"'), condition('contact'));
+        expect(await labelsWith(text)).toEqual([]);
+        expect(columnRequests).toEqual([]);
+      });
+
+      it('gives nothing when the main entity and a link-entity have the name', async () => {
+        const text = query(link('name="account"'), order('account'));
+        expect(await labelsWith(text)).toEqual([]);
+        expect(columnRequests).toEqual([]);
+      });
+
+      it('gives the columns when the alias settles what the name leaves open', async () => {
+        const links = link('name="contact" alias="first"') + link('name="contact" alias="second"');
+        expect(await labelsWith(query(links, condition('first')))).toEqual(['fullname', 'parentcustomerid']);
+        expect(await labelsWith(query(link('name="account" alias="a"'), condition('a')))).toEqual(['accountid', 'name']);
+      });
+
+      it('gives nothing in an order for a link of the type exists, but still in a condition', async () => {
+        const links = link('name="contact" alias="c" link-type="exists"');
+        expect(await labelsWith(query(links, order('c')))).toEqual([]);
+        expect(await labelsWith(query(links, condition('c')))).toEqual(['fullname', 'parentcustomerid']);
+      });
+
+      it('gives nothing for a condition or an order inside a link-entity, whatever the entityname is', async () => {
+        const inCondition = `<filter><condition entityname="contact" attribute="|"`;
+        expect(await labelsWith(query(link('name="contact"', inCondition), ''))).toEqual([]);
+        expect(await labelsWith(query(link('name="contact"', order('contact')), ''))).toEqual([]);
+        expect(columnRequests).toEqual([]);
+      });
+
+      it('gives the columns of the main entity for its name, and of an inner link for its alias, when the link is not filtering', async () => {
+        const links = link('name="contact" alias="c"', link('name="systemuser" alias="u"'));
+        expect(await labelsWith(query(links, condition('account')))).toEqual(['accountid', 'name']);
+        expect(await labelsWith(query(links, condition('u')))).toEqual(['domainname']);
+      });
+    });
+
     it('is lost in an unclosed quote, without an error', async () => {
-      await expectAsync(completeWith(`${head}<filter><condition entityname="c attribute="|"`)).toBeResolved();
+      await expect(completeWith(`${head}<filter><condition entityname="c attribute="|"`)).resolves.not.toThrow();
     });
   });
 

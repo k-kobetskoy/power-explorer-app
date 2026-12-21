@@ -29,7 +29,7 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
     nodeTree = TestBed.inject(NodeTreeService);
     nodeTree.validationResult$.subscribe(result => treeResult = result);
 
-    entity = root().next;
+    entity = root().next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     order = nodeTree.addNode(QueryNodeData.Order.NodeName, entity);
     order.validationResult$.subscribe(result => orderResult = result);
@@ -42,15 +42,15 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
     it('asks a new order for an attribute, after the user leaves the field, and blocks the query', fakeAsync(() => {
       expect(orderErrors()).toEqual(['Order needs an attribute.']);
       expect(orderResult.targets).toEqual([{ field: 'attribute', afterLeave: true }]);
-      expect(treeResult.isValid).toBeFalse();
+      expect(treeResult.isValid).toBe(false);
       flush();
     }));
 
     it('accepts an attribute', fakeAsync(() => {
       order.setAttribute(AttributeData.Order.Attribute, 'name');
 
-      expect(orderResult.isValid).toBeTrue();
-      expect(treeResult.isValid).toBeTrue();
+      expect(orderResult.isValid).toBe(true);
+      expect(treeResult.isValid).toBe(true);
       flush();
     }));
 
@@ -73,7 +73,7 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
       expect(orderErrors()).toEqual(["Sorting by the alias 'total' works only in an aggregate query. Choose a column."]);
 
       order.setAttribute(AttributeData.Order.Alias, '');
-      expect(orderResult.isValid).toBeTrue();
+      expect(orderResult.isValid).toBe(true);
       flush();
     }));
   });
@@ -93,18 +93,18 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
 
     it('accepts the alias of a grouped attribute and of an aggregated one', fakeAsync(() => {
       order.setAttribute(AttributeData.Order.Alias, 'city');
-      expect(orderResult.isValid).toBeTrue();
+      expect(orderResult.isValid).toBe(true);
 
       order.setAttribute(AttributeData.Order.Alias, 'total');
-      expect(orderResult.isValid).toBeTrue();
-      expect(treeResult.isValid).toBeTrue();
+      expect(orderResult.isValid).toBe(true);
+      expect(treeResult.isValid).toBe(true);
       flush();
     }));
 
     it('compares the alias without case, as Dataverse does', fakeAsync(() => {
       order.setAttribute(AttributeData.Order.Alias, 'CITY');
 
-      expect(orderResult.isValid).toBeTrue();
+      expect(orderResult.isValid).toBe(true);
       flush();
     }));
 
@@ -119,13 +119,13 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
       order.setAttribute(AttributeData.Order.Attribute, 'name');
       expect(orderErrors()).toEqual(["An aggregate query sorts by an alias. Choose one to replace the column 'name'."]);
       expect(orderFields()).toEqual(['alias']);
-      expect(orderResult.targets[0].afterLeave).toBeFalsy();
+      expect(orderResult.targets![0].afterLeave).toBeFalsy();
 
       order.setAttribute(AttributeData.Order.Alias, 'city');
       expect(orderErrors()).toEqual(["An aggregate query sorts by an alias. Choose one to replace the column 'name'."]);
 
       order.setAttribute(AttributeData.Order.Attribute, '');
-      expect(orderResult.isValid).toBeTrue();
+      expect(orderResult.isValid).toBe(true);
       flush();
     }));
 
@@ -141,38 +141,38 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
       addAttribute(entity, { name: 'telephone1', alias: 'phone' });
       order.setAttribute(AttributeData.Order.Alias, 'phone');
 
-      expect(orderResult.isValid).toBeFalse();
+      expect(orderResult.isValid).toBe(false);
       flush();
     }));
 
     it('follows the aliases being edited', fakeAsync(() => {
       const city = entity.next && [...nodeTree.getNodeTree().value].find(node => node.tagName === 'attribute');
       order.setAttribute(AttributeData.Order.Alias, 'city');
-      expect(orderResult.isValid).toBeTrue();
+      expect(orderResult.isValid).toBe(true);
 
-      city.setAttribute(AttributeData.Attribute.Alias, 'town');
+      city!.setAttribute(AttributeData.Attribute.Alias, 'town');
       expect(orderErrors()).toEqual(["No attribute with Group by or a function has the alias 'city'."]);
 
-      city.setAttribute(AttributeData.Attribute.Alias, 'city');
-      expect(orderResult.isValid).toBeTrue();
+      city!.setAttribute(AttributeData.Attribute.Alias, 'city');
+      expect(orderResult.isValid).toBe(true);
       flush();
     }));
 
     it('follows aggregate being switched off and on', fakeAsync(() => {
       order.setAttribute(AttributeData.Order.Alias, 'total');
-      expect(orderResult.isValid).toBeTrue();
+      expect(orderResult.isValid).toBe(true);
 
       root().setAttribute(AttributeData.Root.Aggregate, 'false');
       expect(orderErrors()).toEqual(["Sorting by the alias 'total' works only in an aggregate query. Choose a column."]);
 
       root().setAttribute(AttributeData.Root.Aggregate, 'true');
-      expect(orderResult.isValid).toBeTrue();
+      expect(orderResult.isValid).toBe(true);
       flush();
     }));
 
     it('marks both orders that sort by the same alias, whatever its case', fakeAsync(() => {
       const second = nodeTree.addNode(QueryNodeData.Order.NodeName, entity);
-      let secondResult: ValidationResult;
+      let secondResult!: ValidationResult;
       second.validationResult$.subscribe(result => secondResult = result);
 
       order.setAttribute(AttributeData.Order.Alias, 'city');
@@ -182,8 +182,8 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
       expect(secondResult.errors).toEqual(["The alias 'City' is already used in another order of this entity."]);
 
       second.setAttribute(AttributeData.Order.Alias, 'total');
-      expect(orderResult.isValid).toBeTrue();
-      expect(secondResult.isValid).toBeTrue();
+      expect(orderResult.isValid).toBe(true);
+      expect(secondResult.isValid).toBe(true);
       flush();
     }));
 
@@ -211,7 +211,7 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
       it('looks an order with an entity up among the aliases of that link', fakeAsync(() => {
         order.setAttribute(AttributeData.Order.Entity, 'c');
         order.setAttribute(AttributeData.Order.Alias, 'last');
-        expect(orderResult.isValid).toBeTrue();
+        expect(orderResult.isValid).toBe(true);
 
         order.setAttribute(AttributeData.Order.Alias, 'city');
         expect(orderErrors()).toEqual(["No attribute with Group by or a function has the alias 'city'."]);
@@ -220,7 +220,7 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
 
       it('looks an order inside the link up among the aliases of the link only', fakeAsync(() => {
         linkOrder.setAttribute(AttributeData.Order.Alias, 'last');
-        expect(linkOrderResult.isValid).toBeTrue();
+        expect(linkOrderResult.isValid).toBe(true);
 
         linkOrder.setAttribute(AttributeData.Order.Alias, 'city');
         expect(linkOrderResult.errors).toEqual(["No attribute with Group by or a function has the alias 'city'."]);
@@ -240,8 +240,8 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
         order.setAttribute(AttributeData.Order.Alias, 'city');
         linkOrder.setAttribute(AttributeData.Order.Alias, 'city');
 
-        expect(orderResult.isValid).toBeTrue();
-        expect(linkOrderResult.isValid).toBeTrue();
+        expect(orderResult.isValid).toBe(true);
+        expect(linkOrderResult.isValid).toBe(true);
         flush();
       }));
     });

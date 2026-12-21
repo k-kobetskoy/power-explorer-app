@@ -3,13 +3,13 @@ import { AttributeNames } from '../../../../models/constants/attribute-names';
 import { isFetchXmlTrue } from '../../../../models/fetch-xml-boolean';
 import { QueryNode } from '../../../../models/query-node';
 
-/** The trimmed value of an attribute of the node; empty while the node has no such attribute. */
+/** The trimmed value of an attribute of the node; empty while the node has no such attribute. A number input writes a number. */
 export function valueOf$(node: QueryNode, attributeName: string): Observable<string> {
   return node.attributes$.pipe(
     map(attributes => attributes.find(attribute => attribute.editorName === attributeName)),
     distinctUntilChanged(),
     switchMap(attribute => attribute ? attribute.value$ : of('')),
-    map(value => (value ?? '').trim()),
+    map(value => String(value ?? '').trim()),
     distinctUntilChanged()
   );
 }

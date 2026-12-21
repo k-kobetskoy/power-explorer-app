@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { SessionStore } from 'src/app/services/session-store';
 import { sessionOf } from 'src/app/services/session-store.testing';
 import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
@@ -21,12 +22,12 @@ describe('AuthHttpInterceptor with a fake AuthProvider', () => {
   };
   const API_URL = `${environment.url}/api/data/v9.2/accounts`;
 
-  let getToken: jasmine.Spy<(environment: EnvironmentModel) => Promise<TokenResult>>;
+  let getToken: Mock<(environment: EnvironmentModel) => Promise<TokenResult>>;
   let client: HttpClient;
   let http: HttpTestingController;
 
   beforeEach(() => {
-    getToken = jasmine.createSpy('getToken').and.resolveTo({ success: true, accessToken: 'fake-token' });
+    getToken = vi.fn().mockName('getToken').mockResolvedValue({ success: true, accessToken: 'fake-token' });
 
     TestBed.configureTestingModule({
       providers: [
@@ -35,8 +36,14 @@ describe('AuthHttpInterceptor with a fake AuthProvider', () => {
         { provide: SessionStore, useValue: sessionOf(environment) },
         { provide: AuthProvider, useValue: { getToken, activeAccountChanged$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
-        { provide: ErrorDialogService, useValue: jasmine.createSpyObj('ErrorDialogService', ['showError']) },
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showSuccess', 'showError', 'showInfo']) }
+        { provide: ErrorDialogService, useValue: {
+            showError: vi.fn().mockName('ErrorDialogService.showError')
+          } },
+        { provide: NotificationService, useValue: {
+            showSuccess: vi.fn().mockName('NotificationService.showSuccess'),
+            showError: vi.fn().mockName('NotificationService.showError'),
+            showInfo: vi.fn().mockName('NotificationService.showInfo')
+          } }
       ]
     });
     client = TestBed.inject(HttpClient);
@@ -52,13 +59,13 @@ describe('AuthHttpInterceptor with a fake AuthProvider', () => {
 
     const request = http.expectOne(API_URL).request;
 
-    expect(getToken).toHaveBeenCalledOnceWith(environment);
+    expect(getToken).toHaveBeenCalledExactlyOnceWith(environment);
     expect(request.headers.get('Authorization')).toBe('Bearer fake-token');
   });
 
   it('does not send the request when the provider has no token', async () => {
-    getToken.and.resolveTo({ success: false, error: 'No token' });
-    let message: string;
+    getToken.mockResolvedValue({ success: false, error: 'No token' });
+    let message!: string;
     client.get(API_URL).subscribe({ error: error => message = error.message });
     await new Promise(resolve => setTimeout(resolve));
 

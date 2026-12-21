@@ -40,13 +40,13 @@ describe('Suggestion lists of the forms', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(entities));
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(entities));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.returnValue(of(columns));
-    spyOn(attributeService, 'getJoinAttributes').and.returnValue(of(columns));
-    spyOn(attributeService, 'getJoinColumns').and.callFake((name: string, loading?: Subject<boolean>) =>
+    vi.spyOn(attributeService, 'getAttributes').mockReturnValue(of(columns));
+    vi.spyOn(attributeService, 'getJoinAttributes').mockReturnValue(of(columns));
+    vi.spyOn(attributeService, 'getJoinColumns').mockImplementation((name: string, loading?: Subject<boolean>) =>
       attributeService.getJoinAttributes(name, loading).pipe(map(usable => ({ usable, unsupported: [] }))));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({
       OneToManyRelationships: [relation(RelationshipType.OneToMany, 'contact_customer_accounts', 'contact', 'parentcustomerid', 'account', 'accountid')],
       ManyToOneRelationships: [
         relation(RelationshipType.ManyToOne, 'account_primary_contact', 'account', 'primarycontactid', 'contact', 'contactid'),
@@ -55,7 +55,7 @@ describe('Suggestion lists of the forms', () => {
     }));
 
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -81,7 +81,7 @@ describe('Suggestion lists of the forms', () => {
   const input = (id: string) => fixture.nativeElement.querySelector(`#${id}`) as HTMLInputElement;
   // The key of an option: the column or entity, or the relationship of a relationship list
   const shown = () => Array.from(document.querySelectorAll('hlm-autocomplete-item'))
-    .map(option => (option.getAttribute('data-link-option') ?? option.getAttribute('data-value')).replace('entity:', ''));
+    .map(option => (option.getAttribute('data-link-option') ?? option.getAttribute('data-value'))!.replace('entity:', ''));
 
   function open(field: HTMLInputElement): void {
     field.click();
@@ -96,8 +96,8 @@ describe('Suggestion lists of the forms', () => {
 
   function pick(key: string): void {
     const option = Array.from(document.querySelectorAll('hlm-autocomplete-item'))
-      .find(item => (item.getAttribute('data-link-option') ?? item.getAttribute('data-value')).replace('entity:', '') === key) as HTMLElement;
-    expect(option).withContext(`option ${key} of the list`).toBeTruthy();
+      .find(item => (item.getAttribute('data-link-option') ?? item.getAttribute('data-value'))!.replace('entity:', '') === key) as HTMLElement;
+    expect(option, `option ${key} of the list`).toBeTruthy();
     option.click();
     settle();
   }
@@ -105,16 +105,16 @@ describe('Suggestion lists of the forms', () => {
   /** Open the filled field, type, pick, open again: the list is full, filtered, closed, full with the pick first. */
   function listBehavesLikeThis(field: () => HTMLInputElement, steps: { full: string[]; typed: string; filtered: string[]; picked: string; fullAfterPick: string[] }): void {
     open(field());
-    expect(shown()).withContext('the filled field opens the full list').toEqual(steps.full);
+    expect(shown(), 'the filled field opens the full list').toEqual(steps.full);
 
     type(field(), steps.typed);
-    expect(shown()).withContext(`typed "${steps.typed}"`).toEqual(steps.filtered);
+    expect(shown(), `typed "${steps.typed}"`).toEqual(steps.filtered);
 
     pick(steps.picked);
-    expect(shown()).withContext('after the pick').toEqual([]);
+    expect(shown(), 'after the pick').toEqual([]);
 
     open(field());
-    expect(shown()).withContext('the next opening').toEqual(steps.fullAfterPick);
+    expect(shown(), 'the next opening').toEqual(steps.fullAfterPick);
   }
 
   it('Entity form: opens full with the entity first, filters, and is full again after a pick', fakeAsync(() => {

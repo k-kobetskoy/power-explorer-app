@@ -146,3 +146,33 @@ test.describe('PER-70, PER-154 a link inside a filter, and the link types that f
     await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
   });
 });
+
+test.describe('PER-212, PER-197 the panel of All Attributes shows the error of its node', () => {
+  const panel = (window: Page): Locator => window.locator('app-all-attributes-form');
+
+  test('in a link that only filters the panel shows the error instead of the note, and the note is back when the type changes', async ({ app, window }) => {
+    await loadQuery(app, window, systemUserQuery(businessUnitLink('any', '<all-attributes/>')));
+    const allAttributes = treeRow(window, 'All Attributes');
+
+    await allAttributes.click();
+    await expect(panel(window))
+      .toContainText("All Attributes is not allowed here: the link to 'businessunit' only filters the parent rows. Delete this node.", { timeout: METADATA_WAIT });
+    await expect(panel(window)).not.toContainText('Returns all columns of this entity.');
+
+    await linkRows(window).first().click();
+    await window.locator('#link-type').click();
+    await window.getByRole('option', { name: /^outer\b/ }).click();
+    await expect(window.locator('.tree-row .error-icon')).toHaveCount(0, { timeout: METADATA_WAIT });
+
+    await allAttributes.click();
+    await expect(panel(window)).toContainText('Returns all columns of this entity.');
+    await expect(panel(window)).not.toContainText('not allowed here');
+  });
+
+  test('under the entity the panel keeps the note', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="3"><entity name="systemuser"><all-attributes/></entity></fetch>');
+
+    await treeRow(window, 'All Attributes').click();
+    await expect(panel(window)).toHaveText('Returns all columns of this entity.');
+  });
+});

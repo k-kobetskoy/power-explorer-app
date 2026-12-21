@@ -21,11 +21,11 @@ describe('Filter form', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
     ]));
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -55,7 +55,7 @@ describe('Filter form', () => {
   };
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
   const label = (node: QueryNode): string => {
-    let text: string;
+    let text!: string;
     node.nodeDisplayValue$.subscribe(next => text = next).unsubscribe();
     return text;
   };
@@ -146,8 +146,8 @@ describe('Filter form', () => {
       const filter = newFilter();
       const { apply: applyControl, bypass: bypassControl } = flags(open(filter));
 
-      expect(applyControl.disabled).toBeTrue();
-      expect(bypassControl.disabled).toBeTrue();
+      expect(applyControl.disabled).toBe(true);
+      expect(bypassControl.disabled).toBe(true);
       expect(filter.attributes$.value).toEqual([]);
       finish();
     }));
@@ -155,8 +155,8 @@ describe('Filter form', () => {
     it('makes both overrides available when Is quick find is on', fakeAsync(() => {
       const form = open(newFilter({ [quickFind]: 'true' }));
 
-      expect(flags(form).apply.enabled).toBeTrue();
-      expect(flags(form).bypass.enabled).toBeTrue();
+      expect(flags(form).apply.enabled).toBe(true);
+      expect(flags(form).bypass.enabled).toBe(true);
       finish();
     }));
 
@@ -168,8 +168,8 @@ describe('Filter form', () => {
       settle();
 
       expect(value(filter, quickFind)).toBe('true');
-      expect(flags(form).apply.enabled).toBeTrue();
-      expect(flags(form).bypass.enabled).toBeTrue();
+      expect(flags(form).apply.enabled).toBe(true);
+      expect(flags(form).bypass.enabled).toBe(true);
       finish();
     }));
 
@@ -186,7 +186,7 @@ describe('Filter form', () => {
       settle();
       expect(value(filter, bypass)).toBe('true');
       expect(value(filter, apply)).toBe('false');
-      expect(flags(form).apply.value).toBeFalse();
+      expect(flags(form).apply.value).toBe(false);
 
       flags(form).apply.setValue(true);
       settle();
@@ -206,9 +206,9 @@ describe('Filter form', () => {
 
       expect(value(filter, apply)).toBe('false');
       expect(filter.findAttribute(bypass)).toBeUndefined();
-      expect(flags(form).apply.value).toBeFalse();
-      expect(flags(form).apply.disabled).toBeTrue();
-      expect(flags(form).bypass.disabled).toBeTrue();
+      expect(flags(form).apply.value).toBe(false);
+      expect(flags(form).apply.disabled).toBe(true);
+      expect(flags(form).bypass.disabled).toBe(true);
       expect(xml()).not.toContain('overridequickfind');
       finish();
     }));
@@ -217,16 +217,16 @@ describe('Filter form', () => {
       const filter = newFilter({ [bypass]: 'true' });
       const form = open(filter);
 
-      expect(flags(form).bypass.value).toBeTrue();
-      expect(flags(form).bypass.enabled).toBeTrue();
-      expect(flags(form).apply.disabled).toBeTrue();
+      expect(flags(form).bypass.value).toBe(true);
+      expect(flags(form).bypass.enabled).toBe(true);
+      expect(flags(form).apply.disabled).toBe(true);
       expect(value(filter, bypass)).toBe('true');
 
       flags(form).bypass.setValue(false);
       settle();
 
       expect(value(filter, bypass)).toBe('false');
-      expect(flags(form).bypass.disabled).toBeTrue();
+      expect(flags(form).bypass.disabled).toBe(true);
       finish();
     }));
 
@@ -234,10 +234,10 @@ describe('Filter form', () => {
       const filter = newFilter({ [apply]: 'true', [bypass]: 'true' });
       const form = open(filter);
 
-      expect(flags(form).apply.value).toBeTrue();
-      expect(flags(form).bypass.value).toBeTrue();
-      expect(flags(form).apply.enabled).toBeTrue();
-      expect(flags(form).bypass.enabled).toBeTrue();
+      expect(flags(form).apply.value).toBe(true);
+      expect(flags(form).bypass.value).toBe(true);
+      expect(flags(form).apply.enabled).toBe(true);
+      expect(flags(form).bypass.enabled).toBe(true);
       expect(value(filter, apply)).toBe('true');
       expect(value(filter, bypass)).toBe('true');
 
@@ -245,16 +245,16 @@ describe('Filter form', () => {
       settle();
       expect(value(filter, apply)).toBe('false');
       expect(value(filter, bypass)).toBe('true');
-      expect(flags(form).bypass.enabled).toBeTrue();
+      expect(flags(form).bypass.enabled).toBe(true);
       finish();
     }));
 
     it('reads 1 as true and leaves a value that is not a boolean available', fakeAsync(() => {
       const form = open(newFilter({ [quickFind]: '1', [apply]: 'yes' }));
 
-      expect(flags(form).quickFind.value).toBeTrue();
-      expect(flags(form).apply.value).toBeFalse();
-      expect(flags(form).apply.enabled).toBeTrue();
+      expect(flags(form).quickFind.value).toBe(true);
+      expect(flags(form).apply.value).toBe(false);
+      expect(flags(form).apply.enabled).toBe(true);
       finish();
     }));
 
@@ -264,20 +264,20 @@ describe('Filter form', () => {
         const form = open(filter);
         const control = name === apply ? flags(form).apply : flags(form).bypass;
 
-        expect(control.value).toBeFalse();
-        expect(control.enabled).toBeTrue();
+        expect(control.value).toBe(false);
+        expect(control.enabled).toBe(true);
         expect(value(filter, name)).toBe('yes');
         expect(xml()).toContain(`${name}="yes"`);
 
         control.setValue(true);
         settle();
         expect(value(filter, name)).toBe('true');
-        expect(control.enabled).toBeTrue();
+        expect(control.enabled).toBe(true);
 
         control.setValue(false);
         settle();
         expect(value(filter, name)).toBe('false');
-        expect(control.disabled).toBeTrue();
+        expect(control.disabled).toBe(true);
         finish();
       }));
     });
@@ -285,8 +285,8 @@ describe('Filter form', () => {
     it('locks an override whose value is false, 0 or empty when Is quick find is off', fakeAsync(() => {
       const form = open(newFilter({ [apply]: '0', [bypass]: 'false' }));
 
-      expect(flags(form).apply.disabled).toBeTrue();
-      expect(flags(form).bypass.disabled).toBeTrue();
+      expect(flags(form).apply.disabled).toBe(true);
+      expect(flags(form).bypass.disabled).toBe(true);
       finish();
     }));
 

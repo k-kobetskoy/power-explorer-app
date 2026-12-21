@@ -33,15 +33,15 @@ describe('Query forms live as long as their node', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
     ]));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.returnValue(of(columns));
-    spyOn(attributeService, 'getJoinAttributes').and.returnValue(of(columns));
+    vi.spyOn(attributeService, 'getAttributes').mockReturnValue(of(columns));
+    vi.spyOn(attributeService, 'getJoinAttributes').mockReturnValue(of(columns));
 
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -86,7 +86,7 @@ describe('Query forms live as long as their node', () => {
       const secondForm = find(AttributeFormComponent);
 
       expect(secondForm).not.toBe(firstForm);
-      expect(secondForm.attributeForm.get('name').value).toBe('');
+      expect(secondForm.attributeForm.get('name')!.value).toBe('');
       finish();
     }));
 
@@ -131,22 +131,22 @@ describe('Query forms live as long as their node', () => {
     let loadingOfStatus: unknown;
 
     beforeEach(() => {
-      spyOn(TestBed.inject(PicklistEntityService), 'getOptions')
-        .and.returnValue(of([{ value: 1, label: 'Retail' }, { value: 2, label: 'Media' }]));
-      spyOn(TestBed.inject(StatusEntityService), 'getStateOrStatusCodeValues')
-        .and.callFake((_entity: string, _name: string, loading?: unknown) => {
+      vi.spyOn(TestBed.inject(PicklistEntityService), 'getOptions')
+        .mockReturnValue(of([{ value: 1, label: 'Retail' }, { value: 2, label: 'Media' }]));
+      vi.spyOn(TestBed.inject(StatusEntityService), 'getStateOrStatusCodeValues')
+        .mockImplementation((_entity: string, _name: string, loading?: unknown) => {
           loadingOfStatus = loading;
           return of([{ value: 1, label: 'Active' }]);
         });
-      spyOn(TestBed.inject(BooleanEntityService), 'getBooleanValues')
-        .and.returnValue(of({ true: { value: 1, label: 'Yes' }, false: { value: 0, label: 'No' } }));
+      vi.spyOn(TestBed.inject(BooleanEntityService), 'getBooleanValues')
+        .mockReturnValue(of({ true: { value: 1, label: 'Yes' }, false: { value: 0, label: 'No' } }));
     });
 
 
     it('lists the options of a picklist attribute', fakeAsync(() => {
       select(addCondition('industry'));
       const form = find(OptionValueFormComponent);
-      let options: unknown[];
+      let options!: unknown[];
       form.options$.subscribe(list => options = list);
       tick(100);
 
@@ -158,7 +158,7 @@ describe('Query forms live as long as their node', () => {
     it('lists the options of a status attribute and shows its loading state', fakeAsync(() => {
       select(addCondition('statuscode'));
       const form = find(OptionValueFormComponent);
-      let options: unknown[];
+      let options!: unknown[];
       form.options$.subscribe(list => options = list);
       tick(100);
 
@@ -171,7 +171,7 @@ describe('Query forms live as long as their node', () => {
     it('lists the two options of a boolean attribute, true first, with its own operators', fakeAsync(() => {
       select(addCondition('donotemail'));
       const form = find(OptionValueFormComponent);
-      let options: unknown[];
+      let options!: unknown[];
       form.options$.subscribe(list => options = list);
       tick(100);
 
@@ -190,8 +190,8 @@ describe('Query forms live as long as their node', () => {
       form.valueFormControl.setValue('2');
       settle();
 
-      expect(condition.findAttribute('operator').value$.value).toBe('ne');
-      expect(condition.findAttribute('value').value$.value).toBe('2');
+      expect(condition.findAttribute('operator')!.value$.value).toBe('ne');
+      expect(condition.findAttribute('value')!.value$.value).toBe('2');
       finish();
     }));
   });

@@ -33,17 +33,17 @@ describe('Query forms: condition attribute, join columns and valueless operators
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(
       ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: `${logicalName}s` }))));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities')
-      .and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities')
+      .mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
     accountColumns$ = new ReplaySubject<AttributeModel[]>(1);
     attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.callFake((): Observable<AttributeModel[]> => accountColumns$);
-    spyOn(attributeService, 'getJoinAttributes').and.callFake((name: string) => of([column(`${name}id`), ...columns]));
+    vi.spyOn(attributeService, 'getAttributes').mockImplementation((): Observable<AttributeModel[]> => accountColumns$);
+    vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation((name: string) => of([column(`${name}id`), ...columns]));
 
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -104,7 +104,7 @@ describe('Query forms: condition attribute, join columns and valueless operators
       accountColumns$.next(columns);
       settle();
 
-      expect(find(FilterConditionFormComponent).selectedAttribute$.value.logicalName).toBe('city');
+      expect(find(FilterConditionFormComponent).selectedAttribute$.value!.logicalName).toBe('city');
       expect(find(StringFormComponent).operatorFormControl.value).toBe('eq');
       expect(find(StringFormComponent).valueFormControl.value).toBe('');
       finish();
@@ -145,8 +145,8 @@ describe('Query forms: condition attribute, join columns and valueless operators
     select(link);
     const form = find(LinkEntityFormComponent);
 
-    let from: string[];
-    let to: string[];
+    let from!: string[];
+    let to!: string[];
     const subscriptions = [
       form.filteredFromAttributes$.subscribe(list => from = list.map(item => item.logicalName)),
       form.filteredToAttributes$.subscribe(list => to = list.map(item => item.logicalName)),

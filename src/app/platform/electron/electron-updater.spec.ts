@@ -26,13 +26,13 @@ describe('ElectronUpdater', () => {
     let inZone = false;
     updater.onUpdateAvailable(() => { inZone = NgZone.isInAngularZone(); });
     Zone.root.run(() => available({ version: '1.0.0' }));
-    expect(inZone).toBeTrue();
+    expect(inZone).toBe(true);
   });
 
   it('runs the update-error callback inside the Angular zone', () => {
     let inZone = false;
     updater.onUpdateError(() => { inZone = NgZone.isInAngularZone(); });
     Zone.root.run(() => failed('boom'));
-    expect(inZone).toBeTrue();
+    expect(inZone).toBe(true);
   });
 });

@@ -12,14 +12,14 @@ describe('MultiValueNodesService', () => {
   let tree: NodeTreeService;
   let parent: QueryNode;
 
-  const values = () => service.getValueNodes(parent).map(n => n.findAttribute('valuenodeinnertext').value$.value);
+  const values = () => service.getValueNodes(parent).map(n => n.findAttribute('valuenodeinnertext')!.value$.value);
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     service = TestBed.inject(MultiValueNodesService);
     tree = TestBed.inject(NodeTreeService);
     const entity = tree.getNodeTree().value.root.next;
-    parent = tree.addNode(QueryNodeData.Filter.NodeName, entity).next;
+    parent = tree.addNode(QueryNodeData.Filter.NodeName, entity).next!;
   });
 
   it('drops duplicates inside one batch', fakeAsync(() => {
@@ -63,16 +63,16 @@ describe('MultiValueNodesService', () => {
 
   describe('pasted text', () => {
     it('is a list when it has a line break or a tab', () => {
-      expect(isPastedList('a\nb')).toBeTrue();
-      expect(isPastedList('a\r\nb')).toBeTrue();
-      expect(isPastedList('a\tb')).toBeTrue();
-      expect(isPastedList('Smith, John\n')).toBeTrue();
+      expect(isPastedList('a\nb')).toBe(true);
+      expect(isPastedList('a\r\nb')).toBe(true);
+      expect(isPastedList('a\tb')).toBe(true);
+      expect(isPastedList('Smith, John\n')).toBe(true);
     });
 
     it('is not a list without them', () => {
-      expect(isPastedList('a, b')).toBeFalse();
-      expect(isPastedList('')).toBeFalse();
-      expect(isPastedList(undefined)).toBeFalse();
+      expect(isPastedList('a, b')).toBe(false);
+      expect(isPastedList('')).toBe(false);
+      expect(isPastedList(undefined!)).toBe(false);
     });
 
     it('splits on lines and tabs, not on commas', () => {

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of } from 'rxjs';
@@ -23,7 +24,7 @@ describe('Operators of a lookup column follow its targets', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
   let nodeTree: NodeTreeService;
   let condition: QueryNode;
-  let getLookupTargets: jasmine.Spy;
+  let getLookupTargets: Mock;
   let dialog: FakeDialogService;
 
   const USER_OPERATORS = ['eq-userid', 'ne-userid'];
@@ -37,16 +38,16 @@ describe('Operators of a lookup column follow its targets', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'pet_task', displayName: 'Task', entitySetName: 'pet_tasks' }
     ]));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.returnValue(of([attribute]));
-    getLookupTargets = spyOn(attributeService, 'getLookupTargets').and.returnValue(targets);
+    vi.spyOn(attributeService, 'getAttributes').mockReturnValue(of([attribute]));
+    getLookupTargets = vi.spyOn(attributeService, 'getLookupTargets').mockReturnValue(targets);
 
     nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'pet_task');
+    entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, attribute.logicalName);
@@ -75,7 +76,7 @@ describe('Operators of a lookup column follow its targets', () => {
   it('offers the user operators and not the business unit ones for a lookup to systemuser', fakeAsync(() => {
     setUp(column('createdby'), of({ createdby: ['systemuser'] }));
 
-    expect(offered()).toEqual(jasmine.arrayContaining(USER_OPERATORS));
+    expect(offered()).toEqual(expect.arrayContaining(USER_OPERATORS));
     for (const operator of BUSINESS_UNIT_OPERATORS) expect(offered()).not.toContain(operator);
     finish();
   }));
@@ -83,7 +84,7 @@ describe('Operators of a lookup column follow its targets', () => {
   it('offers the business unit operators and not the user ones for a lookup to businessunit', fakeAsync(() => {
     setUp(column('owningbusinessunit'), of({ owningbusinessunit: ['businessunit'] }));
 
-    expect(offered()).toEqual(jasmine.arrayContaining(BUSINESS_UNIT_OPERATORS));
+    expect(offered()).toEqual(expect.arrayContaining(BUSINESS_UNIT_OPERATORS));
     for (const operator of USER_OPERATORS) expect(offered()).not.toContain(operator);
     finish();
   }));
@@ -99,7 +100,7 @@ describe('Operators of a lookup column follow its targets', () => {
   it('offers the operators of every table a lookup can point to', fakeAsync(() => {
     setUp(column('regardingobjectid'), of({ regardingobjectid: ['account', 'systemuser', 'businessunit'] }));
 
-    expect(offered()).toEqual(jasmine.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
+    expect(offered()).toEqual(expect.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
     finish();
   }));
 
@@ -113,7 +114,7 @@ describe('Operators of a lookup column follow its targets', () => {
   it('shows the full list while the targets are loading and narrows it when they arrive, in the shown select', fakeAsync(() => {
     const targets = new Subject<LookupTargets>();
     setUp(column('primarycontactid'), targets);
-    expect(offered()).toEqual(jasmine.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
+    expect(offered()).toEqual(expect.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
 
     targets.next({ primarycontactid: ['contact'] });
     settle();
@@ -124,12 +125,12 @@ describe('Operators of a lookup column follow its targets', () => {
 
   it('keeps the full list for a column the answer does not name, and for one with no targets', fakeAsync(() => {
     setUp(column('primarycontactid'), of({ other: ['contact'] }));
-    expect(offered()).toEqual(jasmine.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
+    expect(offered()).toEqual(expect.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
     finish();
 
     TestBed.resetTestingModule();
     setUp(column('primarycontactid'), of({ primarycontactid: [] }));
-    expect(offered()).toEqual(jasmine.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
+    expect(offered()).toEqual(expect.arrayContaining([...USER_OPERATORS, ...BUSINESS_UNIT_OPERATORS]));
     finish();
   }));
 
@@ -143,13 +144,13 @@ describe('Operators of a lookup column follow its targets', () => {
 
     expect(offered()).not.toContain('eq-userid');
     expect(form().operatorFormControl.value).toBe('eq-userid');
-    expect(condition.findAttribute('operator').value$.value).toBe('eq-userid');
+    expect(condition.findAttribute('operator')!.value$.value).toBe('eq-userid');
     expect(xml()).toBe(treeBefore);
     finish();
   }));
 
   it('shows the full list when the targets fail to load, and narrows it after Reload', fakeAsync(() => {
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
     let calls = 0;
     setUp(column('primarycontactid'), new Observable<LookupTargets>(subscriber => {
       calls++;
@@ -157,7 +158,7 @@ describe('Operators of a lookup column follow its targets', () => {
       else subscriber.next({ primarycontactid: ['contact'] });
     }));
 
-    expect(offered()).toEqual(jasmine.arrayContaining(USER_OPERATORS));
+    expect(offered()).toEqual(expect.arrayContaining(USER_OPERATORS));
 
     TestBed.inject(CacheStorageService).reload();
     settle();
@@ -175,14 +176,14 @@ describe('Operators of a lookup column follow its targets', () => {
     TestBed.resetTestingModule();
     setUp(column('systemuserid', 'Uniqueidentifier'), of({}));
     expect(getLookupTargets).not.toHaveBeenCalled();
-    expect(offered()).toEqual(jasmine.arrayContaining(USER_OPERATORS));
+    expect(offered()).toEqual(expect.arrayContaining(USER_OPERATORS));
     finish();
   }));
 
   it('asks for the targets of the entity of the condition', fakeAsync(() => {
     setUp(column('createdby'), of({ createdby: ['systemuser'] }));
 
-    expect(getLookupTargets.calls.allArgs().map(([entity]) => entity)).toEqual(['pet_task']);
+    expect(vi.mocked(getLookupTargets).mock.calls.map(([entity]) => entity)).toEqual(['pet_task']);
     finish();
   }));
 
@@ -203,7 +204,7 @@ describe('Operators of a lookup column follow its targets', () => {
       expect(offered()).not.toContain('eq-userid');
       expect(dialog.questions).toEqual([]);
       expect(xml()).toBe(treeBefore);
-      expect(condition.findAttribute('operator').value$.value).toBe('eq-userid');
+      expect(condition.findAttribute('operator')!.value$.value).toBe('eq-userid');
       expect(editorText.text).toBe('<fetch top="99" />');
       finish();
     }));

@@ -1,5 +1,6 @@
+import type { Mock, MockedObject } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { NEVER, Subject } from 'rxjs';
+import { firstValueFrom, NEVER, Subject } from 'rxjs';
 import { SessionStore } from './session-store';
 import { sessionOf } from './session-store.testing';
 import { EnvironmentModel } from '../models/environment-model';
@@ -16,19 +17,21 @@ describe('SessionService sign-in prompt', () => {
 
   let session: SessionStore;
   let closed$: Subject<boolean>;
-  let dialog: jasmine.SpyObj<ErrorDialogService>;
-  let login: jasmine.Spy;
+  let dialog: MockedObject<ErrorDialogService>;
+  let login: Mock;
   let finishLogin: (result: { success: boolean }) => void;
   let service: SessionService;
 
   beforeEach(() => {
     session = sessionOf(environment);
-    dialog = jasmine.createSpyObj<ErrorDialogService>('ErrorDialogService', ['showError']);
-    dialog.showError.and.callFake(() => {
+    dialog = {
+      showError: vi.fn().mockName('ErrorDialogService.showError')
+    } as unknown as MockedObject<ErrorDialogService>;
+    dialog.showError.mockImplementation(() => {
       closed$ = new Subject<boolean>();
       return { afterClosed: () => closed$ } as any;
     });
-    login = jasmine.createSpy('login').and.callFake(() => new Promise(resolve => finishLogin = resolve));
+    login = vi.fn().mockName('login').mockImplementation(() => new Promise(resolve => finishLogin = resolve));
 
     TestBed.configureTestingModule({
       providers: [
@@ -36,7 +39,11 @@ describe('SessionService sign-in prompt', () => {
         { provide: AuthProvider, useValue: { login, activeAccountChanged$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: dialog },
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showSuccess', 'showError', 'showInfo']) }
+        { provide: NotificationService, useValue: {
+            showSuccess: vi.fn().mockName('NotificationService.showSuccess'),
+            showError: vi.fn().mockName('NotificationService.showError'),
+            showInfo: vi.fn().mockName('NotificationService.showInfo')
+          } }
       ]
     });
     service = TestBed.inject(SessionService);
@@ -68,7 +75,7 @@ describe('SessionService sign-in prompt', () => {
     answer(true);
     service.offerSignIn(environment);
 
-    expect(login).toHaveBeenCalledOnceWith(environment);
+    expect(login).toHaveBeenCalledExactlyOnceWith(environment);
     expect(dialog.showError).toHaveBeenCalledTimes(1);
 
     finishLogin({ success: false });
@@ -88,7 +95,7 @@ describe('SessionService logout', () => {
     ['succeeds', () => Promise.resolve()],
     ['fails', () => Promise.reject(new Error('boom'))]
   ].forEach(([outcome, logout]: [string, () => Promise<void>]) => {
-    it(`clears the metadata cache and the environment when the platform logout ${outcome}`, done => {
+    it(`clears the metadata cache and the environment when the platform logout ${outcome}`, async () => {
       const session = sessionOf(environment);
       TestBed.configureTestingModule({
         providers: [
@@ -96,20 +103,20 @@ describe('SessionService logout', () => {
           { provide: AuthProvider, useValue: { logout, activeAccountChanged$: NEVER } },
           { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
           { provide: ErrorDialogService, useValue: {} },
-          { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showInfo']) }
+          { provide: NotificationService, useValue: {
+              showInfo: vi.fn().mockName('NotificationService.showInfo')
+            } }
         ]
       });
       const cache = TestBed.inject(CacheStorageService);
       cache.setItem(['account'], 'key');
       const held$ = cache.getItem<string[]>('key');
 
-      TestBed.inject(SessionService).logout().subscribe(() => {
-        expect(cache.getItem('key').value).toBeNull();
-        // whoever holds the old entry is not sent null
-        expect(held$.value).toEqual(['account']);
-        expect(session.environment).toBeNull();
-        done();
-      });
+      await firstValueFrom(TestBed.inject(SessionService).logout());
+      expect(cache.getItem('key').value).toBeNull();
+      // whoever holds the old entry is not sent null
+      expect(held$.value).toEqual(['account']);
+      expect(session.environment).toBeNull();
     });
   });
 });
@@ -125,7 +132,9 @@ describe('SessionService signIn', () => {
         { provide: AuthProvider, useValue: { signIn: () => Promise.resolve({ success: true, account: signedIn }), activeAccountChanged$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: {} },
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showInfo']) }
+        { provide: NotificationService, useValue: {
+            showInfo: vi.fn().mockName('NotificationService.showInfo')
+          } }
       ]
     });
     const cache = TestBed.inject(CacheStorageService);
@@ -133,53 +142,43 @@ describe('SessionService signIn', () => {
     return { cache, session, service: TestBed.inject(SessionService) };
   }
 
-  it('clears the metadata cache when another account signs in', done => {
+  it('clears the metadata cache when another account signs in', async () => {
     const { cache, service } = setUp({ homeAccountId: 'one', name: 'A' }, { homeAccountId: 'two', name: 'A' });
 
-    service.signIn().subscribe(() => {
-      expect(cache.getItem('key').value).toBeNull();
-      done();
-    });
+    await firstValueFrom(service.signIn());
+    expect(cache.getItem('key').value).toBeNull();
   });
 
-  it('announces the completed sign-in without publishing the environment again', done => {
+  it('announces the completed sign-in without publishing the environment again', async () => {
     const { session, service } = setUp({ homeAccountId: 'one', name: 'A' }, { homeAccountId: 'one', name: 'A' });
-    const published: EnvironmentModel[] = [];
+    const published: (EnvironmentModel | null)[] = [];
     let announced = 0;
     session.environment$.subscribe(value => published.push(value));
     session.signInCompleted$.subscribe(() => announced++);
 
-    service.signIn().subscribe(() => {
-      expect(announced).toBe(1);
-      expect(published.length).toBe(1);
-      done();
-    });
+    await firstValueFrom(service.signIn());
+    expect(announced).toBe(1);
+    expect(published.length).toBe(1);
   });
 
-  it('keeps the metadata cache when the same account signs in again', done => {
+  it('keeps the metadata cache when the same account signs in again', async () => {
     const { cache, service } = setUp({ homeAccountId: 'one', name: 'A' }, { homeAccountId: 'one', name: 'A' });
 
-    service.signIn().subscribe(() => {
-      expect(cache.getItem('key').value).toEqual(['account']);
-      done();
-    });
+    await firstValueFrom(service.signIn());
+    expect(cache.getItem('key').value).toEqual(['account']);
   });
 
-  it('clears the metadata cache for another account with the same display name', done => {
+  it('clears the metadata cache for another account with the same display name', async () => {
     const { cache, service } = setUp({ homeAccountId: 'oid-1.tid', name: 'Same Name' }, { homeAccountId: 'oid-2.tid', name: 'Same Name' });
 
-    service.signIn().subscribe(() => {
-      expect(cache.getItem('key').value).toBeNull();
-      done();
-    });
+    await firstValueFrom(service.signIn());
+    expect(cache.getItem('key').value).toBeNull();
   });
 
-  it('compares the display name when the account has no other identity', done => {
+  it('compares the display name when the account has no other identity', async () => {
     const { cache, service } = setUp({ name: 'A' }, { name: 'B' });
 
-    service.signIn().subscribe(() => {
-      expect(cache.getItem('key').value).toBeNull();
-      done();
-    });
+    await firstValueFrom(service.signIn());
+    expect(cache.getItem('key').value).toBeNull();
   });
 });
