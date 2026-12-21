@@ -13,6 +13,10 @@ import { registerWindowShortcuts } from './window-shortcuts';
 import { log, describeError } from './log';
 import { installE2eRequestGuard, isE2eMode, prepareE2eMode } from './e2e-mode';
 
+// Log only. A plain 'uncaughtException' listener would replace Electron's error box, so the monitor is used.
+// Electron 45 does not call the monitor for a rejection, and a rejection listener keeps the default of staying alive.
+process.on('uncaughtExceptionMonitor', (error, origin) => log.error('MAIN', `Uncaught exception (${origin})`, describeError(error)));
+process.on('unhandledRejection', reason => log.error('MAIN', 'Unhandled promise rejection', describeError(reason)));
 
 // Test mode: its own profile and a request guard. Must run before anything reads a path of the app
 prepareE2eMode();
