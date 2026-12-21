@@ -1,0 +1,42 @@
+<!-- The field, its error, the link to the codes and the chips are one group: moving inside it is not leaving the field -->
+<div class="flex flex-col gap-1.5" #group (focusout)="onGroupFocusOut($event)">
+  <app-float-field label="Values" [for]="triggerId" [filled]="choice.count > 0" [appFieldErrors]="errors().field('values')" [appFieldLeaves]="false">
+    <div class="relative">
+      <hlm-select-multiple [formControl]="selection" [isItemEqualToValue]="sameValue" [itemToString]="options() | optionLabel : true : sameValue" (stateChanged)="onListState($event)">
+        <hlm-select-trigger [buttonId]="triggerId" class="w-full">
+          <span class="fl-select-count">{{ choice.count ? choice.count + ' selected' : '' }}</span>
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (option of options(); track option.value) {
+            @if (source() === 'boolean') {
+              <hlm-select-item [value]="option.value">{{ optionLabel(option) }} ({{ option.value }})</hlm-select-item>
+            } @else {
+              <hlm-select-item [value]="option.value">
+                <div class="flex flex-col py-1">
+                  <span class="font-medium">{{ optionLabel(option) }}</span>
+                  <span class="text-muted-foreground text-[0.85em]">{{ option.value }}</span>
+                </div>
+              </hlm-select-item>
+            }
+          }
+        </hlm-select-content>
+      </hlm-select-multiple>
+      <div class="absolute inset-y-0 right-8 z-10 flex items-center">
+        @if (loading()) { <hlm-spinner /> }
+        @else if (choice.chips.length) {
+          <button hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Remove all values" (mousedown)="$event.preventDefault()" (click)="removeAll()">
+            <ng-icon name="lucideX" />
+          </button>
+        }
+      </div>
+    </div>
+  </app-float-field>
+  <app-field-error [field]="errors().field('values')" />
+  @if (options().length) {
+    <button hlmBtn variant="link" size="xs" type="button" class="text-muted-foreground h-auto self-start p-0" (click)="enterCodes.emit()">Enter codes instead</button>
+  }
+  @if (choice.chips.length) {
+    <app-value-chips [chips]="choice.chips" (removed)="onRemoved($event)" />
+  }
+  <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+</div>

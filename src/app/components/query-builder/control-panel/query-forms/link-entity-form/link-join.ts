@@ -1,4 +1,5 @@
 import { LinkEntityResponseModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
+import { matchRank } from '../helpers/suggestions';
 
 /** Which list the Entity field offers. Form state only, never written to the node or the XML. */
 export type EntityListMode = 'relationships' | 'all';
@@ -73,6 +74,34 @@ export function relationOptions(relationships: LinkEntityResponseModel, primaryK
 }
 
 const same = (a: string, b: string) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
+
+const entityKey = (option: RelationOption) => (option.entity ?? '').toLowerCase();
+const relationKey = (option: RelationOption) => (option.relation?.SchemaName ?? '').toLowerCase();
+
+/** A copy in the order of the entity names, and of the relationship names for the same entity. */
+export function sortRelations(options: RelationOption[]): RelationOption[] {
+  const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+  return [...options].sort((a, b) => compare(entityKey(a), entityKey(b)) || compare(relationKey(a), relationKey(b)));
+}
+
+/**
+ * The options that match the search text (lower case), best match first: the entity is the text, starts with it,
+ * contains it, and last an option that matches only by its relationship, From, To or intersect entity.
+ * Within a rank the order of `options` stays.
+ */
+export function rankRelations(options: RelationOption[], text: string): RelationOption[] {
+  const ranks: RelationOption[][] = [[], [], [], []];
+  const otherParts = (option: RelationOption) => [option.relation?.SchemaName, option.from, option.to, option.junction?.entity, option.junction?.from];
+
+  for (const option of options) {
+    const rank = matchRank(option.entity, text) ?? (otherParts(option).some(part => (part ?? '').toLowerCase().includes(text)) ? 3 : undefined);
+    if (rank !== undefined) {
+      ranks[rank].push(option);
+    }
+  }
+
+  return ranks.flat();
+}
 
 /**
  * How many options of each group fit a limit: the groups share it equally, and a group that has less than

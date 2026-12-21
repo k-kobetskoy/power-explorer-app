@@ -10,6 +10,8 @@ export interface ValueChip {
   text: string;
   /** Shown after the text in a muted color, as the code of an option. */
   code?: string;
+  /** The value is not one of the options of its list: the chip gets a dashed border instead of a background. */
+  notInList?: boolean;
 }
 
 /** A removal that the user asked for. The chip is still in the list: the owner of the list removes it. */

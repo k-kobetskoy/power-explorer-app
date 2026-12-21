@@ -9,12 +9,17 @@
         <ng-container *ngTemplateOutlet="clearButton" />
       </hlm-input-group>
     </app-float-field>
-    <!-- The hint and the error share the place: the error replaces the hint -->
-    @if (errors().field('values').message$ | async) {
+    <!-- The hint and the error share the place: the error replaces the hint. A note stays under the error -->
+    @let error = errors().field('values').message$ | async;
+    @if (error) {
       <app-field-error [field]="errors().field('values')" />
-    } @else {
+    }
+    @if (note()) {
+      <p class="text-muted-foreground text-xs">{{ note() }}</p>
+    } @else if (!error) {
       <p class="text-muted-foreground text-xs">Separate values with commas and press Enter, or paste a list with one value per line.</p>
     }
+    <ng-content />
     @if (count) {
       <div class="text-muted-foreground flex h-6 items-center justify-between text-xs">
         <span>{{ count }} {{ count === 1 ? 'value' : 'values' }}@if (summary?.count === count) { · {{ summary.text }} }</span>

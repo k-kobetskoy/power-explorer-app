@@ -18,6 +18,7 @@ import { MultiValueFormComponent } from './filter-condition-form/multi-value-for
 import { StringFormComponent } from './filter-condition-form/string-form/string-form.component';
 import { FilterFormComponent } from './filter-form/filter-form.component';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
+import { setTyping } from './helpers/suggestions';
 
 describe('Query forms when the selected node changes', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
@@ -284,13 +285,13 @@ describe('Query forms when the selected node changes', () => {
     it('offers the columns of a valid parent as "To Attribute", and of the linked entity as "From"', fakeAsync(() => {
       const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
       select(link);
-      expect(latest('filteredToAttributes$')).toEqual(names(columns['account']));
+      expect(latest('filteredToAttributes$')).toEqual(names(columns['account']).sort());
 
       find(LinkEntityFormComponent).entityNameFormControl.setValue('contact');
       find(LinkEntityFormComponent).commitEntityName('contact');
       settle();
 
-      expect(latest('filteredFromAttributes$')).toEqual(names(columns['contact']));
+      expect(latest('filteredFromAttributes$')).toEqual(names(columns['contact']).sort());
       finish();
     }));
 
@@ -351,6 +352,7 @@ describe('Query forms when the selected node changes', () => {
       let result: string[];
       const subscription = form.filteredEntities$.subscribe(list => result = list.map(item => item.logicalName));
 
+      setTyping(form.entityForm.get('name'), true);
       form.entityForm.get('name').setValue('Account');
       tick(100);
 
@@ -365,7 +367,8 @@ describe('Query forms when the selected node changes', () => {
       select(entity);
 
       expect(find(EntityFormComponent).entityForm.get('name').value).toBe('account');
-      expect(suggestions()).toEqual(['account']);
+      // A field the user has not typed in lists everything, its entity first
+      expect(suggestions()).toEqual(['account', 'contact']);
       finish();
     }));
   });

@@ -61,8 +61,25 @@
     </div>
   }
 
-  <!-- Use the dedicated multi-value-form component -->
+  <!-- In and Not In pick from the options, or type the codes; the operators with two values type them -->
   @if (showMultiValueInput$ | async) {
-    <app-multi-value-form [selectedNode]="selectedNode()" [errors]="errors()" [operator]="operatorFormControl.value"></app-multi-value-form>
+    @let operator = operatorFormControl.value;
+    @if (picksFromList(operator)) {
+      @let options = options$ | async;
+      @let loading = (isLoading$ | async) === true;
+      @if (showsList(options, loading)) {
+        <app-option-multi-select [selectedNode]="selectedNode()" [errors]="errors()" [source]="source()" [options]="options" [loading]="loading" (enterCodes)="switchTo(true)" />
+      } @else {
+        <div (focusout)="onCodesFocusOut()">
+          <app-multi-value-form [selectedNode]="selectedNode()" [errors]="errors()" [operator]="operator" [note]="codesNote(options, emptyReason$ | async)">
+            @if (enterCodes && options?.length) {
+              <button hlmBtn variant="link" size="xs" type="button" class="text-muted-foreground h-auto self-start p-0" (click)="switchTo(false)">Choose from the list</button>
+            }
+          </app-multi-value-form>
+        </div>
+      }
+    } @else {
+      <app-multi-value-form [selectedNode]="selectedNode()" [errors]="errors()" [operator]="operator"></app-multi-value-form>
+    }
   }
 </ng-template>

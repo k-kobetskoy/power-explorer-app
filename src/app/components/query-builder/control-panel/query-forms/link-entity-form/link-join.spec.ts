@@ -1,6 +1,6 @@
 import { LinkEntityResponseModel, ManyToManyModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import {
-  JoinCardInput, RelationOption, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, relationOptions, relationshipsUnavailable, secondHalves
+  JoinCardInput, RelationOption, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, rankRelations, relationOptions, relationshipsUnavailable, secondHalves, sortRelations
 } from './link-join';
 
 describe('link-join, N:N (PER-88)', () => {
@@ -266,5 +266,56 @@ describe('link-join, the reasons the relationships are missing (PER-153)', () =>
     expect(relationshipsUnavailable({ ...state, loading: true, failed: true })).toBe('loading');
     expect(relationshipsUnavailable({ ...state, failed: true })).toBe('load-failed');
     expect(relationshipsUnavailable(state)).toBe('none');
+  });
+});
+
+describe('link-join, the order of the list (PER-152)', () => {
+  const option = (entity: string, schema: string, from = 'a', to = 'b', junction?: RelationOption['junction']): RelationOption => ({
+    relation: { SchemaName: schema } as RelationOption['relation'], kind: '1:N', entity, from, to, junction
+  });
+  const schemas = (options: RelationOption[]) => options.map(item => item.relation.SchemaName);
+
+  describe('sortRelations', () => {
+    it('sorts by the entity, then by the name of the relationship, and leaves the given list as it is', () => {
+      const given = [option('contact', 'c_b'), option('account', 'z'), option('contact', 'c_a')];
+
+      expect(schemas(sortRelations(given))).toEqual(['z', 'c_a', 'c_b']);
+      expect(schemas(given)).toEqual(['c_b', 'z', 'c_a']);
+    });
+  });
+
+  describe('rankRelations', () => {
+    it('puts the entity that is the text first, then one that starts with it, then one that contains it', () => {
+      const sorted = sortRelations([option('xaccount', 'r1'), option('accountnote', 'r2'), option('account', 'r3'), option('lead', 'r4')]);
+
+      expect(schemas(rankRelations(sorted, 'account'))).toEqual(['r3', 'r2', 'r1']);
+    });
+
+    it('puts a match only by the relationship, From, To or the intersect table last, after every match by the entity', () => {
+      const sorted = sortRelations([
+        option('lead', 'account_lead'),
+        option('lead2', 'r2', 'accountid', 'x'),
+        option('lead3', 'r3', 'x', 'accountid'),
+        option('lead4', 'r4', 'x', 'y', { entity: 'accountleads', from: 'k', to: 'k' }),
+        option('lead5', 'r5', 'x', 'y', { entity: 'z', from: 'accountid', to: 'k' }),
+        option('lead6', 'r6'),
+        option('zaccount', 'r7')
+      ]);
+
+      expect(schemas(rankRelations(sorted, 'account'))).toEqual(['r7', 'account_lead', 'r2', 'r3', 'r4', 'r5']);
+    });
+
+    it('keeps the order of the relationships of one entity', () => {
+      const sorted = sortRelations([option('contact', 'b'), option('contact', 'a')]);
+
+      expect(schemas(rankRelations(sorted, 'contact'))).toEqual(['a', 'b']);
+    });
+
+    it('ignores the case, and gives everything for an empty text', () => {
+      const sorted = sortRelations([option('Contact', 'r1'), option('lead', 'r2')]);
+
+      expect(schemas(rankRelations(sorted, 'contact'))).toEqual(['r1']);
+      expect(schemas(rankRelations(sorted, ''))).toEqual(['r1', 'r2']);
+    });
   });
 });

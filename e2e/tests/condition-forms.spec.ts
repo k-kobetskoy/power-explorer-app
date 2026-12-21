@@ -354,6 +354,100 @@ test.describe('PER-204 two fields for the operators with two values', () => {
   });
 });
 
+test.describe('PER-196 the values of In and Not In are picked from the options', () => {
+  const chips = (window: Page) => window.locator('app-option-multi-select app-value-chips li');
+  const option = (window: Page, name: string | RegExp) => window.getByRole('option', { name });
+
+  test('two options picked in the list are written at the end, and an uncheck removes only its value', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="in"/>');
+    await expect(field(window, 'status-values')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await field(window, 'status-values').click();
+    await expect(window.getByRole('listbox')).toHaveAttribute('aria-multiselectable', 'true');
+    await option(window, /^Inactive/).click();
+    await option(window, /^Active/).click();
+
+    await expect(field(window, 'status-values')).toContainText('2 selected');
+    await expect.poll(() => renderedXml(window)).toContain('<value>1</value><value>0</value>');
+    await expect(chips(window)).toHaveCount(2);
+    await expect(chips(window).first()).toContainText('Inactive');
+
+    await option(window, /^Inactive/).click();
+
+    await expect.poll(() => renderedXml(window)).not.toContain('<value>1</value>');
+    expect(await renderedXml(window)).toContain('<value>0</value>');
+    await expect(field(window, 'status-values')).toContainText('1 selected');
+  });
+
+  test('a letter typed in the open list moves the highlight to the option whose name starts with it', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="in"/>');
+    await expect(field(window, 'status-values')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await field(window, 'status-values').click();
+    await expect(window.getByRole('listbox')).toBeVisible();
+    // The codes are 0 and 1: only the names can start with a letter
+    await window.keyboard.press('i');
+
+    await expect(window.locator('hlm-select-item[data-highlighted]')).toContainText('Inactive');
+  });
+
+  test('a code that is not in the list stays, with its mark, and the x of its chip removes it', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="in"><value>0</value><value>999</value></condition>');
+    await expect(chips(window)).toHaveCount(2, { timeout: METADATA_WAIT });
+    await expect(chips(window).nth(1)).toContainText('not in the list');
+    await expect(field(window, 'status-values')).toContainText('2 selected');
+
+    await field(window, 'status-values').click();
+    await option(window, /^Inactive/).click();
+    await expect.poll(() => renderedXml(window)).toContain('<value>0</value><value>999</value><value>1</value>');
+
+    await window.keyboard.press('Escape');
+    await window.getByRole('button', { name: 'Remove 999' }).click();
+    await expect.poll(() => renderedXml(window)).toContain('<value>0</value><value>1</value>');
+  });
+
+  test('a Boolean that holds true in the XML is shown as the checked option 1', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="donotemail" operator="in"><value>true</value></condition>');
+    await expect(field(window, 'boolean-values')).toContainText('1 selected', { timeout: METADATA_WAIT });
+    await expect(chips(window)).toHaveCount(1);
+    await expect(chips(window).first()).not.toContainText('not in the list');
+
+    await field(window, 'boolean-values').click();
+    await expect(window.getByRole('option', { selected: true })).toHaveCount(1);
+    await expect(window.getByRole('option', { selected: true })).toContainText('(1)');
+
+    await window.getByRole('option', { name: /\(0\)/ }).click();
+    // The value written is the code, and the one from the XML stays as it is
+    await expect.poll(() => renderedXml(window)).toContain('<value>true</value><value>0</value>');
+  });
+
+  test('Enter codes instead shows the field of the codes with the paste of a list, and Choose from the list comes back', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="in"/>');
+    await expect(field(window, 'status-values')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await window.getByRole('button', { name: 'Enter codes instead' }).click();
+    await expect(field(window, 'multi-values')).toBeFocused();
+    await field(window, 'multi-values').evaluate(input => {
+      const data = new DataTransfer();
+      data.setData('text', '0\n1\n');
+      input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await expect.poll(() => renderedXml(window)).toContain('<value>0</value><value>1</value>');
+
+    await window.getByRole('button', { name: 'Choose from the list' }).click();
+    await expect(field(window, 'status-values')).toContainText('2 selected');
+    await expect(chips(window)).toHaveCount(2);
+  });
+
+  test('Between keeps the two fields of the codes', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="between"><value>0</value><value>1</value></condition>');
+
+    await expect(field(window, 'multi-value-first')).toHaveValue('0', { timeout: METADATA_WAIT });
+    await expect(field(window, 'multi-value-second')).toHaveValue('1');
+    await expect(window.locator('app-option-multi-select')).toHaveCount(0);
+  });
+});
+
 test.describe('PER-139 order warnings respect entityname', () => {
   test('orders on the same column of different entities are not duplicates', async ({ app, window }) => {
     await loadQuery(app, window,
