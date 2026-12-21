@@ -163,14 +163,14 @@ describe('CodeEditorComponent', () => {
     it('names the key of Parse in the tooltip of the button, and follows the user', () => {
       const tips: string[] = [];
       fixture.componentInstance.parseTooltip$.subscribe(text => tips.push(text));
-      expect(tips.at(-1)).toMatch(/^Load the XML into the query tree \((Ctrl|Cmd)\+Shift\+Enter\)$/);
+      expect(tips.at(-1)).toMatch(/^Load the XML into the query tree \((Ctrl|Cmd)\+Shift\+Enter\)\. From the editor: Esc, then Tab\.$/);
 
       const keys = TestBed.inject(ShortcutKeysService);
       keys.assign('parse', 0, 'Mod+P');
-      expect(tips.at(-1)).toMatch(/^Load the XML into the query tree \((Ctrl|Cmd)\+P\)$/);
+      expect(tips.at(-1)).toMatch(/^Load the XML into the query tree \((Ctrl|Cmd)\+P\)\. From the editor: Esc, then Tab\.$/);
 
       keys.remove('parse', 'Mod+P');
-      expect(tips.at(-1)).toBe('Load the XML into the query tree');
+      expect(tips.at(-1)).toBe('Load the XML into the query tree. From the editor: Esc, then Tab.');
     });
 
     it('stops offering Parse when the editor is gone', () => {

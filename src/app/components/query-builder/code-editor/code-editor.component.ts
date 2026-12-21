@@ -105,7 +105,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   private shortcutKeymapCompartment = new Compartment();
   private shortcutKeysSubscription: Subscription;
   /** The Parse button says what the Parse key is now. */
-  readonly parseTooltip$ = this.shortcutKeys.keys$('parse').pipe(map(keys => tooltipWithKeys('Load the XML into the query tree', keys)));
+  readonly parseTooltip$ = this.shortcutKeys.keys$('parse').pipe(map(keys => `${tooltipWithKeys('Load the XML into the query tree', keys)}. From the editor: Esc, then Tab.`));
   /** The text the tree rendered last. The editor text that differs from it holds edits the tree does not have. */
   private shownXml = '';
   /** Set while a Parse or a discard replaces the edits, which a render from the tree must not do otherwise. */
