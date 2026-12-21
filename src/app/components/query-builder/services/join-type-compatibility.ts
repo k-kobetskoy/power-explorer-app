@@ -22,8 +22,8 @@ const TYPE_GROUPS: readonly (readonly string[])[] = [
   [AttributeType.FILE]
 ];
 
-function groupOf(attributeType: string): number {
-  return TYPE_GROUPS.findIndex(group => group.includes(attributeType));
+function groupOf(attributeType: string | undefined): number {
+  return attributeType === undefined ? -1 : TYPE_GROUPS.findIndex(group => group.includes(attributeType));
 }
 
 /**
@@ -31,15 +31,15 @@ function groupOf(attributeType: string): number {
  * types are alike, and when one of them is unknown or missing: that says nothing about the join.
  * PartyList cannot be joined at all; it is reported on its own, without the mismatch message.
  */
-export function joinTypeWarnings(from: JoinColumn, to: JoinColumn): string[] {
+export function joinTypeWarnings(from: JoinColumn | null, to: JoinColumn | null): string[] {
   const partyLists = [from, to].filter(column => column?.attributeType === AttributeType.PARTY_LIST);
   if (partyLists.length) {
-    return partyLists.map(column => `'${column.name}' is a PartyList column and can't be used in a join`);
+    return partyLists.map(column => `'${column!.name}' is a PartyList column and can't be used in a join`);
   }
 
   const fromGroup = groupOf(from?.attributeType);
   const toGroup = groupOf(to?.attributeType);
-  if (fromGroup < 0 || toGroup < 0 || fromGroup === toGroup) {
+  if (!from || !to || fromGroup < 0 || toGroup < 0 || fromGroup === toGroup) {
     return [];
   }
 

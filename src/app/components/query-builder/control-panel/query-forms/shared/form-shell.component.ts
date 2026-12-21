@@ -51,7 +51,7 @@ import { QuickActionsComponent } from '../quick-actions/quick-actions.component'
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FormShellComponent implements OnInit {
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
   readonly commands = inject(BuilderCommandsService);
   readonly turnedOffBy = turnedOffBy;
 

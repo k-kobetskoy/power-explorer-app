@@ -75,7 +75,7 @@ export class EntityFormComponent implements OnInit, OnDestroy {
 
     errors: FormErrors;
 
-    readonly selectedNode = input<QueryNode>(undefined);
+    readonly selectedNode = input.required<QueryNode>();
     entityForm: FormGroup;
     filteredEntities$: Observable<EntityModel[]>;
 
@@ -126,7 +126,7 @@ export class EntityFormComponent implements OnInit, OnDestroy {
     }
 
     get nameControl() {
-        return this.entityForm.get(this.nameInputName);
+        return this.entityForm.get(this.nameInputName)!;
     }
 
     private currentName(): string {

@@ -17,7 +17,7 @@ export function conditionOperator$(condition: QueryNode): Observable<string> {
 /** Value nodes belong only to a condition whose operator takes several values. */
 export function takesValueNodes(condition: QueryNode): boolean {
   const operator = condition.findAttribute(AttributeData.Condition.Operator.EditorName)?.value$.value;
-  return FilterStaticData.isMultiValueOperator(operator);
+  return FilterStaticData.isMultiValueOperator(operator ?? '');
 }
 
 const COLUMN_TAGS: string[] = [QueryNodeData.Attribute.TagName, QueryNodeData.AllAttributes.TagName, QueryNodeData.Order.TagName];

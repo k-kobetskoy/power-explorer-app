@@ -82,7 +82,7 @@ export class FilterConditionFormComponent implements OnInit {
   private readonly conditionOperator = AttributeData.Condition.Operator;
   private readonly conditionValue = AttributeData.Condition.Value;
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
   // The attribute the operator and the value of the node belong to
   private committedAttribute = '';
   private knownAttributes: AttributeModel[] = [];
@@ -91,7 +91,7 @@ export class FilterConditionFormComponent implements OnInit {
 
   attributes$: Observable<AttributeModel[]>;
   filteredAttributes$: Observable<AttributeModel[]>;
-  selectedAttribute$: BehaviorSubject<AttributeModel> = new BehaviorSubject<AttributeModel>(null);
+  selectedAttribute$: BehaviorSubject<AttributeModel | null> = new BehaviorSubject<AttributeModel | null>(null);
   FilterOperatorTypes = FilterOperatorTypes;
 
   attributeFormControl = new FormControl('');
@@ -184,7 +184,7 @@ export class FilterConditionFormComponent implements OnInit {
 
   // The control reports every change of the text; only a value taken from the list is committed here,
   // a typed name is committed by Enter or by the change event of the input
-  private commitPickedAttribute(value: string) {
+  private commitPickedAttribute(value: string | null) {
     const pickedBeforeQuestion = this.pickedAtQuestion === value;
     this.pickedAtQuestion = null;
 

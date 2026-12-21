@@ -59,7 +59,7 @@ interface RenderContext {
 function listFrom(first: QueryNode): QueryNode[] {
   const nodes: QueryNode[] = [];
 
-  for (let node = first; node; node = node.next) {
+  for (let node: QueryNode | null | undefined = first; node; node = node.next) {
     nodes.push(node);
   }
 
@@ -72,7 +72,7 @@ function renderNodes(nodes: QueryNode[], context: RenderContext, spans?: Map<Que
   const openNodes: { node: QueryNode; openLine: number }[] = [];
 
   const closeLast = () => {
-    const { node, openLine } = openNodes.pop();
+    const { node, openLine } = openNodes.pop()!;
     const closeLine = lines.length + (node.comments?.inside ?? []).length;
     lines.push(...renderClosing(node, context));
     spans?.set(node, { block: [openLine, closeLine], tags: [[openLine, openLine], [closeLine, closeLine]] });

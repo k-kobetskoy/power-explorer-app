@@ -39,7 +39,7 @@ export class QuickActionsComponent implements OnInit {
   private commands = inject(BuilderCommandsService);
 
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
 
   private changeDetector = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
@@ -74,16 +74,17 @@ export class QuickActionsComponent implements OnInit {
   
   getNodeActions(): string[] {
     const selectedNode = this.selectedNode();
+    const actions = selectedNode.actions!;
     if(selectedNode.tagName === QueryNodeData.Fetch.TagName && selectedNode.next?.nodeName === QueryNodeData.Entity.NodeName) {
       return []
     }
     if (selectedNode.tagName === QueryNodeData.Condition.TagName && !takesValueNodes(selectedNode)) {
-      return selectedNode.actions.filter(action => action !== QueryNodeData.Value.NodeName);
+      return actions.filter(action => action !== QueryNodeData.Value.NodeName);
     }
     if (isFilteringLink(selectedNode)) {
-      return selectedNode.actions.filter(action => FILTERING_LINK_ACTIONS.includes(action));
+      return actions.filter(action => FILTERING_LINK_ACTIONS.includes(action));
     }
-    return selectedNode.actions.filter(action => !HIDDEN_ACTIONS.includes(action));
+    return actions.filter(action => !HIDDEN_ACTIONS.includes(action));
   }
 
   // The fetch root cannot be copied or deleted

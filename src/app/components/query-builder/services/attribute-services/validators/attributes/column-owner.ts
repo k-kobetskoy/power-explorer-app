@@ -64,7 +64,7 @@ export function isInsideLink(node: QueryNode): boolean {
 /** The link-entities, in tree order, that the `entityname` of a condition or an order may refer to. */
 export function linksNamedBy(node: QueryNode): QueryNode[] {
   const nodes = new NodeScope(node);
-  return linkSitesNamedBy(nodes.scope).map(site => nodes.nodeOf(site));
+  return linkSitesNamedBy(nodes.scope).flatMap(site => nodes.nodeOf(site) ?? []);
 }
 
 /** The name of the main entity, or '' while it has none. */
@@ -94,7 +94,7 @@ export function entityNameProblem(node: QueryNode, entityName: string): string |
 
 function namesTurnedOffLink(node: QueryNode, entityName: string): boolean {
   const valueOf = (link: QueryNode, attributeName: string) => link.findAttribute(attributeName)?.value$.value ?? '';
-  for (let candidate = node.getRootNode(); candidate; candidate = candidate.next) {
+  for (let candidate: QueryNode | null | undefined = node.getRootNode(); candidate; candidate = candidate.next) {
     if (candidate.nodeName === QueryNodeData.Link.NodeName && isOff(candidate)) {
       const alias = valueOf(candidate, AttributeNames.linkAlias);
       if (alias ? alias === entityName : valueOf(candidate, AttributeNames.entityName) === entityName) return true;

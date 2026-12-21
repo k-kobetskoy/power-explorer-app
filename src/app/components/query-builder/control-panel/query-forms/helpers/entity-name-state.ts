@@ -4,7 +4,7 @@ import { AttributeNames } from '../../../models/constants/attribute-names';
 import { QueryNode } from '../../../models/query-node';
 
 /** True while the entity name of a node is not valid because the check could not be made, not because the name is wrong. */
-export function entityNameCouldNotBeChecked$(entityNode: QueryNode): Observable<boolean> {
+export function entityNameCouldNotBeChecked$(entityNode: QueryNode | null): Observable<boolean> {
   if (!entityNode) {
     return of(false);
   }

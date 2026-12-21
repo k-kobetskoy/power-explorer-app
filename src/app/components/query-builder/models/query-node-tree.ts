@@ -6,7 +6,7 @@ export class QueryNodeTree implements Iterable<QueryNode> {
 
     [Symbol.iterator](): Iterator<QueryNode, any, undefined> {
 
-        let current = this.root
+        let current: QueryNode | null | undefined = this.root
 
         return {
             next: () => {
