@@ -1,4 +1,4 @@
-<!-- Chips for the lists of values; the operators with exactly two values keep the plain field -->
+<!-- Chips for the lists of values; the operators with exactly two values have a field for each value -->
 <div class="flex flex-col gap-1.5" #group (focusout)="onGroupFocusOut($event)">
   @if (showsChips()) {
     @let rows = rows$ | async;
@@ -30,17 +30,37 @@
       <app-value-chips [chips]="rows.chips" (removed)="onRemoved($event)" />
     }
   } @else {
-    <app-float-field label="Values" for="multi-values" [appFieldErrors]="errors().field('values')">
-      <hlm-input-group>
-        <input hlmInputGroupInput id="multi-values" type="text" [formControl]="multiValueControl" placeholder="Enter comma-separated values" (blur)="onMultiValueBlur()" (keydown.enter)="onMultiValueEnter($event)" />
-        <ng-container *ngTemplateOutlet="clearButton" />
-      </hlm-input-group>
-    </app-float-field>
-    <!-- The hint and the error share the place: the error replaces the hint -->
-    @if (errors().field('values').message$ | async) {
+    @let rows = rows$ | async;
+    @let extras = rows?.extras ?? [];
+    @let message = errors().field('values').message$ | async;
+    @let labels = pairLabels();
+    <div class="grid grid-cols-2 gap-2">
+      <app-float-field [label]="labels.first" [for]="firstId" [appFieldErrors]="errors().field('values')" [appFieldLeaves]="false" [appFieldInvalid]="isInvalid(firstControl, message, extras.length)">
+        <hlm-input-group>
+          <input hlmInputGroupInput [id]="firstId" type="text" [formControl]="firstControl" (input)="pasteRefused = false" (paste)="onPairPaste($event)" />
+          <ng-container *ngTemplateOutlet="pairClear; context: { control: firstControl, id: firstId, label: labels.first }" />
+        </hlm-input-group>
+      </app-float-field>
+      <app-float-field [label]="labels.second" [for]="secondId" [appFieldErrors]="errors().field('values')" [appFieldLeaves]="false" [appFieldInvalid]="isInvalid(secondControl, message, extras.length)">
+        <hlm-input-group>
+          <input hlmInputGroupInput [id]="secondId" type="text" [formControl]="secondControl" (input)="pasteRefused = false" (paste)="onPairPaste($event)" />
+          <ng-container *ngTemplateOutlet="pairClear; context: { control: secondControl, id: secondId, label: labels.second }" />
+        </hlm-input-group>
+      </app-float-field>
+    </div>
+    <!-- The hint of a refused paste stays under the error, so a red field never loses its reason -->
+    @if (message) {
       <app-field-error [field]="errors().field('values')" />
-    } @else {
-      <p class="text-muted-foreground text-xs">Enter multiple values separated by commas. Press Enter or tab when done.</p>
+    }
+    @if (pasteRefused) {
+      <p class="text-muted-foreground text-xs">Paste one or two values.</p>
+    }
+    @if (extras.length) {
+      <div class="text-muted-foreground flex h-6 items-center justify-between text-xs">
+        <span>{{ extras.length }} extra {{ extras.length === 1 ? 'value' : 'values' }}</span>
+        <button hlmBtn variant="ghost" size="xs" type="button" class="text-muted-foreground -mr-2" (mousedown)="$event.preventDefault()" (click)="removeExtras()">Remove all</button>
+      </div>
+      <app-value-chips [chips]="extras" (removed)="onRemoved($event)" />
     }
   }
   <p class="sr-only" aria-live="polite">{{ announcement }}</p>
@@ -50,6 +70,16 @@
   @if (multiValueControl.value) {
     <hlm-input-group-addon align="inline-end">
       <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (mousedown)="$event.preventDefault()" (click)="multiValueControl.patchValue('')">
+        <ng-icon name="lucideX" />
+      </button>
+    </hlm-input-group-addon>
+  }
+</ng-template>
+
+<ng-template #pairClear let-control="control" let-id="id" let-label="label">
+  @if (control.value) {
+    <hlm-input-group-addon align="inline-end">
+      <button hlmInputGroupButton type="button" size="icon-xs" [attr.aria-label]="'Clear ' + label" (mousedown)="$event.preventDefault()" (click)="clearAndFocus(control, id)">
         <ng-icon name="lucideX" />
       </button>
     </hlm-input-group-addon>

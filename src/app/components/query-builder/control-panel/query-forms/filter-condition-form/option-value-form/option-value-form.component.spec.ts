@@ -271,12 +271,13 @@ describe('Option value form: empty and failed lists', () => {
       finish();
     }));
 
-    it('keeps the field of the codes for an operator with two values', fakeAsync(() => {
+    it('keeps the fields of the codes for an operator with two values', fakeAsync(() => {
       setUp(of(high), true, 'between', ['1', '2']);
 
       expect(list()).toBeNull();
-      expect(codes()).toBeTruthy();
-      expect(note()).toContain('Enter multiple values separated by commas');
+      expect(el().querySelector('#multi-value-first')).toBeTruthy();
+      expect(el().querySelector('#multi-value-second')).toBeTruthy();
+      expect(codes()).toBeNull();
       finish();
     }));
   });
