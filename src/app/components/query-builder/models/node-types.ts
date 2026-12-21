@@ -133,7 +133,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     validators: ['entityRequiredName'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['entityName'] },
-      { name: 'alias', order: 2, treeViewName: 'Alias', treeViewStyle: alias, validators: ['alias'] },
+      { name: 'alias', order: 2, treeViewName: 'Alias', treeViewStyle: alias },
       { name: 'enableprefiltering' },
       { name: 'prefilterparametername' },
     ],
