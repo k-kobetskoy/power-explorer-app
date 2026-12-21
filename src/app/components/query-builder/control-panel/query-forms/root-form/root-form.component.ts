@@ -17,11 +17,13 @@ import { FieldErrorComponent } from '../shared/field-error.component';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
+import { AggregateMismatchCardComponent } from '../shared/aggregate-mismatch-card.component';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 
 @Component({
     imports: [
         FieldErrorComponent,
+        AggregateMismatchCardComponent,
         UnplacedErrorsComponent,
         FieldErrorsDirective,
         FloatFieldComponent,

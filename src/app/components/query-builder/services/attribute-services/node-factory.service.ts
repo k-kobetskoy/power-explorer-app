@@ -120,12 +120,19 @@ export class NodeFactoryService {
 
   /** The labels of the attributes with a space between them; the entity and the column of a condition or an order are `c.lastname`. */
   private joinDisplayValues(node: QueryNode, attributes: NodeAttribute[], values: string[]): string {
+    if (node.tagName === QueryNodeData.Attribute.TagName) {
+      return attributeLabel(attributes);
+    }
+
     const ownerIndex = this.hasColumnOwner(node) ? attributes.findIndex(attr => attr.editorName === AttributeNames.conditionEntity) : -1;
     if (ownerIndex < 0 || !values[ownerIndex]) {
       return values.join(' ');
     }
 
-    const columnIndex = attributes.findIndex(attr => attr.editorName === AttributeNames.conditionAttribute);
+    // An order of an aggregate query names an alias, not a column
+    const columnNames = node.tagName === QueryNodeData.Order.TagName ? [AttributeNames.conditionAttribute, AttributeNames.orderAlias] : [AttributeNames.conditionAttribute];
+    const columnIndex = columnNames.map(name => attributes.findIndex(attr => attr.editorName === name)).find(index => index >= 0 && !!values[index])
+      ?? attributes.findIndex(attr => attr.editorName === AttributeNames.conditionAttribute);
     const joined = [...values];
     joined[ownerIndex] = `${values[ownerIndex]}.${columnIndex >= 0 && values[columnIndex] ? values[columnIndex] : '?'}`;
     if (columnIndex >= 0) {
@@ -151,4 +158,41 @@ export class NodeFactoryService {
   private hasColumnOwner(node: QueryNode): boolean {
     return node.tagName === QueryNodeData.Condition.TagName || node.tagName === QueryNodeData.Order.TagName;
   }
+}
+
+const DATE_GROUPING_NAMES: Record<string, string> = { 'fiscal-period': 'fiscal period', 'fiscal-year': 'fiscal year' };
+
+/**
+ * The label of an attribute node: the column, its role in an aggregate query and the alias, as in
+ * `revenue · sum (revenue_sum)`, `createdon · by month (created_month)`, `accountid · countcolumn distinct (accounts)`.
+ * Without a role it is `name (alias)`, as before.
+ */
+export function attributeLabel(attributes: NodeAttribute[]): string {
+  const valueOf = (name: string): string => (attributes.find(attribute => attribute.editorName === name)?.value$.value ?? '').trim();
+  const isTrue = (name: string): boolean => ['true', '1'].includes(valueOf(name));
+
+  const dateGrouping = valueOf(AttributeNames.attributeDateGrouping);
+  const dateGroupingText = DATE_GROUPING_NAMES[dateGrouping] ?? dateGrouping;
+  const aggregate = valueOf(AttributeNames.attributeAggregate);
+  const distinct = isTrue(AttributeNames.attributeDistinct);
+
+  const role: string[] = [];
+  if (dateGrouping) {
+    role.push(`by ${dateGroupingText}`);
+  } else if (isTrue(AttributeNames.attributeGroupBy)) {
+    role.push('grouped');
+  }
+  if (aggregate) {
+    role.push(distinct ? `${aggregate} distinct` : aggregate);
+  } else if (distinct) {
+    role.push('distinct');
+  }
+  if (dateGrouping && ['false', '0'].includes(valueOf(AttributeNames.attributeUserTimeZone))) {
+    role.push('UTC');
+  }
+
+  const name = valueOf(AttributeNames.attributeName);
+  const alias = valueOf(AttributeNames.attributeAlias);
+  const column = role.length ? (name ? `${name} · ${role.join(' ')}` : role.join(' ')) : name;
+  return [column, alias && `(${alias})`].filter(Boolean).join(' ');
 }

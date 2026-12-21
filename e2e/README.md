@@ -247,3 +247,9 @@ The scenarios for PER-176:
 | Spec | Task | Needs |
 |---|---|---|
 | `hierarchy-operators.spec.ts`: the key `accountid` offers Under, Above and the other hierarchy operators (the request for the hierarchical keys names `accountid`) and a query with Under runs; the lookup `parentaccountid` offers none and asks for no hierarchy; the key `contactid` of a table without a hierarchy offers none; Under from the XML on `parentaccountid` stays in the select with its value (the query is not run, Dataverse rejects it). `lookup-operators.spec.ts` (PER-172) no longer expects Under and Above on a lookup | PER-176 | metadata of `account` and `contact` |
+
+The scenarios for PER-66:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `aggregate-forms.spec.ts`: a query built only in the forms (Aggregate on the Fetch node, Group by with Date grouping Month, Count rows, an order by the alias) shows the XML and runs with rows; Aggregate on an ordinary query shows the card "1 attribute and 1 order do not fit", Show first opens the order, and fixing the attribute and the order turns Execute on; XML with `groupby` and `aggregate` on one attribute shows "Group by + Count rows (count)" and the error, the XML stays as it was, and choosing Group by keeps one; an order with a column in an aggregate query is an error under Alias and choosing the alias clears it; `dategrouping` without Group by is a warning under the field (no `aria-invalid`, a warning mark in the tree, Execute on); Sum on a text column is an error under Use as and Count rows clears it | PER-66 | metadata of `systemuser`, rows of `systemuser` |
