@@ -200,6 +200,12 @@ The scenarios for PER-151:
 | `form-errors.spec.ts`: a new attribute is not red and shows its error after the empty field is left; a query from XML with a wrong column shows the error at the field at once; a disabled Execute lists the errors on hover, Tab and click and sends no request; a valid name typed in Entity runs with the new name on the first click of Execute, an invalid one runs nothing and opens the reason | PER-144 | metadata of `account` and `systemuser`, rows of `team` |
 | `selection-rules.spec.ts`: after a delete the selection goes to the previous sibling or the parent, Parse keeps the selected condition (and the form that opens does not change the query), collapsing a link-entity selects it only when the selected node was inside | PER-151 | nothing from the sandbox data |
 
+The scenarios for PER-178:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `node-highlight.spec.ts`: a click on a condition fills its line and puts one bar in the gutter, a click on a link-entity with children fills its two tag lines and puts a bar on every line of the block; a character typed in the editor takes the marks away and deleting it brings them back; a node out of sight (the 141st of 150 attributes) is scrolled to its opening tag, and Parse does not scroll | PER-178 | nothing from the sandbox data |
+
 The scenarios for PER-65:
 
 | Spec | Tasks | Needs |
