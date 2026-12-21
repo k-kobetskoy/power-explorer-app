@@ -39,10 +39,10 @@ export class QueryTreeBuilderService {
   }
 
   /** A subtree on its own, hung under no parent: what a duplicate is put into the tree from. */
-  buildSubtree(snapshot: NodeSnapshot, rootNode: QueryNode, parent: QueryNode): QueryNode[] {
+  buildSubtree(snapshot: NodeSnapshot, rootNode: QueryNode, parent: QueryNode | null): QueryNode[] {
     const nodes: QueryNode[] = [];
 
-    const append = (current: NodeSnapshot, currentParent: QueryNode) => {
+    const append = (current: NodeSnapshot, currentParent: QueryNode | null) => {
       const node = this.createNode(current, rootNode, currentParent);
       nodes.push(node);
 

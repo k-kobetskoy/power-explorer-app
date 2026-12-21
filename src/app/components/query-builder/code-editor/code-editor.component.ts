@@ -292,7 +292,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.resizeObserver.observe(this.editorView.scrollDOM);
   }
 
-  private selectionChanged(node: QueryNode) {
+  private selectionChanged(node: QueryNode | null) {
     if (node === this.selectedNode) {
       return;
     }
@@ -303,7 +303,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private refreshHighlight() {
     const hasEdits = this.unparsedEdits.hasEdits;
-    const span = hasEdits ? undefined : this.nodeTreeProcessor.renderedXml$.value?.spans.get(this.selectedNode);
+    const span = hasEdits || !this.selectedNode ? undefined : this.nodeTreeProcessor.renderedXml$.value?.spans.get(this.selectedNode);
 
     if (hasEdits) {
       this.scrollToSelection = false;

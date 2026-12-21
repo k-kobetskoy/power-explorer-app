@@ -49,7 +49,7 @@ export function findNodeWarnings(root: QueryNode): NodeWarnings {
       const name = valueOf(node, AttributeNames.attributeName);
       if (!name) continue;
       const alias = valueOf(node, AttributeNames.attributeAlias);
-      const key = `a|${nodeKey(node.parent)}|${name.toLowerCase()}|${alias.toLowerCase()}`;
+      const key = `a|${nodeKey(node.parent!)}|${name.toLowerCase()}|${alias.toLowerCase()}`;
       add(groups, key, node);
       messages.set(key, alias
         ? `'${name}' with the alias '${alias}' is selected more than once in this entity`
@@ -58,7 +58,7 @@ export function findNodeWarnings(root: QueryNode): NodeWarnings {
       const column = valueOf(node, AttributeNames.orderAttribute);
       if (!column) continue;
       const entity = valueOf(node, AttributeNames.orderEntity).toLowerCase();
-      const key = `o|${nodeKey(node.parent)}|${entity}|${column.toLowerCase()}`;
+      const key = `o|${nodeKey(node.parent!)}|${entity}|${column.toLowerCase()}`;
       add(groups, key, node);
       messages.set(key, `The column '${column}' is already used in another order of this entity`);
     }
@@ -74,7 +74,7 @@ export function findNodeWarnings(root: QueryNode): NodeWarnings {
   addDistinctWithoutOrderWarning(root, warnings);
   groups.forEach((nodes, key) => {
     if (nodes.length > 1) {
-      nodes.forEach(node => addWarning(warnings, node, messages.get(key)));
+      nodes.forEach(node => addWarning(warnings, node, messages.get(key)!));
     }
   });
   return warnings;
@@ -100,10 +100,10 @@ export function findAliasCollisions(root: QueryNode, primaryKeyOf?: (entityName:
   const linkAliases = new Map<string, QueryNode[]>();
   const columns = new Map<string, QueryNode[]>();
   const columnNames = new Map<QueryNode, string>();
-  const bareDuplicateKeys = new Map<QueryNode, string>();
+  const bareDuplicateKeys = new Map<QueryNode, string | null>();
   const crossApplyColumns: QueryNode[] = [];
   const aliasedCrossApplyColumns: QueryNode[] = [];
-  let primaryEntity: QueryNode;
+  let primaryEntity: QueryNode | undefined;
 
   for (const node of activeDescendants(root)) {
     if (!node.parent) continue;
@@ -126,7 +126,7 @@ export function findAliasCollisions(root: QueryNode, primaryKeyOf?: (entityName:
       if (!name || !column) continue;
       add(columns, column.toLowerCase(), node);
       columnNames.set(node, column);
-      bareDuplicateKeys.set(node, alias ? null : `${nodeKey(node.parent)}|${name.toLowerCase()}`);
+      bareDuplicateKeys.set(node, alias ? null : `${nodeKey(node.parent!)}|${name.toLowerCase()}`);
       if (crossApply) crossApplyColumns.push(node);
     }
   }
@@ -149,7 +149,7 @@ export function findAliasCollisions(root: QueryNode, primaryKeyOf?: (entityName:
 
   const primaryKey = primaryKeyOf?.(valueOf(primaryEntity, AttributeNames.entityName))?.toLowerCase();
   if (primaryKey) {
-    crossApplyColumns.filter(node => !collisions.has(node) && columnNames.get(node).toLowerCase() === primaryKey).forEach(node =>
+    crossApplyColumns.filter(node => !collisions.has(node) && columnNames.get(node)!.toLowerCase() === primaryKey).forEach(node =>
       collisions.set(node, `The column name '${columnNames.get(node)}' is the primary key of the main entity, which Dataverse returns on its own; column names must be unique in the query`));
   }
 
@@ -230,7 +230,7 @@ function addValuelessConditionWarnings(root: QueryNode, warnings: Map<QueryNode,
 
   for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Value.TagName && valueOf(node, ValueAttributeData.InnerText.EditorName)) {
-      withValueNodes.add(node.parent);
+      withValueNodes.add(node.parent!);
     }
   }
 
@@ -361,7 +361,7 @@ let nextParentId = 0;
 
 function nodeKey(parent: QueryNode): number {
   if (!parentIds.has(parent)) parentIds.set(parent, nextParentId++);
-  return parentIds.get(parent);
+  return parentIds.get(parent)!;
 }
 
 function add<K>(groups: Map<K, QueryNode[]>, key: K, node: QueryNode) {
@@ -369,6 +369,6 @@ function add<K>(groups: Map<K, QueryNode[]>, key: K, node: QueryNode) {
   if (group) group.push(node); else groups.set(key, [node]);
 }
 
-function valueOf(node: QueryNode, attributeName: string): string {
+function valueOf(node: QueryNode | undefined, attributeName: string): string {
   return (node?.findAttribute(attributeName)?.value$.value ?? '').trim();
 }
