@@ -27,7 +27,7 @@ import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
-import { clearAndFocus } from '../helpers/clear-field';
+import { focusKeepingListClosed, returnFocusAfterQuestion } from '../helpers/clear-field';
 import { FieldErrorComponent } from '../shared/field-error.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
@@ -75,7 +75,6 @@ export class FilterConditionFormComponent implements OnInit {
   private pickedAtQuestion: unknown = null;
 
   errors: FormErrors;
-  readonly clearAndFocus = clearAndFocus;
 
   @ViewChild('attributeAutocomplete', { read: BrnAutocompleteSearch }) attributeAutocomplete?: BrnAutocompleteSearch<string>;
 
@@ -133,7 +132,12 @@ export class FilterConditionFormComponent implements OnInit {
     // The operator and the value have no inputs until the column is known
     const dependent = [operator, value, VALUES_FIELD];
     this.selectedAttribute$.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(attribute => this.errors.setPlaced(dependent, !!attribute));
+      .subscribe(attribute => {
+        this.errors.setPlaced(dependent, !!attribute);
+        if (!attribute) {
+          this.errors.setPlaced([valueOf], false);
+        }
+      });
 
     // The value forms place it while they show the Column field
     this.errors.setPlaced([valueOf], false);
@@ -153,16 +157,29 @@ export class FilterConditionFormComponent implements OnInit {
     }).pipe(takeUntilDestroyed(this.destroyRef));
   }
 
-  // Shows the operator and value inputs for the attribute the node already has. Does not write to the model
+  // Shows the operator and value inputs for the attribute the node already has, and hides them while the list does not know it.
+  // Does not write to the model. An empty list is no answer: the columns are loading, or there is no metadata
   private setupSelectedAttribute() {
     this.attributes$.subscribe(attributes => {
       this.knownAttributes = attributes;
 
-      const attribute = this.findAttributeModel(this.committedAttribute);
-      if (attribute) {
-        this.selectedAttribute$.next(attribute);
+      if (attributes.length > 0) {
+        this.selectedAttribute$.next(this.findAttributeModel(this.committedAttribute) ?? null);
       }
     });
+  }
+
+  /** The clear button of the Column field: the column goes, and the operator and the value with it. */
+  clearAttribute() {
+    const inputId = 'condition-attribute';
+    returnFocusAfterQuestion(inputId, () => this.unparsedEdits.run(() => {
+      this.attributeFormControl.setValue('');
+      this.commitAttribute('');
+    }));
+
+    if (!this.unparsedEdits.asking) {
+      focusKeepingListClosed(document.getElementById(inputId));
+    }
   }
 
   // The control reports every change of the text; only a value taken from the list is committed here,
@@ -182,13 +199,19 @@ export class FilterConditionFormComponent implements OnInit {
 
   // The user has chosen an attribute: an option of the list, or a typed name confirmed by Enter or by leaving the input
   commitAttribute(value: string) {
+    if (!value) {
+      this.commitClearedAttribute();
+      return;
+    }
+
     const attribute = this.findAttributeModel(value);
     if (!attribute) {
       this.commitUncheckedAttribute(value);
       return;
     }
 
-    if (!this.isCommittedAttribute(attribute.logicalName)) {
+    // The operator and the value of an unknown name are kept: the name may have been a typo
+    if (!this.isCommittedAttribute(attribute.logicalName) && !this.committedAttributeIsUnknown()) {
       this.resetOperatorAndValue();
     }
 
@@ -197,21 +220,40 @@ export class FilterConditionFormComponent implements OnInit {
     this.selectedAttribute$.next(attribute);
   }
 
-  // While the columns are loading a name cannot be checked, but the node already holds it: the operator
-  // and the value of the previous attribute must go now, the user may leave the node before the list arrives
-  private commitUncheckedAttribute(value: string) {
-    if (!value || this.knownAttributes.length > 0 || this.isCommittedAttribute(value)) {
+  // An empty name that the node already had (no attribute, from the XML) is not a user's change, so nothing is reset
+  private commitClearedAttribute() {
+    if (!this.committedAttribute) {
       return;
     }
 
     this.resetOperatorAndValue();
+    this.committedAttribute = '';
+    this.selectedAttribute$.next(null);
+  }
+
+  // With a list, the inputs go and the operator and the value stay, to come back when the name is a column again.
+  // While the columns are loading a name cannot be checked, but the node already holds it: the operator
+  // and the value of the previous attribute must go now, the user may leave the node before the list arrives
+  private commitUncheckedAttribute(value: string) {
+    if (this.isCommittedAttribute(value)) {
+      return;
+    }
+
+    if (this.knownAttributes.length === 0) {
+      this.resetOperatorAndValue();
+    }
+
     this.committedAttribute = value;
-    // Hides the inputs of the previous attribute; those of the new one appear with the list
+    // Hides the inputs of the previous attribute; with a loading list, those of the new one appear with it
     this.selectedAttribute$.next(null);
   }
 
   private isCommittedAttribute(logicalName: string): boolean {
     return logicalName.toLowerCase() === this.committedAttribute.toLowerCase();
+  }
+
+  private committedAttributeIsUnknown(): boolean {
+    return !!this.committedAttribute && this.knownAttributes.length > 0 && !this.findAttributeModel(this.committedAttribute);
   }
 
   private findAttributeModel(logicalName: string): AttributeModel | undefined {
@@ -223,6 +265,7 @@ export class FilterConditionFormComponent implements OnInit {
     const selectedNode = this.selectedNode();
     this.multiValueNodesService.clearValueNodes(selectedNode);
     selectedNode.removeAttribute(this.conditionValue.EditorName);
+    selectedNode.removeAttribute(AttributeData.Condition.ValueOf.EditorName);
     // Removed and added again, not overwritten: the operator inputs follow added and removed attributes
     selectedNode.removeAttribute(this.conditionOperator.EditorName);
     selectedNode.setAttribute(this.conditionOperator, FilterStaticData.DefaultOperator);

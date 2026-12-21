@@ -55,6 +55,9 @@ export class ConditionNodeRequiredPartsValidatorService implements INodeValidato
       } else if (filledCount === 0) {
         add(`Operator '${operator}' needs at least one value.`, VALUES_FIELD);
       }
+    } else if (operator && !FilterStaticData.isValuelessOperator(operator) && multiValueNodes.getValueNodes(node).length > 0) {
+      // PER-146: XML can carry <value> under a single value operator. The form only edits the attribute
+      add(`Operator '${operator}' takes one value in the 'value' attribute, not <value> elements.`, AttributeNames.conditionValue);
     } else if (node.findAttribute(AttributeNames.conditionValueOf)) {
       // The `valueof` attribute is the Column mode of the form, also while it is empty. Another operator is told by ConditionNodeColumnComparisonValidatorService
       if (comparesColumns(operator) && !this.textOf(node, AttributeNames.conditionValueOf)) {
