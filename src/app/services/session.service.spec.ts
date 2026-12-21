@@ -144,7 +144,7 @@ describe('SessionService signIn', () => {
 
   it('announces the completed sign-in without publishing the environment again', done => {
     const { session, service } = setUp({ homeAccountId: 'one', name: 'A' }, { homeAccountId: 'one', name: 'A' });
-    const published: EnvironmentModel[] = [];
+    const published: (EnvironmentModel | null)[] = [];
     let announced = 0;
     session.environment$.subscribe(value => published.push(value));
     session.signInCompleted$.subscribe(() => announced++);

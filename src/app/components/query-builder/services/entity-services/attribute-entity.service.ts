@@ -17,7 +17,17 @@ export interface JoinColumns {
   unsupported: AttributeModel[];
 }
 
-const UNSUPPORTED_JOIN_TYPES: string[] = ['Virtual', AttributeType.ENTITY_NAME];
+const UNSUPPORTED_JOIN_TYPES: string[] = [AttributeType.VIRTUAL, AttributeType.IMAGE];
+
+/** Columns that a form cannot offer in a query: the rest of the `Virtual` columns, and the File and Image columns. */
+const NOT_QUERYABLE_TYPES: string[] = [AttributeType.VIRTUAL, AttributeType.FILE, AttributeType.IMAGE];
+
+/** The `AttributeTypeName` of the columns that Dataverse reports as `Virtual`, and the type this app gives them. */
+const VIRTUAL_TYPES: Record<string, string> = {
+  MultiSelectPicklistType: AttributeType.MULTI_SELECT_PICKLIST,
+  FileType: AttributeType.FILE,
+  ImageType: AttributeType.IMAGE
+};
 
 @Injectable({ providedIn: 'root' })
 export class AttributeEntityService {
@@ -162,8 +172,9 @@ export function isQueryableAttribute(a: AttributeDefinitionModel): boolean {
   return a.IsValidForForm === true || (a.IsValidForRead === true && a.AttributeOf == null);
 }
 
-function toQueryableAttributeModels(response: AttributeResponseModel): AttributeModel[] {
-  return toAttributeModels({ value: response.value.filter(isQueryableAttribute) });
+export function toQueryableAttributeModels(response: AttributeResponseModel): AttributeModel[] {
+  return toAttributeModels({ value: response.value.filter(isQueryableAttribute) })
+    .filter(column => !NOT_QUERYABLE_TYPES.includes(column.attributeType));
 }
 
 export function toJoinColumns(response: AttributeResponseModel): JoinColumns {
@@ -174,7 +185,14 @@ export function toJoinColumns(response: AttributeResponseModel): JoinColumns {
   };
 }
 
+/** The type of a column: a `Virtual` one is told by its `AttributeTypeName`, and stays `Virtual` when that is not one it knows. */
+function typeOfColumn({ AttributeType: attributeType, AttributeTypeName }: Pick<AttributeDefinitionModel, 'AttributeType' | 'AttributeTypeName'>): string {
+  return attributeType === AttributeType.VIRTUAL ? VIRTUAL_TYPES[AttributeTypeName?.Value] ?? attributeType : attributeType;
+}
+
 function toAttributeModels({ value }: AttributeResponseModel): AttributeModel[] {
-  return value.map(({ LogicalName: logicalName, SchemaName: schemaName, DisplayName, AttributeType: attributeType }): AttributeModel =>
-    ({ logicalName, displayName: userLabel(DisplayName), attributeType, ...(schemaName && { schemaName }) }));
+  return value.map((column): AttributeModel => {
+    const { LogicalName: logicalName, SchemaName: schemaName, DisplayName } = column;
+    return { logicalName, displayName: userLabel(DisplayName), attributeType: typeOfColumn(column), ...(schemaName && { schemaName }) };
+  });
 }

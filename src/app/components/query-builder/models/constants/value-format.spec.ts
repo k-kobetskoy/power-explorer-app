@@ -102,6 +102,8 @@ describe('valueKindFor', () => {
       ['eq', 'Boolean', 'boolean'], ['eq', 'Picklist', 'option'], ['eq', 'State', 'option'], ['eq', 'Status', 'option'],
       ['eq', 'Uniqueidentifier', 'guid'], ['eq', 'Lookup', 'guid'], ['in', 'Owner', 'guid'], ['eq', 'Customer', 'guid'],
       ['eq', 'DateTime', 'date'], ['between', 'DateTime', 'date'], ['eq', 'String', 'text'], ['like', 'Memo', 'text'],
+      ['eq', 'MultiSelectPicklist', 'option'], ['in', 'MultiSelectPicklist', 'option'], ['contain-values', 'MultiSelectPicklist', 'option'],
+      ['not-contain-values', 'MultiSelectPicklist', 'option'],
     ];
     for (const [operator, type, kind] of kinds) {
       expect(valueKindFor(operator, type)).withContext(`${operator} on ${type}`).toBe(kind);
@@ -128,6 +130,17 @@ describe('valueKindFor', () => {
     expect(valueKindFor('not-on', 'DateTime')).toBeUndefined();
     expect(valueKindFor('neq', 'Integer')).toBeUndefined();
     expect(valueKindFor('eq', 'Virtual')).toBeUndefined();
+    expect(valueKindFor('null', 'MultiSelectPicklist')).toBeUndefined();
+    expect(valueKindFor('contain-values', 'Picklist')).toBeUndefined();
+    expect(valueKindFor('contain-values', 'File')).toBeUndefined();
+  });
+
+  it('checks the values of a multi-select choice column as numbers of options (PER-215)', () => {
+    const kind = valueKindFor('contain-values', 'MultiSelectPicklist');
+
+    expect(checkValueFormat(kind, '727000000')).toBeNull();
+    expect(checkValueFormat(kind, '727000000,727000002')).toBe("'727000000,727000002' is not the number of an option.");
+    expect(checkValueFormat(kind, 'red')).toBe("'red' is not the number of an option.");
   });
 });
 

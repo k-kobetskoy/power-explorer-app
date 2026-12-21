@@ -31,7 +31,7 @@ describe('connecting to an environment', () => {
 
     const [url, init] = steps.fetch.calls.mostRecent().args;
     expect(url).toBe(`${API_URL}/api/data/v9.2/WhoAmI`);
-    expect(init.headers).toEqual(jasmine.objectContaining({ Authorization: 'Bearer token' }));
+    expect(init!.headers).toEqual(jasmine.objectContaining({ Authorization: 'Bearer token' }));
     expect(steps.signIn).not.toHaveBeenCalled();
   });
 
@@ -66,7 +66,7 @@ describe('connecting to an environment', () => {
 
     expect(await establishConnection(API_URL, steps)).toEqual({ success: true });
     expect(steps.onSignIn).toHaveBeenCalledBefore(steps.signIn);
-    expect(steps.fetch.calls.mostRecent().args[1].headers).toEqual(jasmine.objectContaining({ Authorization: 'Bearer new-token' }));
+    expect(steps.fetch.calls.mostRecent().args[1]!.headers).toEqual(jasmine.objectContaining({ Authorization: 'Bearer new-token' }));
   });
 
   it('reports a sign-in that was cancelled, as an answer or as an exception', async () => {

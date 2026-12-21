@@ -13,7 +13,8 @@ app-tree-panel .tree-container {
 
 app-tree-panel .tree {
   display: flex;
-  height: 100%;
+  flex: 1 1 0;
+  min-height: 0;
   flex-direction: column;
   padding: 6px 8px;
   overflow-y: auto;
@@ -35,6 +36,16 @@ app-tree-panel .tree-row {
   border-radius: 6px;
   cursor: pointer;
   overflow: hidden;
+}
+
+/* The tree is one tab stop; the selected row shows the focus when the tree has it from the keyboard */
+app-tree-panel .tree:focus-visible {
+  outline: none;
+}
+
+app-tree-panel .tree:focus-visible .tree-row.selected {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 
 app-tree-panel .tree-row:hover {
@@ -137,26 +148,65 @@ app-tree-panel .tree-row.selected .tree-label-muted {
   color: var(--foreground);
 }
 
+/* Turned off, or under a node that is: quiet, not struck through and without the red and yellow marks */
+app-tree-panel .tree-row.off p,
+app-tree-panel .tree-row.off .tree-label-muted,
+app-tree-panel .tree-row.off .tree-label-owner {
+  color: var(--muted-foreground);
+}
+
+app-tree-panel .tree-row.off.selected p,
+app-tree-panel .tree-row.off.selected .tree-label-muted,
+app-tree-panel .tree-row.off.selected .tree-label-owner {
+  color: var(--field-label);
+}
+
+app-tree-panel .tree-row.off .type-icon,
+app-tree-panel .tree-row.off.selected .type-icon {
+  color: var(--muted-foreground);
+}
+
+app-tree-panel .node-off-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--muted-foreground);
+}
+
+app-tree-panel .node-off-mark:hover {
+  color: var(--foreground);
+  background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+app-tree-panel .node-off-mark:focus-visible {
+  outline: 2px solid var(--muted-foreground);
+  outline-offset: -2px;
+}
+
 app-tree-panel .tree-row.selected p {
   color: var(--foreground-strong);
 }
 
-/* Hidden by opacity, not visibility: the buttons stay in the tab order and keyboard focus can reveal them.
+/* Out of the layout while the row is at rest, so a long name keeps its room. The buttons have tabindex -1, the keys act on the tree.
    :focus-visible, not :focus-within: a button clicked with the mouse keeps focus and would keep its row's actions shown */
 app-tree-panel .node-actions {
-  display: flex;
+  display: none;
   flex: none;
   gap: 4px;
   margin-left: auto;
-  opacity: 0;
-  pointer-events: none;
 }
 
 app-tree-panel .tree-row:hover .node-actions,
 app-tree-panel .tree-row:has(.node-action:focus-visible) .node-actions,
-app-tree-panel .tree-row.selected .node-actions {
-  opacity: 1;
-  pointer-events: auto;
+app-tree-panel .tree-row.selected .node-actions,
+app-tree-panel .tree-row.menu-open .node-actions {
+  display: flex;
 }
 
 app-tree-panel .node-action {
