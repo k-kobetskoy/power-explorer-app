@@ -45,9 +45,10 @@ describe('ConditionNodeValueFormatValidatorService', () => {
     return () => result;
   }
 
-  // The required parts of the condition ("needs a value") are tied to the same fields: they are not what is tested here
+  // The required parts of the condition ("needs a value", "takes one value") are tied to the same fields: they are not what is tested here
   const isFormatError = (result: ValidationResult, index: number): boolean =>
-    ['value', VALUES_FIELD].includes(result.targets?.[index]?.field) && !result.errors[index].includes(' needs ');
+    ['value', VALUES_FIELD].includes(result.targets?.[index]?.field)
+    && !result.errors[index].includes(' needs ') && !result.errors[index].includes(' takes one value ');
   const formatErrors = (result: ValidationResult): string[] => result.errors.filter((_, index) => isFormatError(result, index));
   const formatTargets = (result: ValidationResult): string[] =>
     result.targets.filter((_, index) => isFormatError(result, index)).map(target => target.field);
