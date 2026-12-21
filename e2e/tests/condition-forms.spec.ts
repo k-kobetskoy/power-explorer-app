@@ -268,6 +268,18 @@ test.describe('PER-196 the values of In and Not In are picked from the options',
     await expect(field(window, 'status-values')).toContainText('1 selected');
   });
 
+  test('a letter typed in the open list moves the highlight to the option whose name starts with it', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="in"/>');
+    await expect(field(window, 'status-values')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await field(window, 'status-values').click();
+    await expect(window.getByRole('listbox')).toBeVisible();
+    // The codes are 0 and 1: only the names can start with a letter
+    await window.keyboard.press('i');
+
+    await expect(window.locator('hlm-select-item[data-highlighted]')).toContainText('Inactive');
+  });
+
   test('a code that is not in the list stays, with its mark, and the x of its chip removes it', async ({ app, window }) => {
     await openCondition(app, window, '<condition attribute="statecode" operator="in"><value>0</value><value>999</value></condition>');
     await expect(chips(window)).toHaveCount(2, { timeout: METADATA_WAIT });

@@ -15,7 +15,7 @@ import { MultiValueNodesService } from '../../../../services/multi-value-nodes.s
 import { NodeTreeService } from '../../../../services/node-tree.service';
 import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
 import { focusKeepingListClosed, returnFocusToAfterQuestion } from '../../helpers/clear-field';
-import { SelectOption, sameBooleanOptionValue, sameOptionValue } from '../../helpers/option-label.pipe';
+import { OptionLabelPipe, SelectOption, sameBooleanOptionValue, sameOptionValue } from '../../helpers/option-label.pipe';
 import { FieldErrorComponent } from '../../shared/field-error.component';
 import { FieldErrorsDirective } from '../../shared/field-errors.directive';
 import { FormErrors } from '../../shared/form-errors';
@@ -47,6 +47,7 @@ interface Choice {
     HlmButtonImports,
     HlmSelectImports,
     HlmSpinner,
+    OptionLabelPipe,
     ReactiveFormsModule,
     ValueChipsComponent
   ],

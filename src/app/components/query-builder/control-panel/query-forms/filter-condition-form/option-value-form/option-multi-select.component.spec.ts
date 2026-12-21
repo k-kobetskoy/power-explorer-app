@@ -245,6 +245,31 @@ describe('OptionMultiSelectComponent', () => {
     }));
   });
 
+  describe('searching the list by typing', () => {
+    function typeInList(letter: string): string {
+      trigger().click();
+      settle();
+      trigger().dispatchEvent(new KeyboardEvent('keydown', { key: letter, bubbles: true, cancelable: true }));
+      tick(500);
+      settle();
+      return document.querySelector('hlm-select-item[data-highlighted]')?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+    }
+
+    it('a letter moves the highlight to the option whose name starts with it, not to a code', fakeAsync(() => {
+      setup([]);
+
+      expect(typeInList('c')).toContain('Consulting');
+      finish();
+    }));
+
+    it('does the same for a Boolean, by the name of the option', fakeAsync(() => {
+      setup([], booleans, 'boolean');
+
+      expect(typeInList('a')).toContain('Allow (0)');
+      finish();
+    }));
+  });
+
   describe('removing', () => {
     it('the x of a chip removes only its own node', fakeAsync(() => {
       setup(['7', '1', '7']);

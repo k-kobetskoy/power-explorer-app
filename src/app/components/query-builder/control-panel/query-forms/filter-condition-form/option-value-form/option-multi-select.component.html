@@ -2,7 +2,7 @@
 <div class="flex flex-col gap-1.5" #group (focusout)="onGroupFocusOut($event)">
   <app-float-field label="Values" [for]="triggerId" [filled]="choice.count > 0" [appFieldErrors]="errors().field('values')" [appFieldLeaves]="false">
     <div class="relative">
-      <hlm-select-multiple [formControl]="selection" [isItemEqualToValue]="sameValue" (stateChanged)="onListState($event)">
+      <hlm-select-multiple [formControl]="selection" [isItemEqualToValue]="sameValue" [itemToString]="options() | optionLabel : true : sameValue" (stateChanged)="onListState($event)">
         <hlm-select-trigger [buttonId]="triggerId" class="w-full">
           <span class="fl-select-count">{{ choice.count ? choice.count + ' selected' : '' }}</span>
         </hlm-select-trigger>
