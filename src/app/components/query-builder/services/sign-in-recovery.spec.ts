@@ -86,11 +86,11 @@ describe('recovery after a required sign-in', () => {
 
   it('validates the entity name again and fills the entity list', fakeAsync(() => {
     const entity = TestBed.inject(NodeTreeService).getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'account');
-    let valid: boolean;
-    let listed: string[];
-    const nameAttribute = entity.attributes$.value.find(attribute => attribute.editorName === AttributeData.Entity.Name.EditorName);
-    nameAttribute.validationResult$.subscribe(result => valid = result.isValid);
+    entity!.setAttribute(AttributeData.Entity.Name, 'account');
+    let valid!: boolean;
+    let listed!: string[];
+    const nameAttribute = entity!.attributes$.value.find(attribute => attribute.editorName === AttributeData.Entity.Name.EditorName);
+    nameAttribute!.validationResult$.subscribe(result => valid = result.isValid);
     TestBed.inject(EntityEntityService).getEntities().subscribe(list => listed = list.map(item => item.logicalName));
     tick();
 
@@ -104,9 +104,9 @@ describe('recovery after a required sign-in', () => {
 
     expect(listed).toEqual(['account']);
     expect(valid).toBe(true);
-    expect(entity.entitySetName$.value).toBe('accounts');
+    expect(entity!.entitySetName$.value).toBe('accounts');
 
-    entity.setAttribute(AttributeData.Entity.Name, 'missing');
+    entity!.setAttribute(AttributeData.Entity.Name, 'missing');
     tick();
     expect(valid).toBe(false);
     flush();

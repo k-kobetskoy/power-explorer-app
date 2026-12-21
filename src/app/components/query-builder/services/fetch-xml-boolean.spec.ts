@@ -26,7 +26,7 @@ describe('FetchXML boolean flags', () => {
 
   function result(validator: 'boolean' | 'filterType', value: string): ValidationResult {
     const attribute: NodeAttribute = factory.createAttribute('top', root, value);
-    let last: ValidationResult;
+    let last!: ValidationResult;
     (catalog.getAttributeValidators([validator])[0].validate(attribute) as Observable<ValidationResult>)
       .subscribe(r => last = r).unsubscribe();
     return last;

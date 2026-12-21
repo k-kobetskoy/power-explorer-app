@@ -35,9 +35,9 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
     nodeTree.validationResult$.subscribe(result => treeResult = result);
 
     const entity = nodeTree.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'account');
+    entity!.setAttribute(AttributeData.Entity.Name, 'account');
     // A new filter comes with a condition under it
-    condition = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity).next;
+    condition = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity).next!;
     condition.validationResult$.subscribe(result => conditionResult = result);
   });
 
@@ -374,7 +374,7 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
   it('keeps the other conditions of the tree apart', fakeAsync(() => {
     const filter = condition.parent;
     const second = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
-    let secondResult: ValidationResult;
+    let secondResult!: ValidationResult;
     second.validationResult$.subscribe(result => secondResult = result);
     second.setAttribute(AttributeData.Condition.Attribute, 'name');
     second.setAttribute(AttributeData.Condition.Value, 'x');

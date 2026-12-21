@@ -48,7 +48,7 @@ describe('buildResultModel', () => {
   it('describes the type of each column', () => {
     const typeLabels = model.columns.map(column => column.description?.typeLabel);
     expect(typeLabels).toEqual([undefined, 'Text', 'Currency', 'Lookup', 'Unique identifier', 'Multiline text']);
-    expect(model.columns[2].description.numeric).toBe(true);
+    expect(model.columns[2].description!.numeric).toBe(true);
   });
 
   it('works out the text of a cell for formatted and for raw values', () => {
@@ -104,6 +104,6 @@ describe('buildResultModel', () => {
   });
 
   it('handles a result without rows or a header', () => {
-    expect(buildResultModel({ header: undefined, rows: undefined }).rows).toEqual([]);
+    expect(buildResultModel({ header: undefined!, rows: undefined! }).rows).toEqual([]);
   });
 });

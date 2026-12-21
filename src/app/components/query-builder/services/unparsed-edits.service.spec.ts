@@ -197,7 +197,7 @@ describe('UnparsedEditsService', () => {
   describe('resolve, for Execute', () => {
     it('says clean without a question when there are no edits', fakeAsync(() => {
       registerFakeEditor(service, editorText, nodeTree);
-      let resolution: string;
+      let resolution!: string;
 
       void service.resolve('execute').then(value => resolution = value);
       flushMicrotasks();
@@ -225,7 +225,7 @@ describe('UnparsedEditsService', () => {
     it('says failed when the edits do not parse', fakeAsync(() => {
       registerFakeEditor(service, editorText, nodeTree, { success: false, errors: ['x'] });
       editorText.publish('<fetch />');
-      let resolution: string;
+      let resolution!: string;
 
       void service.resolve('execute').then(value => resolution = value);
       dialog.answer('parse');
@@ -237,8 +237,8 @@ describe('UnparsedEditsService', () => {
   });
 
   describe('guarded controls', () => {
-    let control: FormControl<string>;
-    let emitted: string[];
+    let control: FormControl<string | null>;
+    let emitted: (string | null)[];
 
     beforeEach(() => {
       registerFakeEditor(service, editorText, nodeTree);

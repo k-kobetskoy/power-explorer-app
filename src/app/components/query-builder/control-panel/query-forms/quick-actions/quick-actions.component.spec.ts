@@ -17,7 +17,7 @@ describe('Quick actions', () => {
       providers: [...provideQueryBuilderTesting()]
     });
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     fixture = TestBed.createComponent(QuickActionsComponent);
   });
 

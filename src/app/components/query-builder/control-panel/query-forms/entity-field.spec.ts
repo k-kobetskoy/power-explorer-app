@@ -111,7 +111,7 @@ describe('Entity field and hints of the forms', () => {
   const itemTexts = () => items().map(textOf);
 
   function open(): void {
-    trigger().click();
+    trigger()!.click();
     settle();
   }
 
@@ -119,7 +119,7 @@ describe('Entity field and hints of the forms', () => {
     if (!items().length) open();
     const item = items().find(candidate => textOf(candidate).startsWith(text));
     expect(item, `the option "${text}"`).toBeTruthy();
-    item.click();
+    item!.click();
     settle();
   }
 
@@ -183,8 +183,8 @@ describe('Entity field and hints of the forms', () => {
       expect(fieldText()).toBe('zz');
       expect(entityError()).toBe(`No link-entity with alias or name 'zz'.`);
       expect(attributeError()).toBeNull();
-      expect(trigger().getAttribute('aria-invalid')).toBe('true');
-      expect(trigger().getAttribute('aria-describedby')).toContain('error-entityname');
+      expect(trigger()!.getAttribute('aria-invalid')).toBe('true');
+      expect(trigger()!.getAttribute('aria-describedby')).toContain('error-entityname');
 
       open();
       expect(itemTexts()).toEqual(['account Main entity', 'c contact']);
@@ -247,7 +247,7 @@ describe('Entity field and hints of the forms', () => {
       expect(disabled.map(textOf)).toEqual(['contact 2 links without an alias']);
       expect(element().querySelector('#column-entity-note')?.textContent.trim())
         .toBe('2 links to contact have no alias. Set an alias on one of them to choose it here.');
-      expect(trigger().getAttribute('aria-describedby')).toContain('column-entity-note');
+      expect(trigger()!.getAttribute('aria-describedby')).toContain('column-entity-note');
 
       disabled[0].click();
       settle();
@@ -407,7 +407,7 @@ describe('Entity field and hints of the forms', () => {
         'To filter them, add a condition to a filter of account with Entity set to c.';
       select(nodes('filter')[0]);
       expect(note()).toBe(filterHint);
-      expect(element().querySelector('[role=note]').closest('.form-flex').firstElementChild.tagName).toBe('APP-ENTITY-HINT');
+      expect(element().querySelector('[role=note]')!.closest('.form-flex')!.firstElementChild!.tagName).toBe('APP-ENTITY-HINT');
 
       select(firstCondition());
       expect(note()).toBe(filterHint);

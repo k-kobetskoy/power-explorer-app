@@ -39,7 +39,7 @@ describe('Condition form: picking a column whose name is already typed', () => {
     vi.spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').mockReturnValue(of(columns));
 
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -64,8 +64,8 @@ describe('Condition form: picking a column whose name is already typed', () => {
     const condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, entity);
     if (attribute) {
       condition.setAttribute(AttributeData.Condition.Attribute, attribute);
-      condition.setAttribute(AttributeData.Condition.Operator, operator);
-      condition.setAttribute(AttributeData.Condition.Value, text);
+      condition.setAttribute(AttributeData.Condition.Operator, operator!);
+      condition.setAttribute(AttributeData.Condition.Value, text!);
     }
     return condition;
   }

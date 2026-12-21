@@ -64,7 +64,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation(load);
 
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
 
@@ -182,8 +182,8 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     form.fromAttributeFormControl.setValue('');
     expect(watch(form.filteredFromAttributes$)().length).toBe(SUGGESTION_LIMIT);
 
-    let oneToMany: number;
-    let manyToOne: number;
+    let oneToMany!: number;
+    let manyToOne!: number;
     form.filteredRelations$.subscribe(result => {
       oneToMany = result.oneToMany.length;
       manyToOne = result.manyToOne.length;
@@ -217,15 +217,15 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     select(condition);
     const actions = fixture.debugElement.query(By.directive(NodeActionsComponent));
     const button = actions.queryAll(By.directive(HlmTooltip)).find(candidate => candidate.nativeElement.getAttribute('aria-label') === 'Add another condition');
-    expect(button.injector.get(BrnTooltip).brnTooltip()).toBe('Add another condition');
+    expect(button!.injector.get(BrnTooltip).brnTooltip()).toBe('Add another condition');
 
-    button.nativeElement.click();
+    button!.nativeElement.click();
     settle();
 
     const added = condition.next;
-    expect(added.nodeName).toBe(QueryNodeData.Condition.NodeName);
-    expect(added.parent).toBe(entity);
-    expect(added.findAttribute(AttributeData.Condition.Attribute.EditorName)).toBeUndefined();
+    expect(added!.nodeName).toBe(QueryNodeData.Condition.NodeName);
+    expect(added!.parent).toBe(entity);
+    expect(added!.findAttribute(AttributeData.Condition.Attribute.EditorName)).toBeUndefined();
     finish();
   }));
 
@@ -259,7 +259,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
 
     click('.add-sibling-button');
     const added = attribute.next;
-    expect(added.nodeName).toBe(QueryNodeData.Attribute.NodeName);
+    expect(added!.nodeName).toBe(QueryNodeData.Attribute.NodeName);
     expect(selected).toEqual([entity, added]);
 
     click('.remove-button');

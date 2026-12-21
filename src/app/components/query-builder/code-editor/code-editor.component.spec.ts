@@ -130,7 +130,7 @@ describe('CodeEditorComponent', () => {
 
   describe('edits the tree does not have', () => {
     it('are marked, and the mark goes when the text is the tree again', () => {
-      const mark = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="unparsed-edits-mark"]').textContent.trim();
+      const mark = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="unparsed-edits-mark"]')!.textContent.trim();
       fixture.detectChanges();
       expect(mark()).toBe('');
 
@@ -216,7 +216,7 @@ describe('CodeEditorComponent', () => {
 
     /** An entity with attributes, rendered, with the editor at the top and its fill on the entity. */
     async function buildQuery(count: number): Promise<void> {
-      entity = nodeTree.getNodeTree().value.root.next;
+      entity = nodeTree.getNodeTree().value.root.next!;
       entity.setAttribute(AttributeData.Entity.Name, 'account');
       attributes = Array.from({ length: count }, (_, index) => {
         const node = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
@@ -437,6 +437,6 @@ describe('fetchXmlElementSpecs (PER-70)', () => {
   it('lets the editor complete a link-entity inside a filter, next to a condition and a filter', () => {
     const filter = fetchXmlElementSpecs().find(spec => spec.name === 'filter');
 
-    expect(filter.children).toEqual(['condition', 'filter', 'link-entity']);
+    expect(filter!.children).toEqual(['condition', 'filter', 'link-entity']);
   });
 });

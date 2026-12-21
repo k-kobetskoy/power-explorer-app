@@ -119,7 +119,7 @@ describe('lookup targets', () => {
   });
 
   it('survives an answer without a body', () => {
-    expect(toLookupTargets(null)).toEqual({});
+    expect(toLookupTargets(null!)).toEqual({});
     expect(toLookupTargets({} as never)).toEqual({});
   });
 
@@ -136,7 +136,7 @@ describe('hierarchy keys', () => {
 
   it('gives an empty list, which is an answer, when there is no hierarchy or no body', () => {
     expect(toHierarchyKeys({ value: [] })).toEqual([]);
-    expect(toHierarchyKeys(null)).toEqual([]);
+    expect(toHierarchyKeys(null!)).toEqual([]);
   });
 
   it('asks the one-to-many relationships of the entity for the hierarchical ones, with the entity name encoded', () => {
@@ -165,7 +165,7 @@ describe('date columns (PER-175)', () => {
 
   it('gives an empty object, which is an answer, when there is no date column or no body', () => {
     expect(toDateColumns({ value: [] })).toEqual({});
-    expect(toDateColumns(null)).toEqual({});
+    expect(toDateColumns(null!)).toEqual({});
   });
 
   it('counts only the behavior DateOnly as a column that holds a day', () => {

@@ -41,7 +41,7 @@ describe('OptionMultiSelectComponent', () => {
     tree = TestBed.inject(NodeTreeService);
     service = TestBed.inject(MultiValueNodesService);
     const entity = tree.getNodeTree().value.root.next;
-    condition = tree.addNode(QueryNodeData.Filter.NodeName, entity).next;
+    condition = tree.addNode(QueryNodeData.Filter.NodeName, entity).next!;
     condition.setAttribute(AttributeData.Condition.Attribute, 'pet_priority');
     condition.setAttribute(AttributeData.Condition.Operator, 'in');
     tree.addValueNodes(condition, initial);
@@ -89,7 +89,7 @@ describe('OptionMultiSelectComponent', () => {
   const shown = () => component().selection.value;
   const chips = () => Array.from(el.querySelectorAll('li')).map(chip =>
     Array.from(chip.querySelectorAll('.chip-text, .chip-code')).map(part => part.textContent.trim()).join(' '));
-  const countText = () => el.querySelector('.fl-select-count').textContent.trim();
+  const countText = () => el.querySelector('.fl-select-count')!.textContent.trim();
   const link = () => Array.from(el.querySelectorAll('button')).find(candidate => candidate.textContent.trim() === 'Enter codes instead');
   const trigger = () => el.querySelector<HTMLButtonElement>('[data-slot=select-trigger]');
 
@@ -155,7 +155,7 @@ describe('OptionMultiSelectComponent', () => {
       const asked = vi.fn().mockName('enterCodes');
       component().enterCodes.subscribe(asked);
 
-      link().click();
+      link()!.click();
 
       expect(asked).toHaveBeenCalled();
       finish();
@@ -220,12 +220,12 @@ describe('OptionMultiSelectComponent', () => {
     it('a pick in the list is written in the same way', fakeAsync(() => {
       setup(['1']);
 
-      trigger().click();
+      trigger()!.click();
       settle();
       const items = Array.from(document.querySelectorAll<HTMLElement>('hlm-select-item'));
-      items.find(item => item.textContent.includes('Consulting')).click();
+      items.find(item => item.textContent.includes('Consulting'))!.click();
       settle();
-      items.find(item => item.textContent.includes('Accounting')).click();
+      items.find(item => item.textContent.includes('Accounting'))!.click();
       settle();
 
       expect(values()).toEqual(['7']);
@@ -235,7 +235,7 @@ describe('OptionMultiSelectComponent', () => {
     it('puts aria-multiselectable on the open list', fakeAsync(() => {
       setup([]);
 
-      trigger().click();
+      trigger()!.click();
       settle();
       tick(100);
       settle();
@@ -247,9 +247,9 @@ describe('OptionMultiSelectComponent', () => {
 
   describe('searching the list by typing', () => {
     function typeInList(letter: string): string {
-      trigger().click();
+      trigger()!.click();
       settle();
-      trigger().dispatchEvent(new KeyboardEvent('keydown', { key: letter, bubbles: true, cancelable: true }));
+      trigger()!.dispatchEvent(new KeyboardEvent('keydown', { key: letter, bubbles: true, cancelable: true }));
       tick(500);
       settle();
       return document.querySelector('hlm-select-item[data-highlighted]')?.textContent.replace(/\s+/g, ' ').trim() ?? '';
@@ -284,7 +284,7 @@ describe('OptionMultiSelectComponent', () => {
     it('Remove all values removes every node, the empty one and the one not in the list too', fakeAsync(() => {
       setup(['7', '999', '']);
 
-      el.querySelector<HTMLButtonElement>('button[aria-label="Remove all values"]').click();
+      el.querySelector<HTMLButtonElement>('button[aria-label="Remove all values"]')!.click();
       settle();
 
       expect(values()).toEqual([]);
@@ -359,7 +359,7 @@ describe('OptionMultiSelectComponent', () => {
       setup(['1', '7']);
       editInEditor();
 
-      el.querySelector<HTMLButtonElement>('button[aria-label="Remove all values"]').click();
+      el.querySelector<HTMLButtonElement>('button[aria-label="Remove all values"]')!.click();
       settle();
       expect(dialog.questions.length).toBe(1);
       answer('discard');

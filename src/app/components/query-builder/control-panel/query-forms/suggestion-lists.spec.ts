@@ -55,7 +55,7 @@ describe('Suggestion lists of the forms', () => {
     }));
 
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -81,7 +81,7 @@ describe('Suggestion lists of the forms', () => {
   const input = (id: string) => fixture.nativeElement.querySelector(`#${id}`) as HTMLInputElement;
   // The key of an option: the column or entity, or the relationship of a relationship list
   const shown = () => Array.from(document.querySelectorAll('hlm-autocomplete-item'))
-    .map(option => (option.getAttribute('data-link-option') ?? option.getAttribute('data-value')).replace('entity:', ''));
+    .map(option => (option.getAttribute('data-link-option') ?? option.getAttribute('data-value'))!.replace('entity:', ''));
 
   function open(field: HTMLInputElement): void {
     field.click();
@@ -96,7 +96,7 @@ describe('Suggestion lists of the forms', () => {
 
   function pick(key: string): void {
     const option = Array.from(document.querySelectorAll('hlm-autocomplete-item'))
-      .find(item => (item.getAttribute('data-link-option') ?? item.getAttribute('data-value')).replace('entity:', '') === key) as HTMLElement;
+      .find(item => (item.getAttribute('data-link-option') ?? item.getAttribute('data-value'))!.replace('entity:', '') === key) as HTMLElement;
     expect(option, `option ${key} of the list`).toBeTruthy();
     option.click();
     settle();

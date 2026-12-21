@@ -94,7 +94,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
         tick(50);
         const treeBefore = nodeTreeService.getNodeTree().value;
         const nodesBefore = nodes();
-        let selected: QueryNode;
+        let selected!: QueryNode;
         const selectedSub = nodeTreeService.selectedNode$.subscribe(node => selected = node);
         const selectedBefore = selected;
         const xmlBefore = nodeTreeService.xmlRequest$.value;
@@ -155,7 +155,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
       const disposed = oldNodes.map(() => false);
       oldNodes.forEach((node, i) => node.destroyed$.subscribe({ complete: () => disposed[i] = true }));
 
-      let selected: QueryNode;
+      let selected!: QueryNode;
       const selectedSub = nodeTreeService.selectedNode$.subscribe(node => selected = node);
       let treeEmissions = 0;
       let xmlEmissions = 0;
@@ -226,7 +226,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
     it('the XML grammar gives entity references in text as separate nodes next to Text', () => {
       const state = EditorState.create({ doc: '<value>a &amp; b</value>', extensions: [xml()] });
       const names: string[] = [];
-      ensureSyntaxTree(state, state.doc.length).cursor().iterate(node => { names.push(node.name); });
+      ensureSyntaxTree(state, state.doc.length)!.cursor().iterate(node => { names.push(node.name); });
       expect(names).toContain('EntityReference');
       expect(names.filter(name => name === 'Text').length).toBe(2);
     });
@@ -244,8 +244,8 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
         '</fetch>',
       ].join('\n'));
       const value = nodes().find(n => n.tagName === 'value');
-      expect(value.attributes$.value.length).toBe(1);
-      expect(attributesOf(value)['valuenodeinnertext']).toBe('a & b < c > d');
+      expect(value!.attributes$.value.length).toBe(1);
+      expect(attributesOf(value!)['valuenodeinnertext']).toBe('a & b < c > d');
       flush();
     }));
 
@@ -261,20 +261,20 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
       ].join('\n'));
       const condition = nodes().find(n => n.tagName === 'condition');
       expect(attributesOf(nodes()[1])).toEqual({ name: 'account' });
-      expect(attributesOf(condition)).toEqual({ attribute: 'name', operator: 'eq', value: 'O\'Brien "x" <>' });
+      expect(attributesOf(condition!)).toEqual({ attribute: 'name', operator: 'eq', value: 'O\'Brien "x" <>' });
       flush();
     }));
 
     for (const value of ['Smith & Sons', 'a "b" c', '1 < 2', 'x > y', 'it\'s']) {
       it(`keeps «${value}» through tree -> XML -> Parse -> tree, and the XML is well-formed`, fakeAsync(() => {
         const entity = nodeTreeService.getNodeTree().value.root.next;
-        entity.setAttribute(AttributeData.Entity.Name, 'account');
+        entity!.setAttribute(AttributeData.Entity.Name, 'account');
         const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
         const condition = filter.next;
-        condition.setAttribute(AttributeData.Condition.Attribute, 'name');
-        condition.setAttribute(AttributeData.Condition.Operator, 'like');
-        condition.setAttribute(AttributeData.Condition.Value, value);
-        nodeTreeService.addValueNode(condition, value);
+        condition!.setAttribute(AttributeData.Condition.Attribute, 'name');
+        condition!.setAttribute(AttributeData.Condition.Operator, 'like');
+        condition!.setAttribute(AttributeData.Condition.Value, value);
+        nodeTreeService.addValueNode(condition!, value);
 
         const rendered = renderService.renderXmlRequest();
 
@@ -284,8 +284,8 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
         expect(dom.getElementsByTagName('value')[0].textContent).toBe(value);
 
         expect(parse(rendered).success).toBe(true);
-        expect(attributesOf(nodes().find(n => n.tagName === 'condition'))['value']).toBe(value);
-        expect(attributesOf(nodes().find(n => n.tagName === 'value'))['valuenodeinnertext']).toBe(value);
+        expect(attributesOf(nodes().find(n => n.tagName === 'condition')!)['value']).toBe(value);
+        expect(attributesOf(nodes().find(n => n.tagName === 'value')!)['valuenodeinnertext']).toBe(value);
         expect(nodeTreeService.xmlRequest$.value).toBe(rendered);
         tick(50);
         flush();
@@ -371,9 +371,9 @@ describe('Execute availability after Parse', () => {
 
     // Fixing the parsed query in the tree enables Execute again, and breaking it disables it
     const entity = nodeTreeService.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'contact');
+    entity!.setAttribute(AttributeData.Entity.Name, 'contact');
     expect(latest.isValid).toBe(true);
-    entity.setAttribute(AttributeData.Entity.Name, 'nosuchentity');
+    entity!.setAttribute(AttributeData.Entity.Name, 'nosuchentity');
     expect(latest.isValid).toBe(false);
 
     component.ngOnDestroy();
@@ -404,10 +404,10 @@ describe('Execute availability after Parse', () => {
     const component = createButtonBlock();
     parse(validQuery);
     answerEntityList();
-    let executed: string;
+    let executed!: string;
     component.executeXmlRequest.subscribe(event => executed = event.xml);
 
-    nodeTreeService.getNodeTree().value.root.next.setAttribute(AttributeData.Entity.Name, 'contact');
+    nodeTreeService.getNodeTree().value.root.next!.setAttribute(AttributeData.Entity.Name, 'contact');
     component.execute();
 
     expect(executed).toBe('<fetch>\n  <entity name="contact" />\n</fetch>');

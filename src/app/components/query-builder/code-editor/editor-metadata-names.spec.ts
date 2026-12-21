@@ -68,12 +68,12 @@ describe('EditorMetadataNames', () => {
     const columns = http.expectOne(isColumns);
     expect(columns.request.url).toContain("EntityDefinitions(LogicalName='account')");
     columns.flush(columnList('name', 'accountid'));
-    expect(received[0].map(column => column.logicalName)).toEqual(['accountid', 'name']);
+    expect(received[0]!.map(column => column.logicalName)).toEqual(['accountid', 'name']);
 
     ask(names.columns('account', true));
     const join = http.expectOne(isColumns);
     join.flush(columnList('accountid'));
-    expect(received[1].map(column => column.logicalName)).toEqual(['accountid']);
+    expect(received[1]!.map(column => column.logicalName)).toEqual(['accountid']);
   });
 
   it('does not ask for the columns of an entity that is not in the list', () => {
@@ -136,7 +136,7 @@ describe('EditorMetadataNames', () => {
       ask(names.entities());
       http.expectOne(request => isEntities(request) && request.url.startsWith(second.url)).flush(entityList('contact'));
 
-      expect(received[1].map(entity => entity.logicalName)).toEqual(['contact']);
+      expect(received[1]!.map(entity => entity.logicalName)).toEqual(['contact']);
     });
 
     it('does not retry the entity list for a column failure, and fails each list on its own', () => {
@@ -151,7 +151,7 @@ describe('EditorMetadataNames', () => {
 
       ask(names.columns('contact', false));
       http.expectOne(isColumns).flush(columnList('fullname'));
-      expect(received[2].map(column => column.logicalName)).toEqual(['fullname']);
+      expect(received[2]!.map(column => column.logicalName)).toEqual(['fullname']);
     });
   });
 
@@ -163,7 +163,7 @@ describe('EditorMetadataNames', () => {
     ask(names.entities());
     http.expectOne(request => isEntities(request) && request.url.startsWith(second.url)).flush(entityList('invoice'));
 
-    expect(received.map(list => list.map(entity => entity.logicalName))).toEqual([['account'], ['invoice']]);
+    expect(received.map(list => list!.map(entity => entity.logicalName))).toEqual([['account'], ['invoice']]);
   });
 
   it('gives nothing after the environment is closed', () => {

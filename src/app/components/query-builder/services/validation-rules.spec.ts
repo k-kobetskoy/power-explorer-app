@@ -18,7 +18,7 @@ describe('Validation rules', () => {
   let attribute: NodeAttribute;
 
   function lastResult(result$: Observable<ValidationResult>): ValidationResult {
-    let last: ValidationResult;
+    let last!: ValidationResult;
     result$.subscribe(result => last = result).unsubscribe();
     return last;
   }
@@ -90,7 +90,7 @@ describe('Validation rules', () => {
     link.setAttribute(AttributeData.Link.Type, 'nope');
     const parsed = TestBed.inject(AttributeFactoryService).createAttribute('link-type', link, 'nope');
 
-    expect(lastResult(link.findAttribute('link-type').validationResult$).errors).toEqual(['Invalid link type.']);
+    expect(lastResult(link.findAttribute('link-type')!.validationResult$).errors).toEqual(['Invalid link type.']);
     expect(lastResult(parsed.validationResult$).errors).toEqual(['Invalid link type.']);
   });
 });

@@ -6,7 +6,7 @@ describe('column comparison (PER-173)', () => {
       expect(comparesColumns(operator), operator).toBe(true);
     }
     for (const operator of ['like', 'in', 'null', 'between', 'on', '', undefined]) {
-      expect(comparesColumns(operator), String(operator)).toBe(false);
+      expect(comparesColumns(operator!), String(operator)).toBe(false);
     }
   });
 
@@ -14,7 +14,7 @@ describe('column comparison (PER-173)', () => {
     expect(parseColumnReference('fullname')).toEqual({ alias: '', column: 'fullname' });
     expect(parseColumnReference(' pc.fullname ')).toEqual({ alias: 'pc', column: 'fullname' });
     expect(parseColumnReference('pc.')).toEqual({ alias: 'pc', column: '' });
-    expect(parseColumnReference(undefined)).toEqual({ alias: '', column: '' });
+    expect(parseColumnReference(undefined!)).toEqual({ alias: '', column: '' });
   });
 
   it('compares a type with itself', () => {

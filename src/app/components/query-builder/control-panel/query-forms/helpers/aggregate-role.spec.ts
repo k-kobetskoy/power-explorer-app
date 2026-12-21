@@ -86,7 +86,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       applyRole(node, 'sum');
 
       expect(names(node)).toEqual(['name', 'alias', 'aggregate']);
-      expect(node.findAttribute('aggregate').value$.value).toBe('sum');
+      expect(node.findAttribute('aggregate')!.value$.value).toBe('sum');
       flush();
     }));
 
@@ -107,7 +107,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
 
       applyDistinct(node, true);
       applyRole(node, 'countcolumn');
-      expect(node.findAttribute('distinct').value$.value).toBe('true');
+      expect(node.findAttribute('distinct')!.value$.value).toBe('true');
 
       applyRole(node, 'sum');
       expect(node.findAttribute('distinct')).toBeUndefined();
@@ -127,7 +127,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       const node = open('<attribute name="name" alias="n" groupby="true" aggregate="count" />');
 
       expect(names(node)).toEqual(['name', 'alias', 'aggregate', 'groupby']);
-      expect(roleOf(node.findAttribute('aggregate').value$.value, node.findAttribute('groupby').value$.value)).toBe('groupby+count');
+      expect(roleOf(node.findAttribute('aggregate')!.value$.value, node.findAttribute('groupby')!.value$.value)).toBe('groupby+count');
 
       applyRole(node, 'count');
       expect(names(node)).toEqual(['name', 'alias', 'aggregate']);
@@ -147,7 +147,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
 
       applyDateGrouping(node, 'month');
       applyTimeZone(node, 'utc');
-      expect(node.findAttribute('usertimezone').value$.value).toBe('false');
+      expect(node.findAttribute('usertimezone')!.value$.value).toBe('false');
 
       applyTimeZone(node, 'default');
       expect(node.findAttribute('usertimezone')).toBeUndefined();
@@ -296,10 +296,10 @@ describe('Aggregate role of an attribute (PER-66)', () => {
 
     it('goes to the order field to change: the alias when Aggregate is on, the column when it is off', fakeAsync(() => {
       parse('<fetch aggregate="true"><entity name="account"><order attribute="a" /></entity></fetch>');
-      expect(firstMismatch(findAggregateMismatches(root())).focusId).toBe('order-alias');
+      expect(firstMismatch(findAggregateMismatches(root()))!.focusId).toBe('order-alias');
 
       parse('<fetch><entity name="account"><order alias="a" /></entity></fetch>');
-      expect(firstMismatch(findAggregateMismatches(root())).focusId).toBe('order-attribute');
+      expect(firstMismatch(findAggregateMismatches(root()))!.focusId).toBe('order-attribute');
       flush();
     }));
   });

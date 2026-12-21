@@ -12,7 +12,6 @@
     "src/app/**/*.ts"
   ],
   "exclude": [
-    "src/**/*.spec.ts",
-    "src/app/components/query-builder/services/unparsed-edits-testing.ts"
+    "src/**/*.spec.ts"
   ]
 }

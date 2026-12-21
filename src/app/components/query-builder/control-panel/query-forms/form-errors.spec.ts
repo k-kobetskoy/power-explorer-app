@@ -47,7 +47,7 @@ describe('Form errors', () => {
 
     nodeTree = TestBed.inject(NodeTreeService);
     parseService = TestBed.inject(XmlParseService);
-    nodeTree.getNodeTree().value.root.next.setAttribute(AttributeData.Entity.Name, 'account');
+    nodeTree.getNodeTree().value.root.next!.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
 
@@ -82,7 +82,7 @@ describe('Form errors', () => {
   const nodesOf = (tag: string) => [...nodeTree.getNodeTree().value].filter(node => node.tagName === tag);
 
   function resultOf(node: QueryNode): ValidationResult {
-    let latest: ValidationResult;
+    let latest!: ValidationResult;
     node.validationResult$.subscribe(result => latest = result).unsubscribe();
     return latest;
   }
@@ -131,7 +131,7 @@ describe('Form errors', () => {
       select(attribute);
       expect(errorOf('name')).toBeNull();
 
-      select(entity);
+      select(entity!);
       select(attribute);
       expect(errorOf('name')).toContain(`Attribute 'name' is required.`);
       finish();
@@ -240,7 +240,7 @@ describe('Form errors', () => {
       const attribute = newAttribute();
       attribute.setAttribute(AttributeData.Attribute.UserTimeZone, 'maybe');
       const errors = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef);
-      let unplaced: string[];
+      let unplaced!: string[];
       errors.unplaced$.subscribe(lines => unplaced = lines);
 
       expect(unplaced).toContain('usertimezone="maybe": The value must be a boolean. No field for it here, edit it in the XML.');
@@ -328,14 +328,14 @@ describe('Form errors', () => {
   });
 
   describe('the clear button', () => {
-    const clearButton = (inputId: string) => element().querySelector(`#${inputId}`).closest('[data-slot=input-group]').querySelector<HTMLElement>('button[aria-label^="Clear"]');
+    const clearButton = (inputId: string) => element().querySelector(`#${inputId}`)!.closest('[data-slot=input-group]')!.querySelector<HTMLElement>('button[aria-label^="Clear"]');
 
     it('hides an error that waits for the user to leave, and the leave brings it back', fakeAsync(() => {
       const [, , attribute] = parse('<fetch><entity name="account"><attribute name="name" /><attribute name="accountid" alias="name" /></entity></fetch>');
       select(attribute);
       expect(errorOf('name')).toContain("The column name 'name' is used by another attribute");
 
-      clearButton('attribute-name').click();
+      clearButton('attribute-name')!.click();
       settle();
       expect(errorOf('name')).toBeNull();
       expect(document.activeElement?.id).toBe('attribute-name');
@@ -350,7 +350,7 @@ describe('Form errors', () => {
       const [, , , condition] = parse('<fetch><entity name="account"><filter><condition attribute="name" operator="eq" value="x" /></filter></entity></fetch>');
       select(condition);
 
-      clearButton('string-value').click();
+      clearButton('string-value')!.click();
       settle();
 
       expect(document.activeElement?.id).toBe('string-value');

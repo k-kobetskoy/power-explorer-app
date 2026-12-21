@@ -41,11 +41,11 @@ describe('QueryHistoryService', () => {
       expect(history.canUndo).toBe(true);
 
       history.undo();
-      expect(entity().next).toBeNull();
+      expect(entity()!.next).toBeNull();
       expect(history.canRedo).toBe(true);
 
       history.redo();
-      expect(entity().next.id).toBe(id);
+      expect(entity()!.next!.id).toBe(id);
       expect(history.canRedo).toBe(false);
       flush();
     }));
@@ -62,8 +62,8 @@ describe('QueryHistoryService', () => {
 
       history.undo();
       expect(xml()).toBe(before);
-      expect(entity().next).not.toBe(attribute);
-      expect(entity().next.id).toBe(attribute.id);
+      expect(entity()!.next).not.toBe(attribute);
+      expect(entity()!.next!.id).toBe(attribute.id);
       flush();
     }));
 
@@ -73,7 +73,7 @@ describe('QueryHistoryService', () => {
 
       history.undo();
 
-      expect(entity().next).toBeNull();
+      expect(entity()!.next).toBeNull();
       expect(history.canUndo).toBe(false);
       flush();
     }));
@@ -88,10 +88,10 @@ describe('QueryHistoryService', () => {
 
       history.undo();
 
-      expect(entity().next.attributes$.value.length).toBe(0);
+      expect(entity()!.next!.attributes$.value.length).toBe(0);
       expect(xml()).toContain('<link-entity />');
       history.undo();
-      expect(entity().next).toBeNull();
+      expect(entity()!.next).toBeNull();
       flush();
     }));
 
@@ -103,7 +103,7 @@ describe('QueryHistoryService', () => {
 
       history.undo();
 
-      expect(entity().next).toBeNull();
+      expect(entity()!.next).toBeNull();
       flush();
     }));
 
@@ -188,10 +188,10 @@ describe('QueryHistoryService', () => {
 
       history.undo();
 
-      expect(attribute.id).toBe(entity().next.id);
-      expect(entity().next.attributes$.value.length).toBe(0);
+      expect(attribute.id).toBe(entity()!.next!.id);
+      expect(entity()!.next!.attributes$.value.length).toBe(0);
       history.undo();
-      expect(entity().next).toBeNull();
+      expect(entity()!.next).toBeNull();
       flush();
     }));
 
@@ -208,7 +208,7 @@ describe('QueryHistoryService', () => {
 
       history.undo();
 
-      expect(entity().next.attributes$.value.find(a => a.editorName === 'name').value$.value).toBe('a');
+      expect(entity()!.next!.attributes$.value.find(a => a.editorName === 'name')!.value$.value).toBe('a');
       flush();
     }));
 
@@ -222,7 +222,7 @@ describe('QueryHistoryService', () => {
 
       history.undo();
 
-      expect(entity().next.attributes$.value.find(a => a.editorName === 'name').value$.value).toBe('a');
+      expect(entity()!.next!.attributes$.value.find(a => a.editorName === 'name')!.value$.value).toBe('a');
       flush();
     }));
   });
@@ -250,7 +250,7 @@ describe('QueryHistoryService', () => {
       settle();
       first.setAttribute(AttributeAttriubuteData.Name, 'name');
       settle();
-      tree.selectedNode$ = entity();
+      tree.selectedNode$ = entity()!;
 
       history.undo();
 
@@ -280,10 +280,10 @@ describe('QueryHistoryService', () => {
 
       history.undo();
 
-      const same = entity().next;
-      expect(same.id).toBe(filter.id);
-      expect(same.isExpanded).toBe(false);
-      expect(same.next.visible).toBe(false);
+      const same = entity()!.next;
+      expect(same!.id).toBe(filter.id);
+      expect(same!.isExpanded).toBe(false);
+      expect(same!.next!.visible).toBe(false);
       flush();
     }));
   });
@@ -327,7 +327,7 @@ describe('QueryHistoryService', () => {
       expect(history.canRedo).toBe(true);
 
       // The form of the restored node fills in a default
-      entity().next.setAttribute(AttributeAttriubuteData.Alias, 'alias');
+      entity()!.next!.setAttribute(AttributeAttriubuteData.Alias, 'alias');
       settle();
 
       expect(history.canRedo).toBe(true);
@@ -340,7 +340,7 @@ describe('QueryHistoryService', () => {
 
     it('reads back as the same query', fakeAsync(() => {
       const filter = tree.addNode(QueryNodeData.Filter.NodeName, entity());
-      const condition: QueryNode = filter.next;
+      const condition: QueryNode = filter.next!;
       condition.setAttribute(ConditionAttributeData.Attribute, 'name');
       condition.comments = { before: [' a '], after: [], inside: [' b '] };
       tree.addValueNode(condition, 'x');

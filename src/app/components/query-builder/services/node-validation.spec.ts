@@ -78,7 +78,7 @@ describe('Node validation with environment metadata', () => {
     http = TestBed.inject(HttpTestingController);
     nodeTree.validationResult$.subscribe(result => treeResult = result);
     fetch = nodeTree.getNodeTree().value.root;
-    entity = fetch.next;
+    entity = fetch.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     answerMetadata();
   });
@@ -161,7 +161,7 @@ describe('Node validation with environment metadata', () => {
     const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
     const result = watch(link);
     link.setAttribute(AttributeData.Link.Entity, 'contact');
-    link.setAttribute(AttributeData.Link.From, null);
+    link.setAttribute(AttributeData.Link.From, null!);
     link.setAttribute(AttributeData.Link.To, '');
     answerMetadata();
 
@@ -350,7 +350,7 @@ describe('Node validation when the attributes cannot be loaded', () => {
     });
     nodeTree = TestBed.inject(NodeTreeService);
     http = TestBed.inject(HttpTestingController);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     http.match(request => !request.url.includes('/Attributes'))
       .forEach(request => request.flush({ value: [{ LogicalName: 'account', DisplayName: {}, EntitySetName: 'accounts' }, { LogicalName: 'contact', DisplayName: {}, EntitySetName: 'contacts' }] }));
@@ -407,7 +407,7 @@ describe('QueryNode attributes$', () => {
         { provide: SessionStore, useValue: sessionOf(null) },
       ]
     });
-    entity = TestBed.inject(NodeTreeService).getNodeTree().value.root.next;
+    entity = TestBed.inject(NodeTreeService).getNodeTree().value.root.next!;
   });
 
   it('emits a new array on every change, with the value of a new attribute already set', () => {

@@ -75,7 +75,7 @@ describe('Operators of a condition follow the entity it names', () => {
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
     tick(50);
-    nodeTree.selectedNode$ = [...nodeTree.getNodeTree().value].find((node: QueryNode) => node.tagName === 'condition');
+    nodeTree.selectedNode$ = [...nodeTree.getNodeTree().value].find((node: QueryNode) => node.tagName === 'condition')!;
     settle();
   }
 

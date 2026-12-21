@@ -44,7 +44,7 @@ describe('columnChoices$ with the real metadata loader (PER-173)', () => {
     });
     expect(parseService.parseXmlManually(view).success).toBe(true);
 
-    const condition: QueryNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'condition');
+    const condition: QueryNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'condition')!;
     const attributes = TestBed.inject(AttributeEntityService);
     subscriptions.push(columnChoices$(condition, 'name', 'String', entity => attributes.getAttributes(entity), attributes.changes$, nodeTree.treeChanged$)
       .subscribe(value => choices = value));
@@ -60,7 +60,7 @@ describe('columnChoices$ with the real metadata loader (PER-173)', () => {
     nodeTree = TestBed.inject(NodeTreeService);
     parseService = TestBed.inject(XmlParseService);
     subscriptions = [];
-    choices = undefined;
+    choices = undefined!;
   });
 
   afterEach(() => {

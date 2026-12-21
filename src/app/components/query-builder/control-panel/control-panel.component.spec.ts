@@ -70,8 +70,8 @@ describe('ControlPanelComponent after Parse', () => {
 
   describe('Advanced Options of the Fetch form', () => {
     const query = (attributes: string) => `<fetch ${attributes}>\n  <entity name="account" />\n</fetch>`;
-    const opened = () => (fixture.nativeElement as HTMLElement).querySelector('hlm-accordion-item')
-      .querySelector('hlm-accordion-trigger button').getAttribute('aria-expanded');
+    const opened = () => (fixture.nativeElement as HTMLElement).querySelector('hlm-accordion-item')!
+      .querySelector('hlm-accordion-trigger button')!.getAttribute('aria-expanded');
 
     for (const [name, attributes] of [
       ['a paging cookie', 'paging-cookie="abc"'],
@@ -205,7 +205,7 @@ describe('ControlPanelComponent opens the form of the node that Parse selects (P
       tick(200);
 
       const reselected = nodesOfTree()[index];
-      let selected: QueryNode;
+      let selected!: QueryNode;
       nodeTreeService.selectedNode$.subscribe(current => selected = current).unsubscribe();
       expect(selected).toBe(reselected);
       expect(selected.tagName).toBe(node.tagName);
