@@ -25,10 +25,10 @@ describe('FetchNodeTopPagingValidatorService', () => {
   const set = (attribute: typeof AttributeData.Root.Top, value: string) => fetch.setAttribute(attribute, value);
 
   function expectErrorOnTop(): void {
-    expect(result.isValid).toBeFalse();
+    expect(result.isValid).toBe(false);
     expect(result.errors).toEqual([MESSAGE]);
     expect(result.targets).toEqual([{ field: 'top' }]);
-    expect(treeResult.isValid).toBeFalse();
+    expect(treeResult.isValid).toBe(false);
   }
 
   it('marks top together with a page size', fakeAsync(() => {
@@ -60,8 +60,8 @@ describe('FetchNodeTopPagingValidatorService', () => {
   it('accepts top alone', fakeAsync(() => {
     set(AttributeData.Root.Top, '10');
 
-    expect(result.isValid).toBeTrue();
-    expect(treeResult.isValid).toBeTrue();
+    expect(result.isValid).toBe(true);
+    expect(treeResult.isValid).toBe(true);
     flush();
   }));
 
@@ -70,18 +70,18 @@ describe('FetchNodeTopPagingValidatorService', () => {
     set(AttributeData.Root.Page, '2');
     set(AttributeData.Root.TotalRecordsCount, 'true');
 
-    expect(result.isValid).toBeTrue();
-    expect(treeResult.isValid).toBeTrue();
+    expect(result.isValid).toBe(true);
+    expect(treeResult.isValid).toBe(true);
     flush();
   }));
 
   it('accepts top together with returntotalrecordcount set to false or 0', fakeAsync(() => {
     set(AttributeData.Root.Top, '10');
     set(AttributeData.Root.TotalRecordsCount, 'false');
-    expect(result.isValid).toBeTrue();
+    expect(result.isValid).toBe(true);
 
     set(AttributeData.Root.TotalRecordsCount, '0');
-    expect(result.isValid).toBeTrue();
+    expect(result.isValid).toBe(true);
     flush();
   }));
 
@@ -90,11 +90,11 @@ describe('FetchNodeTopPagingValidatorService', () => {
     set(AttributeData.Root.RecordsPerPage, '');
     set(AttributeData.Root.Page, '   ');
     set(AttributeData.Root.TotalRecordsCount, '');
-    expect(result.isValid).toBeTrue();
+    expect(result.isValid).toBe(true);
 
     set(AttributeData.Root.Top, '   ');
     set(AttributeData.Root.RecordsPerPage, '50');
-    expect(result.isValid).toBeTrue();
+    expect(result.isValid).toBe(true);
     flush();
   }));
 
@@ -105,8 +105,8 @@ describe('FetchNodeTopPagingValidatorService', () => {
 
     set(AttributeData.Root.Top, '');
 
-    expect(result.isValid).toBeTrue();
-    expect(treeResult.isValid).toBeTrue();
+    expect(result.isValid).toBe(true);
+    expect(treeResult.isValid).toBe(true);
     flush();
   }));
 
@@ -122,7 +122,7 @@ describe('FetchNodeTopPagingValidatorService', () => {
     expectErrorOnTop();
     set(AttributeData.Root.TotalRecordsCount, 'false');
 
-    expect(result.isValid).toBeTrue();
+    expect(result.isValid).toBe(true);
     flush();
   }));
 
@@ -133,7 +133,7 @@ describe('FetchNodeTopPagingValidatorService', () => {
     expectErrorOnTop();
 
     set(AttributeData.Root.Top, null);
-    expect(result.isValid).toBeTrue();
+    expect(result.isValid).toBe(true);
     flush();
   }));
 

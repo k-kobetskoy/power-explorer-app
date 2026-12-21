@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { provideIcons } from '@ng-icons/core';
@@ -6,10 +7,13 @@ import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { AboutDialogComponent } from './about-dialog/about-dialog.component';
 import { SettingsDialogComponent } from './settings-dialog/settings-dialog.component';
 import { AppMenuComponent } from './app-menu.component';
+import { provideQueryBuilderTesting } from '../../query-builder/services/query-builder-test-providers';
+import { isMacPlatform } from '../../query-builder/services/shortcuts/shortcut-table';
+import { ShortcutDispatcherService } from '../../query-builder/services/shortcuts/shortcut-dispatcher.service';
 
 describe('AppMenuComponent', () => {
   let fixture: ComponentFixture<AppMenuComponent>;
-  let dialog: jasmine.SpyObj<HlmDialogService>;
+  let dialog: MockedObject<HlmDialogService>;
   let closed$: Subject<unknown>;
 
   const menuButton = () => fixture.nativeElement.querySelector('button') as HTMLButtonElement;
@@ -22,7 +26,9 @@ describe('AppMenuComponent', () => {
   const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('[hlmDropdownMenu] button'))
     .find(button => button.textContent.includes(label))!;
 
-  const pressCtrlComma = (init: KeyboardEventInit = { ctrlKey: true }) => {
+  const mod = (): KeyboardEventInit => isMacPlatform() ? { metaKey: true } : { ctrlKey: true };
+
+  const pressCtrlComma = (init: KeyboardEventInit = mod()) => {
     const event = new KeyboardEvent('keydown', { key: ',', cancelable: true, ...init });
     document.dispatchEvent(event);
     return event;
@@ -30,12 +36,16 @@ describe('AppMenuComponent', () => {
 
   beforeEach(() => {
     closed$ = new Subject();
-    dialog = jasmine.createSpyObj<HlmDialogService>('HlmDialogService', ['open']);
-    dialog.open.and.returnValue({ closed$: closed$.asObservable() } as ReturnType<HlmDialogService['open']>);
+    dialog = {
+      open: vi.fn().mockName('HlmDialogService.open')
+    } as unknown as MockedObject<HlmDialogService>;
+    dialog.open.mockReturnValue({ closed$: closed$.asObservable() } as ReturnType<HlmDialogService['open']>);
     TestBed.configureTestingModule({
       imports: [AppMenuComponent],
-      providers: [provideIcons({ lucideEllipsis }), { provide: HlmDialogService, useValue: dialog }]
+      providers: [provideQueryBuilderTesting(), provideIcons({ lucideEllipsis }), { provide: HlmDialogService, useValue: dialog }]
     });
+    // The shortcut table opens Settings, through the one document handler
+    TestBed.inject(ShortcutDispatcherService);
     fixture = TestBed.createComponent(AppMenuComponent);
     fixture.detectChanges();
   });
@@ -64,20 +74,17 @@ describe('AppMenuComponent', () => {
     openMenu();
 
     menuItem('Settings').click();
-    expect(dialog.open).toHaveBeenCalledOnceWith(SettingsDialogComponent, jasmine.any(Object));
+    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(SettingsDialogComponent, expect.any(Object));
 
     closed$.next(undefined);
     expect(document.activeElement).toBe(menuButton());
   });
 
-  it('opens the Settings window on Ctrl+, and Cmd+,', () => {
-    const ctrl = pressCtrlComma();
-    expect(ctrl.defaultPrevented).toBeTrue();
-    closed$.next(undefined);
+  it('opens the Settings window on Ctrl+, (Cmd+, on macOS)', () => {
+    const event = pressCtrlComma();
 
-    pressCtrlComma({ metaKey: true });
-
-    expect(dialog.open).toHaveBeenCalledTimes(2);
+    expect(event.defaultPrevented).toBe(true);
+    expect(dialog.open).toHaveBeenCalledTimes(1);
   });
 
   it('does not open a second Settings window while one is open', () => {
@@ -101,6 +108,6 @@ describe('AppMenuComponent', () => {
 
     menuItem('About').click();
 
-    expect(dialog.open).toHaveBeenCalledOnceWith(AboutDialogComponent, jasmine.objectContaining({ showCloseButton: false }));
+    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(AboutDialogComponent, expect.objectContaining({ showCloseButton: false }));
   });
 });

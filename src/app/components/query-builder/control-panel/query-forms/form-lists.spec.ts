@@ -22,7 +22,7 @@ describe('Query forms: lists of suggestions', () => {
 
   /** The list is read from the cache, as the loader does it: the spinner of the call is raised by the request and lowered when the list arrives. */
   function fromCache() {
-    spyOn(entityService, 'getEntities').and.callFake(loading => {
+    vi.spyOn(entityService, 'getEntities').mockImplementation(loading => {
       return new Observable<EntityModel[]>(subscriber => {
         loading?.next(true);
         loading?.next(false);
@@ -33,7 +33,7 @@ describe('Query forms: lists of suggestions', () => {
 
   /** A request that has not been answered yet */
   function pending() {
-    spyOn(entityService, 'getEntities').and.callFake(loading => {
+    vi.spyOn(entityService, 'getEntities').mockImplementation(loading => {
       return new Observable<EntityModel[]>(subscriber => {
         loading?.next(true);
         return NEVER.subscribe(subscriber);

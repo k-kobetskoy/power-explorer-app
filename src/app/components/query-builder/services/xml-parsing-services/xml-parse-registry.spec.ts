@@ -62,7 +62,11 @@ describe('Parse and the registry of node types', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(),
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showError', 'showSuccess', 'showInfo']) }]
+        { provide: NotificationService, useValue: {
+            showError: vi.fn().mockName('NotificationService.showError'),
+            showSuccess: vi.fn().mockName('NotificationService.showSuccess'),
+            showInfo: vi.fn().mockName('NotificationService.showInfo')
+          } }]
     });
     parseService = TestBed.inject(XmlParseService);
     nodeTreeService = TestBed.inject(NodeTreeService);
@@ -125,7 +129,7 @@ describe('Parse and the registry of node types', () => {
         const result = parse(queryWith(tag, 'foo="1"'));
         const line = queryWith(tag, 'foo="1"').split('\n').findIndex(text => text.includes('foo=')) + 1;
 
-        expect(result.success).toBeFalse();
+        expect(result.success).toBe(false);
         expect(result.errors).toEqual([`Line ${line}: unknown attribute foo on <${tag}>.`]);
         expect(nodeTreeService.getNodeTree().value).toBe(before);
         flush();
@@ -151,14 +155,14 @@ describe('Parse and the registry of node types', () => {
 
     it('refuses showonlylookups, which is in no source of FetchXML', fakeAsync(() => {
       const result = parse(queryWith('link-entity', 'showonlylookups="true"'));
-      expect(result.success).toBeFalse();
+      expect(result.success).toBe(false);
       flush();
     }));
 
     it('does not make "Skip validation" a way past a syntax error or an unknown tag', fakeAsync(() => {
       skipValidation.set(true);
 
-      expect(parse('<fetch>\n  <entity name="account">\n</fetch>').success).toBeFalse();
+      expect(parse('<fetch>\n  <entity name="account">\n</fetch>').success).toBe(false);
       expect(parse('<fetch>\n  <entty name="account" />\n</fetch>').errors).toEqual(['Line 2: unknown tag <entty>.']);
       flush();
     }));
@@ -167,7 +171,7 @@ describe('Parse and the registry of node types', () => {
       skipValidation.set(true);
       skipValidation.set(false);
 
-      expect(parse(queryWith('entity', 'foo="1"')).success).toBeFalse();
+      expect(parse(queryWith('entity', 'foo="1"')).success).toBe(false);
       flush();
     }));
   });
@@ -237,7 +241,7 @@ describe('Parse and the registry of node types', () => {
       const { root, diagnostics } = readFetchXml(state);
 
       expect(root).toBeNull();
-      expect(diagnostics).toEqual([jasmine.objectContaining({ message: 'unknown attribute foo on <entity>.', severity: 'error' })]);
+      expect(diagnostics).toEqual([expect.objectContaining({ message: 'unknown attribute foo on <entity>.', severity: 'error' })]);
     });
 
     it('keeps the unknown attribute in the result when it is a warning', () => {
@@ -274,7 +278,7 @@ describe('Parse and the registry of node types', () => {
       it(`${name} is refused by Parse and the linter alike`, fakeAsync(() => {
         const result = parse(text);
 
-        expect(result.success).toBeFalse();
+        expect(result.success).toBe(false);
         expect(result.errors).toEqual(expected);
         expect(lintErrors(false)).toEqual(expected);
         flush();
@@ -288,7 +292,7 @@ describe('Parse and the registry of node types', () => {
 
         const result = parse(textAsAttribute);
 
-        expect(result.success).toBeFalse();
+        expect(result.success).toBe(false);
         expect(result.errors).toEqual(expected);
         expect(lintErrors(skip)).toEqual(expected);
         flush();

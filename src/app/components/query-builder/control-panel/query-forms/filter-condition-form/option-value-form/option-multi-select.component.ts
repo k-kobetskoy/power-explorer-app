@@ -117,7 +117,9 @@ export class OptionMultiSelectComponent implements OnInit {
 
     afterNextRender(() => {
       const listId = document.getElementById(this.triggerId)?.getAttribute('aria-controls');
-      document.getElementById(listId)?.setAttribute('aria-multiselectable', 'true');
+      if (listId) {
+        document.getElementById(listId)?.setAttribute('aria-multiselectable', 'true');
+      }
     }, { injector: this.injector });
   }
 

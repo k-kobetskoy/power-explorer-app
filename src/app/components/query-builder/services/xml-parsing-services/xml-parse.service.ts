@@ -1,16 +1,14 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { QueryNodeTree } from '../../models/query-node-tree';
-import { QueryNode } from '../../models/query-node';
-import { NODE_TYPES } from '../../models/node-types';
-import { ValueAttributeData } from '../../models/constants/attribute-data';
 import { NodeTreeService } from '../node-tree.service';
-import { NodeFactoryService } from '../attribute-services/node-factory.service';
+import { QueryTreeBuilderService } from '../query-tree-builder.service';
+import { QueryHistoryService } from '../query-history.service';
 import { QueryRenderService } from '../query-render.service';
 import { SkipValidationService } from '../skip-validation.service';
 import { NotificationService } from 'src/app/services/notification.service';
-import { FetchXmlDiagnostic, ParsedElement, readFetchXml } from './fetch-xml-reader';
+import { FetchXmlDiagnostic, readFetchXml } from './fetch-xml-reader';
+import { snapshotFromParsed } from './parsed-element-snapshot';
 
 export { PARSER_NODE_NAMES, decodeXmlEntities } from './fetch-xml-reader';
 
@@ -29,10 +27,11 @@ export interface XmlParseOptions {
 
 @Injectable({ providedIn: 'root' })
 export class XmlParseService {
+  private readonly treeBuilder = inject(QueryTreeBuilderService);
+  private readonly history = inject(QueryHistoryService);
 
   constructor(
     private nodeTreeService: NodeTreeService,
-    private nodeFactory: NodeFactoryService,
     private queryRenderService: QueryRenderService,
     private notificationService: NotificationService,
     private skipValidation: SkipValidationService
@@ -61,10 +60,9 @@ export class XmlParseService {
       return { success: false, errors, errorPosition: errorDiagnostics.find(d => !d.global)?.from };
     }
 
-    const nodeTree = this.buildNodeTree(root);
-
-    this.nodeTreeService.replaceNodeTree(nodeTree);
+    this.nodeTreeService.replaceNodeTree(this.treeBuilder.build(snapshotFromParsed(root)));
     this.queryRenderService.renderXmlRequest();
+    this.history.captureNow();
 
     const dropped = diagnostics.filter(d => d.ignoredText).map(d => d.message);
 
@@ -85,53 +83,5 @@ export class XmlParseService {
     }
 
     return `Line ${state.doc.lineAt(diagnostic.from).number}: ${diagnostic.message}`;
-  }
-
-  /**
-   * Builds the query nodes with the usual factories, detached from the UI: no nodeTree$ emission,
-   * no selection change, no events. Children are stably sorted by node order, which is the order
-   * NodeTreeService.getNodeAbove gives when nodes are added one by one in document order.
-   */
-  private buildNodeTree(parsedRoot: ParsedElement): QueryNodeTree {
-    const nodeTree = new QueryNodeTree();
-    const root = this.nodeFactory.createNode(parsedRoot.nodeName, null);
-    nodeTree.root = root;
-    root.comments = parsedRoot.comments;
-
-    let last = root;
-    this.addAttributes(root, parsedRoot);
-
-    const appendChildren = (parentNode: QueryNode, parsedParent: ParsedElement) => {
-      const children = [...parsedParent.children]
-        .sort((a, b) => NODE_TYPES[a.tagName].order - NODE_TYPES[b.tagName].order);
-
-      for (const parsedChild of children) {
-        const node = this.nodeFactory.createNode(parsedChild.nodeName, root);
-        node.level = parentNode.level + 1;
-        node.parent = parentNode;
-        node.comments = parsedChild.comments;
-        parentNode.expandable = true;
-
-        last.next = node;
-        last = node;
-
-        this.addAttributes(node, parsedChild);
-        appendChildren(node, parsedChild);
-      }
-    };
-
-    appendChildren(root, parsedRoot);
-
-    return nodeTree;
-  }
-
-  private addAttributes(node: QueryNode, parsed: ParsedElement): void {
-    for (const attribute of parsed.attributes) {
-      node.addAttribute(this.nodeFactory.createAttribute(node, attribute.name, attribute.value));
-    }
-
-    if (parsed.tagName === 'value' && parsed.text) {
-      node.addAttribute(this.nodeFactory.createAttribute(node, ValueAttributeData.InnerText.EditorName, parsed.text));
-    }
   }
 }

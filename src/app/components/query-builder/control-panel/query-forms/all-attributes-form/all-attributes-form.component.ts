@@ -24,7 +24,7 @@ export class AllAttributesFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private formErrors = inject(FormErrorsFactory);
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
 
   errors: FormErrors;
   hasErrors$: Observable<boolean>;

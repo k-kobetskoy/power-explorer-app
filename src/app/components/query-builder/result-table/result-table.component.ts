@@ -84,7 +84,7 @@ export class ResultTableComponent implements OnInit, OnDestroy {
   /** The result that is shown, null while there is none */
   private readonly result = signal<MatTableRawData | null>(null);
   /** Rows and headers, worked out once per result; the formatted/raw toggle only picks from them */
-  private readonly model = computed(() => this.result() ? buildResultModel(this.result()) : null);
+  private readonly model = computed(() => { const result = this.result(); return result ? buildResultModel(result) : null; });
 
   /** The message shown instead of the table: no query run yet, or no rows */
   readonly placeholder = signal('');

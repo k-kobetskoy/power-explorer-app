@@ -152,7 +152,7 @@ describe('OptionMultiSelectComponent', () => {
 
     it('asks for the codes with the link', fakeAsync(() => {
       setup([]);
-      const asked = jasmine.createSpy('enterCodes');
+      const asked = vi.fn().mockName('enterCodes');
       component().enterCodes.subscribe(asked);
 
       link().click();

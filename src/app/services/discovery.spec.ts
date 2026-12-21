@@ -37,17 +37,17 @@ describe('environment discovery', () => {
   });
 
   it('asks the commercial discovery service with the token', async () => {
-    const fetch = jasmine.createSpy('fetch').and.resolveTo(new Response(JSON.stringify({ value: [instance] })));
+    const fetch = vi.fn().mockName('fetch').mockResolvedValue(new Response(JSON.stringify({ value: [instance] })));
 
     const result = await discoverEnvironments(token, fetch);
 
     expect(result.environments!.length).toBe(1);
-    expect(fetch.calls.mostRecent().args[0]).toBe('https://globaldisco.crm.dynamics.com/api/discovery/v2.0/Instances');
-    expect(fetch.calls.mostRecent().args[1].headers.Authorization).toBe('Bearer token');
+    expect(vi.mocked(fetch).mock.lastCall![0]).toBe('https://globaldisco.crm.dynamics.com/api/discovery/v2.0/Instances');
+    expect(vi.mocked(fetch).mock.lastCall![1].headers.Authorization).toBe('Bearer token');
   });
 
   it('asks for a sign-in without an account and sends nothing', async () => {
-    const fetch = jasmine.createSpy('fetch');
+    const fetch = vi.fn().mockName('fetch');
 
     expect(await discoverEnvironments({ success: false, loginRequired: true }, fetch)).toEqual({ success: false, loginRequired: true });
     expect(fetch).not.toHaveBeenCalled();
@@ -55,7 +55,7 @@ describe('environment discovery', () => {
 
   it('reports a refused request and a missing network', async () => {
     const refused = await discoverEnvironments(token, async () => new Response('', { status: 401 }));
-    expect(refused).toEqual(jasmine.objectContaining({ success: false, signInMayHelp: true }));
+    expect(refused).toEqual(expect.objectContaining({ success: false, signInMayHelp: true }));
     expect(refused.error).toContain('HTTP 401');
 
     const offline = await discoverEnvironments(token, () => Promise.reject(new TypeError('Failed to fetch')));

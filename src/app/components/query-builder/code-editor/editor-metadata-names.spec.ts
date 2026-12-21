@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -106,9 +107,9 @@ describe('EditorMetadataNames', () => {
   });
 
   describe('after a load that failed', () => {
-    let consoleError: jasmine.Spy;
+    let consoleError: Mock;
 
-    beforeEach(() => consoleError = spyOn(console, 'error'));
+    beforeEach(() => consoleError = vi.spyOn(console, 'error').mockReturnValue(undefined));
 
     it('gives nothing and sends no new request on the next calls, as when typing goes on', () => {
       ask(names.entities());
@@ -122,7 +123,7 @@ describe('EditorMetadataNames', () => {
       }
 
       expect(received.length).toBe(11);
-      expect(received.every(value => value === null)).toBeTrue();
+      expect(received.every(value => value === null)).toBe(true);
       http.expectNone(() => true);
       expect(consoleError).toHaveBeenCalledTimes(1);
     });

@@ -101,7 +101,7 @@ export class AttributeFormComponent implements OnInit {
 
   private columns$: Observable<AttributeModel[]>;
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
 
   private unparsedEdits = inject(UnparsedEditsService);
 
@@ -140,14 +140,14 @@ export class AttributeFormComponent implements OnInit {
     // Before the bindings fill the inputs: the list starts unfiltered
     this.setupAttributeAutocomplete();
 
-    this.unparsedEdits.guardControls(this.attributeForm.get(this.nameInputName), this.attributeForm.get(this.aliasInputName));
+    this.unparsedEdits.guardControls(this.attributeForm.get(this.nameInputName)!, this.attributeForm.get(this.aliasInputName)!);
 
     this.setupBindings();
   }
 
   private setupBindings() {
     [this.nameAttributeData, this.aliasAttributeData].forEach(attributeData => {
-      const control = this.attributeForm.get(attributeData.EditorName);
+      const control = this.attributeForm.get(attributeData.EditorName)!;
 
       bindControlToAttribute(control, this.selectedNode(), attributeData, this.destroyRef, { debounce: 50, changeDetector: this.cdr });
     });
@@ -162,7 +162,7 @@ export class AttributeFormComponent implements OnInit {
     });
 
     this.filteredAttributes$ = warm$(
-      suggestions$(this.attributeForm.get(this.nameInputName), attributes$, this.nodeTreeProcessorService.hiddenSuggestions$(this.selectedNode())).pipe(debounceTime(50)),
+      suggestions$(this.attributeForm.get(this.nameInputName)!, attributes$, this.nodeTreeProcessorService.hiddenSuggestions$(this.selectedNode())).pipe(debounceTime(50)),
       this.destroyRef
     );
   }
@@ -242,7 +242,7 @@ export class AttributeFormComponent implements OnInit {
   }
 
   useSuggestedAlias(alias: string) {
-    this.attributeForm.get(this.aliasInputName).setValue(alias);
+    this.attributeForm.get(this.aliasInputName)!.setValue(alias);
     focusKeepingListClosed(document.getElementById('attribute-alias'));
   }
 }

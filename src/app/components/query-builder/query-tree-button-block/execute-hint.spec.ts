@@ -62,17 +62,17 @@ describe('Execute hint', () => {
   });
 
   it('runs a valid query, or with Skip validation an entity, or the text of the editor', () => {
-    expect(canRun(state({ isValid: true }))).toBeTrue();
-    expect(canRun(state())).toBeFalse();
-    expect(canRun(state({ skipValidation: true }))).toBeTrue();
-    expect(canRun(state({ skipValidation: true, hasEntity: false }))).toBeFalse();
-    expect(canRun(state({ skipValidation: true, source: 'editor', editorText: 'x' }))).toBeTrue();
+    expect(canRun(state({ isValid: true }))).toBe(true);
+    expect(canRun(state())).toBe(false);
+    expect(canRun(state({ skipValidation: true }))).toBe(true);
+    expect(canRun(state({ skipValidation: true, hasEntity: false }))).toBe(false);
+    expect(canRun(state({ skipValidation: true, source: 'editor', editorText: 'x' }))).toBe(true);
   });
 
   it('tells apart "still checking" from an error: not valid, and nothing to fix', () => {
-    expect(isStillChecking(false, 0)).toBeTrue();
-    expect(isStillChecking(false, 2)).toBeFalse();
-    expect(isStillChecking(true, 0)).toBeFalse();
+    expect(isStillChecking(false, 0)).toBe(true);
+    expect(isStillChecking(false, 2)).toBe(false);
+    expect(isStillChecking(true, 0)).toBe(false);
   });
 
   describe('with edits in the editor that the tree does not have', () => {

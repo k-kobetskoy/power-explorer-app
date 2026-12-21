@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
@@ -59,7 +60,7 @@ describe('Entity form (the name field)', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
   let nodeTree: NodeTreeService;
   let entity: QueryNode;
-  let getEntities: jasmine.Spy;
+  let getEntities: Mock;
 
   // The key manager of the list reads keyCode
   const keyCodes: { [name: string]: number } = { ArrowDown: 40, Enter: 13 };
@@ -75,7 +76,7 @@ describe('Entity form (the name field)', () => {
       providers: [...provideQueryBuilderTesting()]
     });
     TestBed.inject(SessionStore).setEnvironment({ url: 'https://example.test', apiUrl: 'https://example.test', friendlyName: 'Test', urlName: 'test' });
-    getEntities = spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(entities));
+    getEntities = vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(entities));
 
     nodeTree = TestBed.inject(NodeTreeService);
     entity = nodeTree.getNodeTree().value.root.next;
@@ -277,7 +278,7 @@ describe('Entity form (the name field)', () => {
     }));
 
     it('says that the entities are loading', fakeAsync(() => {
-      getEntities.and.callFake((loading: Subject<boolean>) => {
+      getEntities.mockImplementation((loading: Subject<boolean>) => {
         loading?.next(true);
         return new Subject();
       });
@@ -296,8 +297,8 @@ describe('Entity form (the name field)', () => {
     }));
 
     it('says that the load failed', fakeAsync(() => {
-      spyOn(console, 'error');
-      getEntities.and.returnValue(throwError(() => new Error('offline')));
+      vi.spyOn(console, 'error').mockReturnValue(undefined);
+      getEntities.mockReturnValue(throwError(() => new Error('offline')));
       show('acount');
 
       expect(empty()).toBe('Could not load the entities. Use Reload metadata at the top of the panel to try again.');
@@ -325,10 +326,10 @@ describe('Entity form (the note about columns, PER-143)', () => {
       providers: [...provideQueryBuilderTesting()]
     });
     TestBed.inject(SessionStore).setEnvironment({ url: 'https://example.test', apiUrl: 'https://example.test', friendlyName: 'Test', urlName: 'test' });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(entities));
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(entities));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.callFake((name: string) => of(columns[name] ?? []));
-    spyOn(attributeService, 'getJoinAttributes').and.callFake((name: string) => of(columns[name] ?? []));
+    vi.spyOn(attributeService, 'getAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
+    vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
 
     nodeTree = TestBed.inject(NodeTreeService);
     entity = nodeTree.getNodeTree().value.root.next;
@@ -408,7 +409,7 @@ describe('Entity form (the note about columns, PER-143)', () => {
     open();
 
     expect(element('#entity-name').getAttribute('aria-describedby')).toBe('entity-columns-note');
-    expect(element('#entity-name').hasAttribute('aria-invalid')).toBeFalse();
+    expect(element('#entity-name').hasAttribute('aria-invalid')).toBe(false);
     expect(fixture.nativeElement.querySelector('.fl-invalid')).toBeNull();
 
     entity.setAttribute(AttributeData.Entity.Name, 'contact');

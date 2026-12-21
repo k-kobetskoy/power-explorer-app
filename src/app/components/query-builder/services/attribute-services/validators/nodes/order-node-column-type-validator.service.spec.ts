@@ -31,7 +31,7 @@ describe('OrderNodeColumnTypeValidatorService (PER-215)', () => {
     view = new EditorView({
       state: EditorState.create({ doc: `<fetch aggregate="${aggregate}"><entity name="account"><attribute name="name"/>${orderXml}</entity></fetch>`, extensions: [xml()] })
     });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     const order: QueryNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'order');
     let result: ValidationResult;
     subscriptions.push(order.validationResult$.subscribe(value => result = value));
@@ -79,13 +79,13 @@ describe('OrderNodeColumnTypeValidatorService (PER-215)', () => {
     const result = resultOf('<order attribute="channels"/>');
 
     expect(typeErrors(result)).toEqual([MULTI_SELECT_ERROR]);
-    expect(result.isValid).toBeFalse();
+    expect(result.isValid).toBe(false);
     expect(result.targets?.[result.errors.indexOf(MULTI_SELECT_ERROR)]?.field).toBe('attribute');
   }));
 
   it('accepts an order by any other column', fakeAsync(() => {
-    expect(resultOf('<order attribute="name"/>').isValid).toBeTrue();
-    expect(resultOf('<order attribute="industrycode" descending="true"/>').isValid).toBeTrue();
+    expect(resultOf('<order attribute="name"/>').isValid).toBe(true);
+    expect(resultOf('<order attribute="industrycode" descending="true"/>').isValid).toBe(true);
   }));
 
   it('says nothing about a column that is not known, or an order without a column', fakeAsync(() => {

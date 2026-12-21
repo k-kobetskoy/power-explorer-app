@@ -10,6 +10,7 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
+import { BuilderCommandsService } from '../../../services/builder-commands.service';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { conditionOperator$, takesValueNodes } from '../helpers/condition-operator';
 import { isFilteringLink } from '../../../models/filtering-link';
@@ -35,9 +36,10 @@ const HIDDEN_ACTIONS = [QueryNodeData.AllAttributes.NodeName];
 export class QuickActionsComponent implements OnInit {
   private nodeTreeProcessor = inject(NodeTreeService);
   private unparsedEdits = inject(UnparsedEditsService);
+  private commands = inject(BuilderCommandsService);
 
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
 
   private changeDetector = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
@@ -67,21 +69,22 @@ export class QuickActionsComponent implements OnInit {
   }
 
   addNode(nodeName: string) {
-    this.unparsedEdits.run(() => this.nodeTreeProcessor.addNode(nodeName));
+    this.commands.addNode(nodeName);
   }
   
   getNodeActions(): string[] {
     const selectedNode = this.selectedNode();
+    const actions = selectedNode.actions!;
     if(selectedNode.tagName === QueryNodeData.Fetch.TagName && selectedNode.next?.nodeName === QueryNodeData.Entity.NodeName) {
       return []
     }
     if (selectedNode.tagName === QueryNodeData.Condition.TagName && !takesValueNodes(selectedNode)) {
-      return selectedNode.actions.filter(action => action !== QueryNodeData.Value.NodeName);
+      return actions.filter(action => action !== QueryNodeData.Value.NodeName);
     }
     if (isFilteringLink(selectedNode)) {
-      return selectedNode.actions.filter(action => FILTERING_LINK_ACTIONS.includes(action));
+      return actions.filter(action => FILTERING_LINK_ACTIONS.includes(action));
     }
-    return selectedNode.actions.filter(action => !HIDDEN_ACTIONS.includes(action));
+    return actions.filter(action => !HIDDEN_ACTIONS.includes(action));
   }
 
   // The fetch root cannot be copied or deleted

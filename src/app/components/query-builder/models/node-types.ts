@@ -44,6 +44,7 @@ export type NodeValidatorId =
   | 'conditionRequiredParts'
   | 'conditionValueFormat'
   | 'conditionHierarchyOperator'
+  | 'conditionColumnComparison'
   | 'orderRequiredAttribute'
   | 'orderColumnType'
   | 'aliasCollision'
@@ -132,7 +133,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     validators: ['entityRequiredName'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['entityName'] },
-      { name: 'alias', order: 2, treeViewName: 'Alias', treeViewStyle: alias, validators: ['alias'] },
+      { name: 'alias', order: 2, treeViewName: 'Alias', treeViewStyle: alias },
       { name: 'enableprefiltering' },
       { name: 'prefilterparametername' },
     ],
@@ -205,7 +206,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Condition',
     order: 2,
     children: ['value'],
-    validators: ['conditionRequiredParts', 'conditionValueFormat', 'conditionHierarchyOperator'],
+    validators: ['conditionRequiredParts', 'conditionValueFormat', 'conditionHierarchyOperator', 'conditionColumnComparison'],
     attributes: [
       { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['nodeEntityName'] },
       { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
@@ -249,6 +250,11 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
 };
 
 export const NODE_TAGS = Object.keys(NODE_TYPES) as NodeTag[];
+
+/** The query always has a fetch and an entity, and the values of a condition are edited as a list: the others can be turned off. */
+export function canBeTurnedOff(tag: NodeTag): boolean {
+  return tag !== 'fetch' && tag !== 'entity' && tag !== 'value';
+}
 
 export function isNodeTag(tag: string): tag is NodeTag {
   return Object.prototype.hasOwnProperty.call(NODE_TYPES, tag);

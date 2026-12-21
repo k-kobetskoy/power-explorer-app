@@ -27,7 +27,7 @@ describe('joinTypeWarnings', () => {
     const names = Object.keys(groups);
     for (const first of names) {
       for (const second of names.filter(name => name !== first)) {
-        expect(joinTypeWarnings(column('a', groups[first][0]), column('b', groups[second][0])).length).toBe(1, `${first} / ${second}`);
+        expect(joinTypeWarnings(column('a', groups[first][0]), column('b', groups[second][0])).length, `${first} / ${second}`).toBe(1);
       }
     }
   });

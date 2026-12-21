@@ -32,7 +32,7 @@ describe('SkipValidationExecuteSourceService', () => {
   it('falls back to the tree on garbage in storage', () => {
     for (const garbage of ['abc', '', 'EDITOR', 'null']) {
       localStorage.setItem(SKIP_VALIDATION_EXECUTE_SOURCE_STORAGE_KEY, garbage);
-      expect(create().source).withContext(garbage).toBe('tree');
+      expect(create().source, garbage).toBe('tree');
     }
   });
 

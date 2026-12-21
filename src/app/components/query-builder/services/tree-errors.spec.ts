@@ -43,7 +43,7 @@ describe('Errors of the tree', () => {
   it('are not valid while a validator has not answered, with nothing to list', () => {
     const state: TreeValidationState = { tree: VALID_RESULT, nodes: [], pending: true };
 
-    expect(stateResult(state).isValid).toBeFalse();
+    expect(stateResult(state).isValid).toBe(false);
     expect(stateErrors(state)).toEqual([]);
   });
 });
