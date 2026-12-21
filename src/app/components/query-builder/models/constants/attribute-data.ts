@@ -1,6 +1,6 @@
 import { AttributeTreeViewDisplayStyle } from './attribute-tree-view-display-style';
 import { NodeTag, findAttributeType } from '../node-types';
-import { allOperatorNames } from './condition-operators';
+import { allOperatorNames, completionOperatorNames } from './condition-operators';
 
 export interface IAttributeData {
     Order?: number,
@@ -125,6 +125,9 @@ export class AttributeData {
 
     /** Every operator FetchXML accepts on a condition (learn.microsoft.com, FetchXML operators), sorted. */
     static readonly ConditionOperators: string[] = allOperatorNames();
+
+    /** The operators the editor offers: every one except those Dataverse rejects. */
+    static readonly CompletionConditionOperators: string[] = completionOperatorNames();
 
     static readonly AggregateFuncNames: string[] =[
         'avg',

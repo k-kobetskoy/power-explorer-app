@@ -96,6 +96,7 @@ export class XmlParseService {
     const nodeTree = new QueryNodeTree();
     const root = this.nodeFactory.createNode(parsedRoot.nodeName, null);
     nodeTree.root = root;
+    root.comments = parsedRoot.comments;
 
     let last = root;
     this.addAttributes(root, parsedRoot);
@@ -108,6 +109,7 @@ export class XmlParseService {
         const node = this.nodeFactory.createNode(parsedChild.nodeName, root);
         node.level = parentNode.level + 1;
         node.parent = parentNode;
+        node.comments = parsedChild.comments;
         parentNode.expandable = true;
 
         last.next = node;

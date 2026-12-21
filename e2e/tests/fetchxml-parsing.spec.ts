@@ -299,3 +299,68 @@ test.describe('PER-122 spaces and line breaks around the text of <value>', () =>
     await expect.poll(() => editorText(window)).toContain('<value>&#10;x</value>');
   });
 });
+
+test.describe('PER-123 comments in the query are kept', () => {
+  const commented = [
+    '<!-- top -->',
+    '<fetch top="3">',
+    '  <entity name="systemuser">',
+    '    <attribute name="fullname" /> <!-- the name -->',
+    '    <!-- last in the entity -->',
+    '  </entity>',
+    '</fetch>',
+    '<!-- end -->'
+  ].join('\n');
+  const mark = (window: Page): Locator => window.locator('[data-testid="unparsed-edits-mark"]');
+
+  test('Parse keeps every comment where it was, shows no "Unparsed edits", and a second Parse changes nothing', async ({ app, window }) => {
+    await loadQuery(app, window, commented);
+
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+    await expect.poll(() => editorText(window).then(withoutWhitespace)).toBe(withoutWhitespace(commented));
+    await expect(mark(window)).toHaveText('');
+    await expect(window.locator('.cm-lintRange-warning')).toHaveCount(0);
+    await expect(toast(window)).toHaveCount(0);
+
+    await parse(window);
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+    expect(withoutWhitespace(await editorText(window))).toBe(withoutWhitespace(commented));
+  });
+
+  test('a comment that sat before an element moves with it when Parse sorts the children', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch top="3"><entity name="systemuser"><filter />\n<!-- about the order -->\n<order attribute="fullname" /><attribute name="fullname" /></entity></fetch>');
+
+    await expect(treeRow(window, 'fullname').first()).toBeVisible();
+    await expect.poll(() => editorText(window).then(withoutWhitespace)).toBe(withoutWhitespace(
+      '<fetch top="3"><entity name="systemuser"><!-- about the order --><order attribute="fullname" /><attribute name="fullname" /><filter /></entity></fetch>'));
+  });
+
+  test('an XML declaration is underlined, removed by Parse and named in the warning', async ({ app, window }) => {
+    await setEditorText(app, window, `<?xml version="1.0"?>\n${commented}`);
+    await expect(window.locator('.cm-lintRange-warning').first()).toBeVisible();
+    await expect(window.locator('.cm-lintRange-error')).toHaveCount(0);
+
+    await parse(window);
+
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+    await expect(toast(window).first()).toContainText('Parsed with a warning');
+    await expect(toast(window).first()).toContainText('The XML declaration');
+    await expect.poll(() => editorText(window)).not.toContain('<?xml');
+    expect(withoutWhitespace(await editorText(window))).toBe(withoutWhitespace(commented));
+  });
+
+  test('a query with comments runs, and the editor still shows the comments', async ({ app, window }) => {
+    await loadQuery(app, window, commented);
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+
+    await execute(window).click();
+    await window.locator('button.view-tab', { hasText: 'Result' }).click();
+
+    await expect(window.locator('tr.result-row').first()).toBeVisible({ timeout: 60_000 });
+    await expect(window.locator('.error-message')).toHaveCount(0);
+
+    await window.locator('button.view-tab', { hasText: 'Xml' }).click();
+    expect(withoutWhitespace(await editorText(window))).toBe(withoutWhitespace(commented));
+  });
+});
