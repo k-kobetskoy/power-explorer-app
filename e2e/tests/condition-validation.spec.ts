@@ -1,5 +1,5 @@
 import { Locator, Page } from '@playwright/test';
-import { loadQuery, nodeRow, setSkipValidation, treeRow } from '../support/builder';
+import { expectError, loadQuery, nodeRow, setSkipValidation, treeRow } from '../support/builder';
 import { expect, test } from '../support/fixtures';
 
 const METADATA_WAIT = 60_000;
@@ -118,5 +118,36 @@ test.describe('PER-168 an empty <value> counts for an operator with two values',
     await expect(valueRows).toHaveCount(2);
     await expect(window.locator('.tree-row .error-icon')).toHaveCount(0);
     await expect(execute(window)).toBeEnabled();
+  });
+});
+
+test.describe('PER-208 operators that Dataverse rejects', () => {
+  const GUID = '11111111-2222-3333-4444-555555555555';
+
+  test('not-on from the XML is an error under Operator and turns Execute off, Skip validation turns it on', async ({ app, window }) => {
+    await loadQuery(app, window, query('<condition attribute="createdon" operator="not-on" value="2026-01-05"/>'));
+
+    await expectError(window, conditionRow(window), `Dataverse does not support the operator 'not-on'`);
+    await expect(execute(window)).toBeDisabled();
+    await expect(treeRow(window, 'not-on')).toBeVisible();
+
+    await setSkipValidation(window, true);
+    await expect(execute(window)).toBeEnabled();
+  });
+
+  test('a hierarchy operator on a lookup, on an id that is not the key and on the key of a table without a hierarchy is an error', async ({ app, window }) => {
+    for (const [entity, column] of [['account', 'parentaccountid'], ['account', 'processid'], ['contact', 'contactid']]) {
+      await loadQuery(app, window, `<fetch top="5"><entity name="${entity}"><attribute name="${column}"/><filter><condition attribute="${column}" operator="under" value="${GUID}"/></filter></entity></fetch>`);
+
+      await expectError(window, conditionRow(window), `Operator 'under' works only on the primary key of a table with a hierarchy`);
+      await expect(execute(window)).toBeDisabled();
+    }
+  });
+
+  test('a hierarchy operator on the key of a table with a hierarchy is not an error', async ({ app, window }) => {
+    await loadQuery(app, window, query(`<condition attribute="accountid" operator="eq-or-above" value="${GUID}"/>`));
+
+    await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
+    await expect(conditionRow(window).locator('.error-icon')).toHaveCount(0);
   });
 });
