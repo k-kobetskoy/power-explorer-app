@@ -135,11 +135,11 @@ The scenarios for the tasks of the integration branch (PER-165):
 
 | Spec | Tasks | Needs |
 |---|---|---|
-| `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, `between` with two filled values and an empty one, a value on `null`, Skip validation | PER-64, 168 | metadata of `account` |
+| `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, `between` with two filled values and an empty one, a value on `null`, Skip validation, `not-on` from the XML is an error under Operator (PER-208), a hierarchy operator on a lookup, on an id that is not the key and on the key of a table without a hierarchy is an error and on the key of `account` is not | PER-64, 168, 208 | metadata of `account` |
 | `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, the same attribute twice with one alias: an error icon on every node and Execute off, Skip validation turns it on, a new alias or a deleted node clears the other node; no mark for what Dataverse accepts (an attribute alias equal to a link-entity alias, the entity alias equal to a link-entity alias, the same attribute twice without an alias, aggregate aliases) | PER-69, PER-167 | metadata of `account` |
 | `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
 | `error-icon-tooltip.spec.ts`: while the list of tables is held back, a node with an unknown table has no error icon and Execute is off; when the list comes, the icon appears with its text and one hover shows it. The marks of the other scenarios are read with `expectError`, `expectWarning` and `errorText` of `support/builder.ts`, which hover once | PER-187 | the list of tables |
-| `editor-completion.spec.ts`: the editor lists the values of an attribute; a pick in empty quotes and a pick over a value that is already there (single quotes kept), then Parse; no list for `alias`; the names of the environment (PER-183): an entity, a column of the main entity and the `from`, `to` and column of a link-entity are picked and Parse accepts the query, the list shows the display name, an `entityname` that refers to nothing gets no column list | PER-128, PER-183 | metadata of `systemuser` and `businessunit` |
+| `editor-completion.spec.ts`: the editor lists the values of an attribute; a pick in empty quotes and a pick over a value that is already there (single quotes kept), then Parse; no list for `alias`; the names of the environment (PER-183): an entity, a column of the main entity and the `from`, `to` and column of a link-entity are picked and Parse accepts the query, the list shows the display name, an `entityname` that refers to nothing gets no column list, the operator list leaves out `not-on` (PER-208) | PER-128, PER-183, 208 | metadata of `systemuser` and `businessunit` |
 | `editor-keyboard.spec.ts`: Tab indents and the focus stays in the editor; Esc, then Tab leaves the text as it was, focuses Parse and shows its tooltip with the way out; the editor has the screen reader description | PER-127 | nothing from the sandbox data |
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
 | `filter-form.spec.ts`: a new filter shows And in the form and `and` in the tree and writes no `type`, Or and back write it; the quick find override flags are locked without Is quick find, exclude each other and are cleared with it, an override from the XML stays available; on the sandbox a filter without `type` and one with `type="and"` return nothing for a matching and a non-matching condition, and `or` returns the users | PER-141 | rows of `systemuser` |
@@ -206,6 +206,12 @@ The scenarios for PER-178:
 |---|---|---|
 | `node-highlight.spec.ts`: a click on a condition fills its line and puts one bar in the gutter, a click on a link-entity with children fills its two tag lines and puts a bar on every line of the block; a character typed in the editor takes the marks away and deleting it brings them back; a node out of sight (the 141st of 150 attributes) is scrolled to its opening tag, and Parse does not scroll | PER-178 | nothing from the sandbox data |
 
+The scenarios for PER-65:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `fetch-top-paging.spec.ts`: Page size, Page or Total record count next to Top mark Top and the Fetch node and disable Execute, clearing Top or the other field removes the error; FetchXML pasted into the editor with `top` and `count` or `returntotalrecordcount="true"` is marked at once; `returntotalrecordcount="false"` is valid | PER-65 | metadata of `systemuser` |
+
 The scenarios for PER-121:
 
 | Spec | Task | Needs |
@@ -216,7 +222,7 @@ The scenarios for PER-68:
 
 | Spec | Task | Needs |
 |---|---|---|
-| `order-condition-columns.spec.ts`: a mistyped column of an order and of a condition gives an error icon and turns Execute off, picking the column clears both; `entityname` on a link-entity alias, on the name of an aliased link-entity and on the main entity name; an `entityname` that nothing answers to; a condition before its link-entity in the XML; renaming the alias; an empty order, an alias alone in an ordinary query, an aggregate query with an order by alias that runs | PER-68 | metadata of `account` and `contact`, rows of `systemuser` |
+| `order-condition-columns.spec.ts`: a mistyped column of an order and of a condition gives an error icon and turns Execute off, picking the column clears both; `entityname` on a link-entity alias, on the name of an aliased link-entity and on the main entity name; an `entityname` that nothing answers to; a condition before its link-entity in the XML; renaming the alias; an empty order, an alias alone in an ordinary query, an aggregate query with an order by alias that runs, two orders on one column stay a warning and the query runs, also with the other direction and with an `entityname` (PER-208: the sandbox accepts them) | PER-68, 208 | metadata of `account` and `contact`, rows of `systemuser` |
 
 The scenarios for PER-147:
 

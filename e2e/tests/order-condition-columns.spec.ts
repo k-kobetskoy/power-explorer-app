@@ -1,5 +1,6 @@
 import { Locator, Page } from '@playwright/test';
-import { loadQuery, nodeRow, treeRow } from '../support/builder';
+import { expectWarning, loadQuery, nodeRow, treeRow } from '../support/builder';
+import { QUERY_REQUEST } from '../support/requests';
 import { expect, test } from '../support/fixtures';
 
 const METADATA_WAIT = 60_000;
@@ -152,5 +153,25 @@ test.describe('PER-68 an order needs a column', () => {
 
     await expect(errorIcon(orderRow(window))).toBeVisible({ timeout: METADATA_WAIT });
     await expect(execute(window)).toBeDisabled();
+  });
+});
+
+test.describe('PER-208 two orders on one column', () => {
+  test('stay a warning, not an error: Dataverse accepts them, also with the other direction and an entityname', async ({ app, window }) => {
+    const plain = '<order attribute="name"/><order attribute="name" descending="true"/>';
+    const withEntityName = `${contactLink}<order attribute="fullname" entityname="c"/><order attribute="fullname" entityname="c"/>`;
+
+    for (const orders of [plain, withEntityName]) {
+      await loadQuery(app, window, account(orders));
+
+      await expectWarning(window, orderRow(window), 'is already used in another order of this entity');
+      await expect(errorIcon(orderRow(window))).toHaveCount(0);
+      await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
+
+      const answer = window.waitForResponse(response => QUERY_REQUEST.test(response.url()), { timeout: RESULT_WAIT });
+      await execute(window).click();
+      expect((await answer).ok()).toBe(true);
+      await window.locator('button.view-tab', { hasText: 'Xml' }).click();
+    }
   });
 });

@@ -15,7 +15,7 @@ const BOOLEAN_VALUES = ['true', 'false'];
 
 /** The list an attribute gets from the validator the registry names for it. */
 const VALUES_BY_VALIDATOR: Partial<Record<AttributeValidatorId, readonly string[]>> = {
-  conditionOperator: AttributeData.ConditionOperators,
+  conditionOperator: AttributeData.CompletionConditionOperators,
   linkType: LinkTypeOptions,
   filterType: FILTER_TYPES,
   aggregateFunction: AttributeData.AggregateFuncNames,
