@@ -309,6 +309,38 @@ export class NodeTreeService {
     return copies[0];
   }
 
+  /** Asks the views of the tree to draw it again, after a change of what is open that is not a change of the query. */
+  refresh(): void {
+    this._nodeTree$.next(this._nodeTree$.value);
+  }
+
+  /** Opens every node that has children. What is open is not part of the query: no step of the history. */
+  expandAll(): void {
+    this.setExpansion(() => true);
+  }
+
+  /** Closes every node but the fetch and the entity, which stay open. The selection moves up to the nearest node that is still shown. */
+  collapseAll(): void {
+    this.setExpansion(node => !node.parent || node.tagName === QueryNodeData.Entity.TagName);
+    for (let node = this._selectedNode$.value; node; node = node.parent) {
+      if (node.visible) {
+        this.selectedNode$ = node;
+        break;
+      }
+    }
+  }
+
+  private setExpansion(isOpen: (node: QueryNode) => boolean): void {
+    for (const node of this._nodeTree$.value) {
+      node.expandable = !!node.next && node.next.level > node.level;
+      if (node.expandable) {
+        node.isExpanded = isOpen(node);
+      }
+      node.visible = !node.parent || (node.parent.isExpanded && node.parent.visible);
+    }
+    this.refresh();
+  }
+
   /** The neighbour the node would swap places with: the previous or next sibling of the same type. */
   moveTarget(node: QueryNode, offset: -1 | 1): QueryNode | null {
     if (!node.parent) {

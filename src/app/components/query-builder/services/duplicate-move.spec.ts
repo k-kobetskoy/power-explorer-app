@@ -232,4 +232,55 @@ describe('Duplicate and Move', () => {
       expect(tree.selectedNode).toBe(entity());
     });
   });
+
+  describe('Expand all and Collapse all', () => {
+    function build() {
+      const link = tree.addNode(QueryNodeData.Link.NodeName, entity());
+      const filter = tree.addNode(QueryNodeData.Filter.NodeName, link);
+      const condition = childrenOf(filter)[0];
+      return { link, filter, condition };
+    }
+
+    it('closes everything but the fetch and the entity, and selects the nearest node that is still shown', () => {
+      const { link, filter, condition } = build();
+      tree.selectedNode$ = condition;
+
+      tree.collapseAll();
+
+      expect(root().isExpanded).toBeTrue();
+      expect(entity().isExpanded).toBeTrue();
+      expect(link.isExpanded).toBeFalse();
+      expect(filter.visible).toBeFalse();
+      expect(condition.visible).toBeFalse();
+      expect(link.visible).toBeTrue();
+      expect(tree.selectedNode).toBe(link);
+    });
+
+    it('opens everything again', () => {
+      const { filter, condition } = build();
+      tree.collapseAll();
+
+      tree.expandAll();
+
+      expect(filter.visible).toBeTrue();
+      expect(condition.visible).toBeTrue();
+      expect(commands.visibleNodes.length).toBe(5);
+    });
+
+    it('is not a step of the history', fakeAsync(() => {
+      build();
+      flushMicrotasks();
+      const history = TestBed.inject(QueryHistoryService);
+      history.undo();
+      flushMicrotasks();
+      expect(history.canUndo).toBeFalse();
+
+      commands.collapseAll();
+      commands.expandAll();
+      flushMicrotasks();
+
+      expect(history.canUndo).toBeFalse();
+      flush();
+    }));
+  });
 });

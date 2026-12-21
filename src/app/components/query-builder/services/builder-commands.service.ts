@@ -97,6 +97,14 @@ export class BuilderCommandsService {
     });
   }
 
+  expandAll(): void {
+    this.nodeTree.expandAll();
+  }
+
+  collapseAll(): void {
+    this.nodeTree.collapseAll();
+  }
+
   /** The nodes the tree shows, top to bottom. */
   get visibleNodes(): QueryNode[] {
     return [...this.nodeTree.getNodeTree().value].filter(node => node.visible);
@@ -117,14 +125,20 @@ export class BuilderCommandsService {
       case 'first': return select(nodes[0]);
       case 'last': return select(nodes[nodes.length - 1]);
       case 'right':
-        if (current.expandable && !current.isExpanded) this.nodeTree.toggleNode(current);
+        if (current.expandable && !current.isExpanded) this.toggleExpansion(current);
         else if (current.expandable) select(childrenOf(current)[0]);
         return;
       case 'left':
-        if (current.expandable && current.isExpanded && current.parent) this.nodeTree.toggleNode(current);
+        if (current.expandable && current.isExpanded && current.parent) this.toggleExpansion(current);
         else select(current.parent ?? undefined);
         return;
     }
+  }
+
+  // The arrow keys open and close a node without a click, so the tree is asked to draw itself
+  private toggleExpansion(node: QueryNode): void {
+    this.nodeTree.toggleNode(node);
+    this.nodeTree.refresh();
   }
 
   /** Turns the node off, or on when it is off. */

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEraser, lucideRedo2, lucideUndo2 } from '@ng-icons/lucide';
+import { lucideChevronsDownUp, lucideChevronsUpDown, lucideEraser, lucideRedo2, lucideUndo2 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { BuilderCommandsService } from '../services/builder-commands.service';
@@ -12,7 +12,7 @@ import { tooltipWithKeys } from '../services/shortcuts/shortcut-table';
 @Component({
   selector: 'app-builder-strip',
   imports: [AsyncPipe, NgIcon, HlmButtonImports, HlmTooltip, PaneIndicatorComponent],
-  providers: [provideIcons({ lucideUndo2, lucideRedo2, lucideEraser })],
+  providers: [provideIcons({ lucideUndo2, lucideRedo2, lucideEraser, lucideChevronsUpDown, lucideChevronsDownUp })],
   encapsulation: ViewEncapsulation.None,
   styles: `
     app-builder-strip { display: block; flex: none; }
@@ -36,6 +36,15 @@ import { tooltipWithKeys } from '../services/shortcuts/shortcut-table';
         [attr.aria-disabled]="(commands.canRedo$ | async) ? null : true" [class.strip-disabled]="!(commands.canRedo$ | async)"
         (click)="commands.redo()">
         <ng-icon name="lucideRedo2" />
+      </button>
+      <span class="strip-separator" aria-hidden="true"></span>
+      <button hlmBtn variant="ghost" size="icon-xs" type="button" data-testid="expand-all"
+        aria-label="Expand all" hlmTooltip="Expand all" [showDelay]="400" (click)="commands.expandAll()">
+        <ng-icon name="lucideChevronsUpDown" />
+      </button>
+      <button hlmBtn variant="ghost" size="icon-xs" type="button" data-testid="collapse-all"
+        aria-label="Collapse all" hlmTooltip="Collapse all" [showDelay]="400" (click)="commands.collapseAll()">
+        <ng-icon name="lucideChevronsDownUp" />
       </button>
       <span class="strip-separator" aria-hidden="true"></span>
       <button hlmBtn variant="ghost" size="icon-xs" type="button" data-testid="reset"

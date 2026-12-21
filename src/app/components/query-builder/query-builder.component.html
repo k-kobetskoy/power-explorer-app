@@ -42,6 +42,12 @@
               </button>
             }
           </div>
+          @if (selectedTabIndex === 0) {
+            <button type="button" class="raw-toggle" data-testid="copy-xml" [attr.aria-label]="copied ? 'Copied' : 'Copy XML'" (click)="copyXml()">
+              <ng-icon class="raw-toggle-icon" [name]="copied ? 'lucideCheck' : 'lucideCopy'" size="16" aria-hidden="true" />
+              <span class="raw-toggle-label" aria-hidden="true">{{ copied ? 'Copied' : 'Copy XML' }}</span>
+            </button>
+          }
           @if (selectedTabIndex === 1) {
             <button brnToggle type="button" class="raw-toggle" aria-label="Raw JSON" title="Raw JSON"
               [state]="viewOptions.rawPanelOpen ? 'on' : 'off'"

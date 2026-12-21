@@ -17,7 +17,10 @@ import { UnparsedEditsService } from './services/unparsed-edits.service';
 import { ShortcutDispatcherService } from './services/shortcuts/shortcut-dispatcher.service';
 import { BrnToggle } from '@spartan-ng/brain/toggle';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBraces, lucideSquare, lucideSquareCheck, lucideX } from '@ng-icons/lucide';
+import { lucideBraces, lucideCheck, lucideCopy, lucideSquare, lucideSquareCheck, lucideX } from '@ng-icons/lucide';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { EditorTextService } from './services/editor-text.service';
+import { NotificationService } from 'src/app/services/notification.service';
 
 export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
 
@@ -42,7 +45,7 @@ export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
         BrnToggle,
         NgIcon
     ],
-    providers: [provideIcons({ lucideBraces, lucideSquare, lucideSquareCheck, lucideX })]
+    providers: [provideIcons({ lucideBraces, lucideCheck, lucideCopy, lucideSquare, lucideSquareCheck, lucideX })]
 })
 export class QueryBuilderComponent {
   selectedTabIndex = 0;
@@ -51,6 +54,13 @@ export class QueryBuilderComponent {
   viewOptions: ResultViewOptions = { showFormattedValues: this.valueFormatService.format === 'formatted', rawPanelOpen: false };
 
   @ViewChild('resultTable') resultTable: ResultTableComponent;
+
+  /** The Copy XML button says Copied for a moment after it copied. */
+  copied = false;
+  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly editorText = inject(EditorTextService);
+  private readonly announcer = inject(LiveAnnouncer);
+  private readonly notifications = inject(NotificationService);
 
   constructor(
     private cdr: ChangeDetectorRef,
@@ -72,6 +82,24 @@ export class QueryBuilderComponent {
     if (tabIndex === 1 && this.resultTable) {
       // Don't automatically trigger a new query
     }
+  }
+
+  /** Copies the text of the editor, as it is shown: unparsed edits included. */
+  async copyXml() {
+    try {
+      await navigator.clipboard.writeText(this.editorText.text);
+    } catch {
+      this.notifications.showError('Could not copy the XML.');
+      return;
+    }
+    this.copied = true;
+    this.announcer.announce('XML copied');
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => {
+      this.copied = false;
+      this.cdr.markForCheck();
+    }, 2000);
+    this.cdr.markForCheck();
   }
 
   toggleTab() {
