@@ -217,6 +217,14 @@ describe('Parse and the registry of node types', () => {
       expect(lintFetchXml(broken, true).map(d => d.severity)).toEqual(['error']);
     });
 
+    it('warns about an XML declaration and keeps quiet about a comment (PER-123)', () => {
+      const text = '<?xml version="1.0"?>\n<!-- c -->\n' + queryWith('fetch', '');
+      const diagnostics = lintFetchXml(EditorState.create({ doc: text, extensions: [xml()] }), false);
+
+      expect(diagnostics.map(d => d.severity)).toEqual(['warning']);
+      expect(text.slice(diagnostics[0].from, diagnostics[0].to)).toBe('<?xml version="1.0"?>');
+    });
+
     it('has nothing to say about an empty editor or a valid query', () => {
       expect(lintFetchXml(EditorState.create({ doc: '', extensions: [xml()] }), false).map(d => d.message)).toEqual([]);
       expect(lintFetchXml(EditorState.create({ doc: queryWith('fetch', ''), extensions: [xml()] }), false).map(d => d.message).join('|')).toBe('');
