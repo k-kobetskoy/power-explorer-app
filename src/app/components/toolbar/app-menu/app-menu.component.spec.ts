@@ -23,7 +23,7 @@ describe('AppMenuComponent', () => {
   };
 
   const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('[hlmDropdownMenu] button'))
-    .find(button => button.textContent.includes(label));
+    .find(button => button.textContent.includes(label))!;
 
   const mod = (): KeyboardEventInit => isMacPlatform() ? { metaKey: true } : { ctrlKey: true };
 

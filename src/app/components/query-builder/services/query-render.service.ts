@@ -5,6 +5,7 @@ import { QueryNode } from '../models/query-node';
 import { ValueAttributeData } from '../models/constants/attribute-data';
 import { escapeXmlText } from '../models/attribute-display-values';
 import { OFF_MARKER, escapeCommentText } from './xml-parsing-services/turned-off-comment';
+import { NodeSpan, RenderedXml, TextRange } from '../models/rendered-xml';
 
 /**
  * Renders the node tree as FetchXML text. Pure: reads the current attribute values, no subscriptions.
@@ -15,7 +16,38 @@ import { OFF_MARKER, escapeCommentText } from './xml-parsing-services/turned-off
  * A node that is turned off is written as a comment in its own place, see renderTurnedOff.
  */
 export function renderFetchXml(root: QueryNode): string {
-  return renderNodes(listFrom(root), { shift: 0, bodyRoot: null }).join('\n');
+  return renderFetchXmlWithSpans(root).text;
+}
+
+/** The lines a node takes in the rendered text, counted from 0: the whole block, and the lines that get the fill. */
+interface LineSpan {
+  block: [number, number];
+  tags: [number, number][];
+}
+
+/**
+ * The same text, with the place of every node in it (see NodeSpan). A node inside a turned-off node has the place of
+ * that comment, because that is where it is in the text.
+ */
+export function renderFetchXmlWithSpans(root: QueryNode): RenderedXml {
+  const lineSpans = new Map<QueryNode, LineSpan>();
+  const lines = renderNodes(listFrom(root), { shift: 0, bodyRoot: null }, lineSpans);
+
+  const starts: number[] = [];
+  let length = 0;
+  for (const line of lines) {
+    starts.push(length);
+    length += line.replace(/\r\n?/g, '\n').length + 1;
+  }
+  const range = ([first, last]: [number, number]): TextRange => ({
+    from: starts[first],
+    to: starts[last] + lines[last].replace(/\r\n?/g, '\n').length
+  });
+
+  const spans = new Map<QueryNode, NodeSpan>();
+  lineSpans.forEach((span, node) => spans.set(node, { block: range(span.block), tags: span.tags.map(range) }));
+
+  return { text: lines.join('\n'), spans };
 }
 
 /** `shift`: how many levels deeper than the tree the lines go, inside turned-off nodes. `bodyRoot`: the turned-off node whose own element is being written. */
@@ -34,15 +66,23 @@ function listFrom(first: QueryNode): QueryNode[] {
   return nodes;
 }
 
-function renderNodes(nodes: QueryNode[], context: RenderContext): string[] {
+/** `spans` is given for the lines of the document itself; what is written inside a turned-off node has no place of its own. */
+function renderNodes(nodes: QueryNode[], context: RenderContext, spans?: Map<QueryNode, LineSpan>): string[] {
   const lines: string[] = [];
-  const openNodes: QueryNode[] = [];
+  const openNodes: { node: QueryNode; openLine: number }[] = [];
+
+  const closeLast = () => {
+    const { node, openLine } = openNodes.pop();
+    const closeLine = lines.length + (node.comments?.inside ?? []).length;
+    lines.push(...renderClosing(node, context));
+    spans?.set(node, { block: [openLine, closeLine], tags: [[openLine, openLine], [closeLine, closeLine]] });
+  };
 
   for (let index = 0; index < nodes.length; index++) {
     const node = nodes[index];
 
-    while (openNodes.length > 0 && openNodes[openNodes.length - 1].level >= node.level) {
-      lines.push(...renderClosing(openNodes.pop(), context));
+    while (openNodes.length > 0 && openNodes[openNodes.length - 1].node.level >= node.level) {
+      closeLast();
     }
 
     if (node.disabled && node !== context.bodyRoot) {
@@ -51,7 +91,12 @@ function renderNodes(nodes: QueryNode[], context: RenderContext): string[] {
         end++;
       }
 
-      lines.push(...renderTurnedOff(nodes.slice(index, end), context));
+      const subtree = nodes.slice(index, end);
+      const before = (node.comments?.before ?? []).length;
+      const first = lines.length + before;
+      lines.push(...renderTurnedOff(subtree, context));
+      const place: LineSpan = { block: [first, lines.length - 1], tags: [[first, lines.length - 1]] };
+      subtree.forEach(inside => spans?.set(inside, place));
       index = end - 1;
       continue;
     }
@@ -71,20 +116,26 @@ function renderNodes(nodes: QueryNode[], context: RenderContext): string[] {
 
     if (textAttribute || (node.tagName === 'value' && inside.length > 0)) {
       const text = textAttribute?.value$.value ? escapeValueText(textAttribute.value$.value) : '';
+      spans?.set(node, singleLine(lines.length));
       lines.push(...renderEnd(node, `${openTag}>${text}${inside.map(comment => renderComment(comment)).join('')}</${node.tagName}>`, context));
     } else if (hasChildren || inside.length > 0) {
+      openNodes.push({ node, openLine: lines.length });
       lines.push(`${openTag}>`);
-      openNodes.push(node);
     } else {
+      spans?.set(node, singleLine(lines.length));
       lines.push(...renderEnd(node, `${openTag} />`, context));
     }
   }
 
   while (openNodes.length > 0) {
-    lines.push(...renderClosing(openNodes.pop(), context));
+    closeLast();
   }
 
   return lines;
+}
+
+function singleLine(line: number): LineSpan {
+  return { block: [line, line], tags: [[line, line]] };
 }
 
 /**
@@ -164,24 +215,29 @@ export class QueryRenderService implements OnDestroy {
     ).subscribe(() => this.renderIfChanged());
   }
 
-  /** Renders the current tree, publishes it to xmlRequest$ (always, so the editor is refreshed) and returns it. */
+  /**
+   * Renders the current tree, publishes it to xmlRequest$ (always, so the editor is refreshed) and returns the text.
+   * The places of the nodes follow in renderedXml$, after the text.
+   */
   renderXmlRequest(): string {
-    const xml = this.renderCurrentTree();
-    this.nodeTreeService.xmlRequest$.next(xml);
-    return xml;
+    const rendered = this.renderCurrentTree();
+    this.nodeTreeService.xmlRequest$.next(rendered.text);
+    this.nodeTreeService.renderedXml$.next(rendered);
+    return rendered.text;
   }
 
   private renderIfChanged(): void {
-    const xml = this.renderCurrentTree();
+    const rendered = this.renderCurrentTree();
 
-    if (xml !== this.nodeTreeService.xmlRequest$.value) {
-      this.nodeTreeService.xmlRequest$.next(xml);
+    if (rendered.text !== this.nodeTreeService.xmlRequest$.value) {
+      this.nodeTreeService.xmlRequest$.next(rendered.text);
     }
+    this.nodeTreeService.renderedXml$.next(rendered);
   }
 
-  private renderCurrentTree(): string {
+  private renderCurrentTree(): RenderedXml {
     const root = this.nodeTreeService.getNodeTree().value?.root;
-    return root ? renderFetchXml(root) : '';
+    return root ? renderFetchXmlWithSpans(root) : { text: '', spans: new Map() };
   }
 
   ngOnDestroy(): void {

@@ -5,7 +5,7 @@ import { Compartment, EditorState, Extension } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { basicSetup, minimalSetup } from 'codemirror';
 import { lintGutter } from '@codemirror/lint';
-import { history, historyKeymap, defaultKeymap, indentWithTab } from '@codemirror/commands';
+import { history, historyKeymap, defaultKeymap } from '@codemirror/commands';
 import { json } from '@codemirror/lang-json';
 import { BehaviorSubject, Subscription } from 'rxjs';
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
@@ -67,6 +67,7 @@ export class RawResultPanelComponent implements AfterViewInit, OnDestroy {
       drawSelection(),
       dropCursor(),
       EditorState.allowMultipleSelections.of(true),
+      EditorState.readOnly.of(true),
       indentOnInput(),
       syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
       bracketMatching(),
@@ -81,8 +82,7 @@ export class RawResultPanelComponent implements AfterViewInit, OnDestroy {
         ...defaultKeymap,
         ...searchKeymap,
         ...historyKeymap,
-        ...completionKeymap,
-        indentWithTab
+        ...completionKeymap
       ])
     ];
 

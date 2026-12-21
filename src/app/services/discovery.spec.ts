@@ -41,7 +41,7 @@ describe('environment discovery', () => {
 
     const result = await discoverEnvironments(token, fetch);
 
-    expect(result.environments.length).toBe(1);
+    expect(result.environments!.length).toBe(1);
     expect(fetch.calls.mostRecent().args[0]).toBe('https://globaldisco.crm.dynamics.com/api/discovery/v2.0/Instances');
     expect(fetch.calls.mostRecent().args[1].headers.Authorization).toBe('Bearer token');
   });
