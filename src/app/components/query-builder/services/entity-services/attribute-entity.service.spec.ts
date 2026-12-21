@@ -1,7 +1,7 @@
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { AttributeDefinitionModel } from 'src/app/models/incoming/attrubute/attribute-definition-model';
 import { AttributeResponseModel } from 'src/app/models/incoming/attrubute/attribute-response-model';
-import { isQueryableAttribute, toHierarchyKeys, toJoinColumns, toLookupTargets } from './attribute-entity.service';
+import { isDateOnly, isQueryableAttribute, toDateColumns, toHierarchyKeys, toJoinColumns, toLookupTargets } from './attribute-entity.service';
 
 describe('column list filter', () => {
   const column = (extra: Partial<AttributeDefinitionModel>): AttributeDefinitionModel =>
@@ -95,5 +95,47 @@ describe('hierarchy keys', () => {
   it('asks the one-to-many relationships of the entity for the hierarchical ones, with the entity name encoded', () => {
     const url = API_ENDPOINTS.hierarchyKeys.getResourceUrl('https://test.example.invalid', "a'b");
     expect(url).toBe("https://test.example.invalid/api/data/v9.2/EntityDefinitions(LogicalName='a''b')/OneToManyRelationships?$select=ReferencedAttribute&$filter=IsHierarchical eq true");
+  });
+});
+
+describe('date columns (PER-175)', () => {
+  it('reads the format and the behavior of each column under its name in lower case', () => {
+    expect(toDateColumns({
+      value: [
+        { LogicalName: 'BirthDate', Format: 'DateOnly', DateTimeBehavior: { Value: 'DateOnly' } },
+        { LogicalName: 'createdon', Format: 'DateAndTime', DateTimeBehavior: { Value: 'UserLocal' } }
+      ]
+    })).toEqual({
+      birthdate: { format: 'DateOnly', behavior: 'DateOnly' },
+      createdon: { format: 'DateAndTime', behavior: 'UserLocal' }
+    });
+  });
+
+  it('leaves out what the answer does not say', () => {
+    expect(toDateColumns({ value: [{ LogicalName: 'a', Format: null, DateTimeBehavior: null }, { LogicalName: 'b' }] }))
+      .toEqual({ a: { format: undefined, behavior: undefined }, b: { format: undefined, behavior: undefined } });
+  });
+
+  it('gives an empty object, which is an answer, when there is no date column or no body', () => {
+    expect(toDateColumns({ value: [] })).toEqual({});
+    expect(toDateColumns(null)).toEqual({});
+  });
+
+  it('counts only the behavior DateOnly as a column that holds a day', () => {
+    expect(isDateOnly({ format: 'DateOnly', behavior: 'DateOnly' })).toBeTrue();
+    expect(isDateOnly({ format: 'DateAndTime', behavior: 'UserLocal' })).toBeFalse();
+    // Dataverse runs the operators of hours and minutes on it (PER-175)
+    expect(isDateOnly({ format: 'DateOnly', behavior: 'UserLocal' })).toBeFalse();
+    expect(isDateOnly({ format: 'DateOnly', behavior: 'TimeZoneIndependent' })).toBeFalse();
+    expect(isDateOnly({ format: undefined, behavior: undefined })).toBeFalse();
+  });
+
+  it('does not know a column the answer does not have', () => {
+    expect(isDateOnly(undefined)).toBeUndefined();
+  });
+
+  it('asks the date attributes of the entity for the format and the behavior, with the entity name encoded', () => {
+    const url = API_ENDPOINTS.dateColumns.getResourceUrl('https://test.example.invalid', "a'b");
+    expect(url).toBe("https://test.example.invalid/api/data/v9.2/EntityDefinitions(LogicalName='a''b')/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,Format,DateTimeBehavior");
   });
 });
