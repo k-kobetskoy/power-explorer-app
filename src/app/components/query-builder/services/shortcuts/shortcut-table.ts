@@ -11,26 +11,31 @@ export interface ShortcutDefinition {
   silent?: boolean;
   /** In a text field with text the query does not have yet, the key is left to the browser (it erases that text). */
   yieldsToTypedText?: boolean;
+  /** Settings lists the row, and the user can change its keys. The group is the heading it is listed under. */
+  editable?: { group: 'Query' | 'History' | 'Tree' | 'General' };
+  /** The row is the twin of another row on another pane (the editor): it has the keys of that row, whatever they are. */
+  mirrors?: string;
 }
 
 /**
- * The one place that says which keys do what. The document handler, the CodeMirror keymap, the tooltips and the
- * hint text all read it. The code behind each id lives in ShortcutRegistryService.
+ * The one place that says which keys do what by default. The user's changes are kept by ShortcutKeysService, and the
+ * document handler, the CodeMirror keymap, the tooltips and the hint text read the keys from there. The code behind each
+ * id lives in ShortcutRegistryService.
  */
 export const SHORTCUT_TABLE: readonly ShortcutDefinition[] = [
-  { id: 'execute', keys: ['Mod+Enter'], pane: 'builder', label: 'Execute' },
-  { id: 'parse', keys: ['Mod+Shift+Enter'], pane: 'builder', label: 'Parse' },
-  { id: 'execute-in-editor', keys: ['Mod+Enter'], pane: 'editor', label: 'Execute' },
-  { id: 'parse-in-editor', keys: ['Mod+Shift+Enter'], pane: 'editor', label: 'Parse' },
-  { id: 'undo', keys: ['Mod+Z'], pane: 'builder', label: 'Undo', yieldsToTypedText: true },
-  { id: 'redo', keys: ['Mod+Y', 'Mod+Shift+Z'], pane: 'builder', label: 'Redo', yieldsToTypedText: true },
-  { id: 'undo-in-editor', keys: ['Mod+Z'], pane: 'editor', label: 'Undo in builder' },
-  { id: 'redo-in-editor', keys: ['Mod+Y', 'Mod+Shift+Z'], pane: 'editor', label: 'Redo in builder' },
-  { id: 'toggle-off', keys: ['Mod+/'], pane: 'builder', label: 'Turn off' },
-  { id: 'duplicate', keys: ['Mod+D'], pane: 'tree', label: 'Duplicate' },
-  { id: 'move-up', keys: ['Alt+ArrowUp'], pane: 'tree', label: 'Move up' },
-  { id: 'move-down', keys: ['Alt+ArrowDown'], pane: 'tree', label: 'Move down' },
-  { id: 'delete-node', keys: ['Delete'], pane: 'tree', label: 'Delete' },
+  { id: 'execute', keys: ['Mod+Enter'], pane: 'builder', label: 'Execute', editable: { group: 'Query' } },
+  { id: 'parse', keys: ['Mod+Shift+Enter'], pane: 'builder', label: 'Parse', editable: { group: 'Query' } },
+  { id: 'execute-in-editor', keys: ['Mod+Enter'], pane: 'editor', label: 'Execute', mirrors: 'execute' },
+  { id: 'parse-in-editor', keys: ['Mod+Shift+Enter'], pane: 'editor', label: 'Parse', mirrors: 'parse' },
+  { id: 'undo', keys: ['Mod+Z'], pane: 'builder', label: 'Undo', yieldsToTypedText: true, editable: { group: 'History' } },
+  { id: 'redo', keys: ['Mod+Y', 'Mod+Shift+Z'], pane: 'builder', label: 'Redo', yieldsToTypedText: true, editable: { group: 'History' } },
+  { id: 'undo-in-editor', keys: ['Mod+Z'], pane: 'editor', label: 'Undo in builder', mirrors: 'undo' },
+  { id: 'redo-in-editor', keys: ['Mod+Y', 'Mod+Shift+Z'], pane: 'editor', label: 'Redo in builder', mirrors: 'redo' },
+  { id: 'toggle-off', keys: ['Mod+/'], pane: 'builder', label: 'Turn off', editable: { group: 'Tree' } },
+  { id: 'duplicate', keys: ['Mod+D'], pane: 'tree', label: 'Duplicate', editable: { group: 'Tree' } },
+  { id: 'move-up', keys: ['Alt+ArrowUp'], pane: 'tree', label: 'Move up', editable: { group: 'Tree' } },
+  { id: 'move-down', keys: ['Alt+ArrowDown'], pane: 'tree', label: 'Move down', editable: { group: 'Tree' } },
+  { id: 'delete-node', keys: ['Delete'], pane: 'tree', label: 'Delete', editable: { group: 'Tree' } },
   { id: 'tree-next', keys: ['ArrowDown'], pane: 'tree', label: 'Next node', silent: true },
   { id: 'tree-previous', keys: ['ArrowUp'], pane: 'tree', label: 'Previous node', silent: true },
   { id: 'tree-first', keys: ['Home'], pane: 'tree', label: 'First node', silent: true },
@@ -40,7 +45,7 @@ export const SHORTCUT_TABLE: readonly ShortcutDefinition[] = [
   { id: 'tree-to-form', keys: ['Enter'], pane: 'tree', label: 'Go to the form', silent: true },
   { id: 'tree-row-menu', keys: ['Shift+F10', 'ContextMenu'], pane: 'tree', label: 'Row menu', silent: true },
   { id: 'form-to-tree', keys: ['Escape'], pane: 'builder', label: 'Back to the tree', silent: true },
-  { id: 'open-settings', keys: ['Mod+,'], pane: 'any', label: 'Settings', silent: true }
+  { id: 'open-settings', keys: ['Mod+,'], pane: 'any', label: 'Settings', silent: true, editable: { group: 'General' } }
 ];
 
 export function shortcutById(id: string): ShortcutDefinition {
@@ -82,6 +87,7 @@ export interface KeyEventLike {
 const LATIN_LETTER = /^[a-z]$/i;
 
 function sameKey(wanted: string, event: KeyEventLike): boolean {
+  if (wanted === 'Space') return event.key === ' ';
   if (wanted.length === 1 && LATIN_LETTER.test(wanted)) {
     // A letter matches as typed when the layout is Latin, and by its place on the keyboard when it is not
     return LATIN_LETTER.test(event.key) ? event.key.toLowerCase() === wanted : event.code === `Key${wanted.toUpperCase()}`;
@@ -116,7 +122,7 @@ export function isReservedKey(event: KeyEventLike): boolean {
 
 /** `Mod+Shift+Z` as people read it: `Ctrl+Shift+Z`, or `Cmd+Shift+Z` on macOS. */
 export function keysLabel(keys: string, isMac: boolean): string {
-  return keys.replace(/\bMod\b/, isMac ? 'Cmd' : 'Ctrl').replace('ArrowUp', 'Up').replace('ArrowDown', 'Down').replace('Delete', 'Del');
+  return keys.replace(/\bMod\b/, isMac ? 'Cmd' : 'Ctrl').replace('ArrowUp', 'Up').replace('ArrowDown', 'Down').replace('ArrowLeft', 'Left').replace('ArrowRight', 'Right').replace('Delete', 'Del');
 }
 
 /** The key form CodeMirror reads: `Mod-Shift-z`. */
@@ -129,7 +135,12 @@ export function isMacPlatform(): boolean {
   return typeof navigator !== 'undefined' && /mac/i.test(navigator.platform ?? '');
 }
 
-/** What a tooltip adds after the name, for example `Undo (Ctrl+Z)`. */
-export function tooltipWithKeys(id: string, label = shortcutById(id).label): string {
-  return `${label} (${keysLabel(shortcutById(id).keys[0], isMacPlatform())})`;
+/** What a tooltip adds after the name, for example `Undo (Ctrl+Z)`. A command with no key has only its name. */
+export function tooltipWithKeys(label: string, keys: readonly string[], isMac = isMacPlatform()): string {
+  return keys.length ? `${label} (${keysLabel(keys[0], isMac)})` : label;
+}
+
+/** The same two keys, whatever order the modifiers were written in. */
+export function sameKeys(first: string, second: string): boolean {
+  return JSON.stringify(parseKeys(first)) === JSON.stringify(parseKeys(second));
 }

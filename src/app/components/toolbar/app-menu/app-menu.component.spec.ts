@@ -10,6 +10,7 @@ import { AppMenuComponent } from './app-menu.component';
 import { provideQueryBuilderTesting } from '../../query-builder/services/query-builder-test-providers';
 import { isMacPlatform } from '../../query-builder/services/shortcuts/shortcut-table';
 import { ShortcutDispatcherService } from '../../query-builder/services/shortcuts/shortcut-dispatcher.service';
+import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from '../../query-builder/services/shortcuts/shortcut-keys.service';
 
 describe('AppMenuComponent', () => {
   let fixture: ComponentFixture<AppMenuComponent>;
@@ -35,6 +36,7 @@ describe('AppMenuComponent', () => {
   };
 
   beforeEach(() => {
+    localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY);
     closed$ = new Subject();
     dialog = {
       open: vi.fn().mockName('HlmDialogService.open')
@@ -50,7 +52,10 @@ describe('AppMenuComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => fixture.destroy());
+  afterEach(() => {
+    fixture.destroy();
+    localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY);
+  });
 
   it('has only the Settings and About items', () => {
     openMenu();
@@ -59,8 +64,34 @@ describe('AppMenuComponent', () => {
 
     expect(items.length).toBe(2);
     expect(items[0]).toContain('Settings');
-    expect(items[0]).toContain('Ctrl+,');
+    expect(items[0]).toContain(isMacPlatform() ? 'Cmd+,' : 'Ctrl+,');
     expect(items[1]).toBe('About');
+  });
+
+  it('shows the key of Settings that the user has chosen, and none when it has no key (PER-126)', () => {
+    const keys = TestBed.inject(ShortcutKeysService);
+    keys.assign('open-settings', 0, 'Mod+J');
+    openMenu();
+
+    expect(menuItem('Settings').textContent).toContain(isMacPlatform() ? 'Cmd+J' : 'Ctrl+J');
+    expect(menuItem('Settings').querySelector('hlm-dropdown-menu-shortcut')).not.toBeNull();
+
+    keys.remove('open-settings', 'Mod+J');
+    fixture.detectChanges();
+
+    expect(menuItem('Settings').querySelector('hlm-dropdown-menu-shortcut')).toBeNull();
+  });
+
+  it('opens Settings with the key the user has chosen, and not with the old one (PER-126)', () => {
+    TestBed.inject(ShortcutKeysService).assign('open-settings', 0, 'Mod+J');
+
+    expect(pressCtrlComma().defaultPrevented).toBe(false);
+    expect(dialog.open).not.toHaveBeenCalled();
+
+    const event = new KeyboardEvent('keydown', { key: 'j', cancelable: true, ...mod() });
+    document.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(dialog.open).toHaveBeenCalledTimes(1);
   });
 
   it('renders an icon for the Settings and About items', () => {

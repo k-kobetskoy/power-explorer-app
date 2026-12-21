@@ -12,6 +12,7 @@ import { ShortcutDispatcherService } from './shortcut-dispatcher.service';
 import { HINT_VISIBLE_MS, ShortcutHint, ShortcutHintService } from './shortcut-hint.service';
 import { SettingsLauncherService } from './settings-launcher.service';
 import { QueryActionsService } from './query-actions.service';
+import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from './shortcut-keys.service';
 import { UnparsedEditsService } from '../unparsed-edits.service';
 import { BuilderUiEventsService } from '../builder-ui-events.service';
 import { AttributeAttriubuteData } from '../../models/constants/attribute-data';
@@ -46,6 +47,7 @@ describe('ShortcutDispatcherService', () => {
   }
 
   beforeEach(() => {
+    localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY);
     announcer = {
       announce: vi.fn().mockName('LiveAnnouncer.announce')
     } as unknown as MockedObject<LiveAnnouncer>;
@@ -64,6 +66,7 @@ describe('ShortcutDispatcherService', () => {
   });
 
   afterEach(() => {
+    localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY);
     [builder, editor, outside].forEach(element => element.parentElement!.remove());
   });
 
@@ -353,6 +356,84 @@ describe('ShortcutDispatcherService', () => {
       ctrl('Enter');
 
       expect(hint?.muted).toBe(true);
+    });
+  });
+
+  describe('keys the user changed (PER-126)', () => {
+    let keys: ShortcutKeysService;
+    const execute = vi.fn().mockName('execute');
+
+    beforeEach(() => {
+      execute.mockReset().mockReturnValue({ text: 'Execute' });
+      TestBed.inject(QueryActionsService).register('execute', { run: execute });
+      keys = TestBed.inject(ShortcutKeysService);
+      builder.focus();
+    });
+
+    it('run the command by the new key at once, and no longer by the old one', () => {
+      keys.assign('execute', 0, 'Mod+E');
+
+      expect(ctrl('Enter').defaultPrevented).toBe(false);
+      expect(execute).not.toHaveBeenCalled();
+
+      expect(ctrl('e').defaultPrevented).toBe(true);
+      expect(execute).toHaveBeenCalledTimes(1);
+    });
+
+    it('show the key that was pressed in the hint', () => {
+      keys.assign('execute', 0, 'Mod+E');
+
+      ctrl('e');
+
+      expect(hint?.keys).toMatch(/^(Ctrl|Cmd)\+E$/);
+    });
+
+    it('run the command by either of its two keys', () => {
+      keys.assign('execute', 'add', 'Mod+E');
+
+      ctrl('Enter');
+      ctrl('e');
+
+      expect(execute).toHaveBeenCalledTimes(2);
+    });
+
+    it('run nothing for a command that has no key, and the key passes on', () => {
+      keys.remove('execute', 'Mod+Enter');
+
+      expect(ctrl('Enter').defaultPrevented).toBe(false);
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it('take a key that moved from another command: the old command no longer has it', () => {
+      keys.assign('execute', 0, 'Mod+D');
+
+      ctrl('d');
+
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(keys.keysOf('duplicate')).toEqual([]);
+    });
+
+    it('run Undo by its new key, and the editor twin follows it', fakeAsync(() => {
+      keys.assign('undo', 0, 'Mod+J');
+      tree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      flushMicrotasks();
+
+      expect(ctrl('z').defaultPrevented).toBe(false);
+      expect(entity()!.next).not.toBeNull();
+
+      ctrl('j');
+      expect(entity()!.next).toBeNull();
+      expect(keys.keysOf('undo-in-editor')).toEqual(['Mod+J']);
+      flush();
+    }));
+
+    it('take the key back when the user resets', () => {
+      keys.assign('execute', 0, 'Mod+E');
+      keys.resetAll();
+
+      ctrl('Enter');
+
+      expect(execute).toHaveBeenCalledTimes(1);
     });
   });
 

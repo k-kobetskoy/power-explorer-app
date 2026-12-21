@@ -23,6 +23,7 @@ import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { QueryActionsService } from '../services/shortcuts/query-actions.service';
 import { ShortcutOutcome } from '../services/shortcuts/shortcut-registry.service';
 import { tooltipWithKeys } from '../services/shortcuts/shortcut-table';
+import { ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
 import { ATTRIBUTE_WRITE_DEBOUNCE_MS } from '../control-panel/query-forms/helpers/attribute-binding';
 /** How long Parse and execute waits for the names of the new tree to be checked. */
 export const NAMES_CHECK_LIMIT_MS = 10000;
@@ -90,7 +91,8 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   private readonly queryActions = inject(QueryActionsService);
   private unregisterExecute: (() => void) | undefined;
 
-  readonly executeKeysTip = tooltipWithKeys('execute');
+  /** The tooltip of an open button: its name, and the key as the user has it now. */
+  readonly executeKeysTip$ = inject(ShortcutKeysService).keys$('execute').pipe(map(keys => tooltipWithKeys('Execute', keys)));
 
   constructor(
     private nodeTreeProcessor: NodeTreeService,

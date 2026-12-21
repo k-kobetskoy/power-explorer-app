@@ -39,7 +39,7 @@ describe('shortcut table', () => {
     for (const id of ['parse', 'parse-in-editor']) expect(shortcutById(id).keys).toEqual(['Mod+Shift+Enter']);
     expect(codeMirrorKey('Mod+Enter')).toBe('Mod-Enter');
     expect(codeMirrorKey('Mod+Shift+Enter')).toBe('Mod-Shift-Enter');
-    expect(tooltipWithKeys('execute')).toMatch(/^Execute \((Ctrl|Cmd)\+Enter\)$/);
+    expect(tooltipWithKeys('Execute', shortcutById('execute').keys, false)).toBe('Execute (Ctrl+Enter)');
   });
 
   it('matches Enter only with the modifiers of the row', () => {
@@ -52,7 +52,32 @@ describe('shortcut table', () => {
   it('writes Ctrl or Cmd in the label and in a tooltip', () => {
     expect(keysLabel('Mod+Shift+Z', false)).toBe('Ctrl+Shift+Z');
     expect(keysLabel('Mod+Shift+Z', true)).toBe('Cmd+Shift+Z');
-    expect(tooltipWithKeys('undo')).toMatch(/^Undo \((Ctrl|Cmd)\+Z\)$/);
+    expect(tooltipWithKeys('Undo', ['Mod+Z'], false)).toBe('Undo (Ctrl+Z)');
+    expect(tooltipWithKeys('Undo', ['Mod+Z'], true)).toBe('Undo (Cmd+Z)');
+    expect(tooltipWithKeys('Undo', [])).toBe('Undo');
+  });
+
+  it('lists a row of Settings once, and the twin of a row in the editor has the keys of that row (PER-126)', () => {
+    for (const twin of SHORTCUT_TABLE.filter(row => row.mirrors)) {
+      const owner = shortcutById(twin.mirrors!);
+      expect(owner.editable, `${twin.id} mirrors ${owner.id}`).toBeTruthy();
+      expect(twin.editable).toBeUndefined();
+      expect(twin.pane).toBe('editor');
+      expect(twin.keys).toEqual(owner.keys);
+    }
+  });
+
+  it('lets Settings change the commands and keeps the navigation keys fixed (PER-126)', () => {
+    const editable = SHORTCUT_TABLE.filter(row => row.editable).map(row => row.id);
+
+    expect(editable).toEqual(['execute', 'parse', 'undo', 'redo', 'toggle-off', 'duplicate', 'move-up', 'move-down', 'delete-node', 'open-settings']);
+    expect(SHORTCUT_TABLE.filter(row => row.silent && !row.editable).map(row => row.id)).toContain('tree-next');
+  });
+
+  it('matches the Space key, and writes it as a word', () => {
+    expect(matchesKeys('Mod+Space', key({ key: ' ', ctrlKey: true }), false)).toBe(true);
+    expect(codeMirrorKey('Mod+Space')).toBe('Mod-Space');
+    expect(keysLabel('Mod+Space', false)).toBe('Ctrl+Space');
   });
 
   it('writes the CodeMirror key from the table keys', () => {

@@ -3,7 +3,7 @@
     <div class="editor-parse-bar">
         <button hlmBtn variant="secondary" size="sm" type="button"
             class="editor-parse-button h-7 gap-1 px-2 text-[13px] border-border shadow-sm dark:border-input"
-            [hlmTooltip]="parseTooltip" (click)="parseXml()">
+            [hlmTooltip]="parseTooltip$ | async" (click)="parseXml()">
             <ng-icon name="lucideArrowLeftRight" class="text-[14px]" />
             Parse
         </button>

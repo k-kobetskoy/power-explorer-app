@@ -2,16 +2,18 @@ import { Injectable, OnDestroy, inject } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ActivePane, ActivePaneService } from '../active-pane.service';
 import { ShortcutHintService } from './shortcut-hint.service';
+import { ShortcutKeysService } from './shortcut-keys.service';
 import { ShortcutHandler, ShortcutOutcome, ShortcutRegistryService } from './shortcut-registry.service';
 import { UnappliedTextService } from './unapplied-text.service';
 import { SHORTCUT_TABLE, ShortcutDefinition, isMacPlatform, isReservedKey, keysLabel, matchesKeys } from './shortcut-table';
 
-/** The one document-level key handler. It finds the row of SHORTCUT_TABLE for the key and the focused pane, and runs it. */
+/** The one document-level key handler. It finds the row of SHORTCUT_TABLE for the key (as the user set it) and the focused pane, and runs it. */
 @Injectable({ providedIn: 'root' })
 export class ShortcutDispatcherService implements OnDestroy {
   private readonly registry = inject(ShortcutRegistryService);
   private readonly activePane = inject(ActivePaneService);
   private readonly hints = inject(ShortcutHintService);
+  private readonly keys = inject(ShortcutKeysService);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly unappliedText = inject(UnappliedTextService);
   private readonly isMac = isMacPlatform();
@@ -33,7 +35,7 @@ export class ShortcutDispatcherService implements OnDestroy {
     const pane = this.activePane.pane;
     for (const shortcut of SHORTCUT_TABLE) {
       if (!this.appliesHere(shortcut, pane)) continue;
-      const pressed = shortcut.keys.find(keys => matchesKeys(keys, event, this.isMac));
+      const pressed = this.keys.keysOf(shortcut.id).find(keys => matchesKeys(keys, event, this.isMac));
       if (!pressed) continue;
       if (shortcut.yieldsToTypedText && this.unappliedText.pending) continue;
       const handler = this.registry.handlerFor(shortcut.id);

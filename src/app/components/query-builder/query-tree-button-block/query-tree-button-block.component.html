@@ -50,6 +50,6 @@
       }
     </div>
   } @else {
-    <p data-testid="execute-keys-tip">{{ executeKeysTip }}</p>
+    <p data-testid="execute-keys-tip">{{ executeKeysTip$ | async }}</p>
   }
 </ng-template>

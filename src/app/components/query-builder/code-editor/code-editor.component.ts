@@ -2,7 +2,7 @@ import { NodeTreeService } from '../services/node-tree.service';
 import { LinterProviderService, skipValidationChanged } from '../services/xml-parsing-services/linter-provider.service';
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, ViewEncapsulation, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
-import { Observable, Subject, Subscription, asapScheduler, merge, observeOn, tap } from 'rxjs';
+import { Observable, Subject, Subscription, asapScheduler, map, merge, observeOn, skip, tap } from 'rxjs';
 import { QueryRenderService } from '../services/query-render.service';
 import { QueryNode } from '../models/query-node';
 import { NodeSpan } from '../models/rendered-xml';
@@ -10,12 +10,12 @@ import { NodeSpan } from '../models/rendered-xml';
 import { xml } from "@codemirror/lang-xml";
 import { Compartment, EditorState, Extension, Transaction } from '@codemirror/state';
 import { KeyBinding, keymap, EditorView, ViewPlugin, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, indentWithTab, redo, redoDepth, undo, undoDepth } from '@codemirror/commands';
+import { history, redo, redoDepth, undo, undoDepth } from '@codemirror/commands';
 import { forceLinting, lintGutter } from "@codemirror/lint"
 import { defaultHighlightStyle, syntaxHighlighting, indentOnInput, bracketMatching } from "@codemirror/language";
 import { closeBrackets } from "@codemirror/autocomplete";
-import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
-import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
+import { highlightSelectionMatches } from "@codemirror/search";
+import { autocompletion } from "@codemirror/autocomplete";
 
 import { NgIcon } from '@ng-icons/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -38,6 +38,8 @@ import { ThemeService } from 'src/app/services/theme.service';
 import { PaneIndicatorComponent } from '../pane-indicator/pane-indicator.component';
 import { ShortcutDispatcherService } from '../services/shortcuts/shortcut-dispatcher.service';
 import { SHORTCUT_TABLE, codeMirrorKey, tooltipWithKeys } from '../services/shortcuts/shortcut-table';
+import { EDITOR_KEYMAP } from '../services/shortcuts/editor-keymap';
+import { ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
 import { QueryActionsService } from '../services/shortcuts/query-actions.service';
 
 /** The Parse button floats over the bottom of the editor: a line under it is as good as hidden. */
@@ -98,8 +100,12 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   private unregisterEditor: () => void;
   private unregisterParse: () => void;
   private readonly queryActions = inject(QueryActionsService);
-  /** The Parse button says what the Parse key is. */
-  readonly parseTooltip = tooltipWithKeys('parse', 'Load the XML into the query tree');
+  private readonly shortcutKeys = inject(ShortcutKeysService);
+  // The keys of the builder commands: the user can change them in Settings while the editor is open
+  private shortcutKeymapCompartment = new Compartment();
+  private shortcutKeysSubscription: Subscription;
+  /** The Parse button says what the Parse key is now. */
+  readonly parseTooltip$ = this.shortcutKeys.keys$('parse').pipe(map(keys => tooltipWithKeys('Load the XML into the query tree', keys)));
   /** The text the tree rendered last. The editor text that differs from it holds edits the tree does not have. */
   private shownXml = '';
   /** Set while a Parse or a discard replaces the edits, which a render from the tree must not do otherwise. */
@@ -165,16 +171,9 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       crosshairCursor(),
       highlightActiveLine(),
       highlightSelectionMatches(),
-      keymap.of([
-        // Before the default keymap: Ctrl+Enter there inserts a blank line
-        ...this.queryKeymap(),
-        ...this.builderHistoryKeymap(),
-        ...defaultKeymap,
-        ...searchKeymap,
-        ...historyKeymap,
-        ...completionKeymap,
-        indentWithTab
-      ])
+      // Before the editor keymap: Ctrl+Enter there inserts a blank line
+      this.shortcutKeymapCompartment.of(this.shortcutKeymap()),
+      keymap.of([...EDITOR_KEYMAP])
     ];
 
     const linter = this.linterProviderService.getLinter();
@@ -205,6 +204,10 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.editorView = new EditorView({
       state: initialState,
       parent: this.myEditor.nativeElement
+    });
+
+    this.shortcutKeysSubscription = this.shortcutKeys.changes$.pipe(skip(1)).subscribe(() => {
+      this.editorView.dispatch({ effects: this.shortcutKeymapCompartment.reconfigure(this.shortcutKeymap()) });
     });
 
     this.themeSubscription = this.themeService.resolvedTheme$.subscribe(theme => {
@@ -238,9 +241,14 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  /** Execute and Parse from the editor. The keys come from the shortcut table. */
+  /** The keys of the builder commands that work in the editor: the user's keys, or the defaults of the shortcut table. */
+  private shortcutKeymap(): Extension {
+    return keymap.of([...this.queryKeymap(), ...this.builderHistoryKeymap()]);
+  }
+
+  /** Execute and Parse from the editor. */
   private queryKeymap(): KeyBinding[] {
-    return SHORTCUT_TABLE.filter(row => row.id === 'execute-in-editor' || row.id === 'parse-in-editor').flatMap(row => row.keys.map((keys): KeyBinding => ({
+    return SHORTCUT_TABLE.filter(row => row.id === 'execute-in-editor' || row.id === 'parse-in-editor').flatMap(row => this.shortcutKeys.keysOf(row.id).map((keys): KeyBinding => ({
       key: codeMirrorKey(keys),
       preventDefault: true,
       run: () => this.shortcuts.runFromEditor(row.id, keys)
@@ -258,7 +266,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       'undo-in-editor': { command: undo, depth: undoDepth, other: redoDepth },
       'redo-in-editor': { command: redo, depth: redoDepth, other: undoDepth }
     };
-    return SHORTCUT_TABLE.filter(row => row.pane === 'editor').flatMap(row => row.keys.map((keys): KeyBinding => ({
+    return SHORTCUT_TABLE.filter(row => row.id in own).flatMap(row => this.shortcutKeys.keysOf(row.id).map((keys): KeyBinding => ({
       key: codeMirrorKey(keys),
       preventDefault: true,
       run: view => {
@@ -362,6 +370,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.highlightSubscription?.unsubscribe();
     this.resizeObserver?.disconnect();
     this.themeSubscription?.unsubscribe();
+    this.shortcutKeysSubscription?.unsubscribe();
     this.skipValidationSubscription?.unsubscribe();
     this.xmlRequestSubscription?.unsubscribe();
     this.unregisterEditor?.();

@@ -9,6 +9,7 @@ import { EditorTextService } from '../services/editor-text.service';
 import { SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
 import { FORM_WRITES_SETTLE_MS, NAMES_CHECK_LIMIT_MS, QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-button-block.component';
 import { QueryActionsService } from '../services/shortcuts/query-actions.service';
+import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
 import { ATTRIBUTE_WRITE_DEBOUNCE_MS } from '../control-panel/query-forms/helpers/attribute-binding';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../services/unparsed-edits-testing';
@@ -197,6 +198,9 @@ describe('QueryTreeButtonBlockComponent', () => {
     });
 
     describe('the Execute key (PER-126)', () => {
+      beforeEach(() => localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY));
+      afterEach(() => localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY));
+
       let form: HTMLElement;
       let field: HTMLInputElement;
 
@@ -298,7 +302,23 @@ describe('QueryTreeButtonBlockComponent', () => {
       it('shows the keys in the tooltip of an open button', () => {
         const { fixture } = render();
 
-        expect(fixture.componentInstance.executeKeysTip).toMatch(/^Execute \((Ctrl|Cmd)\+Enter\)$/);
+        let tip = '';
+        fixture.componentInstance.executeKeysTip$.subscribe(text => tip = text);
+        expect(tip).toMatch(/^Execute \((Ctrl|Cmd)\+Enter\)$/);
+        fixture.destroy();
+      });
+
+      it('follows the key of Execute in the tooltip, and shows only the name when it has none', () => {
+        const { fixture } = render();
+        const keys = TestBed.inject(ShortcutKeysService);
+        const tips: string[] = [];
+        fixture.componentInstance.executeKeysTip$.subscribe(text => tips.push(text));
+
+        keys.assign('execute', 0, 'Mod+J');
+        expect(tips.at(-1)).toMatch(/^Execute \((Ctrl|Cmd)\+J\)$/);
+
+        keys.remove('execute', 'Mod+J');
+        expect(tips.at(-1)).toBe('Execute');
         fixture.destroy();
       });
 

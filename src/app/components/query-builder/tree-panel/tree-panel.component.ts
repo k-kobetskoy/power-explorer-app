@@ -1,7 +1,7 @@
 // TreePanelComponent - Added to fix component declaration issue
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, ViewEncapsulation, afterNextRender, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { QueryNodeTree } from 'src/app/components/query-builder/models/query-node-tree';
 import { NodeTreeService } from '../services/node-tree.service';
@@ -18,7 +18,8 @@ import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { BuilderUiEventsService } from '../services/builder-ui-events.service';
 import { childrenOf } from '../services/selection-path';
-import { keysLabel, isMacPlatform, shortcutById, tooltipWithKeys } from '../services/shortcuts/shortcut-table';
+import { keysLabel, isMacPlatform, tooltipWithKeys } from '../services/shortcuts/shortcut-table';
+import { ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
 import { BuilderCommandsService } from '../services/builder-commands.service';
 import { isOff } from '../models/active-nodes';
 import { NodeTag, canBeTurnedOff } from '../models/node-types';
@@ -65,8 +66,10 @@ private readonly injector = inject(Injector)
 /** The node whose row menu is open: its row keeps the action buttons. */
 menuNode: QueryNode | null = null
 
-readonly keyHint = (id: string) => keysLabel(shortcutById(id).keys[0], isMacPlatform())
-readonly deleteTooltip = tooltipWithKeys('delete-node', 'Delete node')
+private readonly shortcutKeys = inject(ShortcutKeysService)
+/** The first key of the command as the user has it now, or nothing when the command has none. */
+readonly keyHint = (id: string) => { const keys = this.shortcutKeys.keysOf(id)[0]; return keys ? keysLabel(keys, isMacPlatform()) : '' }
+readonly deleteTooltip$ = this.shortcutKeys.keys$('delete-node').pipe(map(keys => tooltipWithKeys('Delete node', keys)))
 
 constructor(
   private nodeTreeProcessor: NodeTreeService) { }
