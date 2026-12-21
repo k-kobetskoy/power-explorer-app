@@ -55,7 +55,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
   ].join('\n');
 
   beforeEach(() => {
-    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['showError', 'showSuccess', 'showInfo']);
+    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['showError', 'showSuccess', 'showInfo', 'showWarning']);
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }]
     });
@@ -194,6 +194,16 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
     it('allows an XML declaration, comments and blank lines around the root element', fakeAsync(() => {
       const result = parse('<?xml version="1.0"?>\n<!-- before &nbsp; -->\n<fetch>\n  <entity name="account" />\n</fetch>\n<!-- after -->\n');
       expect(result.errors).toEqual([]);
+      flush();
+    }));
+
+    it('removes an XML declaration with a warning, not silently (PER-123)', fakeAsync(() => {
+      const result = parse('<?xml version="1.0"?>\n<fetch>\n  <entity name="account" />\n</fetch>');
+
+      expect(result).toEqual({ success: true, errors: [] });
+      expect(nodeTreeService.xmlRequest$.value).not.toContain('<?xml');
+      expect(notifications.showWarning).toHaveBeenCalledOnceWith(
+        'Parsed with a warning. The XML declaration "<?xml version="1.0"?>" is removed: only comments are kept.');
       flush();
     }));
 

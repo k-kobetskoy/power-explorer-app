@@ -13,6 +13,16 @@ export interface LabelPart {
     kind?: 'owner' | 'rest' | 'muted';
 }
 
+/**
+ * XML comments of an element, as written between `<!--` and `-->`. `before` and `after` are the comments next to
+ * the element, `inside` the ones after its last child (or in an element without children). Not shown in the UI.
+ */
+export interface NodeComments {
+    before: string[];
+    after: string[];
+    inside: string[];
+}
+
 export class QueryNode {
     rootNode: QueryNode;
     defaultNodeDisplayValue: string;
@@ -25,6 +35,7 @@ export class QueryNode {
     actions?: string[];
     level?: number;
     isExpanded?: boolean;
+    comments?: NodeComments;
     next?: QueryNode | null;
     // This is the parent node not the node above. A link-entity can get a new parent (see NodeTreeService.insertLinkAbove).
     private _parent: QueryNode | null = null;

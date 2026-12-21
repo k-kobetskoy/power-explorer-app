@@ -109,7 +109,7 @@ describe('attribute value completion', () => {
 
     it('not at all when the text is a whole value, so the value can be replaced', () => {
       const offered = labels('<condition operator="not-null|"');
-      expect(offered.length).toBe(AttributeData.ConditionOperators.length);
+      expect(offered.length).toBe(AttributeData.CompletionConditionOperators.length);
       expect(offered[0]).toBe('not-null');
       expect(offered).toContain('eq');
     });
@@ -148,7 +148,7 @@ describe('attribute value completion', () => {
 
   describe('lists', () => {
     it('condition operator: every operator', () => {
-      expect(labels('<condition operator="|"')).toEqual(AttributeData.ConditionOperators);
+      expect(labels('<condition operator="|"')).toEqual(AttributeData.CompletionConditionOperators);
     });
 
     it('link-entity link-type', () => {
@@ -372,7 +372,7 @@ describe('attribute value completion from the metadata of the environment', () =
     });
 
     it('an editor without a lookup still completes the fixed lists and nothing else', () => {
-      expect(labelsOf(attributeValueCompletion, '<condition operator="|"').length).toBe(AttributeData.ConditionOperators.length);
+      expect(labelsOf(attributeValueCompletion, '<condition operator="|"').length).toBe(AttributeData.CompletionConditionOperators.length);
       expect(labelsOf(attributeValueCompletion, '<entity name="|"')).toEqual([]);
     });
 
