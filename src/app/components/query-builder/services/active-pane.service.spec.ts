@@ -57,4 +57,14 @@ describe('ActivePaneService', () => {
     tick();
     expect(service.pane).toBeNull();
   }));
+
+  it('stops following the focus once it is destroyed', fakeAsync(() => {
+    treeButton.focus();
+    TestBed.resetTestingModule();
+
+    editorArea.focus();
+    tick();
+
+    expect(service.pane).toBe('builder');
+  }));
 });
