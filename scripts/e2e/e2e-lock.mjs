@@ -33,25 +33,26 @@ export function lockTimeoutMs(env = process.env) {
   return (Number.isFinite(minutes) && minutes >= 0 ? minutes : DEFAULT_TIMEOUT_MINUTES) * 60_000;
 }
 
-/** Who is running: the working folder, the branch, the process and the start time. */
-export function describeHolder(command, cwd) {
+/** Who is running: the working folder, the branch, the process and the start time. `extra` adds fields such as `kind`. */
+export function describeHolder(command, cwd, extra = {}) {
   const branch = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd, encoding: 'utf8' });
   return {
     command,
     cwd,
     branch: branch.status === 0 ? branch.stdout.trim() : 'unknown',
     pid: process.pid,
-    startedAt: new Date().toISOString()
+    startedAt: new Date().toISOString(),
+    ...extra
   };
 }
 
-function formatHolder(holder) {
+export function formatHolder(holder) {
   if (!holder) return 'another run (no details available)';
   return `${holder.command} in ${holder.cwd} (branch ${holder.branch}, PID ${holder.pid}, started ${holder.startedAt})`;
 }
 
 /** Tries to become the holder. Resolves with the server, or with 'busy' when someone else holds it. */
-function tryListen(path, holder) {
+export function tryListen(path, holder) {
   return new Promise((resolve, reject) => {
     const server = createServer(socket => {
       // A waiter that disconnects at once makes the write fail with EPIPE. That must not stop the holder.
@@ -68,15 +69,26 @@ function tryListen(path, holder) {
   });
 }
 
-/** Asks the holder who it is. Resolves with undefined when nobody answers (a stale unix socket). */
-function askHolder(path) {
+/**
+ * Asks the holder who it is. Resolves with `unreachable` when nobody listens (a stale unix socket)
+ * and with an empty answer when the holder does not reply within `timeoutMs`.
+ */
+export function askHolder(path, timeoutMs = 2000) {
   return new Promise(resolve => {
     let data = '';
     const socket = createConnection(path);
+    const timer = setTimeout(() => {
+      socket.destroy();
+      resolve({});
+    }, timeoutMs);
     socket.setEncoding('utf8');
     socket.on('data', chunk => (data += chunk));
-    socket.on('error', error => resolve({ unreachable: error.code === 'ECONNREFUSED' }));
+    socket.on('error', error => {
+      clearTimeout(timer);
+      resolve({ unreachable: error.code === 'ECONNREFUSED' || error.code === 'ENOENT' });
+    });
     socket.on('end', () => {
+      clearTimeout(timer);
       try {
         resolve({ holder: JSON.parse(data) });
       } catch {
