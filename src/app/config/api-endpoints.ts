@@ -14,7 +14,8 @@ const attributeKey = (entityLogicalName: string, attributeName: string) =>
 
 const OPTION_SET_TYPES: { [attributeType: string]: string } = {
     [AttributeType.STATE]: 'StateAttributeMetadata',
-    [AttributeType.STATUS]: 'StatusAttributeMetadata'
+    [AttributeType.STATUS]: 'StatusAttributeMetadata',
+    [AttributeType.MULTI_SELECT_PICKLIST]: 'MultiSelectPicklistAttributeMetadata'
 };
 
 export const API_ENDPOINTS = {
@@ -23,15 +24,16 @@ export const API_ENDPOINTS = {
         getResourceUrl(apiUrl: string) { return `${apiUrl}/api/data/v9.2/EntityDefinitions?$select=${this.entityParameters.join(',')}`; }
     },
     attributes: {
-        attributeParameters: ['LogicalName', 'DisplayName', 'AttributeType'],
+        attributeParameters: ['LogicalName', 'DisplayName', 'AttributeType', 'AttributeTypeName'],
         // Extra fields the client needs: to drop companion columns (see toAttributeModels), and the SchemaName that
         // matchfirstrowusingcrossapply links return their columns under
         columnParameters: ['SchemaName', 'IsValidForForm', 'IsValidForRead', 'AttributeOf'],
         getResourceUrl(apiUrl: string, entityLogicalName: string) {
             // Columns usable in a query: valid for forms or readable. Primary keys, versionnumber and the like
-            // are readable but not valid for forms. Companion columns (AttributeOf set) are dropped on the client.
+            // are readable but not valid for forms. Companion columns (AttributeOf set) and the Virtual columns that
+            // a query cannot use (File, Image, the rest) are dropped on the client: only a MultiSelect is told by AttributeTypeName.
             const select = [...this.attributeParameters, ...this.columnParameters].join(',');
-            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes?$select=${select}&$filter=((IsValidForForm eq true or IsValidForRead eq true) and AttributeType ne 'Virtual' and AttributeType ne 'EntityName')`;
+            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes?$select=${select}&$filter=((IsValidForForm eq true or IsValidForRead eq true) and AttributeType ne 'EntityName')`;
         }
     },
     // Every column of the entity: the client sorts out the ones a link-entity can join on (see toJoinColumns).

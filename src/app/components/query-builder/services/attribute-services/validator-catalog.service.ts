@@ -29,6 +29,7 @@ import { ConditionNodeHierarchyOperatorValidatorService } from './validators/nod
 import { EntityNodeRequiredNameValidatorService } from './validators/nodes/entity-node-required-name-validator.service';
 import { LinkPlacementNodeValidatorService } from './validators/nodes/link-placement-node-validator.service';
 import { FilteringLinkColumnsNodeValidatorService } from './validators/nodes/filtering-link-columns-node-validator.service';
+import { OrderNodeColumnTypeValidatorService } from './validators/nodes/order-node-column-type-validator.service';
 import { FetchNodeTopPagingValidatorService } from './validators/nodes/fetch-node-top-paging-validator.service';
 import { OrderNodeRequiredAttributeValidatorService } from './validators/nodes/order-node-required-attribute-validator.service';
 
@@ -65,6 +66,7 @@ const NODE_VALIDATORS: Record<NodeValidatorId, Type<INodeValidator>> = {
   conditionValueFormat: ConditionNodeValueFormatValidatorService,
   conditionHierarchyOperator: ConditionNodeHierarchyOperatorValidatorService,
   orderRequiredAttribute: OrderNodeRequiredAttributeValidatorService,
+  orderColumnType: OrderNodeColumnTypeValidatorService,
   aliasCollision: AliasCollisionNodeValidatorService,
   linkPlacement: LinkPlacementNodeValidatorService,
   filteringLinkColumns: FilteringLinkColumnsNodeValidatorService,

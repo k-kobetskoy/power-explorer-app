@@ -13,7 +13,7 @@ import { ValidationResult } from '../../../validation.service';
 import { XmlParseService } from '../../../xml-parsing-services/xml-parse.service';
 
 const COLUMNS: { [entity: string]: { [column: string]: string } } = {
-  account: { name: 'String', revenue: 'Money', createdon: 'DateTime', industrycode: 'Picklist', primarycontactid: 'Lookup', donotemail: 'Boolean' },
+  account: { name: 'String', revenue: 'Money', createdon: 'DateTime', industrycode: 'Picklist', channels: 'MultiSelectPicklist', primarycontactid: 'Lookup', donotemail: 'Boolean' },
 };
 
 describe('AttributeNodeAggregateColumnTypeValidatorService', () => {
@@ -38,7 +38,7 @@ describe('AttributeNodeAggregateColumnTypeValidatorService', () => {
     return result;
   }
 
-  const typeErrors = (result: ValidationResult) => result.errors.filter(message => message.includes('works only on') || message === DATE_GROUPING_REQUIRED);
+  const typeErrors = (result: ValidationResult) => result.errors.filter(message => message.includes('works only on') || message === DATE_GROUPING_REQUIRED || message.startsWith('Dataverse cannot group by'));
 
   beforeEach(() => {
     hasActiveEnvironment = true;
@@ -114,6 +114,14 @@ describe('AttributeNodeAggregateColumnTypeValidatorService', () => {
     expect(resultOf('<attribute name="createdon" alias="d" groupby="true" dategrouping="month" />').isValid).toBeTrue();
     expect(resultOf('<attribute name="name" alias="d" groupby="true" />').isValid).toBeTrue();
     expect(resultOf('<attribute name="industrycode" alias="d" groupby="true" />').isValid).toBeTrue();
+  }));
+
+  it('rejects Group by of a multi-select choice column, which Dataverse cannot group by, and ties the error to Group by (PER-215)', fakeAsync(() => {
+    const result = resultOf('<attribute name="channels" alias="c" groupby="true" />');
+
+    expect(typeErrors(result)).toEqual(["Dataverse cannot group by the multi-select choice column 'channels'."]);
+    expect(result.targets?.map(target => target.field)).toEqual(['groupby']);
+    expect(resultOf('<attribute name="channels" alias="c" aggregate="count" />').isValid).toBeTrue();
   }));
 
   it('says nothing in a query without Aggregate', fakeAsync(() => {
