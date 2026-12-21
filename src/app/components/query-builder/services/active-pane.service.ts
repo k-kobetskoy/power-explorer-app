@@ -11,6 +11,7 @@ export type ActivePane = 'builder' | 'editor' | null;
 export class ActivePaneService implements OnDestroy {
   private readonly paneSubject = new BehaviorSubject<ActivePane>(null);
   private readonly onFocusChange = () => this.paneSubject.next(this.paneOf(document.activeElement));
+  private readonly onFocusOut = () => setTimeout(this.onFocusChange);
 
   readonly pane$: Observable<ActivePane> = this.paneSubject.pipe(distinctUntilChanged());
 
@@ -18,7 +19,7 @@ export class ActivePaneService implements OnDestroy {
     this.paneSubject.next(this.paneOf(document.activeElement));
     document.addEventListener('focusin', this.onFocusChange, true);
     // activeElement is read after the event: it is <body> only when the focus really left
-    document.addEventListener('focusout', () => setTimeout(this.onFocusChange), true);
+    document.addEventListener('focusout', this.onFocusOut, true);
   }
 
   /** The tree itself has the focus, not a button in a row or a field of the form. The keys of the tree act only then. */
@@ -32,6 +33,7 @@ export class ActivePaneService implements OnDestroy {
 
   ngOnDestroy(): void {
     document.removeEventListener('focusin', this.onFocusChange, true);
+    document.removeEventListener('focusout', this.onFocusOut, true);
   }
 
   private paneOf(element: Element | null): ActivePane {
