@@ -1,6 +1,7 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { SyntaxNode } from '@lezer/common';
+import { NodeComments } from '../../models/query-node';
 import { NodeTag, NODE_TAGS, NODE_TYPES, findAttributeType, holdsElementText, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
 
 export const PARSER_NODE_NAMES = {
@@ -17,6 +18,9 @@ export const PARSER_NODE_NAMES = {
   entityReference: 'EntityReference',
   characterReference: 'CharacterReference',
   cdata: 'Cdata',
+  comment: 'Comment',
+  processingInstruction: 'ProcessingInst',
+  doctype: 'DoctypeDecl',
   mismatchedCloseTag: 'MismatchedCloseTag',
   missingCloseTag: 'MissingCloseTag',
 };
@@ -42,6 +46,8 @@ export interface ParsedElement {
   attributes: { name: string, value: string }[];
   text: string;
   children: ParsedElement[];
+  /** Absent when the element has no comments. */
+  comments?: NodeComments;
 }
 
 export interface FetchXmlDiagnostic {
@@ -147,11 +153,101 @@ export function readFetchXml(state: EditorState, options: FetchXmlReadOptions = 
 
   const root = readElement(state, rootElements[0], null, diagnostics, options.unknownAttributes ?? 'error');
 
+  readTopLevel(state, tree.topNode, rootElements[0], root, diagnostics);
+
   return { root: diagnostics.some(d => d.severity === 'error') ? null : root, diagnostics };
 }
 
 function error(from: number, to: number, message: string): FetchXmlDiagnostic {
   return { from, to, message, severity: 'error' };
+}
+
+/**
+ * The text of a comment, as written between the markers. The one place that reads a comment from a syntax node.
+ */
+function readComment(state: EditorState, node: SyntaxNode): string {
+  const raw = state.sliceDoc(node.from, node.to);
+  return raw.replace(/^<!--/, '').replace(/-->$/, '');
+}
+
+function addComment(parsed: ParsedElement, place: keyof NodeComments, comments: string[]): void {
+  if (comments.length > 0) {
+    parsed.comments ??= { before: [], after: [], inside: [] };
+    parsed.comments[place].push(...comments);
+  }
+}
+
+/**
+ * Hands each comment between the elements of one parent to the element it belongs to: a comment on the same line
+ * as the end of an element goes after that element, any other goes before the next element. Comments left at
+ * the end are the caller's to place.
+ */
+class CommentPlacer {
+  private waiting: string[] = [];
+  private previous: { element: ParsedElement; end: number } | null = null;
+
+  constructor(private state: EditorState) { }
+
+  comment(node: SyntaxNode): void {
+    const text = readComment(this.state, node);
+
+    if (this.previous && this.state.doc.lineAt(this.previous.end).number === this.state.doc.lineAt(node.from).number) {
+      addComment(this.previous.element, 'after', [text]);
+      this.previous.end = node.to;
+    } else {
+      this.waiting.push(text);
+    }
+  }
+
+  /** An element starts: the comments that wait go before it. A null element could not be read; its comments are dropped with it. */
+  element(parsed: ParsedElement | null, node: SyntaxNode): void {
+    if (parsed) {
+      addComment(parsed, 'before', this.waiting);
+    }
+
+    this.waiting = [];
+    this.previous = parsed && { element: parsed, end: node.to };
+  }
+
+  /** Anything between elements that is not white space or a comment cuts the link between a comment and the element before it. */
+  separator(): void {
+    this.previous = null;
+  }
+
+  rest(): string[] {
+    return this.waiting;
+  }
+}
+
+/** Comments and declarations next to the root element: the comments belong to it, the declarations are removed. */
+function readTopLevel(
+  state: EditorState,
+  topNode: SyntaxNode,
+  rootNode: SyntaxNode,
+  root: ParsedElement | null,
+  diagnostics: FetchXmlDiagnostic[]
+): void {
+  const placer = new CommentPlacer(state);
+
+  for (let child = topNode.firstChild; child; child = child.nextSibling) {
+    switch (child.name) {
+      case PARSER_NODE_NAMES.comment:
+        placer.comment(child);
+        break;
+      case PARSER_NODE_NAMES.element:
+        placer.element(child.from === rootNode.from ? root : null, child);
+        break;
+      case PARSER_NODE_NAMES.processingInstruction:
+      case PARSER_NODE_NAMES.doctype:
+        diagnostics.push(removedDeclarationWarning(state, child));
+        placer.separator();
+        break;
+    }
+  }
+
+  if (root) {
+    addComment(root, 'after', placer.rest());
+  }
 }
 
 /**
@@ -381,6 +477,7 @@ function readElement(
   }
 
   const pieces: TextPiece[] = [];
+  const comments = new CommentPlacer(state);
   let run: TextRun | null = null;
 
   const endRun = () => {
@@ -401,8 +498,16 @@ function readElement(
         if (parsedChild) {
           parsed.children.push(parsedChild);
         }
+        comments.element(parsedChild, child);
         break;
       }
+      case PARSER_NODE_NAMES.comment:
+        comments.comment(child);
+        break;
+      case PARSER_NODE_NAMES.processingInstruction:
+        diagnostics.push(removedDeclarationWarning(state, child));
+        comments.separator();
+        break;
       case PARSER_NODE_NAMES.text:
         piece = state.sliceDoc(child.from, child.to);
         isPlainText = true;
@@ -420,12 +525,17 @@ function readElement(
     }
 
     if (piece !== null) {
+      if (!(isPlainText && !piece.trim())) {
+        comments.separator();
+      }
+
       pieces.push({ text: piece, isPlainText });
       run = extendRun(state, run, child, piece);
     }
   }
 
   endRun();
+  addComment(parsed, 'inside', comments.rest());
 
   // Only an element that holds text keeps it; for any other the text was reported above
   parsed.text = trimFormatting(pieces);
@@ -502,9 +612,28 @@ function extendRun(state: EditorState, run: TextRun | null, node: SyntaxNode, pi
   return { from: run?.from ?? from, to, text: (run?.text ?? '') + piece };
 }
 
+function shortPreview(text: string): string {
+  const preview = text.replace(/\s+/g, ' ').trim();
+  return preview.length > IGNORED_TEXT_PREVIEW_LENGTH ? `${preview.slice(0, IGNORED_TEXT_PREVIEW_LENGTH).trimEnd()}...` : preview;
+}
+
+/** Parse keeps comments only: an XML declaration, a document type or a processing instruction would be lost without a word. */
+function removedDeclarationWarning(state: EditorState, node: SyntaxNode): FetchXmlDiagnostic {
+  const text = state.sliceDoc(node.from, node.to);
+  const kind = node.name === PARSER_NODE_NAMES.doctype ? 'document type declaration'
+    : /^<\?xml(\s|\?)/.test(text) ? 'XML declaration' : 'processing instruction';
+
+  return {
+    from: node.from,
+    to: node.to,
+    message: `The ${kind} "${shortPreview(text)}" is removed: only comments are kept.`,
+    severity: 'warning',
+    ignoredText: true
+  };
+}
+
 function ignoredTextWarning(tagName: NodeTag, run: TextRun): FetchXmlDiagnostic {
-  const preview = run.text.replace(/\s+/g, ' ').trim();
-  const shown = preview.length > IGNORED_TEXT_PREVIEW_LENGTH ? `${preview.slice(0, IGNORED_TEXT_PREVIEW_LENGTH).trimEnd()}...` : preview;
+  const shown = shortPreview(run.text);
   const holders = NODE_TAGS.filter(holdsElementText).map(tag => `<${tag}>`).join(' or ');
 
   return {

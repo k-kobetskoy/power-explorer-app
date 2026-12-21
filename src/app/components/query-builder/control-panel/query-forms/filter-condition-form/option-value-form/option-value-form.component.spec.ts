@@ -136,6 +136,28 @@ describe('Option value form: empty and failed lists', () => {
     finish();
   }));
 
+  describe('the entity of the column (PER-161)', () => {
+    // A link-entity with an invalid name has no columns, so the form of the column is not shown: only this case is reachable
+    it('does not blame the entity when the link-entity of entityname is valid, though the parent entity is not', fakeAsync(() => {
+      const form = setUp(of([]));
+      const nodeTree = TestBed.inject(NodeTreeService);
+      const condition = form.selectedNode();
+      const entity = nodeTree.getNodeTree().value.root.next;
+      const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
+      link.setAttribute(AttributeData.Link.Entity, 'pet_task');
+      link.setAttribute(AttributeData.Link.Alias, 'l');
+      condition.setAttribute(AttributeData.Condition.Entity, 'l');
+      entity.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
+      nodeTree.selectedNode$ = condition;
+      fixture.detectChanges();
+      tick(100);
+      fixture.detectChanges();
+
+      expect(openedText()).toBe('This choice has no options.');
+      finish();
+    }));
+  });
+
   describe('In and Not In', () => {
     const high = [{ value: 1, label: 'High' }, { value: 2, label: 'Low' }];
     const el = () => fixture.nativeElement as HTMLElement;

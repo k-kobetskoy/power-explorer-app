@@ -22,21 +22,39 @@ Playwright starts the built Electron app (`_electron.launch`) against one Datave
 
 2. Run `npm run e2e:login`. It builds the app when the build is missing or older than the sources and opens it with the test profile (`%USERPROFILE%\.power-explorer-e2e\profile`). Sign in in the browser, pick the sandbox in the environment dialog, check that the toolbar shows it, then close the window.
 
-3. Run `npm run e2e`. It builds what is out of date, then runs the tests. The report is `playwright-report/` (open `index.html`), the artifacts are in `test-results/`; both are ignored by git and may show data of the sandbox.
+3. Run `npm run e2e -- tests/connection.spec.ts` (name the spec files; `npm run e2e:full` runs everything). It builds what is out of date, waits for its turn, then runs the tests. The report is `playwright-report/` (open `index.html`), the artifacts are in `test-results/`; both are ignored by git and may show data of the sandbox.
 
 Repeat step 2 when the sign-in expires.
 
 ## One run at a time
 
-`npm run e2e` and `npm run e2e:login` share one profile, and the app allows one instance per profile. Both therefore take a lock that is shared by the whole machine (`scripts/e2e/e2e-lock.mjs`) after the build, and hold it until they end. The build is per working folder and runs before the lock.
+The app allows one instance per test profile, and a heavy check running next to a test makes it slow and flaky. So one queue (`scripts/e2e/e2e-queue.mjs`) serves the whole machine, for every working folder.
 
-- A run that finds the lock taken waits, and every 30 seconds prints who holds it: command, working folder, branch, PID and start time. The order of arrival is not guaranteed.
-- The lock is a named pipe on Windows and a unix socket in the temp folder elsewhere. The OS frees it when the holding process ends, so a success, failed tests, Ctrl+C or a killed process all leave the lock free. There is no lock file to clean up.
-- The wait is limited to 60 minutes. Set `E2E_LOCK_TIMEOUT_MINUTES` to change it (`0` means do not wait). When the limit is reached the run prints the holder and exits with code **75**. Code 1 stays what Playwright returns for failed tests.
-- Arguments after `--` go to Playwright: `npm run e2e -- tests/connection.spec.ts`. Its output and exit code are passed through.
-- Tests of the lock: `npm run test:e2e-lock`.
+**Commands**
 
-If only the top process is killed, its Playwright child may keep running while the lock is already free. Stop the whole process tree.
+| Command | What it does |
+|---|---|
+| `npm run e2e -- tests/a.spec.ts tests/b.spec.ts` | A short run: the named spec files. Without a spec file it stops at once with exit code 2: a flag alone (`-- --grep x`) or a folder (`tests/`) is not enough |
+| `npm run e2e:full` | The whole suite. Arguments after `--` go to Playwright |
+| `npm run e2e:login` | Opens the app so the owner can sign in. It holds the profile lock, but takes no place in the queue |
+| `npm run build:dev` | The development build (`ng build --configuration development`) through the queue. `npm start`, `npm run build` and `npx ng build` are not queued |
+| `npm run lint`, `npm run test:ci`, `npm run build:extension` | The same commands as before, through the queue |
+| `npm run test:e2e-lock` | The tests of the queue and the lock |
+
+A heavy check is a development build, `build:extension`, `test:ci` and `lint`. The build that `npm run e2e` does when the output is out of date is not one of them: it is a step of the run. The run takes its place in the queue first, then builds, then tests, and keeps the place the whole time, so nobody slips in between the two steps and the run never waits for itself. The build is checked for being out of date only when the run has its turn. `npm run e2e:login` is the exception: it builds in a heavy slot, because it takes no place in the queue. Commands started by an entry of the queue do not queue again (`E2E_QUEUE_HELD`). In CI (`CI` is set) the heavy commands start at once.
+
+**Rules of the queue**
+
+- E2E runs and heavy checks never run at the same time. Heavy checks share the machine with each other, at most 2 at a time (`E2E_HEAVY_SLOTS` changes it). E2E runs go one by one.
+- Entries are served in the order of arrival. Two exceptions: a short run passes a full run that has waited less than 10 minutes, and the full run steps aside for it for that time. The short run passes with its build and its tests together. After 10 minutes nobody passes the full run. The limit is shared: it counts the time of the full run, however many short runs, with or without a build, went before it. A heavy check (`lint`, `test:ci`, `build:dev`, `build:extension`) never passes an e2e run, and an e2e run never passes a heavy check, so neither side waits for ever.
+- While it waits, a command prints every 30 seconds what is in the way: who runs now (command, working folder, branch, PID, start time) and who is ahead.
+- The wait is limited to 60 minutes for every command (`E2E_LOCK_TIMEOUT_MINUTES` changes it, `0` means do not wait). When it runs out the command prints who is in the way and exits with code **75**. Run it again, or start it in the background. Code 1 stays what Playwright returns for failed tests.
+- At the end `npm run e2e` prints where the time went: waiting in the queue, the build and the tests. A heavy command prints how long it waited and how long it ran.
+- Every place in the queue is a named pipe on Windows (a unix socket in the temp folder elsewhere) with the arrival time in its name. The OS frees it when the process ends, so a success, failed tests, Ctrl+C or a killed process all leave the queue free, and there is no file to clean up. A killed process that waits just disappears from the queue.
+- An e2e run also takes the older lock (`LOCK_NAME` in `scripts/e2e/e2e-lock.mjs`), so a task branch that still has the old script waits for it. The old script knows nothing of the queue: a heavy check started at the very moment such a run starts can still overlap with it. Heavy checks wait while that lock is held, except for `npm run e2e:login`, which they do not wait for.
+- `E2E_QUEUE_NAME` and `E2E_LOCK_NAME` replace the names. Only the tests use them.
+
+If only the top process is killed, its child (Playwright, `ng`) may keep running while the place is already free. Stop the whole process tree.
 
 ## The e2e mode
 
@@ -107,7 +125,7 @@ The scenarios for the tasks of the integration branch (PER-160) are grouped by a
 
 | Spec | Tasks | Needs |
 |---|---|---|
-| `fetchxml-parsing.spec.ts`: Parse, the Fetch form, flags, rejected XML, the editor (cursor, undo, Skip validation, completion), text in an element that does not hold text (warning in the editor and after Parse), errors for a tag that is not closed or a lost quote, spaces and line breaks around the text of `<value>` | PER-72, 73, 122, 124, 125, 129, 130, 131, 132, 133 | nothing from the sandbox data |
+| `fetchxml-parsing.spec.ts`: Parse, the Fetch form, flags, rejected XML, the editor (cursor, undo, Skip validation, completion), text in an element that does not hold text (warning in the editor and after Parse), errors for a tag that is not closed or a lost quote, spaces and line breaks around the text of `<value>`, comments kept by Parse (before and after the root, on the line of an element, inside an element, sorted with their element; an XML declaration is removed with a warning; a query with comments runs) | PER-72, 73, 122, 123, 124, 125, 129, 130, 131, 132, 133 | rows of `systemuser` (one query runs) |
 | `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, the values of In as chips (from the XML, the x of a chip, a pasted list of three lines with a comma inside a line, Remove all), two fields for Between and the fiscal period and year operators (From and To written in order, To filled first, the same value twice, an empty To removed on leaving and the error under the pair, the x of a field, a paste of two and of three lines, values beyond the second as chips and Remove all), order warnings, a column picked from the list when its name is already typed (click, Enter), In and Not In on choice, status and Boolean columns picked from a list of options (two picks and an uncheck written as a difference, a code not in the list, `true` from the XML checked as `1`, a letter typed in the list finds the option by its name, Enter codes instead, Between with two fields and without the list) | PER-102, 136, 137, 138, 139, 145, 169, 196, 204 | metadata of `account` and `contact` |
 | `metadata-validators.spec.ts`: exact names, primary keys, alias message, Esc, form and tree, metadata that fails to load and is reloaded | PER-74, 94, 95, 100, 134, 135, 139 | metadata of `account` and `contact` |
 | `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities, the row number column pinned after a horizontal scroll (position, opaque background, edge only after a scroll, selected cell keeps the edge) | PER-75, 77, 110, 112 | metadata of `account`, rows of `systemuser` |
@@ -117,11 +135,11 @@ The scenarios for the tasks of the integration branch (PER-165):
 
 | Spec | Tasks | Needs |
 |---|---|---|
-| `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, `between` with two filled values and an empty one, a value on `null`, Skip validation | PER-64, 168 | metadata of `account` |
+| `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, `between` with two filled values and an empty one, a value on `null`, Skip validation, `not-on` from the XML is an error under Operator (PER-208), a hierarchy operator on a lookup, on an id that is not the key and on the key of a table without a hierarchy is an error and on the key of `account` is not | PER-64, 168, 208 | metadata of `account` |
 | `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, the same attribute twice with one alias: an error icon on every node and Execute off, Skip validation turns it on, a new alias or a deleted node clears the other node; no mark for what Dataverse accepts (an attribute alias equal to a link-entity alias, the entity alias equal to a link-entity alias, the same attribute twice without an alias, aggregate aliases) | PER-69, PER-167 | metadata of `account` |
 | `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
 | `error-icon-tooltip.spec.ts`: while the list of tables is held back, a node with an unknown table has no error icon and Execute is off; when the list comes, the icon appears with its text and one hover shows it. The marks of the other scenarios are read with `expectError`, `expectWarning` and `errorText` of `support/builder.ts`, which hover once | PER-187 | the list of tables |
-| `editor-completion.spec.ts`: the editor lists the values of an attribute; a pick in empty quotes and a pick over a value that is already there (single quotes kept), then Parse; no list for `alias`; the names of the environment (PER-183): an entity, a column of the main entity and the `from`, `to` and column of a link-entity are picked and Parse accepts the query, the list shows the display name, an `entityname` that refers to nothing gets no column list | PER-128, PER-183 | metadata of `systemuser` and `businessunit` |
+| `editor-completion.spec.ts`: the editor lists the values of an attribute; a pick in empty quotes and a pick over a value that is already there (single quotes kept), then Parse; no list for `alias`; the names of the environment (PER-183): an entity, a column of the main entity and the `from`, `to` and column of a link-entity are picked and Parse accepts the query, the list shows the display name, an `entityname` that refers to nothing gets no column list, the operator list leaves out `not-on` (PER-208) | PER-128, PER-183, 208 | metadata of `systemuser` and `businessunit` |
 | `editor-keyboard.spec.ts`: Tab indents and the focus stays in the editor; Esc, then Tab leaves the text as it was, focuses Parse and shows its tooltip with the way out; the editor has the screen reader description | PER-127 | nothing from the sandbox data |
 | `execute-editor-text.spec.ts`: Execute with "Editor text" (unknown tag, link-entity alias and aggregate, empty editor, entity that does not exist, the setting after a restart) | PER-92 | rows of `systemuser`, `businessunit` |
 | `filter-form.spec.ts`: a new filter shows And in the form and `and` in the tree and writes no `type`, Or and back write it; the quick find override flags are locked without Is quick find, exclude each other and are cleared with it, an override from the XML stays available; on the sandbox a filter without `type` and one with `type="and"` return nothing for a matching and a non-matching condition, and `or` returns the users | PER-141 | rows of `systemuser` |
@@ -192,7 +210,7 @@ The scenarios for PER-68:
 
 | Spec | Task | Needs |
 |---|---|---|
-| `order-condition-columns.spec.ts`: a mistyped column of an order and of a condition gives an error icon and turns Execute off, picking the column clears both; `entityname` on a link-entity alias, on the name of an aliased link-entity and on the main entity name; an `entityname` that nothing answers to; a condition before its link-entity in the XML; renaming the alias; an empty order, an alias alone in an ordinary query, an aggregate query with an order by alias that runs | PER-68 | metadata of `account` and `contact`, rows of `systemuser` |
+| `order-condition-columns.spec.ts`: a mistyped column of an order and of a condition gives an error icon and turns Execute off, picking the column clears both; `entityname` on a link-entity alias, on the name of an aliased link-entity and on the main entity name; an `entityname` that nothing answers to; a condition before its link-entity in the XML; renaming the alias; an empty order, an alias alone in an ordinary query, an aggregate query with an order by alias that runs, two orders on one column stay a warning and the query runs, also with the other direction and with an `entityname` (PER-208: the sandbox accepts them) | PER-68, 208 | metadata of `account` and `contact`, rows of `systemuser` |
 
 The scenarios for PER-147:
 
