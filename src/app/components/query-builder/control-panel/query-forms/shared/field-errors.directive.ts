@@ -34,7 +34,9 @@ export class FieldErrorsDirective implements OnChanges, DoCheck {
   private readonly renderer = inject(Renderer2);
   private readonly destroyRef = inject(DestroyRef);
   private subscription: Subscription | null = null;
+  private warningSubscription: Subscription | null = null;
   private message = '';
+  private warning = '';
   private appliedHint: string | null = null;
 
   constructor() {
@@ -48,9 +50,16 @@ export class FieldErrorsDirective implements OnChanges, DoCheck {
     }
 
     this.subscription?.unsubscribe();
+    this.warningSubscription?.unsubscribe();
     this.message = '';
+    this.warning = '';
     this.subscription = this.state?.message$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(message => {
       this.message = message;
+      this.apply();
+    }) ?? null;
+    // A warning is read by the screen reader like an error, but marks nothing red and is not `aria-invalid`
+    this.warningSubscription = this.state?.warning$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(warning => {
+      this.warning = warning;
       this.apply();
     }) ?? null;
   }
@@ -97,7 +106,7 @@ export class FieldErrorsDirective implements OnChanges, DoCheck {
     const others = (control.getAttribute('aria-describedby') ?? '').split(/\s+/)
       .filter(token => token && !token.startsWith('error-') && token !== this.appliedHint && token !== this.appFieldHint);
     this.appliedHint = this.appFieldHint;
-    const tokens = [...others, ...(this.appFieldHint ? [this.appFieldHint] : []), ...(invalid && this.state ? [this.state.id] : [])];
+    const tokens = [...others, ...(this.appFieldHint ? [this.appFieldHint] : []), ...((invalid || this.warning) && this.state ? [this.state.id] : [])];
     if (tokens.length) {
       control.setAttribute('aria-describedby', tokens.join(' '));
     } else {

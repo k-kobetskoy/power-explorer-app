@@ -20,6 +20,8 @@ import { NodeEntityNameValidatorService } from './validators/attributes/node-ent
 import { NodeColumnNameServerValidatorService } from './validators/attributes/node-column-name-server-validator.service';
 import { AliasCollisionNodeValidatorService } from './validators/nodes/alias-collision-node-validator.service';
 import { AttributeNodeAggregateRequiredAliasValidatorService } from './validators/nodes/attribute-node-aggregate-required-alias-validator.service';
+import { AttributeNodeAggregateColumnTypeValidatorService } from './validators/nodes/attribute-node-aggregate-column-type-validator.service';
+import { AttributeNodeAggregateRoleValidatorService } from './validators/nodes/attribute-node-aggregate-role-validator.service';
 import { AttributeNodeRequiredNameValidatorService } from './validators/nodes/attribute-node-required-name-validator.service';
 import { ConditionNodeRequiredPartsValidatorService } from './validators/nodes/condition-node-required-parts-validator.service';
 import { ConditionNodeValueFormatValidatorService } from './validators/nodes/condition-node-value-format-validator.service';
@@ -55,6 +57,8 @@ const NODE_VALIDATORS: Record<NodeValidatorId, Type<INodeValidator>> = {
   entityRequiredName: EntityNodeRequiredNameValidatorService,
   attributeRequiredName: AttributeNodeRequiredNameValidatorService,
   attributeAggregateRequiredAlias: AttributeNodeAggregateRequiredAliasValidatorService,
+  attributeAggregateRole: AttributeNodeAggregateRoleValidatorService,
+  attributeAggregateColumnType: AttributeNodeAggregateColumnTypeValidatorService,
   conditionRequiredParts: ConditionNodeRequiredPartsValidatorService,
   conditionValueFormat: ConditionNodeValueFormatValidatorService,
   orderRequiredAttribute: OrderNodeRequiredAttributeValidatorService,

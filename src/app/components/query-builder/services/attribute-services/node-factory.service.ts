@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { QueryNode } from '../../models/query-node';
+import { LabelPart, QueryNode } from '../../models/query-node';
 import { NodeAttribute } from '../../models/node-attribute';
 import { INodeData, QueryNodeData } from '../../models/constants/query-node-data';
 import { NODE_TYPES, findNodeTypeByLabel } from '../../models/node-types';
@@ -34,7 +34,7 @@ export class NodeFactoryService {
     );
 
     node.nodeDisplayValue$ = this.createNodeDisplayValueObservable(node);
-    node.nodeOwner$ = this.createNodeOwnerObservable(node);
+    node.nodeLabelParts$ = this.createNodeLabelPartsObservable(node);
 
     node.validationResult$ = this.validationService.setupNodeValidation(node);
 
@@ -120,18 +120,45 @@ export class NodeFactoryService {
 
   /** The labels of the attributes with a space between them; the entity and the column of a condition or an order are `c.lastname`. */
   private joinDisplayValues(node: QueryNode, attributes: NodeAttribute[], values: string[]): string {
+    if (node.tagName === QueryNodeData.Attribute.TagName) {
+      return attributeLabel(attributes);
+    }
+
     const ownerIndex = this.hasColumnOwner(node) ? attributes.findIndex(attr => attr.editorName === AttributeNames.conditionEntity) : -1;
     if (ownerIndex < 0 || !values[ownerIndex]) {
       return values.join(' ');
     }
 
-    const columnIndex = attributes.findIndex(attr => attr.editorName === AttributeNames.conditionAttribute);
+    // An order of an aggregate query names an alias, not a column
+    const columnNames = node.tagName === QueryNodeData.Order.TagName ? [AttributeNames.conditionAttribute, AttributeNames.orderAlias] : [AttributeNames.conditionAttribute];
+    const columnIndex = columnNames.map(name => attributes.findIndex(attr => attr.editorName === name)).find(index => index >= 0 && !!values[index])
+      ?? attributes.findIndex(attr => attr.editorName === AttributeNames.conditionAttribute);
     const joined = [...values];
     joined[ownerIndex] = `${values[ownerIndex]}.${columnIndex >= 0 && values[columnIndex] ? values[columnIndex] : '?'}`;
     if (columnIndex >= 0) {
       joined.splice(columnIndex, 1);
     }
     return joined.join(' ');
+  }
+
+  private createNodeLabelPartsObservable(node: QueryNode): Observable<LabelPart[]> {
+    return combineLatest([node.nodeDisplayValue$, this.createNodeOwnerObservable(node), node.attributes$]).pipe(
+      map(([label, owner, attributes]) => this.labelParts(node, label, owner, attributes)),
+      takeUntil(node.destroyed$)
+    );
+  }
+
+  private labelParts(node: QueryNode, label: string, owner: string, attributes: NodeAttribute[]): LabelPart[] {
+    if (node.tagName === QueryNodeData.Attribute.TagName) {
+      const parts = attributeLabelParts(attributes);
+      if (parts.map(part => part.text).join('') === label) {
+        return parts;
+      }
+    }
+    if (owner && label.startsWith(owner)) {
+      return [{ text: owner, kind: 'owner' }, { text: label.slice(owner.length), kind: 'rest' }];
+    }
+    return [{ text: label }];
   }
 
   private createNodeOwnerObservable(node: QueryNode): Observable<string> {
@@ -151,4 +178,55 @@ export class NodeFactoryService {
   private hasColumnOwner(node: QueryNode): boolean {
     return node.tagName === QueryNodeData.Condition.TagName || node.tagName === QueryNodeData.Order.TagName;
   }
+}
+
+const DATE_GROUPING_NAMES: Record<string, string> = { 'fiscal-period': 'fiscal period', 'fiscal-year': 'fiscal year' };
+
+/**
+ * The label of an attribute node: the column, its role in an aggregate query and the alias, as in
+ * `revenue · sum (revenue_sum)`, `createdon · by month (created_month)`, `accountid · countcolumn distinct (accounts)`.
+ * Without a role it is `name (alias)`, as before.
+ */
+export function attributeLabel(attributes: NodeAttribute[]): string {
+  return attributeLabelParts(attributes).map(part => part.text).join('');
+}
+
+/** The parts of the label of an attribute node: the column, its role (muted) and the alias. */
+export function attributeLabelParts(attributes: NodeAttribute[]): LabelPart[] {
+  const valueOf = (name: string): string => (attributes.find(attribute => attribute.editorName === name)?.value$.value ?? '').trim();
+  const isTrue = (name: string): boolean => ['true', '1'].includes(valueOf(name));
+
+  const dateGrouping = valueOf(AttributeNames.attributeDateGrouping);
+  const dateGroupingText = DATE_GROUPING_NAMES[dateGrouping] ?? dateGrouping;
+  const aggregate = valueOf(AttributeNames.attributeAggregate);
+  const distinct = isTrue(AttributeNames.attributeDistinct);
+
+  const role: string[] = [];
+  if (dateGrouping) {
+    role.push(`by ${dateGroupingText}`);
+  } else if (isTrue(AttributeNames.attributeGroupBy)) {
+    role.push('grouped');
+  }
+  if (aggregate) {
+    role.push(distinct ? `${aggregate} distinct` : aggregate);
+  } else if (distinct) {
+    role.push('distinct');
+  }
+  if (dateGrouping && ['false', '0'].includes(valueOf(AttributeNames.attributeUserTimeZone))) {
+    role.push('UTC');
+  }
+
+  const name = valueOf(AttributeNames.attributeName);
+  const alias = valueOf(AttributeNames.attributeAlias);
+  const parts: LabelPart[] = [];
+  if (name) {
+    parts.push({ text: name });
+  }
+  if (role.length) {
+    parts.push({ text: name ? ` · ${role.join(' ')}` : role.join(' '), kind: 'muted' });
+  }
+  if (alias) {
+    parts.push({ text: parts.length ? ` (${alias})` : `(${alias})` });
+  }
+  return parts;
 }

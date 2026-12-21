@@ -144,6 +144,17 @@ describe('Form errors', () => {
       finish();
     }));
 
+    it('a warning of an aggregate field shows under the field, as a warning and not as an error', fakeAsync(() => {
+      const [, , attribute] = parse('<fetch aggregate="true"><entity name="account"><attribute name="name" alias="n" aggregate="count" dategrouping="month" /></entity></fetch>');
+      select(attribute);
+
+      expect(errorOf('dategrouping')).toContain('Date grouping may have no effect without Group by.');
+      expect(element().querySelector('#attribute-date-grouping')?.hasAttribute('aria-invalid')).toBeFalse();
+      expect(element().querySelector('#error-dategrouping .icon-warning')).not.toBeNull();
+      expect(element().querySelector('#error-dategrouping .icon-error')).toBeNull();
+      finish();
+    }));
+
     it('an error of a format shows at once, also on a new node', fakeAsync(() => {
       const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, nodeTree.getNodeTree().value.root.next);
       attribute.setAttribute(AttributeData.Attribute.Alias, '1 a');
@@ -224,6 +235,16 @@ describe('Form errors', () => {
       expect(nodeTree.isNewNode(parsed)).toBeFalse();
     });
 
+    it('puts an error of an attribute that the form has no input for on the last line, with the way to fix it', () => {
+      const attribute = newAttribute();
+      attribute.setAttribute(AttributeData.Attribute.UserTimeZone, 'maybe');
+      const errors = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef);
+      let unplaced: string[];
+      errors.unplaced$.subscribe(lines => unplaced = lines);
+
+      expect(unplaced).toContain('usertimezone="maybe": The value must be a boolean. No field for it here, edit it in the XML.');
+    });
+
     it('asks for a field that the form does not have', () => {
       const errors = new FormErrors(newAttribute(), { name: 'afterLeave' }, nodeTree, destroyRef);
       expect(() => errors.field('alias')).toThrowError(/no field 'alias'/);
@@ -231,14 +252,6 @@ describe('Form errors', () => {
   });
 
   describe('where they show', () => {
-    it('an error of an attribute that the form has no input for is the last line, with the way to fix it', fakeAsync(() => {
-      const [, , attribute] = parse('<fetch><entity name="account"><attribute name="name" groupby="maybe" /></entity></fetch>');
-      select(attribute);
-
-      expect(text()).toContain('groupby="maybe": The value must be a boolean. No field for it here, edit it in the XML.');
-      finish();
-    }));
-
     describe('a column in a link that only filters (PER-70)', () => {
       const xmlOf = (column: string) => `<fetch><entity name="account"><filter><link-entity name="contact" from="parentcustomerid" to="accountid" link-type="any">${column}</link-entity></filter></entity></fetch>`;
 

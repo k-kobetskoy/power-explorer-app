@@ -128,6 +128,15 @@ app-tree-panel .tree-label-rest {
   min-width: 0;
 }
 
+/* The role of an attribute (`sum` in `revenue · sum (revenue_sum)`) is quieter than its name */
+app-tree-panel .tree-label-muted {
+  color: var(--muted-foreground);
+}
+
+app-tree-panel .tree-row.selected .tree-label-muted {
+  color: var(--foreground);
+}
+
 app-tree-panel .tree-row.selected p {
   color: var(--foreground-strong);
 }

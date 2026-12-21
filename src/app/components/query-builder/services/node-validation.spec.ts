@@ -207,6 +207,7 @@ describe('Node validation with environment metadata', () => {
     const attributeNode = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
     const result = watch(attributeNode);
     attributeNode.setAttribute(AttributeData.Attribute.Name, 'name');
+    attributeNode.setAttribute(AttributeData.Attribute.GroupBy, 'true');
     fetch.setAttribute(AttributeData.Root.Aggregate, 'true');
     answerMetadata();
     const missingAlias = 'Alias attribute is required when using aggregation.';
@@ -228,14 +229,10 @@ describe('Node validation with environment metadata', () => {
     const attributeNode = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
     const result = watch(attributeNode);
     attributeNode.setAttribute(AttributeData.Attribute.Name, 'name');
-    attributeNode.setAttribute(AttributeData.Attribute.GroupBy, 'true');
     attributeNode.setAttribute(AttributeData.Attribute.Aggregate, 'count');
     attributeNode.setAttribute(AttributeData.Attribute.Alias, 'n');
     answerMetadata();
-    expect(result().errors).toEqual([
-      'Turn on Aggregate on the Fetch node to use an aggregate function',
-      'Turn on Aggregate on the Fetch node to use Group by'
-    ]);
+    expect(result().errors).toEqual(['Turn on Aggregate on the Fetch node to use an aggregate function']);
 
     fetch.setAttribute(AttributeData.Root.Aggregate, 'true');
     answerMetadata();
@@ -243,7 +240,7 @@ describe('Node validation with environment metadata', () => {
 
     fetch.removeAttribute(AttributeData.Root.Aggregate.EditorName);
     answerMetadata();
-    expect(result().errors).toContain('Turn on Aggregate on the Fetch node to use Group by');
+    expect(result().errors).toContain('Turn on Aggregate on the Fetch node to use an aggregate function');
     flush();
   }));
 
@@ -278,7 +275,6 @@ describe('Node validation with environment metadata', () => {
     const attributeNode = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
     const result = watch(attributeNode);
     attributeNode.setAttribute(AttributeData.Attribute.Name, 'name');
-    attributeNode.setAttribute(AttributeData.Attribute.GroupBy, 'true');
     attributeNode.setAttribute(AttributeData.Attribute.Aggregate, 'count');
     attributeNode.setAttribute(AttributeData.Attribute.Alias, 'n');
     fetch.setAttribute(AttributeData.Root.Aggregate, '1');

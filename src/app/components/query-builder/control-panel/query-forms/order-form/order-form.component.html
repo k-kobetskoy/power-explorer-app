@@ -4,6 +4,33 @@
 
           <app-entity-field class="input-full-width" [node]="selectedNode()" [errors]="errors" />
 
+          @if (isAggregate$ | async) {
+            @let choices = aliasChoices$ | async;
+            <div class="flex flex-col gap-1.5 input-full-width">
+              <app-float-field label="Alias" for="order-alias" [pin]="true" [appFieldErrors]="errors.field('alias')"
+                [appFieldHint]="choices && !choices.length ? 'order-alias-note' : null">
+                <hlm-select [formControl]="aliasFormControl">
+                  <hlm-select-trigger buttonId="order-alias" class="w-full">
+                    <hlm-select-value class="block truncate" placeholder="Choose an alias" />
+                  </hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal>
+                    @for (choice of choices; track choice.alias) {
+                      <hlm-select-item [value]="choice.alias">
+                        <div class="flex min-w-0 flex-col">
+                          <span class="truncate text-sm">{{ choice.alias }}</span>
+                          <span class="truncate text-xs text-muted-foreground">{{ choice.description }}</span>
+                        </div>
+                      </hlm-select-item>
+                    }
+                  </hlm-select-content>
+                </hlm-select>
+              </app-float-field>
+              <app-field-error [field]="errors.field('alias')" />
+              @if (choices && !choices.length) {
+                <p id="order-alias-note" class="text-xs text-muted-foreground">Nothing to sort by yet. Set an alias on an attribute with Group by or a function.</p>
+              }
+            </div>
+          } @else {
           <div class="flex flex-col gap-1.5 input-full-width">
             @let sortHint = sortHint$ | async;
             <app-float-field label="Attribute" for="order-attribute" [appFieldErrors]="errors.field('attribute')" [appFieldHint]="sortHint ? 'order-sort-hint' : null">
@@ -38,6 +65,7 @@
               <span id="order-sort-hint" class="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{{ sortHint }}</span>
             }
           </div>
+          }
 
           <div class="flex flex-col gap-1.5 self-start" [appFieldErrors]="errors.field('descending')">
             <div class="flex items-center gap-2">

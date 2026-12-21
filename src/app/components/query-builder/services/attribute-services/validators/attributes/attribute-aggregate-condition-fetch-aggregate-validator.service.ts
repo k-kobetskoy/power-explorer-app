@@ -33,14 +33,7 @@ const rootNode = attribute.parentNode.getRootNode();
                 : VALID_RESULT;
             }
 
-            // Check if function name is provided
-            if (!functionName || functionName.trim() === '') {
-              return {
-                isValid: false,
-                errors: ['Aggregate function name is required']
-              };
-            }
-
+            // An empty value is the same as no attribute: AttributeNodeAggregateRoleValidatorService asks for a role
             return VALID_RESULT;
           })
         );
