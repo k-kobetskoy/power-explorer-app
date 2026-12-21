@@ -67,6 +67,45 @@ describe('NodeTreeService', () => {
     flush();
   }));
 
+  describe('comments (PER-123)', () => {
+    const tidy = (text: string) => text.replace(/\n\s*/g, '');
+
+    it('go with a removed node and its subtree, and a parent with comments inside stays open', fakeAsync(() => {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+      const kept = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+      filter.comments = { before: [' filter '], after: [' after filter '], inside: [] };
+      filter.next.comments = { before: [' condition '], after: [], inside: [] };
+      kept.comments = { before: [' kept '], after: [], inside: [] };
+      entity.comments = { before: [], after: [], inside: [' in entity '] };
+
+      nodeTreeService.removeNode(filter);
+
+      const text = renderFetchXml(nodeTreeService.getNodeTree().value.root);
+      expect(text).not.toContain('filter');
+      expect(text).not.toContain('condition');
+      expect(tidy(text)).toBe('<fetch top="10"><entity><!-- kept --><attribute /><!-- in entity --></entity></fetch>');
+      flush();
+    }));
+
+    it('keep a parent open when its last child is removed', fakeAsync(() => {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const attribute = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+      entity.comments = { before: [], after: [], inside: [' note '] };
+
+      nodeTreeService.removeNode(attribute);
+
+      expect(tidy(renderFetchXml(nodeTreeService.getNodeTree().value.root))).toBe('<fetch top="10"><entity><!-- note --></entity></fetch>');
+      flush();
+    }));
+
+    it('are not on a node that was added', () => {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+
+      expect(nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity).comments).toBeUndefined();
+    });
+  });
+
   it('emits treeChanged$ for structure and attribute value changes', fakeAsync(() => {
     let changes = 0;
     const sub = nodeTreeService.treeChanged$.subscribe(() => changes++);

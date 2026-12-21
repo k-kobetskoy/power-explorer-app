@@ -7,6 +7,7 @@ import { EnvironmentModel } from 'src/app/models/environment-model';
 import { QueryNode } from '../models/query-node';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 import { NodeTreeService } from './node-tree.service';
+import { renderFetchXml } from './query-render.service';
 import { ColumnPlan, PlannedAttribute, PlannedEntity } from './result-table/column-plan';
 import { ExecutionState, XmlExecutorService } from './xml-executor.service';
 
@@ -186,6 +187,21 @@ describe('XmlExecutorService execution pipeline', () => {
     executeRequest().flush({ value: [{ name: 'Contoso' }] });
 
     expect(lastState().status).toBe('processingError');
+  });
+
+  it('sends a query that has comments without them (PER-123)', () => {
+    const tree = TestBed.inject(NodeTreeService).getNodeTree().value.root;
+    tree.comments = { before: [' top '], after: [' after fetch '], inside: [] };
+    tree.next.comments = { before: [' entity '], after: [' on the line '], inside: [] };
+    const commented = renderFetchXml(tree);
+    expect(commented).toContain('<!-- top -->');
+    expect(commented).toContain('<!-- on the line -->');
+
+    service.execute(commented, entityNode);
+
+    const sent = decodeURIComponent(executeRequest().request.urlWithParams);
+    expect(sent).not.toContain('<!--');
+    expect(sent).toContain('<entity />');
   });
 
   it('turns an empty value into the empty state, with no previous rows left', async () => {

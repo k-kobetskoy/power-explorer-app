@@ -110,6 +110,14 @@ describe('Attribute validators', () => {
       }
     });
 
+    it('rejects not-on, any case, which Dataverse answers with "Unknown Condition Operator" (PER-208)', async () => {
+      for (const name of ['not-on', 'NOT-ON', ' not-on ']) {
+        const result = await validateValue(validator, name);
+        expect(result.isValid).withContext(name).toBeFalse();
+        expect(result.errors).withContext(name).toEqual([`Dataverse does not support the operator 'not-on'`]);
+      }
+    });
+
     it('accepts valid operators, any case, and an empty value', async () => {
       for (const name of ['like', 'neq', 'contain-values', 'eq-userteams', 'EQ', ' eq ', '']) {
         expect((await validateValue(validator, name)).isValid).withContext(name).toBeTrue();
