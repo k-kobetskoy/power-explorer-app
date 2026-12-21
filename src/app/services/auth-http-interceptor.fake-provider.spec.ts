@@ -58,7 +58,7 @@ describe('AuthHttpInterceptor with a fake AuthProvider', () => {
 
   it('does not send the request when the provider has no token', async () => {
     getToken.and.resolveTo({ success: false, error: 'No token' });
-    let message: string;
+    let message!: string;
     client.get(API_URL).subscribe({ error: error => message = error.message });
     await new Promise(resolve => setTimeout(resolve));
 

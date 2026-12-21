@@ -23,7 +23,7 @@ import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.
 })
 export class ConnectionsComponent implements OnInit {
 
-  activeEnvironment$: Observable<EnvironmentModel>
+  activeEnvironment$: Observable<EnvironmentModel | null>
   reloading$: Observable<boolean>
   canReload$: Observable<boolean>
 

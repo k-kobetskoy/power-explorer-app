@@ -44,7 +44,7 @@ describe('AuthHttpInterceptor', () => {
 
   /** Requests a URL that must not leave the app and returns the error the caller gets. */
   const blockedError = (url: string): RequestNotSentError => {
-    let received: RequestNotSentError;
+    let received!: RequestNotSentError;
     client.get(url).subscribe({ error: error => received = error });
     http.expectNone(url);
     return received;
