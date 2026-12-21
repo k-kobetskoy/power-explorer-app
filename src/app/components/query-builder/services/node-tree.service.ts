@@ -12,7 +12,7 @@ import { AttributeNames } from '../models/constants/attribute-names';
 import { tap, shareReplay, map, startWith, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { DefaultTopService } from 'src/app/services/default-top.service';
 import { ColumnPlan, buildColumnPlan } from './result-table/column-plan';
-import { QueryWarnings, findQueryWarnings, isAggregateQuery, usedSiblingNames } from './query-warnings';
+import { NodeWarnings, QueryWarnings, findNodeWarnings, isAggregateQuery, usedSiblingNames, warningMessages } from './query-warnings';
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
 import { linkJoinWarnings$ } from '../control-panel/query-forms/helpers/join-type-warnings';
 import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
@@ -44,12 +44,21 @@ export class NodeTreeService {
   private _treeChanged$ = new Subject<void>();
 
   /**
+   * The structural warnings (see query-warnings.ts) with the field each is about. One run serves the tree
+   * (warnings$) and the forms, which show a warning under its field.
+   */
+  readonly fieldWarnings$: Observable<NodeWarnings> = merge(this._nodeTree$, this._treeChanged$).pipe(
+    map(() => findNodeWarnings(this._nodeTree$.value?.root)),
+    shareReplay({ bufferSize: 1, refCount: true })
+  );
+
+  /**
    * Warnings of the whole query (see query-warnings.ts). Separate from validationResult$ on purpose:
    * a warning never disables Execute and never makes an entity unfit for loading metadata.
    * Parse replaces the tree without treeChanged$, so nodeTree$ is watched as well.
    */
   readonly warnings$: Observable<QueryWarnings> = combineLatest([
-    merge(this._nodeTree$, this._treeChanged$).pipe(map(() => findQueryWarnings(this._nodeTree$.value?.root))),
+    this.fieldWarnings$.pipe(map(warningMessages)),
     // Column types come from the metadata of the environment, so they arrive later than the structural warnings
     this.joinTypeWarnings$()
   ]).pipe(
