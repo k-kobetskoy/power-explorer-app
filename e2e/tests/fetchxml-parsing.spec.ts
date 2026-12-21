@@ -34,8 +34,16 @@ test.describe('PER-73 top, count and page are checked', () => {
     });
   }
 
-  test('top="5000" and page="1" are valid', async ({ app, window }) => {
-    await loadQuery(app, window, '<fetch top="5000" page="1"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>');
+  test('top="5000" is valid', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="5000"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>');
+
+    await expect(treeRow(window, 'systemuser')).toBeVisible();
+    await expect(execute(window)).toBeEnabled({ timeout: 60_000 });
+    await expect(errorIcon(fetchRow(window))).toHaveCount(0);
+  });
+
+  test('count="5000" and page="1" are valid', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch count="5000" page="1"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>');
 
     await expect(treeRow(window, 'systemuser')).toBeVisible();
     await expect(execute(window)).toBeEnabled({ timeout: 60_000 });

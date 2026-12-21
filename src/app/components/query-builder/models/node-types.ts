@@ -48,7 +48,8 @@ export type NodeValidatorId =
   | 'orderColumnType'
   | 'aliasCollision'
   | 'linkPlacement'
-  | 'filteringLinkColumns';
+  | 'filteringLinkColumns'
+  | 'fetchTopPaging';
 
 export interface AttributeType {
   /** The XML attribute name. Case-sensitive. */
@@ -101,7 +102,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Fetch',
     order: 0,
     children: ['entity'],
-    validators: [],
+    validators: ['fetchTopPaging'],
     attributes: [
       { name: 'top', order: 1, treeViewName: 'Top', treeViewStyle: nameWithValue, validators: ['positiveInteger5000'] },
       { name: 'count', order: 2, treeViewName: 'Cnt', treeViewStyle: nameWithValue, validators: ['positiveInteger5000'] },
