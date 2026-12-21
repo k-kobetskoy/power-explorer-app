@@ -4,8 +4,7 @@ import { NodeTreeService } from '../../../services/node-tree.service';
 import { QueryNode } from '../../../models/query-node';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCopyPlus, lucideEye, lucideEyeOff, lucideListPlus } from '@ng-icons/lucide';
-import { tooltipWithKeys } from '../../../services/shortcuts/shortcut-table';
+import { lucideEye, lucideEyeOff, lucideListPlus } from '@ng-icons/lucide';
 import { NodeTag, canBeTurnedOff } from '../../../models/node-types';
 import { BuilderCommandsService } from '../../../services/builder-commands.service';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
@@ -19,7 +18,7 @@ import { canAddSiblingNode, conditionOperator$ } from '../helpers/condition-oper
         NgIcon,
         HlmButtonImports,
     ],
-    providers: [provideIcons({ lucideCopyPlus, lucideEye, lucideEyeOff, lucideListPlus })],
+    providers: [provideIcons({ lucideEye, lucideEyeOff, lucideListPlus })],
     templateUrl: './node-actions.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrls: ['./node-actions.component.css']
@@ -34,7 +33,6 @@ export class NodeActionsComponent {
   private commands = inject(BuilderCommandsService);
 
   readonly selectedNode = input<QueryNode>(undefined);
-  readonly duplicateTooltip = tooltipWithKeys('duplicate');
 
   constructor() {
     // The button shows the state of the node, which the tree row can change too
@@ -70,13 +68,6 @@ export class NodeActionsComponent {
     this.commands.addNode(this.selectedNode().nodeName, this.selectedNode().parent);
   }
 
-  canDuplicate(): boolean {
-    return this.nodeTreeProcessorService.canDuplicate(this.selectedNode());
-  }
-
-  duplicate() {
-    this.commands.duplicate(this.selectedNode());
-  }
 
   removeNode() {
     this.unparsedEdits.run(() => this.nodeTreeProcessorService.removeNode(this.selectedNode()));

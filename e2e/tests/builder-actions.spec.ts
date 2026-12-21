@@ -16,6 +16,11 @@ const rows = (window: Page): Locator => window.locator('tr.result-row');
 const showTab = (window: Page, tab: 'Xml' | 'Result'): Promise<void> => window.locator('button.view-tab', { hasText: tab }).click();
 const xml = async (window: Page): Promise<string> => withoutWhitespace(await editorText(window));
 const selectedRow = (window: Page): Locator => window.locator('.tree-row.selected');
+/** The first name comes before the second in the editor text. */
+const inOrder = async (window: Page, first: string, second: string): Promise<boolean> => {
+  const text = await xml(window);
+  return text.indexOf(first) >= 0 && text.indexOf(first) < text.indexOf(second);
+};
 const focusInForm = (window: Page): Promise<boolean> => window.evaluate(() => !!document.activeElement?.closest('.form-body'));
 
 async function start(app: ElectronApplication, window: Page, query = baseQuery): Promise<void> {
@@ -160,7 +165,7 @@ test.describe('PER-177 duplicate and move', () => {
     await focusTree(window, 'internalemailaddress');
     await window.keyboard.press('Alt+ArrowUp');
 
-    await expect.poll(async () => (await xml(window)).indexOf('internalemailaddress')).toBeLessThan((await xml(window)).indexOf('domainname'));
+    await expect.poll(() => inOrder(window, 'internalemailaddress', 'domainname')).toBe(true);
     await expect(selectedRow(window)).toContainText('internalemailaddress');
 
     await execute(window);
@@ -182,7 +187,7 @@ test.describe('PER-177 duplicate and move', () => {
     await expect(menu.getByTestId('menu-move-up')).toBeDisabled();
     await expect(menu.getByTestId('menu-move-down')).toBeEnabled();
     await menu.getByTestId('menu-move-down').click();
-    await expect.poll(async () => (await xml(window)).indexOf('domainname')).toBeLessThan((await xml(window)).indexOf('fullname'));
+    await expect.poll(() => inOrder(window, 'domainname', 'fullname')).toBe(true);
   });
 
   test('Ctrl+D puts a copy under the original and selects it', async ({ app, window }) => {
@@ -235,12 +240,15 @@ test.describe('PER-177 tree keyboard', () => {
     await start(app, window);
 
     await focusTree(window, 'fullname');
-    expect(await focusInForm(window)).toBeFalse();
+    expect(await focusInForm(window)).toBe(false);
 
     await window.keyboard.press('Enter');
-    await expect.poll(() => focusInForm(window)).toBeTrue();
-    await window.keyboard.press('Escape');
-    await expect(tree(window)).toBeFocused();
+    await expect.poll(() => focusInForm(window)).toBe(true);
+    // The first Esc can close the list of the field; the next one leaves the form
+    await expect(async () => {
+      await window.keyboard.press('Escape');
+      await expect(tree(window)).toBeFocused({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
   });
 
   test('Expand all and Collapse all, and the selection stays on a node that is shown', async ({ app, window }) => {
@@ -262,20 +270,20 @@ test.describe('PER-186 focus goes to the new node', () => {
 
     await treeRow(window, 'systemuser').first().click();
     await expect(tree(window)).toBeFocused();
-    expect(await focusInForm(window)).toBeFalse();
+    expect(await focusInForm(window)).toBe(false);
 
     await window.getByRole('button', { name: 'Add link' }).click();
-    await expect.poll(() => focusInForm(window)).toBeTrue();
+    await expect.poll(() => focusInForm(window)).toBe(true);
     await expect(nodeRow(window, 'link entity')).toBeVisible();
 
     await treeRow(window, 'domainname').click();
     await expect(tree(window)).toBeFocused();
     await treeRow(window, 'domainname').getByRole('button', { name: 'Add another attribute' }).click();
-    await expect.poll(() => focusInForm(window)).toBeTrue();
+    await expect.poll(() => focusInForm(window)).toBe(true);
 
     await focusTree(window, 'fullname');
     await window.keyboard.press('Control+D');
-    await expect.poll(() => focusInForm(window)).toBeTrue();
+    await expect.poll(() => focusInForm(window)).toBe(true);
   });
 
   test('the Add another button of the form puts the focus on the first field of the new node', async ({ app, window }) => {
@@ -284,7 +292,7 @@ test.describe('PER-186 focus goes to the new node', () => {
 
     await window.locator('app-node-actions').getByRole('button', { name: 'Add another attribute' }).click();
 
-    await expect.poll(() => focusInForm(window)).toBeTrue();
+    await expect.poll(() => focusInForm(window)).toBe(true);
   });
 });
 
@@ -297,9 +305,9 @@ test.describe('PER-177 active pane, hints and Copy XML', () => {
     await expect(dots.first()).toHaveClass(/active/);
     await expect(dots.last()).not.toHaveClass(/active/);
 
-    await window.keyboard.press('Control+Z');
-    await window.keyboard.press('Control+Z');
-    await expect(window.getByTestId('shortcut-hint')).toHaveText(/Nothing to undo.*2/);
+    await window.keyboard.press('Control+Y');
+    await window.keyboard.press('Control+Y');
+    await expect(window.getByTestId('shortcut-hint')).toHaveText(/Nothing to redo.*2/);
     await expect(window.getByTestId('shortcut-hint')).toHaveCount(0, { timeout: 5_000 });
 
     await window.locator('.cm-content').click();

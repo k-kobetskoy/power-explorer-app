@@ -10,11 +10,6 @@
       <ng-icon name="lucideListPlus" class="text-[14px]" [strokeWidth]="2.25" />
     </button>
   }
-  @if (canDuplicate()) {
-    <button hlmBtn variant="ghost" size="icon-xs" type="button" class="text-muted-foreground" (click)="duplicate()" aria-label="Duplicate" [hlmTooltip]="duplicateTooltip" [showDelay]="300" data-testid="duplicate">
-      <ng-icon name="lucideCopyPlus" class="text-[14px]" [strokeWidth]="2.25" />
-    </button>
-  }
   <button hlmBtn variant="ghost" size="icon-xs" type="button" class="text-muted-foreground" (click)="removeNode()" aria-label="Delete node" hlmTooltip="Delete node" [showDelay]="300">
     <ng-icon name="lucideTrash2" class="text-[14px]" [strokeWidth]="2.25" />
   </button>

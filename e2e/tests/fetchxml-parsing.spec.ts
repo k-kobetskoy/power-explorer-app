@@ -194,16 +194,22 @@ test.describe('PER-129 XML editor', () => {
     expect(await scroller.evaluate(element => element.scrollTop)).toBeGreaterThan(200);
   });
 
-  test('Ctrl+Z right after Parse has nothing to undo', async ({ app, window }) => {
+  // PER-177: the editor has no text history after Parse, so Ctrl+Z goes to the history of the builder, where Parse is one step
+  test('Ctrl+Z right after Parse undoes the Parse in the builder, once, and the editor shows the same query as the tree', async ({ app, window }) => {
     const xml = '<fetch top="5"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>';
     await loadQuery(app, window, xml);
     await expect.poll(() => renderedXml(window)).toBe(withoutWhitespace(xml));
 
     await window.locator('.cm-content').click();
     await window.keyboard.press('ControlOrMeta+Z');
-    await window.keyboard.press('ControlOrMeta+Z');
+    await expect.poll(() => renderedXml(window)).not.toContain('fullname');
+    await expect(window.locator('.tree-row', { hasText: 'fullname' })).toHaveCount(0);
 
-    expect(await renderedXml(window)).toBe(withoutWhitespace(xml));
+    await window.keyboard.press('ControlOrMeta+Z');
+    expect(await renderedXml(window)).not.toContain('fullname');
+
+    await window.keyboard.press('ControlOrMeta+Y');
+    await expect.poll(() => renderedXml(window)).toBe(withoutWhitespace(xml));
   });
 
   test('toggling Skip validation changes the underline without typing', async ({ app, window }) => {
