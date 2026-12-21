@@ -252,7 +252,7 @@ function isTypingInField(): boolean {
 }
 
 function findNode(root: QueryNode, id: string | null): QueryNode | null {
-  for (let node = root; node; node = node.next) {
+  for (let node: QueryNode | null | undefined = root; node; node = node.next) {
     if (node.id === id) {
       return node;
     }

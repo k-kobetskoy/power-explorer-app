@@ -123,7 +123,7 @@ export class ConditionNodeColumnComparisonValidatorService implements INodeValid
   }
 
   private verdict(
-    first: AttributeModel, otherColumns: AttributeModel[], otherEntity: string, alias: string, otherColumn: string, valueOf: string
+    first: AttributeModel, otherColumns: AttributeModel[], otherEntity: string, alias: string, otherColumn: string, valueOf: string | null
   ): ValidationResult {
     const second = otherColumns?.find(candidate => candidate.logicalName === otherColumn);
     if (!second) {

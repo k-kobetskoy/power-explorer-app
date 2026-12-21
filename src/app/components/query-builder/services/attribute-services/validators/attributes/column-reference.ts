@@ -47,7 +47,7 @@ export function findLinkByAlias(node: QueryNode, alias: string): QueryNode | und
 /** Whether a link-entity with this alias is in the query, though the condition cannot reach it. */
 export function hasUnreachableLink(node: QueryNode, alias: string): boolean {
   const reachable = new Set(reachableLinks(node));
-  for (let candidate = node.getRootNode(); candidate; candidate = candidate.next) {
+  for (let candidate: QueryNode | null | undefined = node.getRootNode(); candidate; candidate = candidate.next) {
     if (candidate.nodeName === QueryNodeData.Link.NodeName && aliasOfLink(candidate) === alias && !reachable.has(candidate)) {
       return true;
     }
@@ -74,7 +74,7 @@ export function ownerIsMainEntity(node: QueryNode): boolean {
 /** The names that decide what `valueof` can name: a change of one asks for another check. */
 export function referenceSignature(node: QueryNode): string[] {
   const names = [mainEntityName(node)];
-  for (let candidate = node.getRootNode(); candidate; candidate = candidate.next) {
+  for (let candidate: QueryNode | null | undefined = node.getRootNode(); candidate; candidate = candidate.next) {
     if (candidate.nodeName === QueryNodeData.Link.NodeName) {
       names.push(`${aliasOfLink(candidate)}|${tableOfLink(candidate)}|${textOf(candidate, AttributeNames.linkType)}`);
     }

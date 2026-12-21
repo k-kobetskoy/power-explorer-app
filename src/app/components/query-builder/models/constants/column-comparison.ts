@@ -26,7 +26,7 @@ export interface ColumnReference {
   column: string;
 }
 
-export function parseColumnReference(text: string): ColumnReference {
+export function parseColumnReference(text: string | null): ColumnReference {
   const value = (text ?? '').trim();
   const dot = value.indexOf('.');
   return dot < 0 ? { alias: '', column: value } : { alias: value.slice(0, dot), column: value.slice(dot + 1) };

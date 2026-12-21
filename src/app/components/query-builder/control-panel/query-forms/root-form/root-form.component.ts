@@ -49,7 +49,7 @@ export class RootFormComponent implements OnInit {
 
   readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'retained', label: 'Retained (long-term retention)' }, { value: 'bin', label: 'Deleted (recycle bin)' }];
 
-    readonly selectedNode = input<QueryNode>(undefined);
+    readonly selectedNode = input.required<QueryNode>();
 
     topFormControl = new FormControl('');
     distinctFormControl = new FormControl(false);
@@ -85,11 +85,11 @@ export class RootFormComponent implements OnInit {
         this.bindCheckbox(this.lateMaterializeFormControl, AttributeData.Root.LateMaterialize);
         this.bindCheckbox(this.useRawOrderByFormControl, AttributeData.Root.UseRawOrderBy);
 
-        this.advancedOpened = !!this.pagingCookieFormControl.value || !!this.dataSourceFormControl.value || this.useRawOrderByFormControl.value;
+        this.advancedOpened = !!this.pagingCookieFormControl.value || !!this.dataSourceFormControl.value || !!this.useRawOrderByFormControl.value;
     }
 
     // A number input holds a number while the node holds its text: the same number is not a change
-    private bindText(control: FormControl<string>, attributeData: IAttributeData) {
+    private bindText(control: FormControl<string | null>, attributeData: IAttributeData) {
         this.unparsedEdits.guardControls(control);
         bindControlToAttribute(control, this.selectedNode(), attributeData, this.destroyRef, {
             fromModel: value => value !== null && String(control.value) === value ? control.value : value,
@@ -97,7 +97,7 @@ export class RootFormComponent implements OnInit {
         });
     }
 
-    private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
+    private bindCheckbox(control: FormControl<boolean | null>, attributeData: IAttributeData) {
         this.unparsedEdits.guardControls(control);
         bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
             fromModel: value => isFetchXmlTrue(value),

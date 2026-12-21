@@ -90,7 +90,7 @@ export function withFirstPage(xml: string): string {
  * `pagingcookie` attribute is URL-encoded twice. Returns null when there is no usable cookie
  * (some queries only support simple paging).
  */
-export function readPagingCookie(annotation: string): string | null {
+export function readPagingCookie(annotation: string | undefined): string | null {
   if (!annotation) return null;
 
   const encoded = new DOMParser().parseFromString(annotation, 'text/xml').documentElement?.getAttribute('pagingcookie');

@@ -28,14 +28,15 @@ import { withNewIds } from '../models/query-snapshot';
 export class NodeTreeService {
   private readonly treeBuilder = inject(QueryTreeBuilderService);
 
-  private _nodeTree$: BehaviorSubject<QueryNodeTree> = new BehaviorSubject<QueryNodeTree>(null);
+  // Null only until initializeNodeTree runs in the constructor, which also selects the root
+  private _nodeTree$: BehaviorSubject<QueryNodeTree> = new BehaviorSubject<QueryNodeTree>(null!);
 
   xmlRequest$: BehaviorSubject<string> = new BehaviorSubject<string>('');
 
   /** The last render of the tree: the text of xmlRequest$ and the place of each node in it. Emits right after xmlRequest$. */
   renderedXml$: BehaviorSubject<RenderedXml | null> = new BehaviorSubject<RenderedXml | null>(null);
 
-  private _selectedNode$: BehaviorSubject<QueryNode> = new BehaviorSubject<QueryNode>(null);
+  private _selectedNode$: BehaviorSubject<QueryNode> = new BehaviorSubject<QueryNode>(null!);
 
   /** Validation of the whole query. One stream for the lifetime of the service; it follows tree replacements. */
   validationResult$: Observable<ValidationResult>;
@@ -50,7 +51,7 @@ export class NodeTreeService {
   private readonly newNodes = new WeakSet<QueryNode>();
 
   // Keeps the validation active even if the UI doesn't subscribe yet
-  private validationSubscription: Subscription = null;
+  private validationSubscription: Subscription | null = null;
 
   private _treeChanged$ = new Subject<void>();
 
@@ -175,18 +176,18 @@ export class NodeTreeService {
     this.addNode(QueryNodeData.Entity.NodeName);
   }
 
-  addNode(newNodeName: string, parent: QueryNode = null): QueryNode {
+  addNode(newNodeName: string, parent: QueryNode | null = null): QueryNode {
     // Map "Link" action to "Link Entity" node name
     if (newNodeName === 'Link') {
       newNodeName = 'Link Entity';
     }
 
-    const parentNode = parent || this._selectedNode$.value;
+    const parentNode = parent || this._selectedNode$.value!;
 
     const newNode = this.nodeFactory.createNode(newNodeName, this._nodeTree$.value.root);
     this.newNodes.add(newNode);
 
-    const nodeAbove = this.getNodeAbove(newNode.order, parentNode);
+    const nodeAbove = this.getNodeAbove(newNode.order, parentNode)!;
     const bottomNode = nodeAbove.next;
 
     nodeAbove.next = newNode;
@@ -208,7 +209,7 @@ export class NodeTreeService {
     if (parent) {
       this.expandNode(parentNode);
     } else {
-      this.expandNode(this._selectedNode$.value)
+      this.expandNode(parentNode)
     }
 
     this.selectedNode$ = newNode;
@@ -252,7 +253,7 @@ export class NodeTreeService {
     link.isExpanded = true;
 
     const level = node.level;
-    for (let current = node; current && (current === node || current.level > level); current = current.next) {
+    for (let current: QueryNode | null | undefined = node; current && (current === node || current.level > level); current = current.next) {
       current.level++;
     }
 
@@ -326,7 +327,7 @@ export class NodeTreeService {
   /** Closes every node but the fetch and the entity, which stay open. The selection moves up to the nearest node that is still shown. */
   collapseAll(): void {
     this.setExpansion(node => !node.parent || node.tagName === QueryNodeData.Entity.TagName);
-    for (let node = this._selectedNode$.value; node; node = node.parent) {
+    for (let node: QueryNode | null = this._selectedNode$.value; node; node = node.parent) {
       if (node.visible) {
         this.selectedNode$ = node;
         break;
@@ -412,7 +413,7 @@ export class NodeTreeService {
     const valueNodes = values.map(value => {
       const valueNode = this.nodeFactory.createNode(QueryNodeData.Value.NodeName, this._nodeTree$.value.root);
 
-      const nodeAbove = this.getNodeAbove(valueNode.order, parentConditionNode);
+      const nodeAbove = this.getNodeAbove(valueNode.order, parentConditionNode)!;
       const bottomNode = nodeAbove.next;
 
       nodeAbove.next = valueNode;
@@ -436,7 +437,7 @@ export class NodeTreeService {
     return valueNodes;
   }
 
-  getNodeAbove(newNodeOrder: number, parentNode: QueryNode): QueryNode {
+  getNodeAbove(newNodeOrder: number, parentNode: QueryNode | null): QueryNode | null {
     if (!parentNode) {
       console.error("getNodeAbove called with null/undefined parentNode");
       return null;
@@ -491,14 +492,14 @@ export class NodeTreeService {
       previousNode.next = nextNode;
 
       if (nextNode) {
-        previousNode.expandable = previousNode.level < previousNode.next.level;
+        previousNode.expandable = previousNode.level < nextNode.level;
       } else {
         previousNode.expandable = false;
       }
 
       // Removing another node (from the tree) leaves the user on the node they are editing
       if (removesSelection) {
-        this._selectedNode$.next(selectionAfter);
+        this._selectedNode$.next(selectionAfter!);
       }
     }
 
@@ -513,8 +514,8 @@ export class NodeTreeService {
   }
 
   /** A node that is visible whenever the removed one is: its parent is expanded and visible too. */
-  private previousSiblingOrParent(node: QueryNode): QueryNode {
-    const siblings = childrenOf(node.parent);
+  private previousSiblingOrParent(node: QueryNode): QueryNode | null {
+    const siblings = childrenOf(node.parent!);
     return siblings[siblings.indexOf(node) - 1] ?? node.parent;
   }
 
@@ -529,7 +530,7 @@ export class NodeTreeService {
   }
 
   private isSelectedOrItsAncestor(node: QueryNode): boolean {
-    let current = this._selectedNode$.value;
+    let current: QueryNode | null = this._selectedNode$.value;
 
     while (current && current !== node) {
       current = current.parent;
@@ -557,7 +558,7 @@ export class NodeTreeService {
       if (!parent.isExpanded) {
         nextNestedChild.visible = false;
       } else {
-        nextNestedChild.visible = nextNestedChild.parent.isExpanded && nextNestedChild.parent.visible;
+        nextNestedChild.visible = nextNestedChild.parent!.isExpanded && nextNestedChild.parent!.visible;
       }
       nextNestedChild = nextNestedChild.next;
     }
@@ -568,7 +569,7 @@ export class NodeTreeService {
     }
   }
 
-  private getNextNodeWithTheSameLevel(node: QueryNode): QueryNode {
+  private getNextNodeWithTheSameLevel(node: QueryNode): QueryNode | null | undefined {
     let nextNode = node.next;
 
     while (nextNode && nextNode.level > node.level) {
@@ -581,10 +582,10 @@ export class NodeTreeService {
   private getPreviousNode(node: QueryNode): QueryNode {
     const parent = node.parent;
 
-    let previousNode = parent;
+    let previousNode = parent!;
 
     while (previousNode.next !== node) {
-      previousNode = previousNode.next;
+      previousNode = previousNode.next!;
     }
 
     return previousNode;

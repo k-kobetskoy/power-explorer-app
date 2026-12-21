@@ -477,7 +477,7 @@ function readElement(
   const tag = element.firstChild;
   const tagNameNode = tag?.getChild(PARSER_NODE_NAMES.tagName);
 
-  if (!tagNameNode) {
+  if (!tag || !tagNameNode) {
     diagnostics.push(error(element.from, tag?.to ?? element.to, 'missing tag name.'));
     return null;
   }
@@ -640,7 +640,7 @@ function edgeWhitespace(pieces: TextPiece[], atEnd: boolean): string {
       break;
     }
 
-    const edge = pattern.exec(text)[0];
+    const edge = pattern.exec(text)![0];
     whitespace = atEnd ? edge + whitespace : whitespace + edge;
 
     if (edge.length < text.length) {

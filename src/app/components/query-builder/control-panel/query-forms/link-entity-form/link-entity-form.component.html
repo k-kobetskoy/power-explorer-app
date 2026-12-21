@@ -101,7 +101,7 @@
                   @if (card.spinner) {
                     <hlm-spinner class="mt-px size-3.5 shrink-0" />
                   } @else {
-                    <ng-icon [name]="card.icon" class="mt-px shrink-0 text-sm" [class.icon-warning]="card.tone === 'warning'" aria-hidden="true" />
+                    <ng-icon [name]="card.icon ?? undefined" class="mt-px shrink-0 text-sm" [class.icon-warning]="card.tone === 'warning'" aria-hidden="true" />
                   }
                   <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{{ card.text }}</span>
                   @if (card.restore) {

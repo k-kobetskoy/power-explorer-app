@@ -90,7 +90,7 @@ export class OrderFormComponent implements OnInit {
   /** The aliases this order can sort by; null while it is not known which entity they belong to. */
   aliasChoices$: Observable<AliasChoice[] | null>;
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
 
   ngOnInit() {
     this.errors = this.formErrors.create(this.selectedNode(), {

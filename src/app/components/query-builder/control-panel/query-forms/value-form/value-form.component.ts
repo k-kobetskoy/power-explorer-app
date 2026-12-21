@@ -38,7 +38,7 @@ export class ValueFormComponent implements OnInit {
 
   valueFormControl = new FormControl('');
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
 
   ngOnInit() {
     this.errors = this.formErrors.create(this.selectedNode(), { [AttributeData.Value.InnerText.EditorName]: 'afterLeave' }, this.destroyRef);

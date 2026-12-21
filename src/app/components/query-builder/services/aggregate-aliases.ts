@@ -116,7 +116,7 @@ export function mismatchText(mismatches: AggregateMismatches): string {
 /** The first node to fix, in tree order, with the id of the field to give the focus. */
 export function firstMismatch(mismatches: AggregateMismatches): { node: QueryNode; focusId: string } | null {
   const candidates = [...mismatches.attributes, ...mismatches.orders];
-  let first: QueryNode = null;
+  let first: QueryNode | null = null;
   for (const node of activeNodes((mismatches.attributes[0] ?? mismatches.orders[0])?.getRootNode())) {
     if (candidates.includes(node)) {
       first = node;

@@ -63,7 +63,7 @@ function suitableColumns(columns: AttributeModel[], type: string, own: string | 
 
 /** A table whose columns `valueof` can name, and how. */
 interface Target {
-  entity: QueryNode;
+  entity: QueryNode | null;
   table: string;
   alias: string;
   /** What the logical names start with in `valueof`. */
