@@ -147,12 +147,12 @@ describe('MetadataLoader', () => {
     const errors: unknown[] = [];
     const loading = new BehaviorSubject(false);
     service.getAttributes('account', loading).subscribe({ error: error => errors.push(error) });
-    expect(loading.value).toBeTrue();
+    expect(loading.value).toBe(true);
 
     http.expectOne(request => isAttributes(request.url)).flush('boom', { status: 500, statusText: 'Server Error' });
 
     expect(errors.length).toBe(1);
-    expect(loading.value).toBeFalse();
+    expect(loading.value).toBe(false);
 
     service.getAttributes('account').subscribe();
     http.expectOne(request => isAttributes(request.url)).flush(attributes);
@@ -167,7 +167,7 @@ describe('MetadataLoader', () => {
 
     expect(lists).toEqual([]);
     expect(errors).toEqual([]);
-    expect(loading.value).toBeFalse();
+    expect(loading.value).toBe(false);
 
     signedIn = true;
     session.announceSignInCompleted();
@@ -189,12 +189,12 @@ describe('MetadataLoader', () => {
     service.getAttributes('contact', slow).subscribe();
     service.getAttributes('account', cached).subscribe();
 
-    expect(slow.value).toBeTrue();
+    expect(slow.value).toBe(true);
     // a list found in the cache does not turn the other spinner off
-    expect(cached.value).toBeFalse();
-    expect(slow.value).toBeTrue();
+    expect(cached.value).toBe(false);
+    expect(slow.value).toBe(true);
     http.expectOne(request => isAttributes(request.url)).flush(attributes);
-    expect(slow.value).toBeFalse();
+    expect(slow.value).toBe(false);
   });
 
   it('gives the empty value while there is no environment, and loads again when one is chosen', () => {
@@ -204,7 +204,7 @@ describe('MetadataLoader', () => {
     service.getAttributes('account', loading).subscribe(list => lists.push(list));
 
     expect(lists).toEqual([[]]);
-    expect(loading.value).toBeFalse();
+    expect(loading.value).toBe(false);
 
     session.setEnvironment(environment);
     http.expectOne(request => isAttributes(request.url)).flush(attributes);

@@ -1,30 +1,30 @@
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { AttributeDefinitionModel } from 'src/app/models/incoming/attrubute/attribute-definition-model';
 import { AttributeResponseModel } from 'src/app/models/incoming/attrubute/attribute-response-model';
-import { isDateOnly, isQueryableAttribute, toDateColumns, toHierarchyKeys, toJoinColumns, toLookupTargets } from './attribute-entity.service';
+import { isDateOnly, isQueryableAttribute, toDateColumns, toHierarchyKeys, toJoinColumns, toLookupTargets, toQueryableAttributeModels } from './attribute-entity.service';
 
 describe('column list filter', () => {
   const column = (extra: Partial<AttributeDefinitionModel>): AttributeDefinitionModel =>
     ({ LogicalName: 'x', MetadataId: '', AttributeType: 'String', DisplayName: { UserLocalizedLabel: { Label: 'x' } } as any, ...extra });
 
   it('keeps a column that is valid for forms', () => {
-    expect(isQueryableAttribute(column({ IsValidForForm: true, IsValidForRead: true, AttributeOf: null }))).toBeTrue();
+    expect(isQueryableAttribute(column({ IsValidForForm: true, IsValidForRead: true, AttributeOf: null }))).toBe(true);
   });
 
   it('keeps a form column even when it has AttributeOf', () => {
-    expect(isQueryableAttribute(column({ IsValidForForm: true, AttributeOf: 'ownerid' }))).toBeTrue();
+    expect(isQueryableAttribute(column({ IsValidForForm: true, AttributeOf: 'ownerid' }))).toBe(true);
   });
 
   it('adds a readable column without AttributeOf that is not valid for forms (primary key)', () => {
-    expect(isQueryableAttribute(column({ LogicalName: 'accountid', IsValidForForm: false, IsValidForRead: true, AttributeOf: null }))).toBeTrue();
+    expect(isQueryableAttribute(column({ LogicalName: 'accountid', IsValidForForm: false, IsValidForRead: true, AttributeOf: null }))).toBe(true);
   });
 
   it('drops a companion column: AttributeOf set and not valid for forms', () => {
-    expect(isQueryableAttribute(column({ LogicalName: 'owneridname', IsValidForForm: false, IsValidForRead: true, AttributeOf: 'ownerid' }))).toBeFalse();
+    expect(isQueryableAttribute(column({ LogicalName: 'owneridname', IsValidForForm: false, IsValidForRead: true, AttributeOf: 'ownerid' }))).toBe(false);
   });
 
   it('drops a column that is neither valid for forms nor readable', () => {
-    expect(isQueryableAttribute(column({ IsValidForForm: false, IsValidForRead: false, AttributeOf: null }))).toBeFalse();
+    expect(isQueryableAttribute(column({ IsValidForForm: false, IsValidForRead: false, AttributeOf: null }))).toBe(false);
   });
 
   it('requests the flags and filters on form or read validity', () => {
@@ -34,28 +34,75 @@ describe('column list filter', () => {
   });
 });
 
-describe('join columns (PER-153)', () => {
-  const definition = (LogicalName: string, AttributeType: string): AttributeDefinitionModel =>
-    ({ LogicalName, MetadataId: '', AttributeType, DisplayName: {} as AttributeDefinitionModel['DisplayName'] });
+const definition = (LogicalName: string, AttributeType: string, typeName?: string, extra: Partial<AttributeDefinitionModel> = {}): AttributeDefinitionModel =>
+  ({
+    LogicalName, MetadataId: '', AttributeType, DisplayName: {} as AttributeDefinitionModel['DisplayName'],
+    ...(typeName && { AttributeTypeName: { Value: typeName } }), ...extra
+  });
+
+describe('join columns (PER-153, PER-215)', () => {
   const response: AttributeResponseModel = {
     value: [
       definition('contactid', 'Uniqueidentifier'), definition('fullname', 'String'),
-      definition('entityimage', 'Virtual'), definition('pet_channels', 'Virtual'), definition('owneridtype', 'EntityName')
+      definition('entityimage', 'Virtual', 'ImageType'), definition('pet_channels', 'Virtual', 'MultiSelectPicklistType'),
+      definition('pet_contract', 'Virtual', 'FileType'), definition('statecodename', 'Virtual', 'VirtualType', { AttributeOf: 'statecode' }),
+      definition('owneridtype', 'EntityName', 'EntityNameType')
     ]
   };
 
   it('asks the server for every column and leaves the sorting to the client', () => {
     const url = decodeURIComponent(API_ENDPOINTS.joinAttributes.getResourceUrl('https://test.example.invalid', 'contact'));
 
-    expect(url).toContain('$select=LogicalName,DisplayName,AttributeType');
+    expect(url).toContain('$select=LogicalName,DisplayName,AttributeType,AttributeTypeName');
     expect(url).not.toContain('$filter');
   });
 
-  it('offers the columns of a supported type and keeps the Virtual and EntityName ones apart', () => {
+  it('offers the MultiSelect, File and EntityName columns, and keeps the Image and the other Virtual ones apart', () => {
     const { usable, unsupported } = toJoinColumns(response);
 
-    expect(usable.map(column => column.logicalName)).toEqual(['contactid', 'fullname']);
-    expect(unsupported.map(column => column.logicalName)).toEqual(['entityimage', 'pet_channels', 'owneridtype']);
+    expect(usable.map(column => column.logicalName)).toEqual(['contactid', 'fullname', 'pet_channels', 'pet_contract', 'owneridtype']);
+    expect(unsupported.map(column => column.logicalName)).toEqual(['entityimage', 'statecodename']);
+  });
+
+  it('tells the Virtual columns by the name of their type', () => {
+    const types = Object.fromEntries(toJoinColumns(response).usable.map(column => [column.logicalName, column.attributeType]));
+
+    expect(types).toEqual({
+      contactid: 'Uniqueidentifier', fullname: 'String', pet_channels: 'MultiSelectPicklist', pet_contract: 'File', owneridtype: 'EntityName'
+    });
+  });
+
+  it('leaves a Virtual column as Virtual when its type name is missing or unknown', () => {
+    const { unsupported } = toJoinColumns({ value: [definition('a', 'Virtual'), definition('b', 'Virtual', 'SomethingNewType')] });
+
+    expect(unsupported.map(column => column.attributeType)).toEqual(['Virtual', 'Virtual']);
+  });
+});
+
+describe('column list of the forms (PER-215)', () => {
+  it('asks for the type name and no longer filters Virtual on the server, but still leaves out EntityName', () => {
+    const url = decodeURIComponent(API_ENDPOINTS.attributes.getResourceUrl('https://test.example.invalid', 'pet_project'));
+
+    expect(url).toContain('AttributeTypeName');
+    expect(url).not.toContain("'Virtual'");
+    expect(url).toContain("AttributeType ne 'EntityName'");
+  });
+
+  it('keeps a MultiSelect column and drops the File, Image and other Virtual columns', () => {
+    const columns = toQueryableAttributeModels({
+      value: [
+        definition('fullname', 'String', 'StringType', { IsValidForForm: true }),
+        definition('pet_channels', 'Virtual', 'MultiSelectPicklistType', { IsValidForForm: true }),
+        definition('pet_contract', 'Virtual', 'FileType', { IsValidForForm: true }),
+        definition('pet_logo', 'Virtual', 'ImageType', { IsValidForForm: true }),
+        definition('statecodename', 'Virtual', 'VirtualType', { IsValidForRead: true, AttributeOf: 'statecode' }),
+        definition('pet_channelsname', 'Virtual', 'VirtualType', { IsValidForForm: true })
+      ]
+    });
+
+    expect(columns.map(column => [column.logicalName, column.attributeType])).toEqual([
+      ['fullname', 'String'], ['pet_channels', 'MultiSelectPicklist']
+    ]);
   });
 });
 
@@ -122,12 +169,12 @@ describe('date columns (PER-175)', () => {
   });
 
   it('counts only the behavior DateOnly as a column that holds a day', () => {
-    expect(isDateOnly({ format: 'DateOnly', behavior: 'DateOnly' })).toBeTrue();
-    expect(isDateOnly({ format: 'DateAndTime', behavior: 'UserLocal' })).toBeFalse();
+    expect(isDateOnly({ format: 'DateOnly', behavior: 'DateOnly' })).toBe(true);
+    expect(isDateOnly({ format: 'DateAndTime', behavior: 'UserLocal' })).toBe(false);
     // Dataverse runs the operators of hours and minutes on it (PER-175)
-    expect(isDateOnly({ format: 'DateOnly', behavior: 'UserLocal' })).toBeFalse();
-    expect(isDateOnly({ format: 'DateOnly', behavior: 'TimeZoneIndependent' })).toBeFalse();
-    expect(isDateOnly({ format: undefined, behavior: undefined })).toBeFalse();
+    expect(isDateOnly({ format: 'DateOnly', behavior: 'UserLocal' })).toBe(false);
+    expect(isDateOnly({ format: 'DateOnly', behavior: 'TimeZoneIndependent' })).toBe(false);
+    expect(isDateOnly({ format: undefined, behavior: undefined })).toBe(false);
   });
 
   it('does not know a column the answer does not have', () => {

@@ -51,15 +51,15 @@ describe('Entity field and hints of the forms', () => {
       imports: [ControlPanelComponent, TreePanelComponent],
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(
       Object.keys(COLUMNS).map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOnProperty(attributeService, 'hasActiveEnvironment').and.returnValue(true);
+    vi.spyOn(attributeService, 'hasActiveEnvironment', 'get').mockReturnValue(true);
     const columnsOf = (entity: string) => of(Object.entries(COLUMNS[entity] ?? {})
       .map(([logicalName, attributeType]) => ({ logicalName, displayName: '', attributeType })));
-    spyOn(attributeService, 'getAttributes').and.callFake(columnsOf);
-    spyOn(attributeService, 'getJoinAttributes').and.callFake(columnsOf);
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    vi.spyOn(attributeService, 'getAttributes').mockImplementation(columnsOf);
+    vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation(columnsOf);
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
     nodeTree = TestBed.inject(NodeTreeService);
     parseService = TestBed.inject(XmlParseService);
@@ -86,7 +86,7 @@ describe('Entity field and hints of the forms', () => {
   function parse(text: string): void {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     tick(50);
   }
 
@@ -118,7 +118,7 @@ describe('Entity field and hints of the forms', () => {
   function choose(text: string): void {
     if (!items().length) open();
     const item = items().find(candidate => textOf(candidate).startsWith(text));
-    expect(item).withContext(`the option "${text}"`).toBeTruthy();
+    expect(item, `the option "${text}"`).toBeTruthy();
     item.click();
     settle();
   }
@@ -272,7 +272,7 @@ describe('Entity field and hints of the forms', () => {
   describe('changing Entity', () => {
     const valueField = () => element().querySelector('app-string-form, app-scalar-value-form');
 
-    it('keeps the column, the operator and the value, and does not reset them', fakeAsync(() => {
+    it('keeps the column, the operator and the value, hides their inputs while the new entity lacks the column (PER-189), and does not reset them', fakeAsync(() => {
       parse(query(link('name="contact" alias="c"') + `<filter>${condition('attribute="city" operator="like" value="Par%"')}</filter>`));
       select(firstCondition());
       const form = fixture.debugElement.query(By.directive(FilterConditionFormComponent)).componentInstance as FilterConditionFormComponent;
@@ -284,7 +284,12 @@ describe('Entity field and hints of the forms', () => {
       expect(value(firstCondition(), 'operator')).toBe('like');
       expect(value(firstCondition(), 'value')).toBe('Par%');
       expect(xmlText()).toContain('<condition entityname="c" attribute="city" operator="like" value="Par%"');
+      expect(valueField()).toBeNull();
+
+      choose('account');
       expect(valueField()).toBeTruthy();
+      expect(value(firstCondition(), 'operator')).toBe('like');
+      expect(value(firstCondition(), 'value')).toBe('Par%');
       finish();
     }));
 
@@ -297,10 +302,11 @@ describe('Entity field and hints of the forms', () => {
       expect(attributeError()).toBe(`'city' is not a valid attribute.`);
       expect(value(firstCondition(), 'attribute')).toBe('city');
       expect(value(firstCondition(), 'value')).toBe('Paris');
-      expect(element().querySelector('app-string-form')).toBeTruthy();
+      expect(element().querySelector('app-string-form')).toBeNull();
 
       choose('account');
       expect(attributeError()).toBeNull();
+      expect(element().querySelector('app-string-form')).toBeTruthy();
       expect(value(firstCondition(), 'value')).toBe('Paris');
       finish();
     }));

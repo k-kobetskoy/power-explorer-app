@@ -1,3 +1,4 @@
+import { activeNodes, activeDescendants } from '../models/active-nodes';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { isFetchXmlTrue } from '../models/fetch-xml-boolean';
@@ -22,7 +23,7 @@ const valueOf = (node: QueryNode, attributeName: string): string => (node.findAt
 export function aggregateAliasesOf(entity: QueryNode): AggregateAlias[] {
   const aliases: AggregateAlias[] = [];
 
-  for (let node = entity?.getRootNode()?.next; node; node = node.next) {
+  for (const node of activeDescendants(entity?.getRootNode())) {
     if (node.parent !== entity || node.tagName !== QueryNodeData.Attribute.TagName) {
       continue;
     }
@@ -73,7 +74,7 @@ export function findAggregateMismatches(root: QueryNode): AggregateMismatches {
   const aggregate = isFetchXmlTrue(valueOf(root, AttributeNames.rootAggregate));
   const mismatches: AggregateMismatches = { aggregate, attributes: [], orders: [] };
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Attribute.TagName) {
       const hasRole = !!valueOf(node, AttributeNames.attributeAggregate) || isFetchXmlTrue(valueOf(node, AttributeNames.attributeGroupBy));
       if (hasRole !== aggregate) {
@@ -115,8 +116,8 @@ export function mismatchText(mismatches: AggregateMismatches): string {
 /** The first node to fix, in tree order, with the id of the field to give the focus. */
 export function firstMismatch(mismatches: AggregateMismatches): { node: QueryNode; focusId: string } | null {
   const candidates = [...mismatches.attributes, ...mismatches.orders];
-  let first: QueryNode = null;
-  for (let node = (mismatches.attributes[0] ?? mismatches.orders[0])?.getRootNode(); node; node = node.next) {
+  let first: QueryNode | null = null;
+  for (const node of activeNodes((mismatches.attributes[0] ?? mismatches.orders[0])?.getRootNode())) {
     if (candidates.includes(node)) {
       first = node;
       break;

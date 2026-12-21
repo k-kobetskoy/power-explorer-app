@@ -1,6 +1,7 @@
 // ControlPanelComponent - Added to fix component declaration issue
 import { NodeTreeService } from '../services/node-tree.service';
-import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, ElementRef, Injector, afterNextRender, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryNode } from '../models/query-node';
@@ -12,8 +13,18 @@ import { OrderFormComponent } from './query-forms/order-form/order-form.componen
 import { LinkEntityFormComponent } from './query-forms/link-entity-form/link-entity-form.component';
 import { AttributeFormComponent } from './query-forms/attribute-form/attribute-form.component';
 import { ValueFormComponent } from './query-forms/value-form/value-form.component';
+import { AllAttributesFormComponent } from './query-forms/all-attributes-form/all-attributes-form.component';
 import { RootFormComponent } from './query-forms/root-form/root-form.component';
+import { BuilderUiEventsService, FormFocusTarget } from '../services/builder-ui-events.service';
+import { UnparsedEditsService } from '../services/unparsed-edits.service';
 
+/** The fields a person types in or picks from; the first one in the form body is where the focus goes. */
+const FIELD_SELECTOR = '.form-body input:not([type=hidden]):not([disabled]):not([readonly]), .form-body textarea:not([disabled]):not([readonly]), .form-body select:not([disabled]), .form-body [role=combobox]:not([disabled])';
+
+
+function isEmptyTextField(field: HTMLElement): boolean {
+  return (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.value === '';
+}
 
 @Component({
     imports: [
@@ -25,7 +36,8 @@ import { RootFormComponent } from './query-forms/root-form/root-form.component';
         FilterConditionFormComponent,
         LinkEntityFormComponent,
         OrderFormComponent,
-        ValueFormComponent
+        ValueFormComponent,
+        AllAttributesFormComponent
     ],
     selector: 'app-control-panel',
     templateUrl: './control-panel.component.html',
@@ -39,8 +51,39 @@ export class ControlPanelComponent {
   selectedNode$: Observable<QueryNode>;
   nodeTypes = QueryNodeData;
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly unparsedEdits = inject(UnparsedEditsService);
+
   constructor() {
     this.selectedNode$ = this.nodeTreeProcessorService.selectedNode$
+
+    inject(BuilderUiEventsService).formFocus$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(target => this.focusField(target));
+  }
+
+  // The form of the new node is drawn after the selection changes, and some of its fields a moment later: try again once.
+  // A field that is gone (the form was rebuilt without it) leaves the focus on the tree, never on the page.
+  private focusField(target: FormFocusTarget) {
+    const focus = () => {
+      const field = this.findField(target);
+      field?.focus();
+      return !!field;
+    };
+    afterNextRender(() => {
+      if (focus()) return;
+      setTimeout(() => {
+        if (!focus() && typeof target === 'object') this.unparsedEdits.focusTree$.next();
+      }, 50);
+    }, { injector: this.injector });
+  }
+
+  private findField(target: FormFocusTarget): HTMLElement | null {
+    const root = this.host.nativeElement;
+    if (typeof target === 'object') return root.querySelector<HTMLElement>(`[id="${CSS.escape(target.id)}"]`);
+
+    const fields = Array.from(root.querySelectorAll<HTMLElement>(FIELD_SELECTOR));
+    if (target === 'first') return fields[0] ?? null;
+    return fields.find(isEmptyTextField) ?? fields[0] ?? null;
   }
 
 }

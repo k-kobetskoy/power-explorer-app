@@ -37,15 +37,14 @@ describe('Query forms when the selected node changes', () => {
       providers: [...provideQueryBuilderTesting()]
     });
     // Metadata as an environment would answer it; spied before the tree asks for it
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
       { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' },
     ]));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.callFake((name: string) => of(columns[name] ?? []));
-    spyOn(attributeService, 'getJoinAttributes').and.callFake((name: string) => of(columns[name] ?? []));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities')
-      .and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    vi.spyOn(attributeService, 'getAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
+    vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
     nodeTree = TestBed.inject(NodeTreeService);
     entity = nodeTree.getNodeTree().value.root.next;
@@ -250,6 +249,172 @@ describe('Query forms when the selected node changes', () => {
       expect(value(condition, 'value')).toBe('x%');
       finish();
     }));
+
+    describe('a column that the entity does not have (PER-189)', () => {
+      const clearButton = () => fixture.nativeElement
+        .querySelector('#condition-attribute').closest('hlm-autocomplete-input').querySelector('button[aria-label="Clear"]') as HTMLButtonElement;
+
+      function clearColumn(): void {
+        clearButton().click();
+        settle();
+      }
+
+      it('hides Operator and Value when the name is confirmed, and keeps them in the node and in the XML', fakeAsync(() => {
+        const condition = addCondition(entity, 'name', 'like', 'x%');
+        select(condition);
+        expect(find(StringFormComponent)).toBeDefined();
+
+        confirmAttribute('nam');
+
+        expect(find(StringFormComponent)).toBeUndefined();
+        expect(value(condition, 'attribute')).toBe('nam');
+        expect(value(condition, 'operator')).toBe('like');
+        expect(value(condition, 'value')).toBe('x%');
+        expect(xml()).toContain('<condition attribute="nam" operator="like" value="x%"');
+        finish();
+      }));
+
+      it('shows them again with what they held when the name is fixed', fakeAsync(() => {
+        const condition = addCondition(entity, 'name', 'like', 'x%');
+        select(condition);
+        confirmAttribute('nam');
+
+        confirmAttribute('name');
+
+        expect(find(StringFormComponent).operatorFormControl.value).toBe('like');
+        expect(find(StringFormComponent).valueFormControl.value).toBe('x%');
+        expect(xml()).toContain('<condition attribute="name" operator="like" value="x%"');
+        finish();
+      }));
+
+      it('keeps them when another column is chosen instead of the unknown name', fakeAsync(() => {
+        const condition = addCondition(entity, 'nam', 'like', 'x%');
+        select(condition);
+        expect(find(StringFormComponent)).toBeUndefined();
+
+        confirmAttribute('city');
+
+        expect(value(condition, 'operator')).toBe('like');
+        expect(value(condition, 'value')).toBe('x%');
+        expect(find(StringFormComponent).valueFormControl.value).toBe('x%');
+        finish();
+      }));
+
+      it('keeps the values of In, and the column of a comparison with another column', fakeAsync(() => {
+        const list = addCondition(entity, 'name', 'in');
+        nodeTree.addValueNode(list, 'a');
+        nodeTree.addValueNode(list, 'b');
+        const comparison = addCondition(entity, 'name', 'eq');
+        comparison.removeAttribute('value');
+        comparison.setAttribute(AttributeData.Condition.ValueOf, 'city');
+
+        for (const condition of [list, comparison]) {
+          select(condition);
+          confirmAttribute('nam');
+          select(entity);
+          select(condition);
+        }
+
+        expect(xml()).toContain('<value>a</value>');
+        expect(xml()).toContain('<value>b</value>');
+        expect(value(comparison, 'valueof')).toBe('city');
+        finish();
+      }));
+
+      it('opens without Operator and Value and writes nothing, also after a return to the node', fakeAsync(() => {
+        const unknown = addCondition(entity, 'nam', 'like', 'x%');
+        const other = addCondition(entity, 'city', 'eq', 'Oslo');
+        const before = xml();
+
+        for (const node of [unknown, other, unknown]) {
+          select(node);
+          expect(xml()).toBe(before);
+        }
+
+        expect(find(StringFormComponent)).toBeUndefined();
+        expect(find(FilterConditionFormComponent).attributeFormControl.value).toBe('nam');
+        finish();
+      }));
+
+      it('shows the error of the hidden Value in the block of errors without an input', fakeAsync(() => {
+        const condition = addCondition(entity, 'nam', 'eq');
+        select(condition);
+        const input: HTMLInputElement = fixture.nativeElement.querySelector(attributeInput);
+        input.focus();
+        input.blur();
+        settle();
+
+        expect(fixture.nativeElement.querySelector('app-unplaced-errors').textContent).toContain(`Operator 'eq' needs a value.`);
+        finish();
+      }));
+
+      it('resets Operator and Value, and the column of a comparison, when the column is cleared with the button', fakeAsync(() => {
+        const condition = addCondition(entity, 'name', 'eq');
+        condition.removeAttribute('value');
+        condition.setAttribute(AttributeData.Condition.ValueOf, 'city');
+        select(condition);
+
+        clearColumn();
+
+        expect(value(condition, 'attribute')).toBe('');
+        expect(value(condition, 'operator')).toBe('eq');
+        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(condition.findAttribute('valueof')).toBeUndefined();
+        expect(find(StringFormComponent)).toBeUndefined();
+        finish();
+      }));
+
+      it('resets them when the text is erased and the field is left', fakeAsync(() => {
+        const condition = addCondition(entity, 'name', 'like', 'x%');
+        select(condition);
+
+        confirmAttribute('');
+
+        expect(value(condition, 'operator')).toBe('eq');
+        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(find(StringFormComponent)).toBeUndefined();
+        finish();
+      }));
+
+      it('resets them when an unknown name is cleared, and removes the values of In', fakeAsync(() => {
+        const condition = addCondition(entity, 'nam', 'in');
+        nodeTree.addValueNode(condition, 'a');
+        select(condition);
+
+        clearColumn();
+
+        expect(value(condition, 'operator')).toBe('eq');
+        expect(xml()).not.toContain('<value>');
+        finish();
+      }));
+
+      it('does not reset a condition that has no column in the XML, however often its form is opened or confirmed', fakeAsync(() => {
+        const condition = addCondition(entity, undefined, 'like', 'x%');
+        const other = addCondition(entity, 'city', 'eq', 'Oslo');
+        const before = xml();
+
+        select(condition);
+        select(other);
+        select(condition);
+        confirmAttribute('');
+
+        expect(xml()).toBe(before);
+        expect(value(condition, 'operator')).toBe('like');
+        expect(value(condition, 'value')).toBe('x%');
+        finish();
+      }));
+
+      it('still resets from one known column to another', fakeAsync(() => {
+        const condition = addCondition(entity, 'name', 'like', 'x%');
+        select(condition);
+
+        confirmAttribute('city');
+
+        expect(value(condition, 'operator')).toBe('eq');
+        expect(condition.findAttribute('value')).toBeUndefined();
+        finish();
+      }));
+    });
   });
 
   it('shows the default type for an empty filter after a filter with "or"', fakeAsync(() => {
@@ -266,7 +431,7 @@ describe('Query forms when the selected node changes', () => {
     const next = find(FilterFormComponent);
     expect(next).not.toBe(form);
     expect(next.filterTypeFormControl.value).toBe('and');
-    expect(next.isQuickFindFieldsFormControl.value).toBeFalse();
+    expect(next.isQuickFindFieldsFormControl.value).toBe(false);
     expect(empty.attributes$.value).toEqual([]);
     finish();
   }));

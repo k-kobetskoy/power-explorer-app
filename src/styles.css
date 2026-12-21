@@ -37,6 +37,7 @@
   --scrollbar-thumb-hover: oklch(0.216 0.006 56 / 35%);
   --brand: #7be183;
   --brand-foreground: #425442;
+  --active-pane: oklch(0.58 0.15 148);
   --brand-hover: color-mix(in oklab, var(--brand) 86%, white);
   --brand-border: #7bd081;
   --editor-foreground: oklch(0.145 0 0);
@@ -89,6 +90,7 @@
   --foreground-strong: oklch(0.985 0.001 106.4);
   --scrollbar-thumb: oklch(1 0 0 / 18%);
   --scrollbar-thumb-hover: oklch(1 0 0 / 32%);
+  --active-pane: oklch(0.78 0.15 148);
   --brand-foreground: #223320;
   --brand-border: #5aac60;
   --editor-foreground: oklch(0.985 0 0);

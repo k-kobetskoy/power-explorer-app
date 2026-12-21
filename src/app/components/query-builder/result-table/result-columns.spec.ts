@@ -48,15 +48,15 @@ describe('result columns', () => {
 
   describe('isGuidText', () => {
     it('accepts a GUID in either case', () => {
-      expect(isGuidText('0f8fad5b-d9cb-469f-a165-70867728950e')).toBeTrue();
-      expect(isGuidText('0F8FAD5B-D9CB-469F-A165-70867728950E')).toBeTrue();
+      expect(isGuidText('0f8fad5b-d9cb-469f-a165-70867728950e')).toBe(true);
+      expect(isGuidText('0F8FAD5B-D9CB-469F-A165-70867728950E')).toBe(true);
     });
 
     it('rejects other text', () => {
-      expect(isGuidText('Contoso')).toBeFalse();
-      expect(isGuidText('0f8fad5b-d9cb-469f-a165-70867728950e extra')).toBeFalse();
-      expect(isGuidText('')).toBeFalse();
-      expect(isGuidText(null)).toBeFalse();
+      expect(isGuidText('Contoso')).toBe(false);
+      expect(isGuidText('0f8fad5b-d9cb-469f-a165-70867728950e extra')).toBe(false);
+      expect(isGuidText('')).toBe(false);
+      expect(isGuidText(null)).toBe(false);
     });
   });
 
@@ -65,15 +65,15 @@ describe('result columns', () => {
     const lookup = { attributeRawValue: guid, attributeFormattedValue: 'Contoso' };
 
     it('shows the name of a lookup in plain text with formatted values on, and its GUID in monospace with them off', () => {
-      expect(isGuidText(cellText(lookup, true))).toBeFalse();
+      expect(isGuidText(cellText(lookup, true))).toBe(false);
       expect(cellText(lookup, true)).toBe('Contoso');
-      expect(isGuidText(cellText(lookup, false))).toBeTrue();
+      expect(isGuidText(cellText(lookup, false))).toBe(true);
     });
 
     it('shows a GUID column as monospace in both positions', () => {
       const id = { attributeRawValue: guid };
-      expect(isGuidText(cellText(id, true))).toBeTrue();
-      expect(isGuidText(cellText(id, false))).toBeTrue();
+      expect(isGuidText(cellText(id, true))).toBe(true);
+      expect(isGuidText(cellText(id, false))).toBe(true);
     });
 
     it('falls back to the raw value without a formatted one, and to empty text without a cell', () => {

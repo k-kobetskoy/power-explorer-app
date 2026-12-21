@@ -28,7 +28,7 @@ const SPINNER_DELAY_MS = 200;
 // Define a safer event type
 export interface XmlRequestEvent {
   xml: string;
-  entityNode: QueryNode;
+  entityNode: QueryNode | null;
 }
 
 @Component({
@@ -54,7 +54,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   private validationState = new BehaviorSubject<ValidationResult>({ isValid: false, errors: ['Initial state'] });
   buttonDisabled$: Observable<ValidationResult> = this.validationState.asObservable();
 
-  skipValidationControl: FormControl<boolean>;
+  skipValidationControl: FormControl<boolean | null>;
 
   /** Why Execute is off: the errors per node, or a note. Null while it is on. */
   hint$: Observable<ExecuteHint | null>;
@@ -88,7 +88,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     private queryRenderService: QueryRenderService,
     private skipValidationService: SkipValidationService
   ) {
-    this.skipValidationControl = new FormControl<boolean>(this.skipValidationService.value);
+    this.skipValidationControl = new FormControl<boolean | null>(this.skipValidationService.value);
 
     const state$: Observable<ExecuteState> = combineLatest([
       this.validationState,

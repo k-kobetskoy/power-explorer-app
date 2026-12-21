@@ -63,11 +63,11 @@ export class MultiValueFormComponent {
     private injector = inject(Injector);
     private destroyRef = inject(DestroyRef);
 
-    readonly selectedNode = input<QueryNode>(undefined);
+    readonly selectedNode = input.required<QueryNode>();
     readonly errors = input.required<FormErrors>();
-    readonly operator = input<string>(undefined);
+    readonly operator = input<string | null>();
     /** Replaces the hint under the field and stays when an error shows: the reason the values are typed. */
-    readonly note = input<string>(undefined);
+    readonly note = input<string>();
 
     @ViewChild('group') private group: ElementRef<HTMLElement>;
 
@@ -79,7 +79,7 @@ export class MultiValueFormComponent {
     readonly secondId = 'multi-value-second';
 
     /** What the last add did, shown next to the count until the values change. */
-    summary: { text: string; count: number } = null;
+    summary: { text: string; count: number } | null = null;
     /** A paste of more than two values was refused: the hint says so until the next change. */
     pasteRefused = false;
     /** Read by screen readers: the live region is always in the page. */
@@ -125,7 +125,7 @@ export class MultiValueFormComponent {
 
     /** The one place that tells the views apart: the operators with exactly two values have a field for each value. */
     showsChips(): boolean {
-        return !FilterStaticData.isTwoValueOperator(this.operator());
+        return !FilterStaticData.isTwoValueOperator(this.operator() ?? '');
     }
 
     onMultiValueBlur(): void {

@@ -37,7 +37,7 @@ function plannedEntity(element: Element, aggregate: boolean): PlannedEntity {
     .filter(attribute => attribute.name || attribute.alias);
 
   return {
-    entityName: element.getAttribute('name'),
+    entityName: element.getAttribute('name')!,
     alias: element.getAttribute('alias') || null,
     linkType: element.getAttribute('link-type')?.trim().toLowerCase() || null,
     attributes,

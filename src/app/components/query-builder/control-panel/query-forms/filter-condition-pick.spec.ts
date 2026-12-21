@@ -32,11 +32,11 @@ describe('Condition form: picking a column whose name is already typed', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(
       [{ logicalName: 'account', displayName: '', entitySetName: 'accounts' }]));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities')
-      .and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
-    spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').and.returnValue(of(columns));
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities')
+      .mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    vi.spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').mockReturnValue(of(columns));
 
     nodeTree = TestBed.inject(NodeTreeService);
     entity = nodeTree.getNodeTree().value.root.next;
@@ -89,7 +89,7 @@ describe('Condition form: picking a column whose name is already typed', () => {
 
   function clickOption(logicalName: string): void {
     const option = document.querySelector(`hlm-autocomplete-item[data-value="${logicalName}"]`) as HTMLElement;
-    expect(option).withContext(`option ${logicalName} of the list`).toBeTruthy();
+    expect(option, `option ${logicalName} of the list`).toBeTruthy();
     option.click();
     settle();
   }
@@ -97,14 +97,14 @@ describe('Condition form: picking a column whose name is already typed', () => {
   it('shows the operator and the value after a click on the option that equals the typed text', fakeAsync(() => {
     const condition = addCondition();
     const input = select(condition);
-    expect(operatorAndValueShown()).toBeFalse();
+    expect(operatorAndValueShown()).toBe(false);
 
     type(input, 'name');
     clickOption('name');
 
     expect(value(condition, 'attribute')).toBe('name');
     expect(form().selectedAttribute$.value?.logicalName).toBe('name');
-    expect(operatorAndValueShown()).toBeTrue();
+    expect(operatorAndValueShown()).toBe(true);
     finish();
   }));
 
@@ -117,7 +117,7 @@ describe('Condition form: picking a column whose name is already typed', () => {
     key(input, 'Enter');
 
     expect(form().selectedAttribute$.value?.logicalName).toBe('name');
-    expect(operatorAndValueShown()).toBeTrue();
+    expect(operatorAndValueShown()).toBe(true);
     finish();
   }));
 
@@ -129,7 +129,7 @@ describe('Condition form: picking a column whose name is already typed', () => {
     key(input, 'Enter');
 
     expect(form().selectedAttribute$.value?.logicalName).toBe('city');
-    expect(operatorAndValueShown()).toBeTrue();
+    expect(operatorAndValueShown()).toBe(true);
     finish();
   }));
 

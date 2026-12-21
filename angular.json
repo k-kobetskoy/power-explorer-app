@@ -113,23 +113,22 @@
           }
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
+            "runner": "vitest",
+            "runnerConfig": true,
+            "browsers": [
+              "ChromiumHeadless"
+            ],
             "polyfills": [
               "zone.js",
-              "zone.js/testing"
+              "zone.js/testing",
+              "zone.js/plugins/vitest-patch"
             ],
             "tsConfig": "tsconfig.spec.json",
-            "assets": [
-              "src/favicon.ico",
-              "src/assets"
-            ],
-            "styles": [
-              "src/styles/fonts.css",
-              "src/styles.css",
-              "src/styles/forms-styles.css"
-            ],
-            "scripts": []
+            "setupFiles": [
+              "src/test-setup.ts"
+            ]
           }
         },
         "lint": {

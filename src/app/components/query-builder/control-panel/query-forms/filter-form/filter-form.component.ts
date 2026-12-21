@@ -51,9 +51,9 @@ export class FilterFormComponent implements OnInit {
 
   errors: FormErrors;
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
 
-  filterTypeFormControl = new FormControl<string>(AttributeData.Filter.Type.DefaultValue);
+  filterTypeFormControl = new FormControl<string | undefined>(AttributeData.Filter.Type.DefaultValue);
   isQuickFindFieldsFormControl = new FormControl(false);
   overrideQuickFindRecordLimitEnabledFormControl = new FormControl(false);
   overrideQuickFindRecordLimitDisabledFormControl = new FormControl(false);
@@ -82,7 +82,7 @@ export class FilterFormComponent implements OnInit {
     this.limitQuickFindFlags();
   }
 
-  private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
+  private bindCheckbox(control: FormControl<boolean | null>, attributeData: IAttributeData) {
     this.unparsedEdits.guardControls(control);
     bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
       fromModel: value => isFetchXmlTrue(value),
@@ -120,7 +120,7 @@ export class FilterFormComponent implements OnInit {
     });
 
     // Unlike the writes of the form to the node, these clear a flag that is set, so they emit
-    const clearOthers = (checked: boolean, others: FormControl<boolean>[]) => {
+    const clearOthers = (checked: boolean | null, others: FormControl<boolean | null>[]) => {
       if (checked) {
         others.filter(other => other.value).forEach(other => other.setValue(false));
       }
@@ -134,11 +134,11 @@ export class FilterFormComponent implements OnInit {
       .subscribe(checked => clearOthers(!checked, overrides));
   }
 
-  private value$(attributeData: IAttributeData): Observable<string> {
+  private value$(attributeData: IAttributeData): Observable<string | null> {
     return this.selectedNode().attributes$.pipe(
       map(attributes => attributes.find(attribute => attribute.editorName === attributeData.EditorName)),
       distinctUntilChanged(),
-      switchMap(attribute => attribute ? attribute.value$ : of<string>(null)),
+      switchMap(attribute => attribute ? attribute.value$ : of<string | null>(null)),
       distinctUntilChanged()
     );
   }

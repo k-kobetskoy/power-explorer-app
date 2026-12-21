@@ -94,7 +94,7 @@ describe('XmlParseService', () => {
     const values = nodes().filter(n => n.tagName === 'value');
     expect(values.length).toBe(2);
     expect(values.map(v => attributesOf(v)['valuenodeinnertext'])).toEqual(['1', '2']);
-    expect(values.every(v => v.parent.tagName === 'condition')).toBeTrue();
+    expect(values.every(v => v.parent.tagName === 'condition')).toBe(true);
     flush();
   }));
 
@@ -181,18 +181,26 @@ describe('XmlParseService', () => {
 
       it('keeps 0 through Parse and render, and marks the fetch node invalid', fakeAsync(() => {
         const text = fetchText('top="0" count="0" page="0"');
-        expect(fetchValidity(text)).toBeFalse();
+        expect(fetchValidity(text)).toBe(false);
         expect(nodeTreeService.xmlRequest$.value).toBe(text);
         flush();
       }));
 
       it('marks a top that is not a number invalid', fakeAsync(() => {
-        expect(fetchValidity(fetchText('top="abc"'))).toBeFalse();
+        expect(fetchValidity(fetchText('top="abc"'))).toBe(false);
         flush();
       }));
 
-      it('accepts top, count and page in range', fakeAsync(() => {
-        expect(fetchValidity(fetchText('top="10" count="50" page="2"'))).toBeTrue();
+      it('accepts top, or count and page, in range', fakeAsync(() => {
+        expect(fetchValidity(fetchText('top="10"'))).toBe(true);
+        expect(fetchValidity(fetchText('count="50" page="2"'))).toBe(true);
+        flush();
+      }));
+
+      it('marks top together with count, page or returntotalrecordcount invalid (PER-65)', fakeAsync(() => {
+        for (const attributes of ['top="10" count="50"', 'top="10" page="2"', 'top="10" returntotalrecordcount="true"']) {
+          expect(fetchValidity(fetchText(attributes)), attributes).toBe(false);
+        }
         flush();
       }));
     });

@@ -1,3 +1,4 @@
+import type { Mock, MockedObject } from 'vitest';
 import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { AngularSplitModule } from 'angular-split';
@@ -24,9 +25,9 @@ describe('ResultTableComponent', () => {
   };
 
   let state$: Subject<ExecutionState>;
-  let externalLink: jasmine.SpyObj<ExternalLinkService>;
+  let externalLink: MockedObject<ExternalLinkService>;
   let fixture: ComponentFixture<ResultTableComponent>;
-  let warn: jasmine.Spy;
+  let warn: Mock;
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent;
   const button = (name: string) => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.' + name);
@@ -38,9 +39,11 @@ describe('ResultTableComponent', () => {
 
   beforeEach(() => {
     // installed before the first render: angular-split checks its areas as soon as they are created
-    warn = spyOn(console, 'warn');
+    warn = vi.spyOn(console, 'warn').mockReturnValue(undefined);
     state$ = new BehaviorSubject<ExecutionState>({ status: 'idle' });
-    externalLink = jasmine.createSpyObj<ExternalLinkService>('ExternalLinkService', ['openExternalLink']);
+    externalLink = {
+      openExternalLink: vi.fn().mockName('ExternalLinkService.openExternalLink')
+    } as unknown as MockedObject<ExternalLinkService>;
     TestBed.configureTestingModule({
       imports: [ResultTableComponent],
       providers: [
@@ -64,7 +67,7 @@ describe('ResultTableComponent', () => {
     fixture.detectChanges();
     flush();
 
-    const splitWarnings = warn.calls.allArgs().filter(args => String(args[0]).startsWith('as-split:'));
+    const splitWarnings = vi.mocked(warn).mock.calls.filter(args => String(args[0]).startsWith('as-split:'));
     expect(splitWarnings).toEqual([]);
   }));
 
@@ -116,7 +119,7 @@ describe('ResultTableComponent', () => {
     (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a.row-number-link').click();
     flush();
 
-    expect(externalLink.openExternalLink).toHaveBeenCalledOnceWith(link);
+    expect(externalLink.openExternalLink).toHaveBeenCalledExactlyOnceWith(link);
   }));
 
   it('shows the columns in the order of the header', fakeAsync(() => {

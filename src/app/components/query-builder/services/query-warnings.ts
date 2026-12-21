@@ -1,9 +1,11 @@
+import { activeDescendants } from '../models/active-nodes';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryNode } from '../models/query-node';
 import { ValueAttributeData } from '../models/constants/attribute-data';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
+import { CROSS_APPLY_LINK_TYPE } from '../models/constants/ui/link-type-options';
 
 /**
  * Things worth a second look that do not make the query invalid: they never block Execute.
@@ -40,14 +42,14 @@ export function findNodeWarnings(root: QueryNode): NodeWarnings {
   const messages = new Map<string, string>();
 
   // The tree is a linked list in document order; the children of a node are not stored
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (!node.parent) continue;
 
     if (node.tagName === QueryNodeData.Attribute.TagName) {
       const name = valueOf(node, AttributeNames.attributeName);
       if (!name) continue;
       const alias = valueOf(node, AttributeNames.attributeAlias);
-      const key = `a|${nodeKey(node.parent)}|${name.toLowerCase()}|${alias.toLowerCase()}`;
+      const key = `a|${nodeKey(node.parent!)}|${name.toLowerCase()}|${alias.toLowerCase()}`;
       add(groups, key, node);
       messages.set(key, alias
         ? `'${name}' with the alias '${alias}' is selected more than once in this entity`
@@ -56,7 +58,7 @@ export function findNodeWarnings(root: QueryNode): NodeWarnings {
       const column = valueOf(node, AttributeNames.orderAttribute);
       if (!column) continue;
       const entity = valueOf(node, AttributeNames.orderEntity).toLowerCase();
-      const key = `o|${nodeKey(node.parent)}|${entity}|${column.toLowerCase()}`;
+      const key = `o|${nodeKey(node.parent!)}|${entity}|${column.toLowerCase()}`;
       add(groups, key, node);
       messages.set(key, `The column '${column}' is already used in another order of this entity`);
     }
@@ -72,7 +74,7 @@ export function findNodeWarnings(root: QueryNode): NodeWarnings {
   addDistinctWithoutOrderWarning(root, warnings);
   groups.forEach((nodes, key) => {
     if (nodes.length > 1) {
-      nodes.forEach(node => addWarning(warnings, node, messages.get(key)));
+      nodes.forEach(node => addWarning(warnings, node, messages.get(key)!));
     }
   });
   return warnings;
@@ -87,28 +89,45 @@ export function findNodeWarnings(root: QueryNode): NodeWarnings {
  * The same attribute twice without an alias is accepted too, so it stays a duplicate warning above.
  * An attribute alias equal to a link-entity alias, or to the name of another attribute that has its own
  * alias, is accepted as well.
+ *
+ * A link-entity of type `matchfirstrowusingcrossapply` returns its columns without a prefix, so a column of it
+ * without an alias is named by its `name` and joins the group of the main entity's columns. That also holds
+ * for the primary key of the main entity, which Dataverse returns on its own: `primaryKeyOf` gives it by entity
+ * name, and without it the key is not checked. An alias on such a column is an error of its own: Dataverse
+ * rejects the query (sandbox, PER-149).
  */
-export function findAliasCollisions(root: QueryNode): ReadonlyMap<QueryNode, string> {
+export function findAliasCollisions(root: QueryNode, primaryKeyOf?: (entityName: string) => string | undefined): ReadonlyMap<QueryNode, string> {
   const linkAliases = new Map<string, QueryNode[]>();
   const columns = new Map<string, QueryNode[]>();
   const columnNames = new Map<QueryNode, string>();
-  const bareDuplicateKeys = new Map<QueryNode, string>();
+  const bareDuplicateKeys = new Map<QueryNode, string | null>();
+  const crossApplyColumns: QueryNode[] = [];
+  const aliasedCrossApplyColumns: QueryNode[] = [];
+  let primaryEntity: QueryNode | undefined;
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (!node.parent) continue;
 
-    if (node.tagName === QueryNodeData.Link.TagName) {
+    if (node.tagName === QueryNodeData.Entity.TagName) {
+      primaryEntity ??= node;
+    } else if (node.tagName === QueryNodeData.Link.TagName) {
       const alias = valueOf(node, AttributeNames.linkAlias);
       if (alias) add(linkAliases, alias.toLowerCase(), node);
     } else if (node.tagName === QueryNodeData.Attribute.TagName) {
       const name = valueOf(node, AttributeNames.attributeName);
       const alias = valueOf(node, AttributeNames.attributeAlias);
-      // Without an alias a link-entity column is named "<prefix>.<name>" and cannot collide
-      const column = node.parent.tagName === QueryNodeData.Link.TagName ? alias : alias || name;
+      const crossApply = isCrossApplyLink(node.parent);
+      if (name && alias && crossApply) {
+        aliasedCrossApplyColumns.push(node);
+        continue;
+      }
+      // Without an alias a column of a link-entity is named "<prefix>.<name>" and cannot collide, except for a cross apply link
+      const column = node.parent.tagName === QueryNodeData.Link.TagName && !crossApply ? alias : alias || name;
       if (!name || !column) continue;
       add(columns, column.toLowerCase(), node);
       columnNames.set(node, column);
-      bareDuplicateKeys.set(node, alias ? null : `${nodeKey(node.parent)}|${name.toLowerCase()}`);
+      bareDuplicateKeys.set(node, alias ? null : `${nodeKey(node.parent!)}|${name.toLowerCase()}`);
+      if (crossApply) crossApplyColumns.push(node);
     }
   }
 
@@ -128,7 +147,20 @@ export function findAliasCollisions(root: QueryNode): ReadonlyMap<QueryNode, str
       `The column name '${columnNames.get(node)}' is used by another attribute; column names must be unique in the query`));
   });
 
+  const primaryKey = primaryKeyOf?.(valueOf(primaryEntity, AttributeNames.entityName))?.toLowerCase();
+  if (primaryKey) {
+    crossApplyColumns.filter(node => !collisions.has(node) && columnNames.get(node)!.toLowerCase() === primaryKey).forEach(node =>
+      collisions.set(node, `The column name '${columnNames.get(node)}' is the primary key of the main entity, which Dataverse returns on its own; column names must be unique in the query`));
+  }
+
+  aliasedCrossApplyColumns.forEach(node => collisions.set(node,
+    `A link-entity of type '${CROSS_APPLY_LINK_TYPE}' does not accept an alias on its columns: Dataverse rejects the query`));
+
   return collisions;
+}
+
+function isCrossApplyLink(node: QueryNode): boolean {
+  return node.tagName === QueryNodeData.Link.TagName && valueOf(node, AttributeNames.linkType).toLowerCase() === CROSS_APPLY_LINK_TYPE;
 }
 
 /**
@@ -140,7 +172,7 @@ function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, Node
   const byParent = new Map<QueryNode, QueryNode[]>();
   const withAttributes = new Set<QueryNode>();
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (!node.parent) continue;
     if (node.tagName === QueryNodeData.AllAttributes.TagName) {
       add(byParent, node.parent, node);
@@ -171,7 +203,7 @@ function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, Node
 function addAggregateAttributeWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   if (!isAggregateQuery(root)) return;
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName !== QueryNodeData.Attribute.TagName || !node.parent) continue;
 
     const dateGrouping = valueOf(node, AttributeNames.attributeDateGrouping);
@@ -196,13 +228,13 @@ function addAggregateAttributeWarnings(root: QueryNode, warnings: Map<QueryNode,
 function addValuelessConditionWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   const withValueNodes = new Set<QueryNode>();
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Value.TagName && valueOf(node, ValueAttributeData.InnerText.EditorName)) {
-      withValueNodes.add(node.parent);
+      withValueNodes.add(node.parent!);
     }
   }
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName !== QueryNodeData.Condition.TagName) continue;
 
     const operator = valueOf(node, AttributeNames.conditionOperator);
@@ -221,7 +253,7 @@ const FILTERING_LINK_TYPES = ['exists', 'in'];
 
 /** An `<attribute>` or `<all-attributes>` under a link-entity of type `exists` or `in`. Every such node is marked. */
 function addColumnsOfFilteringLinkWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     const isColumn = node.tagName === QueryNodeData.AllAttributes.TagName
       || (node.tagName === QueryNodeData.Attribute.TagName && !!valueOf(node, AttributeNames.attributeName));
     if (!isColumn || node.parent?.tagName !== QueryNodeData.Link.TagName) continue;
@@ -239,7 +271,7 @@ function addColumnsOfFilteringLinkWarnings(root: QueryNode, warnings: Map<QueryN
  * Without an entity the node already shows its own error.
  */
 function addEmptyFromAndToWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Link.TagName && node.parent
       && valueOf(node, AttributeNames.linkEntity)
       && !valueOf(node, AttributeNames.linkFromAttribute)
@@ -256,7 +288,7 @@ function addEmptyFromAndToWarnings(root: QueryNode, warnings: Map<QueryNode, Nod
 function addLinkLimitWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   const counted: QueryNode[] = [];
 
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Link.TagName && node.parent && !hasAncestor(node, QueryNodeData.Filter.TagName)) {
       counted.push(node);
     }
@@ -278,7 +310,7 @@ function addDistinctWithoutOrderWarning(root: QueryNode, warnings: Map<QueryNode
     return;
   }
 
-  for (let node = root.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Order.TagName
       && (valueOf(node, AttributeNames.orderAttribute) || valueOf(node, AttributeNames.orderAlias))) {
       return;
@@ -307,7 +339,7 @@ export function usedSiblingNames(node: QueryNode, root: QueryNode): Set<string> 
   // An order column of a link-entity (entityname) is another column than the same name of the entity
   const entityOf = (n: QueryNode) => isOrder ? valueOf(n, AttributeNames.orderEntity).toLowerCase() : '';
 
-  for (let other = root?.next; other; other = other.next) {
+  for (const other of activeDescendants(root)) {
     if (other !== node && other.tagName === node.tagName && other.parent === node.parent && entityOf(other) === entityOf(node)) {
       const name = valueOf(other, attributeName);
       if (name) used.add(name.toLowerCase());
@@ -329,7 +361,7 @@ let nextParentId = 0;
 
 function nodeKey(parent: QueryNode): number {
   if (!parentIds.has(parent)) parentIds.set(parent, nextParentId++);
-  return parentIds.get(parent);
+  return parentIds.get(parent)!;
 }
 
 function add<K>(groups: Map<K, QueryNode[]>, key: K, node: QueryNode) {
@@ -337,6 +369,6 @@ function add<K>(groups: Map<K, QueryNode[]>, key: K, node: QueryNode) {
   if (group) group.push(node); else groups.set(key, [node]);
 }
 
-function valueOf(node: QueryNode, attributeName: string): string {
+function valueOf(node: QueryNode | undefined, attributeName: string): string {
   return (node?.findAttribute(attributeName)?.value$.value ?? '').trim();
 }

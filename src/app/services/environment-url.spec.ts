@@ -46,16 +46,16 @@ describe('environment URL', () => {
   });
 
   it('treats differently written addresses of one environment as the same', () => {
-    expect(isSameEnvironment(model('https://org.crm.dynamics.com/'), model('https://ORG.api.crm.dynamics.com'))).toBeTrue();
-    expect(isSameEnvironment(model('https://org.crm.dynamics.com'), model('https://other.crm.dynamics.com'))).toBeFalse();
+    expect(isSameEnvironment(model('https://org.crm.dynamics.com/'), model('https://ORG.api.crm.dynamics.com'))).toBe(true);
+    expect(isSameEnvironment(model('https://org.crm.dynamics.com'), model('https://other.crm.dynamics.com'))).toBe(false);
   });
 
   it('matches a request origin against both addresses of an environment', () => {
     const environment = model('https://org.api.crm.dynamics.com');
 
-    expect(isEnvironmentOrigin('https://org.crm.dynamics.com', environment)).toBeTrue();
-    expect(isEnvironmentOrigin('https://org.api.crm.dynamics.com', environment)).toBeTrue();
-    expect(isEnvironmentOrigin('https://org.crm.dynamics.com.example.com', environment)).toBeFalse();
-    expect(isEnvironmentOrigin('http://org.crm.dynamics.com', environment)).toBeFalse();
+    expect(isEnvironmentOrigin('https://org.crm.dynamics.com', environment)).toBe(true);
+    expect(isEnvironmentOrigin('https://org.api.crm.dynamics.com', environment)).toBe(true);
+    expect(isEnvironmentOrigin('https://org.crm.dynamics.com.example.com', environment)).toBe(false);
+    expect(isEnvironmentOrigin('http://org.crm.dynamics.com', environment)).toBe(false);
   });
 });

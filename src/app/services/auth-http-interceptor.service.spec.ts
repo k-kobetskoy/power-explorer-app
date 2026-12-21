@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { SessionStore } from 'src/app/services/session-store';
 import { sessionOf } from 'src/app/services/session-store.testing';
 import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
@@ -19,14 +20,17 @@ describe('AuthHttpInterceptor', () => {
   const API_URL = `${environment.url}/api/data/v9.2/accounts`;
 
   let session: SessionStore;
-  let auth: jasmine.SpyObj<SessionService>;
+  let auth: MockedObject<SessionService>;
   let client: HttpClient;
   let http: HttpTestingController;
 
   beforeEach(() => {
     session = sessionOf(environment);
-    auth = jasmine.createSpyObj<SessionService>('SessionService', ['getToken', 'offerSignIn']);
-    auth.getToken.and.returnValue(of({ success: true, accessToken: 'test-token' }));
+    auth = {
+      getToken: vi.fn().mockName('SessionService.getToken'),
+      offerSignIn: vi.fn().mockName('SessionService.offerSignIn')
+    } as unknown as MockedObject<SessionService>;
+    auth.getToken.mockReturnValue(of({ success: true, accessToken: 'test-token' }));
 
     TestBed.configureTestingModule({
       providers: [
@@ -44,7 +48,7 @@ describe('AuthHttpInterceptor', () => {
 
   /** Requests a URL that must not leave the app and returns the error the caller gets. */
   const blockedError = (url: string): RequestNotSentError => {
-    let received: RequestNotSentError;
+    let received!: RequestNotSentError;
     client.get(url).subscribe({ error: error => received = error });
     http.expectNone(url);
     return received;
@@ -62,7 +66,7 @@ describe('AuthHttpInterceptor', () => {
     it(`leaves ${url} alone`, () => {
       client.get(url).subscribe();
 
-      expect(http.expectOne(url).request.headers.has('Authorization')).toBeFalse();
+      expect(http.expectOne(url).request.headers.has('Authorization')).toBe(false);
       expect(auth.getToken).not.toHaveBeenCalled();
     });
   });
@@ -80,19 +84,19 @@ describe('AuthHttpInterceptor', () => {
   });
 
   it('offers to sign in instead of sending when a sign-in is required', () => {
-    auth.getToken.and.returnValue(of({ success: false, loginRequired: true }));
+    auth.getToken.mockReturnValue(of({ success: false, loginRequired: true }));
 
-    expect(blockedError(API_URL).signInRequired).toBeTrue();
-    expect(auth.offerSignIn).toHaveBeenCalledOnceWith(environment);
+    expect(blockedError(API_URL).signInRequired).toBe(true);
+    expect(auth.offerSignIn).toHaveBeenCalledExactlyOnceWith(environment);
   });
 
   it('reports a token failure without offering to sign in', () => {
-    auth.getToken.and.returnValue(of({ success: false, error: 'No network' }));
+    auth.getToken.mockReturnValue(of({ success: false, error: 'No network' }));
 
     const error = blockedError(API_URL);
 
     expect(error.message).toBe('No network');
-    expect(error.signInRequired).toBeFalse();
+    expect(error.signInRequired).toBe(false);
     expect(auth.offerSignIn).not.toHaveBeenCalled();
   });
 });

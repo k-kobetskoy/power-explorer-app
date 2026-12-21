@@ -60,12 +60,12 @@ export class ConnectionsDesktopComponent implements OnInit {
     private environmentDiscovery: EnvironmentDiscovery,
     session: SessionStore) {
     this.activeAccount = session.account$;
-    this.activeEnvironment = toSignal(session.environment$);
+    this.activeEnvironment = toSignal(session.environment$, { initialValue: null });
   }
 
   readonly activeAccount: Observable<AccountInfo | null>;
 
-  private readonly activeEnvironment: Signal<EnvironmentModel>;
+  private readonly activeEnvironment: Signal<EnvironmentModel | null>;
 
   // The view state is held in signals: the dialog content around this component is OnPush,
   // so a plain field set by a late answer would not be rendered until the next click
@@ -99,8 +99,8 @@ export class ConnectionsDesktopComponent implements OnInit {
     (this.discovery()?.environments ?? []).filter(found => matchesSearch(found, this.searchTerm())));
 
   environmentForm = new FormGroup({
-    environmentUrl: new FormControl('', [Validators.required, environmentUrlValidator]),
-    friendlyName: new FormControl('My Environment', [Validators.required, Validators.maxLength(50)])
+    environmentUrl: new FormControl('', { nonNullable: true, validators: [Validators.required, environmentUrlValidator] }),
+    friendlyName: new FormControl('My Environment', { nonNullable: true, validators: [Validators.required, Validators.maxLength(50)] })
   });
 
   ngOnInit() {
@@ -188,7 +188,7 @@ export class ConnectionsDesktopComponent implements OnInit {
       } else if (result.success) {
         this.dialogRef.close();
       } else {
-        this.failure.set({ entry, message: result.error });
+        this.failure.set({ entry, message: result.error ?? '' });
         // Connecting may have signed an account in, which makes the list available
         if (this.discovery()?.loginRequired) {
           this.loadDiscovery();
@@ -198,12 +198,13 @@ export class ConnectionsDesktopComponent implements OnInit {
   }
 
   connectByUrl(): void {
-    if (this.environmentForm.invalid) {
+    const { environmentUrl, friendlyName } = this.environmentForm.getRawValue();
+    const urls = parseEnvironmentUrl(environmentUrl);
+    if (this.environmentForm.invalid || !urls) {
       this.environmentForm.markAllAsTouched();
       return;
     }
-    const { environmentUrl, friendlyName } = this.environmentForm.getRawValue();
-    this.connect({ ...parseEnvironmentUrl(environmentUrl), friendlyName }, MANUAL_ENTRY);
+    this.connect({ ...urls, friendlyName }, MANUAL_ENTRY);
   }
 
   remove(environment: EnvironmentModel): void {

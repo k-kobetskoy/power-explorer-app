@@ -81,8 +81,9 @@ test.describe('PER-142 Entity of a condition and an order, and the hints of an o
 
     await expect(attributeError(window)).toContainText("'fullname' is not a valid attribute", { timeout: METADATA_WAIT });
     await expect(execute(window)).toBeDisabled();
-    await expect(field(window, 'string-operator')).toBeVisible();
-    await expect(field(window, 'string-value')).toHaveValue('a%');
+    // PER-189: the inputs of the operator and the value are hidden while the column is unknown, the query keeps them
+    await expect(field(window, 'string-operator')).toHaveCount(0);
+    await expect(field(window, 'string-value')).toHaveCount(0);
     expect(await renderedXml(window)).toContain('<conditionentityname="bu"attribute="fullname"operator="like"value="a%"');
 
     await chooseOption(window, 'column-entity', /^systemuser Main entity/);

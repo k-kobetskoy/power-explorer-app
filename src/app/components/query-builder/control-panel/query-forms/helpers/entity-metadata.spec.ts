@@ -2,7 +2,7 @@ import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { listOrEmpty$ } from './entity-metadata';
 
 describe('listOrEmpty$', () => {
-  beforeEach(() => spyOn(console, 'error'));
+  beforeEach(() => vi.spyOn(console, 'error').mockReturnValue(undefined));
 
   it('shows the empty value and turns the spinner off when the load fails, and loads again on a change', () => {
     const retryOn$ = new Subject<void>();
@@ -14,7 +14,7 @@ describe('listOrEmpty$', () => {
     listOrEmpty$(load as () => Observable<string[]>, { empty: [], loading$, retryOn$ }, 'of test').subscribe(list => shown.push(list));
 
     expect(shown).toEqual([[]]);
-    expect(loading$.value).toBeFalse();
+    expect(loading$.value).toBe(false);
     expect(calls).toBe(1);
 
     retryOn$.next();

@@ -24,21 +24,21 @@ const BY_NAME = 'Sorted by the name of the related record';
 describe('orderSortHint', () => {
   it('says how choice columns are sorted, by label or by number', () => {
     ['Picklist', 'Status', 'State'].forEach(type => {
-      expect(orderSortHint(type, false)).withContext(type).toBe(BY_LABEL);
-      expect(orderSortHint(type, true)).withContext(type).toBe(BY_NUMBER);
+      expect(orderSortHint(type, false), type).toBe(BY_LABEL);
+      expect(orderSortHint(type, true), type).toBe(BY_NUMBER);
     });
   });
 
   it('says that lookups are sorted by the related name, whatever the switch', () => {
     ['Lookup', 'Customer', 'Owner'].forEach(type => {
-      expect(orderSortHint(type, false)).withContext(type).toBe(BY_NAME);
-      expect(orderSortHint(type, true)).withContext(type).toBe(BY_NAME);
+      expect(orderSortHint(type, false), type).toBe(BY_NAME);
+      expect(orderSortHint(type, true), type).toBe(BY_NAME);
     });
   });
 
   it('says nothing for the other types, an empty type and an unknown column', () => {
     ['String', 'Integer', 'Boolean', 'DateTime', 'Money', 'Uniqueidentifier', '', null, undefined].forEach(type =>
-      expect(orderSortHint(type, false)).withContext(String(type)).toBeNull());
+      expect(orderSortHint(type, false), String(type)).toBeNull());
   });
 });
 
@@ -62,15 +62,15 @@ describe('the sort hint of the Order form (PER-179)', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: new FakeDialogService() }]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(
       Object.keys(COLUMNS).map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOnProperty(attributeService, 'hasActiveEnvironment').and.returnValue(true);
+    vi.spyOn(attributeService, 'hasActiveEnvironment', 'get').mockReturnValue(true);
     const columnsOf = (entity: string) => of(Object.entries(COLUMNS[entity] ?? {})
       .map(([logicalName, attributeType]) => ({ logicalName, displayName: '', attributeType })));
-    spyOn(attributeService, 'getAttributes').and.callFake(columnsOf);
-    spyOn(attributeService, 'getJoinAttributes').and.callFake(columnsOf);
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    vi.spyOn(attributeService, 'getAttributes').mockImplementation(columnsOf);
+    vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation(columnsOf);
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
     nodeTree = TestBed.inject(NodeTreeService);
     parseService = TestBed.inject(XmlParseService);
@@ -96,7 +96,7 @@ describe('the sort hint of the Order form (PER-179)', () => {
   function open(text: string): QueryNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     tick(50);
     const orderNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'order');
     nodeTree.selectedNode$ = orderNode;
@@ -112,7 +112,7 @@ describe('the sort hint of the Order form (PER-179)', () => {
   it('says "by label" for a choice column, in the same way for Picklist, State and Status', fakeAsync(() => {
     for (const column of ['industrycode', 'statecode', 'statuscode']) {
       open(query('', order(column)));
-      expect(hint()).withContext(column).toBe(BY_LABEL);
+      expect(hint(), column).toBe(BY_LABEL);
     }
     finish();
   }));
@@ -134,7 +134,7 @@ describe('the sort hint of the Order form (PER-179)', () => {
   it('says "by the name of the related record" for a lookup, a customer and an owner', fakeAsync(() => {
     for (const column of ['primarycontactid', 'customerid', 'ownerid']) {
       open(query('', order(column)));
-      expect(hint()).withContext(column).toBe(BY_NAME);
+      expect(hint(), column).toBe(BY_NAME);
     }
     finish();
   }));
@@ -142,7 +142,7 @@ describe('the sort hint of the Order form (PER-179)', () => {
   it('is not there for another type, an empty column or a column the entity does not have', fakeAsync(() => {
     for (const column of ['name', '', 'nosuchcolumn']) {
       open(query('', order(column)));
-      expect(hint()).withContext(`"${column}"`).toBeNull();
+      expect(hint(), `"${column}"`).toBeNull();
     }
     finish();
   }));
@@ -182,7 +182,7 @@ describe('the sort hint of the Order form (PER-179)', () => {
 
     node.setAttribute(AttributeData.Order.Attribute, 'name');
     settle();
-    expect(input().hasAttribute('aria-describedby')).toBeFalse();
+    expect(input().hasAttribute('aria-describedby')).toBe(false);
     finish();
   }));
 });

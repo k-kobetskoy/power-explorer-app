@@ -116,8 +116,8 @@ describe('Parse / render benchmark', () => {
 
       expect(parsedNodes).toBe(nodeCount);
       expect(rendered).toBe(text);
-      expect(treeEmissions.every(count => count === 1)).toBeTrue();
-      expect(xmlEmissions.every(count => count === 1)).toBeTrue();
+      expect(treeEmissions.every(count => count === 1)).toBe(true);
+      expect(xmlEmissions.every(count => count === 1)).toBe(true);
     }));
   }
 });

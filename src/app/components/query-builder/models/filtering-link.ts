@@ -51,10 +51,11 @@ export interface LinkSite {
 export function isFilteringSite(site: LinkSite): boolean {
   if (site.tag !== QueryNodeData.Link.TagName) return false;
 
-  const parentTag = site.parent?.tag;
+  const parent = site.parent;
+  const parentTag = parent?.tag;
   if (parentTag === QueryNodeData.Filter.TagName) return true;
   if (parentTag === QueryNodeData.Entity.TagName) return isFilterLinkType(site.linkType);
-  return parentTag === QueryNodeData.Link.TagName && isFilteringSite(site.parent);
+  return parentTag === QueryNodeData.Link.TagName && parent !== null && isFilteringSite(parent);
 }
 
 export function isFilteringLink(node: QueryNode): boolean {

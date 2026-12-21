@@ -109,7 +109,7 @@ describe('server validators after a failed load', () => {
         const { load } = flaky(columns, 1);
         const { attribute, results } = validatorFor(load, 'nope');
         attribute.value$.next('name');
-        expect(results[results.length - 1].isValid).toBeTrue();
+        expect(results[results.length - 1].isValid).toBe(true);
       });
     });
   }
@@ -143,7 +143,7 @@ describe('server validators after a failed load', () => {
       const { load } = flaky(columns, 1);
       const { attribute, results } = validatorFor(load, 'nope');
       attribute.value$.next('name');
-      expect(results[results.length - 1].isValid).toBeTrue();
+      expect(results[results.length - 1].isValid).toBe(true);
     });
   });
 

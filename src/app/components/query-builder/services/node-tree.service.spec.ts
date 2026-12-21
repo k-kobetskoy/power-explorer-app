@@ -156,7 +156,7 @@ describe('NodeTreeService', () => {
     const inner = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, link);
     const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
     nodeTreeService.toggleNode(link);
-    expect(inner.visible).toBeFalse();
+    expect(inner.visible).toBe(false);
     nodeTreeService.selectedNode$ = filter;
     let selected: QueryNode;
     const sub = nodeTreeService.selectedNode$.subscribe(node => selected = node);
@@ -164,7 +164,7 @@ describe('NodeTreeService', () => {
     nodeTreeService.removeNode(filter);
 
     expect(selected).toBe(link);
-    expect(selected.visible).toBeTrue();
+    expect(selected.visible).toBe(true);
     sub.unsubscribe();
     flush();
   }));
@@ -193,7 +193,7 @@ describe('NodeTreeService', () => {
     expect(attribute.value$.value).toBe('x');
     let valid: boolean;
     attribute.validationResult$.subscribe(result => valid = result.isValid);
-    expect(valid).toBeTrue();
+    expect(valid).toBe(true);
   });
 
   describe('batches', () => {
@@ -219,7 +219,7 @@ describe('NodeTreeService', () => {
       expect(emissions.count()).toBe(1);
       expect(valueNodes.map(node => node.findAttribute('valuenodeinnertext').value$.value)).toEqual(['a', 'b', 'c']);
       expect([...nodeTreeService.getNodeTree().value].filter(node => node.tagName === 'value')).toEqual(valueNodes);
-      expect(valueNodes.every(node => node.parent === parent && node.level === parent.level + 1)).toBeTrue();
+      expect(valueNodes.every(node => node.parent === parent && node.level === parent.level + 1)).toBe(true);
       emissions.stop();
       flush();
     }));
@@ -245,9 +245,9 @@ describe('NodeTreeService', () => {
 
       expect(emissions.count()).toBe(1);
       expect(disposed.length).toBe(3);
-      expect([...nodeTreeService.getNodeTree().value].some(node => node.tagName === 'value')).toBeFalse();
+      expect([...nodeTreeService.getNodeTree().value].some(node => node.tagName === 'value')).toBe(false);
       expect(parent.next).toBeNull();
-      expect(parent.expandable).toBeFalse();
+      expect(parent.expandable).toBe(false);
       emissions.stop();
       flush();
     }));
@@ -300,7 +300,7 @@ describe('NodeTreeService', () => {
       expect(target.parent).toBe(intersect);
       expect(attribute.parent).toBe(target);
       expect(levels()).toEqual([0, 1, 2, 2, 3, 4, 4, 2]);
-      expect(intersect.expandable).toBeTrue();
+      expect(intersect.expandable).toBe(true);
       expect(intersect.attributes$.value.map(a => a.value$.value)).toEqual(['accountleads']);
       flush();
     }));

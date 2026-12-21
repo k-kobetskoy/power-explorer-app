@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import { CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete';
 import { undo, undoDepth } from '@codemirror/commands';
 import { forceLinting, forEachDiagnostic } from '@codemirror/lint';
+import { foldEffect, unfoldAll } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { provideIcons } from '@ng-icons/core';
 import { lucideArrowLeftRight } from '@ng-icons/lucide';
@@ -9,8 +10,14 @@ import { CodeEditorComponent, fetchXmlElementSpecs } from './code-editor.compone
 import { NodeTreeService } from '../services/node-tree.service';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { EditorTextService } from '../services/editor-text.service';
+import { THEME_STORAGE_KEY, ThemeService } from 'src/app/services/theme.service';
+import { isLineVisible } from './node-highlight';
 import { EditorHandle, UnparsedEditsService } from '../services/unparsed-edits.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
+import { QueryRenderService } from '../services/query-render.service';
+import { QueryNode } from '../models/query-node';
+import { AttributeData } from '../models/constants/attribute-data';
+import { QueryNodeData } from '../models/constants/query-node-data';
 
 describe('CodeEditorComponent', () => {
   let fixture: ComponentFixture<CodeEditorComponent>;
@@ -143,7 +150,7 @@ describe('CodeEditorComponent', () => {
       render('<fetch top="5" />');
 
       expect(view.state.doc.toString()).toBe('<!-- note --><fetch />');
-      expect(unparsedEdits.hasEdits).toBeTrue();
+      expect(unparsedEdits.hasEdits).toBe(true);
     });
 
     it('stay marked when the text goes back to what the tree showed before the render', () => {
@@ -154,7 +161,7 @@ describe('CodeEditorComponent', () => {
       view.dispatch({ changes: { from: 0, to: 13, insert: '' } });
 
       expect(view.state.doc.toString()).toBe('<fetch />');
-      expect(unparsedEdits.hasEdits).toBeTrue();
+      expect(unparsedEdits.hasEdits).toBe(true);
     });
 
     it('are replaced when the user discards them', () => {
@@ -164,7 +171,7 @@ describe('CodeEditorComponent', () => {
       handle().showTree();
 
       expect(view.state.doc.toString()).toBe(nodeTree.xmlRequest$.value);
-      expect(unparsedEdits.hasEdits).toBeFalse();
+      expect(unparsedEdits.hasEdits).toBe(false);
     });
 
     it('are replaced by the tree that is parsed from them', () => {
@@ -172,22 +179,222 @@ describe('CodeEditorComponent', () => {
 
       const result = handle().parse({ queryNotRun: false });
 
-      expect(result.success).toBeTrue();
+      expect(result.success).toBe(true);
       expect(view.state.doc.toString()).toBe('<fetch top="3">\n  <entity name="account" />\n</fetch>');
-      expect(unparsedEdits.hasEdits).toBeFalse();
+      expect(unparsedEdits.hasEdits).toBe(false);
     });
   });
 
   it('keeps the comments of the text through Parse, and the editor is not marked afterwards (PER-123)', () => {
     const commented = '<!-- top -->\n<fetch>\n  <entity name="account">\n    <attribute name="name" /> <!-- name -->\n    <!-- last -->\n  </entity>\n</fetch>\n<!-- end -->';
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: commented } });
-    expect(unparsedEdits.hasEdits).toBeTrue();
+    expect(unparsedEdits.hasEdits).toBe(true);
 
     const result = handle().parse({ queryNotRun: false });
 
-    expect(result.success).toBeTrue();
+    expect(result.success).toBe(true);
     expect(view.state.doc.toString()).toBe(commented);
-    expect(unparsedEdits.hasEdits).toBeFalse();
+    expect(unparsedEdits.hasEdits).toBe(false);
+  });
+
+  describe('the lines of the selected node (PER-178)', () => {
+    let entity: QueryNode;
+    let attributes: QueryNode[];
+
+    const nextTask = () => new Promise<void>(resolve => setTimeout(resolve));
+    const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+    /** The highlight is set after the change that asks for it, and the editor scrolls in the next frame. */
+    async function settle(): Promise<void> {
+      await nextTask();
+      await nextFrame();
+      await nextFrame();
+    }
+
+    const filled = () => Array.from(view.dom.querySelectorAll('.cm-line.pe-node-tag-line')).map(line => line.textContent);
+    const stripes = () => view.dom.querySelectorAll('.pe-node-stripe').length;
+
+    /** An entity with attributes, rendered, with the editor at the top and its fill on the entity. */
+    async function buildQuery(count: number): Promise<void> {
+      entity = nodeTree.getNodeTree().value.root.next;
+      entity.setAttribute(AttributeData.Entity.Name, 'account');
+      attributes = Array.from({ length: count }, (_, index) => {
+        const node = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+        node.setAttribute(AttributeData.Attribute.Name, `a${index}`);
+        return node;
+      });
+      nodeTree.selectedNode$ = entity;
+      TestBed.inject(QueryRenderService).renderXmlRequest();
+      view.dom.style.height = '200px';
+      await settle();
+      view.scrollDOM.scrollTop = 0;
+    }
+
+    it('fills the two tag lines of a node with children, and marks the whole block in the gutter', async () => {
+      await buildQuery(2);
+
+      expect(filled()).toEqual(['  <entity name="account">', '  </entity>']);
+      expect(stripes()).toBe(4);
+    });
+
+    it('follows the selection, and marks the single line of a node without children', async () => {
+      await buildQuery(2);
+
+      nodeTree.selectedNode$ = attributes[1];
+      await settle();
+
+      expect(filled()).toEqual(['    <attribute name="a1" />']);
+      expect(stripes()).toBe(1);
+    });
+
+    it('marks nothing while there are edits the tree does not have, and again when the text is the tree again', async () => {
+      await buildQuery(1);
+
+      type('<!-- note -->', 0);
+      await settle();
+      expect(filled()).toEqual([]);
+      expect(stripes()).toBe(0);
+
+      view.dispatch({ changes: { from: 0, to: 13, insert: '' } });
+      await settle();
+      expect(filled()).toEqual(['  <entity name="account">', '  </entity>']);
+    });
+
+    it('stays on the same node when a form changes the XML', async () => {
+      await buildQuery(2);
+      nodeTree.selectedNode$ = attributes[1];
+      await settle();
+
+      attributes[1].setAttribute(AttributeData.Attribute.Name, 'renamed');
+      TestBed.inject(QueryRenderService).renderXmlRequest();
+      await settle();
+
+      expect(filled()).toEqual(['    <attribute name="renamed" />']);
+    });
+
+    it('does not touch the text, the selection or the undo history', async () => {
+      await buildQuery(2);
+      type(' ', view.state.doc.length);
+      view.dispatch({ changes: { from: view.state.doc.length - 1, to: view.state.doc.length, insert: '' } });
+      handle().showTree();
+      view.dispatch({ selection: { anchor: 5 } });
+      const text = view.state.doc.toString();
+      const depth = undoDepth(view.state);
+
+      nodeTree.selectedNode$ = attributes[0];
+      await settle();
+      nodeTree.selectedNode$ = entity;
+      await settle();
+
+      expect(view.state.doc.toString()).toBe(text);
+      expect(view.state.selection.main.head).toBe(5);
+      expect(undoDepth(view.state)).toBe(depth);
+    });
+
+    it('scrolls to the opening tag of a node that is out of sight, once', async () => {
+      await buildQuery(80);
+
+      nodeTree.selectedNode$ = attributes[70];
+      await settle();
+
+      expect(view.scrollDOM.scrollTop).toBeGreaterThan(0);
+      expect(isLineVisible(view, view.state.doc.line(74).from, 44)).toBe(true);
+    });
+
+    it('does not scroll for a node that is in sight', async () => {
+      await buildQuery(80);
+
+      nodeTree.selectedNode$ = attributes[1];
+      await settle();
+
+      expect(view.scrollDOM.scrollTop).toBe(0);
+    });
+
+    it('does not scroll while the focus is in the editor', async () => {
+      await buildQuery(80);
+      view.contentDOM.focus();
+
+      nodeTree.selectedNode$ = attributes[70];
+      await settle();
+
+      expect(view.scrollDOM.scrollTop).toBe(0);
+      expect(filled()).toEqual(['    <attribute name="a70" />']);
+    });
+
+    it('does not scroll when a form changes the XML, or when Parse replaces the nodes', async () => {
+      await buildQuery(80);
+      nodeTree.selectedNode$ = attributes[1];
+      await settle();
+      view.scrollDOM.scrollTop = 0;
+      attributes[1].setAttribute(AttributeData.Attribute.Name, 'renamed');
+      TestBed.inject(QueryRenderService).renderXmlRequest();
+      await settle();
+      expect(view.scrollDOM.scrollTop).toBe(0);
+
+      nodeTree.selectedNode$ = attributes[70];
+      await settle();
+      view.scrollDOM.scrollTop = 0;
+
+      expect(handle().parse({ queryNotRun: false }).success).toBe(true);
+      await settle();
+
+      expect(view.scrollDOM.scrollTop).toBe(0);
+      expect(filled()).toEqual(['    <attribute name="a70" />']);
+    });
+
+    it('does not scroll while there are edits the tree does not have', async () => {
+      await buildQuery(80);
+      type('<!-- note -->', 0);
+
+      nodeTree.selectedNode$ = attributes[70];
+      await settle();
+      view.dispatch({ changes: { from: 0, to: 13, insert: '' } });
+      await settle();
+
+      expect(view.scrollDOM.scrollTop).toBe(0);
+      expect(filled()).toEqual(['    <attribute name="a70" />']);
+    });
+
+    it('marks the line of the folded block that hides the node, and the node again once it is unfolded', async () => {
+      await buildQuery(2);
+      const text = view.state.doc.toString();
+      view.dispatch({ effects: foldEffect.of({ from: text.indexOf('>') + 1, to: text.indexOf('\n</fetch>') }) });
+      view.dispatch({ effects: foldEffect.of({ from: text.indexOf('>', text.indexOf('<entity')) + 1, to: text.indexOf('  </entity>') + 2 }) });
+      nodeTree.selectedNode$ = attributes[1];
+      await settle();
+
+      expect(filled()).toEqual([]);
+      expect(view.dom.querySelectorAll('.cm-line.pe-node-hidden').length).toBe(1);
+      expect(stripes()).toBe(1);
+
+      unfoldAll(view);
+      await settle();
+
+      expect(filled()).toEqual(['    <attribute name="a1" />']);
+      expect(view.dom.querySelectorAll('.cm-line.pe-node-hidden').length).toBe(0);
+    });
+
+    it('draws the names of the tags darker in the light theme', async () => {
+      await buildQuery(1);
+      const tagColor = () => Array.from(view.dom.querySelectorAll<HTMLElement>('.cm-line span'))
+        .filter(span => span.textContent === 'entity')
+        .map(span => getComputedStyle(span).color);
+
+      const theme = TestBed.inject(ThemeService);
+      const previous = localStorage.getItem(THEME_STORAGE_KEY);
+      try {
+        theme.setPreference('light');
+        await settle();
+
+        expect(tagColor()).toEqual(['rgb(0, 107, 69)', 'rgb(0, 107, 69)']);
+      } finally {
+        if (previous === null) {
+          localStorage.removeItem(THEME_STORAGE_KEY);
+        } else {
+          localStorage.setItem(THEME_STORAGE_KEY, previous);
+        }
+      }
+    });
   });
 
   it('shows an unknown attribute as an error, and as a warning once Skip validation is on, without typing', fakeAsync(() => {
@@ -213,13 +420,13 @@ describe('CodeEditorComponent', () => {
     expect(insideFetch).not.toContain('xml');
 
     const conditionAttributes = await complete('<fetch><entity name="account"><filter><condition ');
-    expect(conditionAttributes).toEqual(jasmine.arrayContaining(['attribute', 'operator', 'value']));
+    expect(conditionAttributes).toEqual(expect.arrayContaining(['attribute', 'operator', 'value']));
     expect(conditionAttributes).not.toContain('valuenodeinnertext');
   });
 
   it('completes the values of an attribute that has a fixed list, and nothing for one that has not', async () => {
     const operators = await complete('<fetch><entity name="account"><filter><condition operator="');
-    expect(operators).toEqual(jasmine.arrayContaining(['eq', 'not-null']));
+    expect(operators).toEqual(expect.arrayContaining(['eq', 'not-null']));
 
     expect(await complete('<fetch><entity name="account"><filter type="')).toEqual(['and', 'or']);
     expect(await complete('<fetch><entity alias="')).toEqual([]);
