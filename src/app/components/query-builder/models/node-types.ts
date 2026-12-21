@@ -44,6 +44,7 @@ export type NodeValidatorId =
   | 'conditionRequiredParts'
   | 'conditionValueFormat'
   | 'conditionHierarchyOperator'
+  | 'conditionColumnComparison'
   | 'orderRequiredAttribute'
   | 'orderColumnType'
   | 'aliasCollision'
@@ -205,7 +206,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Condition',
     order: 2,
     children: ['value'],
-    validators: ['conditionRequiredParts', 'conditionValueFormat', 'conditionHierarchyOperator'],
+    validators: ['conditionRequiredParts', 'conditionValueFormat', 'conditionHierarchyOperator', 'conditionColumnComparison'],
     attributes: [
       { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['nodeEntityName'] },
       { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },

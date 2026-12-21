@@ -301,3 +301,9 @@ The scenarios for PER-215 (they close PER-200 and PER-174):
 | Spec | Task | Needs |
 |---|---|---|
 | `multi-select-and-virtual-columns.spec.ts`: a multi-select choice column in a condition (the operator list is Equal, Not Equal, In, Not In, Null, Not Null, Contain Values and Does Not Contain Values; Null has no value field; Contain Values picks its values from the options of the column, writes one value node for each and runs; Does Not Contain Values from the XML shows its values as checked options; a value that is not a number is an error; the column list offers the column and not the File, the Image or the companion column; the column is picked with its operators; the column as an attribute runs), an order or a Group by on it is an error and the Order list does not offer it, and MultiSelect, File and EntityName columns in From and To are accepted, the Image column and the companion column keep their message, the lists offer them, a join on a multi-select column runs and joining it to an id gets the type warning | PER-215 | the test table `pet_project` with `pet_channels`, `pet_contract`, `pet_logo` and `owneridtype` (`scripts/test-schema/`) |
+
+The scenarios for PER-173:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `condition-column-compare.spec.ts`: the Value and Column switch (offered for Equal, not for Like, Null and In), Column leaves only `valueof` in the XML and Value only `value`, a condition from the XML with `valueof` opens in the Column mode, the list offers the other columns of the same type and `alias.column` of a link-entity (`pc.` narrows it to the link), the errors under Column (empty, no such column, no such alias, another type), Like with a `valueof` from the XML is an error and the clear button leaves the Column mode, choosing Like drops the column, a query that compares two columns runs | PER-173 | metadata of `account` and `contact` |

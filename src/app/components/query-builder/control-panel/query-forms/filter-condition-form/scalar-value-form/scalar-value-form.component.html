@@ -3,6 +3,11 @@
 
   @if (showValueInput$ | async) {
     <div class="flex flex-col gap-1.5 ">
+      <app-compare-mode-toggle [control]="compareControl" [available]="(canCompare$ | async) === true" />
+      @if (columnMode$ | async) {
+        <app-valueof-field [node]="selectedNode()" [errors]="errors()" [attributeValue]="attributeValue()" [attributeType]="attributeType()"
+          [removable]="(operatorComparesColumns$ | async) !== true" (removed)="compareControl.setValue('value')" />
+      } @else {
       <app-float-field label="Value" for="scalar-value" [pin]="isDateInput" [appFieldErrors]="errors().field('value')">
         <hlm-input-group>
           <input hlmInputGroupInput appDateTimeLocal id="scalar-value" [type]="inputType" [formControl]="valueFormControl" [placeholder]="placeholder"  />
@@ -16,6 +21,7 @@
         </hlm-input-group>
       </app-float-field>
       <app-field-error [field]="errors().field('value')" />
+      }
     </div>
   }
 

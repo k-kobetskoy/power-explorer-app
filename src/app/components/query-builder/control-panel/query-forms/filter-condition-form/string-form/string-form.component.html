@@ -5,6 +5,11 @@
 <!-- Display standard input for normal operators -->
 @if (showValueInput$ | async) {
   <div class="flex flex-col gap-1.5 ">
+    <app-compare-mode-toggle [control]="compareControl" [available]="(canCompare$ | async) === true" />
+    @if (columnMode$ | async) {
+      <app-valueof-field [node]="selectedNode()" [errors]="errors()" [attributeValue]="attributeValue()" [attributeType]="attributeType()"
+        [removable]="(operatorComparesColumns$ | async) !== true" (removed)="compareControl.setValue('value')" />
+    } @else {
     <app-float-field label="Value" for="string-value" [appFieldErrors]="errors().field('value')">
       <hlm-input-group>
         <input hlmInputGroupInput id="string-value" type="text" [formControl]="valueFormControl" placeholder="Enter string value"  />
@@ -20,6 +25,7 @@
     <app-field-error [field]="errors().field('value')" />
     @if (showWildcardInfo$ | async) {
       <p class="text-muted-foreground text-xs">Use % as wildcard (e.g., %value% for contains)</p>
+    }
     }
   </div>
 }

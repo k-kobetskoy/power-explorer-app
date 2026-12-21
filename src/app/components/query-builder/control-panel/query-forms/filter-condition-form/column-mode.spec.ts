@@ -1,0 +1,204 @@
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { of } from 'rxjs';
+import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
+import { AttributeData } from '../../../models/constants/attribute-data';
+import { QueryNodeData } from '../../../models/constants/query-node-data';
+import { QueryNode } from '../../../models/query-node';
+import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
+import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
+import { PicklistEntityService } from '../../../services/entity-services/picklist-entity.service';
+import { NodeTreeService } from '../../../services/node-tree.service';
+import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
+import { ControlPanelComponent } from '../../control-panel.component';
+import { OperatorValueBaseFormComponent } from '../operator-value-base-form.component';
+import { OptionValueFormComponent } from './option-value-form/option-value-form.component';
+import { ScalarValueFormComponent } from './scalar-value-form/scalar-value-form.component';
+import { StringFormComponent } from './string-form/string-form.component';
+
+/** PER-173: a condition compares its column with a typed value or with another column (`valueof`), never with both. */
+describe('Condition Column mode (PER-173)', () => {
+  let fixture: ComponentFixture<ControlPanelComponent>;
+  let condition: QueryNode;
+
+  const text: AttributeModel = { logicalName: 'name', displayName: 'Name', attributeType: 'String' };
+  const count: AttributeModel = { logicalName: 'numberofemployees', displayName: 'Employees', attributeType: 'Integer' };
+  const picklist: AttributeModel = { logicalName: 'statecode', displayName: 'Status', attributeType: 'Picklist' };
+
+  function setUp(attribute: AttributeModel, operator: string, attributes: { value?: string; columnName?: string } = {}): void {
+    TestBed.configureTestingModule({
+      imports: [ControlPanelComponent],
+      providers: [...provideQueryBuilderTesting()]
+    });
+    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+      { logicalName: 'pet_task', displayName: 'Task', entitySetName: 'pet_tasks' }
+    ]));
+    spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').and.returnValue(of([attribute]));
+    spyOn(TestBed.inject(PicklistEntityService), 'getOptions').and.returnValue(of([{ value: 0, label: 'Active' }]));
+
+    const nodeTree = TestBed.inject(NodeTreeService);
+    const entity = nodeTree.getNodeTree().value.root.next;
+    entity.setAttribute(AttributeData.Entity.Name, 'pet_task');
+    const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
+    condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
+    condition.setAttribute(AttributeData.Condition.Attribute, attribute.logicalName);
+    condition.setAttribute(AttributeData.Condition.Operator, operator);
+    if (attributes.value !== undefined) condition.setAttribute(AttributeData.Condition.Value, attributes.value);
+    if (attributes.columnName !== undefined) condition.setAttribute(AttributeData.Condition.ValueOf, attributes.columnName);
+    fixture = TestBed.createComponent(ControlPanelComponent);
+    nodeTree.selectedNode$ = condition;
+    settle();
+  }
+
+  function settle(): void {
+    fixture.detectChanges();
+    tick(100);
+    fixture.detectChanges();
+  }
+
+  function finish(): void {
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }
+
+  function form(): OperatorValueBaseFormComponent {
+    return (fixture.debugElement.query(By.directive(StringFormComponent))
+      ?? fixture.debugElement.query(By.directive(ScalarValueFormComponent))
+      ?? fixture.debugElement.query(By.directive(OptionValueFormComponent))).componentInstance;
+  }
+
+  const attribute = (name: string): string | undefined => condition.findAttribute(name)?.value$.value;
+  const hasToggle = (): boolean => !!fixture.nativeElement.querySelector('app-compare-mode-toggle hlm-toggle-group');
+  const columnField = (): HTMLInputElement | null => fixture.nativeElement.querySelector('#condition-valueof');
+
+  function chooseOperator(operator: string): void {
+    form().operatorFormControl.setValue(operator);
+    settle();
+  }
+
+  function chooseMode(mode: 'value' | 'column'): void {
+    form().compareControl.setValue(mode);
+    settle();
+  }
+
+  function type(input: HTMLInputElement, value: string): void {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    settle();
+  }
+
+  for (const [kind, column, valueId] of [['string', text, '#string-value'], ['number', count, '#scalar-value'], ['picklist', picklist, '#picklist-value']] as const) {
+    describe(`on a ${kind} column`, () => {
+      it('offers the switch for Equal and starts in the Value mode', fakeAsync(() => {
+        setUp(column, 'eq', { value: '' });
+
+        expect(hasToggle()).toBeTrue();
+        expect(columnField()).toBeNull();
+        expect(fixture.nativeElement.querySelector(valueId)).not.toBeNull();
+        finish();
+      }));
+
+      it('writes only valueof in the Column mode and only value in the Value mode', fakeAsync(() => {
+        setUp(column, 'eq', { value: 'x' });
+
+        chooseMode('column');
+        expect(attribute('valueof')).toBe('');
+        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(columnField()).not.toBeNull();
+        expect(fixture.nativeElement.querySelector(valueId)).toBeNull();
+
+        type(columnField(), 'accountnumber');
+        expect(attribute('valueof')).toBe('accountnumber');
+        expect(condition.findAttribute('value')).toBeUndefined();
+
+        chooseMode('value');
+        expect(condition.findAttribute('valueof')).toBeUndefined();
+        expect(attribute('value')).toBe('');
+        expect(columnField()).toBeNull();
+        finish();
+      }));
+
+      it('opens a condition with valueof in the Column mode and shows the column', fakeAsync(() => {
+        setUp(column, 'eq', { columnName: 'pc.fullname' });
+
+        expect(form().compareControl.value).toBe('column');
+        expect(columnField().value).toBe('pc.fullname');
+        expect(fixture.nativeElement.querySelector(valueId)).toBeNull();
+        finish();
+      }));
+
+      it('drops valueof and goes back to the Value mode when the user chooses an operator that cannot compare columns', fakeAsync(() => {
+        setUp(column, 'eq', { columnName: 'accountnumber' });
+
+        chooseOperator('null');
+        expect(condition.findAttribute('valueof')).toBeUndefined();
+        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(columnField()).toBeNull();
+
+        chooseOperator('eq');
+        expect(attribute('value')).toBe('');
+        expect(condition.findAttribute('valueof')).toBeUndefined();
+        expect(columnField()).toBeNull();
+        finish();
+      }));
+
+      it('keeps valueof when the user chooses another operator that compares columns', fakeAsync(() => {
+        setUp(column, 'eq', { columnName: 'accountnumber' });
+
+        chooseOperator('ne');
+
+        expect(attribute('valueof')).toBe('accountnumber');
+        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(columnField()).not.toBeNull();
+        finish();
+      }));
+    });
+  }
+
+  it('has no switch for an operator that cannot compare columns, nor for one without a value', fakeAsync(() => {
+    setUp(text, 'like', { value: 'a%' });
+    expect(hasToggle()).toBeFalse();
+
+    chooseOperator('null');
+    expect(hasToggle()).toBeFalse();
+
+    chooseOperator('in');
+    expect(hasToggle()).toBeFalse();
+    finish();
+  }));
+
+  it('shows the column of a condition from the XML whose operator cannot compare columns, without a switch', fakeAsync(() => {
+    setUp(text, 'like', { columnName: 'pc.fullname' });
+
+    expect(hasToggle()).toBeFalse();
+    expect(columnField().value).toBe('pc.fullname');
+    expect(fixture.nativeElement.querySelector('#string-value')).toBeNull();
+    // Nothing is deleted silently: the validator marks it
+    expect(attribute('valueof')).toBe('pc.fullname');
+    finish();
+  }));
+
+  it('leaves the Column mode with the clear button of a column that the operator does not take', fakeAsync(() => {
+    setUp(text, 'like', { columnName: 'pc.fullname' });
+
+    (fixture.nativeElement.querySelector('button[aria-label="Clear column"]') as HTMLButtonElement).click();
+    settle();
+
+    expect(condition.findAttribute('valueof')).toBeUndefined();
+    expect(attribute('value')).toBe('');
+    expect(fixture.nativeElement.querySelector('#string-value')).not.toBeNull();
+    finish();
+  }));
+
+  it('clears only the text with the clear button when the operator takes a column', fakeAsync(() => {
+    setUp(text, 'eq', { columnName: 'accountnumber' });
+
+    (fixture.nativeElement.querySelector('button[aria-label="Clear column"]') as HTMLButtonElement).click();
+    settle();
+
+    expect(attribute('valueof')).toBe('');
+    expect(columnField()).not.toBeNull();
+    finish();
+  }));
+});
