@@ -353,12 +353,12 @@ describe('Entity field and hints of the forms', () => {
         };
 
         // account: `name` is taken by the first order
-        expect(listed()).toEqual(['city', 'accountid']);
+        expect(listed()).toEqual(['accountid', 'city']);
 
         choose('c');
         tick(100);
         // contact: `fullname` is taken by the second order, `name` by the first one only on account
-        expect(listed()).toEqual(['name', 'contactid']);
+        expect(listed()).toEqual(['contactid', 'name']);
       } finally {
         localStorage.removeItem(DUPLICATE_ATTRIBUTES_STORAGE_KEY);
       }

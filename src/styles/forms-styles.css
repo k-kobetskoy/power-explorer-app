@@ -145,7 +145,8 @@ app-float-field [data-slot=select-trigger][data-size] {
     padding-bottom: 0;
 }
 
-app-float-field hlm-select-value {
+app-float-field hlm-select-value,
+app-float-field .fl-select-count {
     align-self: stretch;
     display: flex;
     align-items: flex-end;
@@ -153,6 +154,9 @@ app-float-field hlm-select-value {
     padding-top: var(--fl-pad-top);
     padding-bottom: var(--fl-pad-bottom);
 }
+
+/* The trigger greys its text while the list is empty; the count of the values is a value while the options load */
+app-float-field .fl-select-count { color: var(--foreground); }
 
 app-float-field .fl-label {
     position: absolute;

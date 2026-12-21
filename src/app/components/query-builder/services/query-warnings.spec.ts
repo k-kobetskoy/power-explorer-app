@@ -431,6 +431,75 @@ describe('query warnings', () => {
     });
   });
 
+  describe('distinct without an order (PER-179)', () => {
+    const MESSAGE = 'Distinct without an order: rows may come in random order, so loading more pages can repeat or miss rows. Add an order';
+    const query = (fetchAttributes: string, body: string) =>
+      `<fetch ${fetchAttributes}><entity name="account"><attribute name="name" />${body}</entity></fetch>`;
+    const fetchWarnings = (text: string) => {
+      const warnings = findQueryWarnings(parse(text));
+      return warnings.get(root()) ?? [];
+    };
+
+    it('marks the fetch node, for distinct true and 1', fakeAsync(() => {
+      expect(fetchWarnings(query('distinct="true"', ''))).toEqual([MESSAGE]);
+      expect(fetchWarnings(query('distinct="1"', ''))).toEqual([MESSAGE]);
+      expect(findQueryWarnings(root()).size).toBe(1);
+      flush();
+    }));
+
+    it('does not mark a query without distinct or with distinct off', fakeAsync(() => {
+      expect(fetchWarnings(query('', ''))).toEqual([]);
+      expect(fetchWarnings(query('distinct="false"', ''))).toEqual([]);
+      expect(fetchWarnings(query('distinct="0"', ''))).toEqual([]);
+      flush();
+    }));
+
+    it('does not mark a query with top', fakeAsync(() => {
+      expect(fetchWarnings(query('distinct="true" top="5"', ''))).toEqual([]);
+      flush();
+    }));
+
+    it('does not mark an aggregate query', fakeAsync(() => {
+      expect(fetchWarnings(query('distinct="true" aggregate="true"', ''))).toEqual([]);
+      flush();
+    }));
+
+    it('is cleared by an order with an attribute or an alias', fakeAsync(() => {
+      expect(fetchWarnings(query('distinct="true"', '<order attribute="name" />'))).toEqual([]);
+      expect(fetchWarnings(query('distinct="true"', '<order alias="total" />'))).toEqual([]);
+      flush();
+    }));
+
+    it('is not cleared by an empty order', fakeAsync(() => {
+      expect(fetchWarnings(query('distinct="true"', '<order />'))).toEqual([MESSAGE]);
+      flush();
+    }));
+
+    it('is cleared by an order in a link-entity', fakeAsync(() => {
+      const linked = '<link-entity name="contact" from="a" to="b" alias="c"><order attribute="fullname" /></link-entity>';
+      expect(fetchWarnings(query('distinct="true"', linked))).toEqual([]);
+      flush();
+    }));
+
+    it('follows the tree and does not block Execute', fakeAsync(() => {
+      let latest: QueryWarnings;
+      let valid: boolean;
+      nodeTreeService.warnings$.subscribe(w => latest = w);
+      nodeTreeService.validationResult$.subscribe(r => valid = r.isValid);
+      parse(query('distinct="true"', ''));
+      tick(50);
+      expect(latest.get(root())).toEqual([MESSAGE]);
+      expect(valid).toBeTrue();
+
+      const order = nodeTreeService.addNode(QueryNodeData.Order.NodeName, root().next);
+      expect(latest.has(root())).toBeTrue();
+
+      order.setAttribute(AttributeData.Order.Attribute, 'name');
+      expect(latest.has(root())).toBeFalse();
+      flush();
+    }));
+  });
+
   describe('hidden suggestions', () => {
     let hidden: ReadonlySet<string>;
 

@@ -18,6 +18,7 @@ import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
+import { orderSortHint$ } from '../helpers/order-sort-hint';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
@@ -77,6 +78,7 @@ export class OrderFormComponent implements OnInit {
 
   readonly isLoadingAttributes$ = new BehaviorSubject<boolean>(false);
   filteredAttributes$: Observable<AttributeModel[]>;
+  sortHint$: Observable<string | null>;
 
   attributeFormControl = new FormControl('');
   aliasFormControl = new FormControl('');
@@ -137,6 +139,7 @@ export class OrderFormComponent implements OnInit {
       retryOn$: this.attributeService.changes$
     });
 
+    this.sortHint$ = orderSortHint$(this.selectedNode(), attributes$);
     this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode())), this.destroyRef);
   }
 

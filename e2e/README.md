@@ -108,7 +108,7 @@ The scenarios for the tasks of the integration branch (PER-160) are grouped by a
 | Spec | Tasks | Needs |
 |---|---|---|
 | `fetchxml-parsing.spec.ts`: Parse, the Fetch form, flags, rejected XML, the editor (cursor, undo, Skip validation, completion), text in an element that does not hold text (warning in the editor and after Parse), errors for a tag that is not closed or a lost quote, spaces and line breaks around the text of `<value>` | PER-72, 73, 122, 124, 125, 129, 130, 131, 132, 133 | nothing from the sandbox data |
-| `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, the values of In as chips (from the XML, the x of a chip, a pasted list of three lines with a comma inside a line, Remove all, Between without chips), order warnings, a column picked from the list when its name is already typed (click, Enter) | PER-102, 136, 137, 138, 139, 145, 169 | metadata of `account` and `contact` |
+| `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, the values of In as chips (from the XML, the x of a chip, a pasted list of three lines with a comma inside a line, Remove all, Between without chips), order warnings, a column picked from the list when its name is already typed (click, Enter), In and Not In on choice, status and Boolean columns picked from a list of options (two picks and an uncheck written as a difference, a code not in the list, `true` from the XML checked as `1`, a letter typed in the list finds the option by its name, Enter codes instead, Between without the list) | PER-102, 136, 137, 138, 139, 145, 169, 196 | metadata of `account` and `contact` |
 | `metadata-validators.spec.ts`: exact names, primary keys, alias message, Esc, form and tree, metadata that fails to load and is reloaded | PER-74, 94, 95, 100, 134, 135, 139 | metadata of `account` and `contact` |
 | `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities, the row number column pinned after a horizontal scroll (position, opaque background, edge only after a scroll, selected cell keeps the edge) | PER-75, 77, 110, 112 | metadata of `account`, rows of `systemuser` |
 | `main-process-log.spec.ts`: `main.log` has the token line and no token, address or account name | PER-115 | any environment |
@@ -212,6 +212,12 @@ The scenarios for PER-142:
 |---|---|---|
 | `entityname-field.spec.ts`: the Entity field of a new condition and a new order picks a link-entity, writes its alias to the XML (first in an order) and the query runs, the tree shows `bu.name`; another Entity makes a column it does not have an error under Attribute at once and turns Execute off, the operator and the value stay, going back clears it; no field in a query without a link-entity; an order inside a link-entity with an `entityname` is an error under Entity, clearing it fixes it; the hint under an outer link-entity (filter and condition) and none under an inner one; the hint of an order in a link-entity | PER-142 | metadata of `systemuser` and `businessunit`, rows of `systemuser` |
 
+The scenarios for PER-179:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `sort-hints.spec.ts`: `distinct` without an order is a warning on the Fetch node (tooltip text) that goes when an order is added, and Execute stays on; no warning with `top`, without `distinct` or with an order in a link-entity; the Order form says "sorted by label" for a choice column, "by number" with `useraworderby`, "by the name of the related record" for a lookup, and nothing for other columns, and follows the picked column | PER-179 | metadata of `account` |
+
 The scenarios for PER-153:
 
 | Spec | Task | Needs |
@@ -259,3 +265,9 @@ The scenarios for PER-175:
 | Spec | Task | Needs |
 |---|---|---|
 | `date-only-operators.spec.ts`: `birthdate` (behavior DateOnly) offers no Last X Hours, Next X Hours, Older Than X Hours or Older Than X Minutes, its Equal field is a day without a time, and the query runs; `createdon` keeps the four operators and a field with a time; `lastusedincampaign` (format DateOnly, behavior UserLocal) keeps them too and a query with Last X Hours runs; Last X Hours from the XML on `birthdate` stays in the select with its value and is not run; a time in the value of Equal on `birthdate` stays in the query while the field shows the day. Metadata check: the answer names the format and the behavior of these columns | PER-175 | metadata and rows of `contact` |
+
+The scenarios for PER-152:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `suggestion-order.spec.ts`: a filled attribute, order, condition and entity field open the full list with the current value first and other names after it; typing `name` in the attribute field and `contact` in the entity field puts the exact match first; after a pick the list is full again | PER-152 | metadata of `account` and `contact` |

@@ -132,7 +132,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
         const shown = watch(list.suggestions());
 
         nameEntity('account');
-        expect(shown()).toEqual(['name', 'createdon']);
+        expect(shown()).toEqual(['createdon', 'name']);
         nameEntity('contact');
         expect(shown()).toEqual(['fullname']);
         finish();

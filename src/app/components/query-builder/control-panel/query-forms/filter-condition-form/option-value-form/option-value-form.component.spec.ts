@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, ReplaySubject, of, throwError } from 'rxjs';
 import { SessionStore } from 'src/app/services/session-store';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../../../models/constants/attribute-data';
@@ -21,7 +21,7 @@ describe('Option value form: empty and failed lists', () => {
 
   const environment = { url: 'https://org.crm.dynamics.com', apiUrl: 'https://org.crm.dynamics.com', friendlyName: 'Test', urlName: 'org' };
 
-  function setUp(options: Observable<{ value: number, label: string }[]>, withEnvironment = true): OptionValueFormComponent {
+  function setUp(options: Observable<{ value: number, label: string }[]>, withEnvironment = true, operator?: string, values: string[] = []): OptionValueFormComponent {
     TestBed.configureTestingModule({
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
@@ -41,6 +41,10 @@ describe('Option value form: empty and failed lists', () => {
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     const condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, 'pet_priority');
+    if (operator) {
+      condition.setAttribute(AttributeData.Condition.Operator, operator);
+      nodeTree.addValueNodes(condition, values);
+    }
     fixture = TestBed.createComponent(ControlPanelComponent);
     nodeTree.selectedNode$ = condition;
     fixture.detectChanges();
@@ -131,4 +135,149 @@ describe('Option value form: empty and failed lists', () => {
     expect(openedText()).toBe('Choose a valid entity to load the options.');
     finish();
   }));
+
+  describe('In and Not In', () => {
+    const high = [{ value: 1, label: 'High' }, { value: 2, label: 'Low' }];
+    const el = () => fixture.nativeElement as HTMLElement;
+    const list = () => el().querySelector('app-option-multi-select');
+    const codes = () => el().querySelector<HTMLInputElement>('#multi-values');
+    const link = (name: string) => Array.from(el().querySelectorAll('button')).find(button => button.textContent.trim() === name);
+    const note = () => el().querySelector('app-multi-value-form p.text-xs:not(.text-destructive)')?.textContent.trim();
+
+    function settle(): void {
+      fixture.detectChanges();
+      tick(100);
+      fixture.detectChanges();
+    }
+
+    it('picks from the list when the options are loaded, and offers the codes', fakeAsync(() => {
+      setUp(of(high), true, 'in', ['1']);
+
+      expect(list()).toBeTruthy();
+      expect(codes()).toBeNull();
+      expect(link('Enter codes instead')).toBeTruthy();
+      finish();
+    }));
+
+    it('also picks from the list for Not In', fakeAsync(() => {
+      setUp(of(high), true, 'not-in', ['1']);
+
+      expect(list()).toBeTruthy();
+      finish();
+    }));
+
+    it('types the codes after the link, and goes back with the other link', fakeAsync(() => {
+      setUp(of(high), true, 'in', ['1']);
+
+      link('Enter codes instead').click();
+      settle();
+      expect(list()).toBeNull();
+      expect(codes()).toBeTruthy();
+      expect(note()).toContain('Separate values with commas');
+      expect(link('Choose from the list')).toBeTruthy();
+
+      link('Choose from the list').click();
+      settle();
+      expect(list()).toBeTruthy();
+      expect(codes()).toBeNull();
+      finish();
+    }));
+
+    it('does not keep the choice of the codes in the form of the next open', fakeAsync(() => {
+      setUp(of(high), true, 'in', ['1']);
+      link('Enter codes instead').click();
+      settle();
+      fixture.destroy();
+
+      fixture = TestBed.createComponent(ControlPanelComponent);
+      fixture.detectChanges();
+      tick(100);
+      fixture.detectChanges();
+
+      expect(list()).toBeTruthy();
+      finish();
+    }));
+
+    it('shows the list with the spinner while the options load', fakeAsync(() => {
+      const form = setUp(of([]), true, 'in', ['1']);
+      form.isLoading$.next(true);
+      settle();
+
+      expect(list()).toBeTruthy();
+      expect(el().querySelector('hlm-spinner')).toBeTruthy();
+      finish();
+    }));
+
+    for (const [name, reason, text] of [
+      ['has no options', 'no-options', 'This choice has no options. You can still enter codes.'],
+      ['could not load them', 'load-failed', 'Could not load the options. Reload to try again, or enter the codes.']
+    ]) {
+      it(`types the codes with the reason when the list ${name}`, fakeAsync(() => {
+        spyOn(console, 'error');
+        setUp(reason === 'load-failed' ? throwError(() => new Error('boom')) : of([]), true, 'in', ['1']);
+
+        expect(list()).toBeNull();
+        expect(codes()).toBeTruthy();
+        expect(note()).toBe(text);
+        expect(link('Choose from the list')).toBeUndefined();
+        finish();
+      }));
+    }
+
+    it('types the codes with the reason when there is no environment', fakeAsync(() => {
+      setUp(of([]), false, 'in');
+
+      expect(codes()).toBeTruthy();
+      expect(note()).toBe('Connect to an environment to choose from the options, or enter the codes.');
+      finish();
+    }));
+
+    it('types the codes with the reason when the entity is not valid', fakeAsync(() => {
+      setUp(of(high), true, 'in');
+      TestBed.inject(NodeTreeService).getNodeTree().value.root.next.setAttribute(AttributeData.Entity.Name, '');
+      settle();
+
+      expect(codes()).toBeTruthy();
+      expect(note()).toBe('Choose a valid entity to see the options, or enter the codes.');
+      finish();
+    }));
+
+    it('keeps the reason next to an error', fakeAsync(() => {
+      setUp(of([]), true, 'in');
+      codes().focus();
+      codes().blur();
+      settle();
+
+      expect(note()).toBe('This choice has no options. You can still enter codes.');
+      expect(el().querySelector('app-multi-value-form app-field-error p')).toBeTruthy();
+      finish();
+    }));
+
+    it('keeps the field of the codes while it has the focus when the options arrive, and goes back to the list after', fakeAsync(() => {
+      const options = new ReplaySubject<{ value: number, label: string }[]>(1);
+      options.next([]);
+      setUp(options, true, 'in');
+      document.body.appendChild(fixture.nativeElement);
+      codes().focus();
+
+      options.next(high);
+      settle();
+      expect(codes()).toBeTruthy();
+
+      codes().blur();
+      codes().dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      settle();
+      expect(list()).toBeTruthy();
+      finish();
+    }));
+
+    it('keeps the field of the codes for an operator with two values', fakeAsync(() => {
+      setUp(of(high), true, 'between', ['1', '2']);
+
+      expect(list()).toBeNull();
+      expect(codes()).toBeTruthy();
+      expect(note()).toContain('Enter multiple values separated by commas');
+      finish();
+    }));
+  });
 });
