@@ -39,6 +39,7 @@ describe('API_ENDPOINTS', () => {
     expect(url(AttributeType.STATE)).toContain('Microsoft.Dynamics.CRM.StateAttributeMetadata');
     expect(url(AttributeType.PICKLIST)).toContain('Microsoft.Dynamics.CRM.PicklistAttributeMetadata');
     expect(url(AttributeType.STATUS)).toContain('Microsoft.Dynamics.CRM.StatusAttributeMetadata');
+    expect(url(AttributeType.MULTI_SELECT_PICKLIST)).toContain('Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata');
     // a state before it does not leak into the next call
     expect(url(AttributeType.PICKLIST)).toContain('Microsoft.Dynamics.CRM.PicklistAttributeMetadata');
   });

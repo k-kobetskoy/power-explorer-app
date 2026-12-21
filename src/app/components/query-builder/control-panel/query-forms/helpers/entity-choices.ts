@@ -92,7 +92,7 @@ function linkChoices(node: QueryNode): { choices: EntityChoice[]; notes: string[
  */
 export function entityChoices(node: QueryNode): EntityChoices {
   if (isInsideLink(node)) {
-    const name = linkName(node.getParentEntity());
+    const name = linkName(node.getParentEntity()!);
     const own: EntityChoice = { value: '', label: name || 'This link', description: name ? 'This link' : NO_TABLE, disabled: false };
     return { own, ownText: name ? `${name} (this link)` : 'This link', links: [], notes: [] };
   }

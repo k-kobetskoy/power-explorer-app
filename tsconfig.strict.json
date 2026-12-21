@@ -9,12 +9,10 @@
   ],
   "include": [
     "src/**/*.d.ts",
-    "src/app/ui/**/src/**/*.ts",
-    "src/app/platform/**/*.ts",
-    "src/app/services/**/*.ts",
-    "src/app/models/**/*.ts"
+    "src/app/**/*.ts"
   ],
   "exclude": [
-    "src/**/*.spec.ts"
+    "src/**/*.spec.ts",
+    "src/app/components/query-builder/services/unparsed-edits-testing.ts"
   ]
 }

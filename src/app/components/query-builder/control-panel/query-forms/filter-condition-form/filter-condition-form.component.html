@@ -14,7 +14,7 @@
                     <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
                   } @else if (attributeFormControl.value) {
                     <hlm-input-group-addon align="inline-end">
-                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="clearAndFocus(attributeFormControl, 'condition-attribute')">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="clearAttribute()">
                       <ng-icon name="lucideX" />
                     </button>
                     </hlm-input-group-addon>

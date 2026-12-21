@@ -21,6 +21,7 @@ import { FieldErrorsDirective } from '../../shared/field-errors.directive';
 import { FormErrors } from '../../shared/form-errors';
 import { ChipRemoval, ValueChip, ValueChipsComponent } from '../multi-value-form/value-chips.component';
 import type { OptionSource } from './option-value-form.component';
+import { CenterHighlightedOptionDirective } from '../../helpers/center-highlighted-option.directive';
 
 const NOT_IN_LIST = 'not in the list';
 
@@ -48,6 +49,7 @@ interface Choice {
     HlmSelectImports,
     HlmSpinner,
     OptionLabelPipe,
+    CenterHighlightedOptionDirective,
     ReactiveFormsModule,
     ValueChipsComponent
   ],
@@ -115,7 +117,9 @@ export class OptionMultiSelectComponent implements OnInit {
 
     afterNextRender(() => {
       const listId = document.getElementById(this.triggerId)?.getAttribute('aria-controls');
-      document.getElementById(listId)?.setAttribute('aria-multiselectable', 'true');
+      if (listId) {
+        document.getElementById(listId)?.setAttribute('aria-multiselectable', 'true');
+      }
     }, { injector: this.injector });
   }
 

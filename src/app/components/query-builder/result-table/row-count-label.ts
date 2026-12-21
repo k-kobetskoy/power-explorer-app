@@ -8,7 +8,7 @@ export const TOTAL_RECORD_COUNT_LIMIT = 5000;
  * Without a usable total it is the plain count.
  */
 export function rowCountLabel(loaded: number, total: TotalRecordCount | null | undefined, hasMore: boolean): string {
-  let totalText: string;
+  let totalText: string | null;
 
   if (!total) {
     totalText = null;

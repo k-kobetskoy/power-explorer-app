@@ -1,5 +1,7 @@
 import { Injectable, Injector, inject } from '@angular/core';
-import { Observable, distinctUntilChanged, map, merge, takeUntil } from 'rxjs';
+import { Observable, catchError, combineLatest, concat, distinctUntilChanged, map, merge, of, startWith, switchMap, take, takeUntil } from 'rxjs';
+import { EntityEntityService } from '../../../entity-services/entity-entity.service';
+import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { VALID_RESULT, ValidationResult } from '../../../validation.service';
 import { QueryNode } from 'src/app/components/query-builder/models/query-node';
 import { INodeValidator } from '../../abstract/i-node-validator';
@@ -11,11 +13,14 @@ import { invalidAt } from '../../../../models/validation-result';
 
 /**
  * Validates that the alias of a link-entity and the result column name of an attribute are not used by another
- * node. Dataverse rejects such a query. Every node of the colliding group gets the error.
+ * node. Dataverse rejects such a query. Every node of the colliding group gets the error. The primary key of the
+ * main entity is part of the check for `matchfirstrowusingcrossapply` columns (see findAliasCollisions): it comes
+ * from the entity metadata, and until that is loaded, or without an environment, the key is not checked.
  */
 @Injectable({ providedIn: 'root' })
 export class AliasCollisionNodeValidatorService implements INodeValidator {
 
+  private readonly entityService = inject(EntityEntityService);
   // Looked up on first use: NodeTreeService creates nodes, and so validators, while it is being constructed
   private readonly injector = inject(Injector);
 
@@ -23,11 +28,28 @@ export class AliasCollisionNodeValidatorService implements INodeValidator {
     const nodeTree = this.injector.get(NodeTreeService);
 
     // The other nodes of the group change without this node changing: only the tree reports it
-    return merge(node.attributes$, nodeTree.treeChanged$).pipe(
-      map(() => findAliasCollisions(node.getRootNode()).get(node) ?? null),
+    const change$ = merge(node.attributes$, nodeTree.treeChanged$);
+
+    return combineLatest([change$, this.primaryKeys$()]).pipe(
+      map(([, primaryKeyOf]) => findAliasCollisions(node.getRootNode(), primaryKeyOf).get(node) ?? null),
       distinctUntilChanged(),
       map(message => message ? invalidAt(message, this.fieldOf(node)) : VALID_RESULT),
       takeUntil(node.destroyed$),
+    );
+  }
+
+  /** The primary key of a table by its name. Empty until the entity list is loaded, and when it cannot be loaded. */
+  private primaryKeys$(): Observable<(entityName: string) => string | undefined> {
+    const attempt = (): Observable<EntityModel[]> => this.entityService.getEntities().pipe(
+      catchError(() => concat(of([] as EntityModel[]), this.entityService.changes$.pipe(take(1), switchMap(attempt))))
+    );
+
+    return attempt().pipe(
+      map(entities => {
+        const keys = new Map(entities.map(entity => [entity.logicalName.toLowerCase(), entity.primaryIdAttribute] as const));
+        return (entityName: string) => keys.get(entityName.toLowerCase()) || undefined;
+      }),
+      startWith(() => undefined as string | undefined)
     );
   }
 

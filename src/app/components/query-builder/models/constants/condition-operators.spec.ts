@@ -394,6 +394,39 @@ describe('The condition operator catalog', () => {
   });
 });
 
+describe('The operators of a multi-select choice column (PER-215)', () => {
+  const listOf = (type: string) => operatorsFor(type).map(definition => definition.value);
+
+  it('are the ones Dataverse accepted on a sandbox, with the two that take several values last', () => {
+    expect(listOf(AttributeType.MULTI_SELECT_PICKLIST)).toEqual([
+      'eq', 'ne', 'in', 'not-in', 'null', 'not-null', 'contain-values', 'not-contain-values'
+    ]);
+  });
+
+  it('are the only columns that get Contain Values and Does Not Contain Values', () => {
+    for (const type of Object.values(AttributeType).filter(type => type !== AttributeType.MULTI_SELECT_PICKLIST)) {
+      expect(listOf(type)).withContext(type).not.toContain('contain-values');
+      expect(listOf(type)).withContext(type).not.toContain('not-contain-values');
+    }
+  });
+
+  it('take several values, like In', () => {
+    expect(FilterStaticData.isMultiValueOperator('contain-values')).toBeTrue();
+    expect(FilterStaticData.isMultiValueOperator('not-contain-values')).toBeTrue();
+    expect(FilterStaticData.isTwoValueOperator('contain-values')).toBeFalse();
+  });
+
+  it('are not offered for a File, an Image or another Virtual column, which are not in the condition list', () => {
+    for (const type of [AttributeType.FILE, AttributeType.IMAGE, AttributeType.VIRTUAL]) {
+      expect(listOf(type)).withContext(type).toEqual([]);
+    }
+  });
+
+  it('do not change the list of a choice column', () => {
+    expect(pairs(FilterStaticData.operatorOptions(AttributeType.PICKLIST))).toEqual(OLD_FilterPickListOperators);
+  });
+});
+
 describe('The operators that depend on the column (PER-172)', () => {
   const USER = ['eq-userid', 'ne-userid'];
   const BUSINESS_UNIT = ['eq-businessid', 'ne-businessid'];

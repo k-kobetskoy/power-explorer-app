@@ -19,6 +19,7 @@ import { ControlPanelComponent } from '../control-panel.component';
 import { describeError, errorsOf } from '../../models/node-errors';
 import { ValidationResult } from '../../models/validation-result';
 import { By } from '@angular/platform-browser';
+import { ALIAS_RULE_MESSAGE } from '../../services/attribute-services/validators/attributes/attribute-alias-value-validator.service';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
 
 describe('Form errors', () => {
@@ -160,7 +161,7 @@ describe('Form errors', () => {
       attribute.setAttribute(AttributeData.Attribute.Alias, '1 a');
       select(attribute);
 
-      expect(errorOf('alias')).toContain('Alias must not start with a digit or contain spaces.');
+      expect(errorOf('alias')).toContain(ALIAS_RULE_MESSAGE);
       finish();
     }));
   });
@@ -185,7 +186,7 @@ describe('Form errors', () => {
       const alias = messageOf(errors, 'alias');
 
       expect(name()).toBe('');
-      expect(alias()).toContain('Alias must not start');
+      expect(alias()).toContain('Alias must start');
       errors.field('name').leave();
       expect(name()).toContain(`Attribute 'name' is required.`);
       errors.field('name').reset();
@@ -357,6 +358,21 @@ describe('Form errors', () => {
     }));
   });
 
+  describe('the alias rule', () => {
+    it('is not checked on the entity (Dataverse accepts any value there), but is on an attribute and a link-entity', fakeAsync(() => {
+      for (const alias of ['1 a', 'a-b']) {
+        const [, entity, attribute, link] = parse(`<fetch><entity name="account" alias="${alias}">
+          <attribute name="name" alias="${alias}" /><link-entity name="contact" from="a" to="b" alias="${alias}" /></entity></fetch>`);
+        settle();
+
+        expect(resultOf(entity).errors).withContext(`entity '${alias}'`).toEqual([]);
+        expect(resultOf(attribute).errors.join()).withContext(`attribute '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
+        expect(resultOf(link).errors.join()).withContext(`link-entity '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
+      }
+      finish();
+    }));
+  });
+
   describe('every error of a node is on its form', () => {
     it('under a field or on the last lines, for every kind of node', fakeAsync(() => {
       const nodes = parse(`<fetch top="abc">
@@ -382,6 +398,16 @@ describe('Form errors', () => {
           expect(text()).withContext(`${node.tagName}: ${error.message}`).toContain(error.message);
         }
       }
+      finish();
+    }));
+
+    it('also for an entity, whose alias is not an error', fakeAsync(() => {
+      const [, entity] = parse('<fetch><entity alias="1 a" /></fetch>');
+      settle();
+
+      expect(errorsOf(resultOf(entity)).length).toBe(1);
+      select(entity);
+      expect(text()).toContain(errorsOf(resultOf(entity))[0].message);
       finish();
     }));
   });

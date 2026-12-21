@@ -26,7 +26,7 @@ interface FetchXmlQueryOptions {
 export interface HeaderMetadata {
   displayName: string;
   logicalName: string;
-  type: string;
+  type: string | undefined;
 }
 
 export interface MatTableRawData {
@@ -70,6 +70,8 @@ export interface RowsState {
   loadMoreError?: { message: string; code?: string };
 }
 
+type RowsWithContinuation = RowsState & { continuation: QueryContinuation };
+
 /** The single state of the latest query execution; the result table renders from it. */
 export type ExecutionState =
   | { status: 'idle' }
@@ -88,7 +90,7 @@ interface ExecutionSource {
 
 type ExecutionRequest =
   | { kind: 'execute'; xml: string; source: ExecutionSource | null }
-  | { kind: 'loadMore'; rows: RowsState };
+  | { kind: 'loadMore'; rows: RowsWithContinuation };
 
 // Define an interface for the Dataverse response
 interface DataverseExecuteXmlResponse {
@@ -129,7 +131,7 @@ function readTotalRecordCount(response: DataverseExecuteXmlResponse, sentXml: st
 export class XmlExecutorService {
   private readonly httpClient = inject(HttpClient);
   private readonly entityEntityService = inject(EntityEntityService);
-  private rawDataverseResultSubject = new BehaviorSubject<DataverseExecuteXmlResponse>(null);
+  private rawDataverseResultSubject = new BehaviorSubject<DataverseExecuteXmlResponse | null>(null);
 
   private readonly executionRequests$ = new Subject<ExecutionRequest>();
   private readonly executionState = new BehaviorSubject<ExecutionState>({ status: 'idle' });
@@ -150,7 +152,7 @@ export class XmlExecutorService {
       .subscribe(state => this.executionState.next(state));
   }
 
-  getRawDataverseRawResult(): BehaviorSubject<DataverseExecuteXmlResponse> {
+  getRawDataverseRawResult(): BehaviorSubject<DataverseExecuteXmlResponse | null> {
     return this.rawDataverseResultSubject;
   }
 
@@ -212,7 +214,7 @@ export class XmlExecutorService {
       return;
     }
 
-    this.executionRequests$.next({ kind: 'loadMore', rows: state });
+    this.executionRequests$.next({ kind: 'loadMore', rows: { ...state, continuation: state.continuation } });
   }
 
   /**
@@ -240,7 +242,7 @@ export class XmlExecutorService {
 
   private executeFirstPage(xml: string, source: ExecutionSource | null): Observable<ExecutionState> {
     const executionId = ++this.lastExecutionId;
-    let entitySetName: string = null;
+    let entitySetName: string | null = null;
 
     return defer(() => {
       // Read once: a later environment change must not re-send this query
@@ -285,7 +287,7 @@ export class XmlExecutorService {
               executionId,
               totalRecordCount: readTotalRecordCount(response, sentXml),
               continuation: this.buildContinuation(response, getPageableQueryPage(sentXml), {
-                xml: sentXml, entitySetName, environmentUrl, columnPlan, receivedRows: data
+                xml: sentXml, entitySetName: entitySetName!, environmentUrl, columnPlan, receivedRows: data
               })
             })),
             catchError(error => of(this.reportProcessingError(error, data.length)))
@@ -302,8 +304,8 @@ export class XmlExecutorService {
    * Emits the shown rows marked as loading and then the rows with the next page appended. A change
    * of the environment cancels the request and leaves the rows as they were.
    */
-  private runLoadMore(shown: RowsState): Observable<ExecutionState> {
-    const previous: RowsState = { ...shown, isLoadingMore: false, loadMoreError: undefined };
+  private runLoadMore(shown: RowsWithContinuation): Observable<ExecutionState> {
+    const previous: RowsWithContinuation = { ...shown, isLoadingMore: false, loadMoreError: undefined };
     const { continuation } = previous;
 
     const nextRows$ = defer(() => this.executeRequest(
@@ -330,7 +332,7 @@ export class XmlExecutorService {
   }
 
   /** Shapes all received rows together, the way one response of that size would be shaped. */
-  private appendPage(previous: RowsState, response: DataverseExecuteXmlResponse): Observable<ExecutionState> {
+  private appendPage(previous: RowsWithContinuation, response: DataverseExecuteXmlResponse): Observable<ExecutionState> {
     const { continuation } = previous;
     const page = response?.value || [];
 
@@ -410,7 +412,7 @@ export class XmlExecutorService {
     };
   }
 
-  private reportRequestError(error: any, entitySetName: string) {
+  private reportRequestError(error: any, entitySetName: string | null) {
     // The message of an HTTP error holds the URL, and the URL holds the query and the paging cookie
     // with values of records: neither is logged
     const logged = error instanceof HttpErrorResponse
@@ -460,7 +462,7 @@ export class XmlExecutorService {
     return options;
   }
 
-  private executeRequest(xml: string, entitySetName: string, environmentUrl: string): Observable<DataverseExecuteXmlResponse> {
+  private executeRequest(xml: string, entitySetName: string | null, environmentUrl: string): Observable<DataverseExecuteXmlResponse> {
     if (!entitySetName) {
       throw new Error('Entity name is missing or invalid. Please select a valid entity for your query');
     }
@@ -479,7 +481,7 @@ export class XmlExecutorService {
   }
 
   private buildRequestOptions(options: FetchXmlQueryOptions): { headers: HttpHeaders } {
-    const preferOptions = [];
+    const preferOptions: string[] = [];
 
     // Add annotations option
     if (options.includeAnnotations) {

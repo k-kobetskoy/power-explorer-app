@@ -478,6 +478,40 @@ test.describe('PER-196 the values of In and Not In are picked from the options',
   });
 });
 
+test.describe('PER-212, PER-205 the open list of options shows the selected option', () => {
+  // Industry of an account has 33 options: the list scrolls
+  async function expectHighlightedInView(window: Page): Promise<void> {
+    const list = window.locator('hlm-select-content');
+    await expect(list).toBeVisible();
+    expect(await list.evaluate(el => el.scrollHeight > el.clientHeight), 'the list must scroll for this test to mean anything').toBe(true);
+    await expect.poll(() => list.evaluate(el => {
+      const option = el.querySelector('hlm-select-item[data-highlighted]');
+      if (!option) return 'no highlighted option';
+      const inside = el.getBoundingClientRect();
+      const box = option.getBoundingClientRect();
+      return box.top >= inside.top - 1 && box.bottom <= inside.bottom + 1 ? 'in view' : `out of view by ${Math.round(Math.max(inside.top - box.top, box.bottom - inside.bottom))} px`;
+    })).toBe('in view');
+  }
+
+  test('a choice with one value opens with its option in view', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="industrycode" operator="eq" value="16"/>');
+    await expect(field(window, 'picklist-value')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await field(window, 'picklist-value').click();
+    await expectHighlightedInView(window);
+    await expect(window.locator('hlm-select-item[data-highlighted]')).toContainText('16');
+  });
+
+  test('a choice with In opens with its last picked option in view', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="industrycode" operator="in"><value>16</value></condition>');
+    await expect(field(window, 'picklist-values')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await field(window, 'picklist-values').click();
+    await expectHighlightedInView(window);
+    await expect(window.locator('hlm-select-item[data-highlighted]')).toContainText('16');
+  });
+});
+
 test.describe('PER-139 order warnings respect entityname', () => {
   test('orders on the same column of different entities are not duplicates', async ({ app, window }) => {
     await loadQuery(app, window,
