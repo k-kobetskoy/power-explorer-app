@@ -491,3 +491,38 @@ describe('The hierarchy operators (PER-176)', () => {
     }
   });
 });
+
+describe('The operators of hours and minutes (PER-175)', () => {
+  const TIME_OPERATORS = ['last-x-hours', 'next-x-hours', 'olderthan-x-hours', 'olderthan-x-minutes'];
+  const offered = (type: string, facts?: { dateOnly?: boolean }) => operatorsFor(type, facts).map(definition => definition.value);
+  const hasAll = (list: string[]) => TIME_OPERATORS.every(operator => list.includes(operator));
+  const hasNone = (list: string[]) => TIME_OPERATORS.every(operator => !list.includes(operator));
+
+  it('are offered on a date column that holds a time', () => {
+    expect(hasAll(offered(AttributeType.DATE_TIME, { dateOnly: false }))).toBeTrue();
+  });
+
+  it('are not offered on a date column that holds only a day, and the other date operators stay', () => {
+    const list = offered(AttributeType.DATE_TIME, { dateOnly: true });
+    expect(hasNone(list)).toBeTrue();
+    expect(list).toEqual(jasmine.arrayContaining(['eq', 'gt', 'between', 'on', 'last-x-days', 'last-x-weeks', 'today', 'olderthan-x-days']));
+  });
+
+  it('are offered while it is not known what the column holds', () => {
+    expect(hasAll(offered(AttributeType.DATE_TIME))).toBeTrue();
+    expect(hasAll(offered(AttributeType.DATE_TIME, {}))).toBeTrue();
+  });
+
+  it('do not change the column types, so a value after them is still checked as a count', () => {
+    for (const operator of TIME_OPERATORS) {
+      expect(findOperator(operator).types).toEqual([AttributeType.DATE_TIME]);
+      expect(checkValueFormat(valueKindFor(operator, AttributeType.DATE_TIME), 'abc')).not.toBeNull();
+    }
+  });
+
+  it('leave the list of every other column type as it is', () => {
+    for (const type of [AttributeType.INTEGER, AttributeType.STRING, AttributeType.LOOKUP]) {
+      expect(operatorsFor(type, { dateOnly: true }).map(definition => definition.value)).toEqual(operatorsFor(type).map(definition => definition.value));
+    }
+  });
+});
