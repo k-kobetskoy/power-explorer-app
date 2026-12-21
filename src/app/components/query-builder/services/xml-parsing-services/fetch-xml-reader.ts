@@ -1,8 +1,10 @@
+import { xml } from '@codemirror/lang-xml';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { SyntaxNode } from '@lezer/common';
 import { NodeComments } from '../../models/query-node';
-import { NodeTag, NODE_TAGS, NODE_TYPES, findAttributeType, holdsElementText, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
+import { NodeTag, NODE_TAGS, NODE_TYPES, canBeTurnedOff, findAttributeType, holdsElementText, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
+import { isTurnedOffComment, turnedOffBody } from './turned-off-comment';
 
 export const PARSER_NODE_NAMES = {
   document: 'Document',
@@ -48,6 +50,8 @@ export interface ParsedElement {
   children: ParsedElement[];
   /** Absent when the element has no comments. */
   comments?: NodeComments;
+  /** The element was written as an `off:` comment: it is in the query, turned off. */
+  disabled?: boolean;
 }
 
 export interface FetchXmlDiagnostic {
@@ -168,6 +172,71 @@ function error(from: number, to: number, message: string): FetchXmlDiagnostic {
 function readComment(state: EditorState, node: SyntaxNode): string {
   const raw = state.sliceDoc(node.from, node.to);
   return raw.replace(/^<!--/, '').replace(/-->$/, '');
+}
+
+/**
+ * A comment that starts with `off:` and holds exactly one element that FetchXML lets be turned off is that element,
+ * turned off. Any other comment, also one that starts with the marker, stays a plain comment. What is wrong with the
+ * element inside is reported on the comment: its text is not part of the document.
+ */
+function readTurnedOff(
+  state: EditorState,
+  comment: SyntaxNode,
+  parent: ParsedElement,
+  diagnostics: FetchXmlDiagnostic[],
+  unknownAttributes: 'error' | 'warning'
+): ParsedElement | null {
+  const text = readComment(state, comment);
+
+  if (!isTurnedOffComment(text)) {
+    return null;
+  }
+
+  const body = turnedOffBody(text);
+  const inner = EditorState.create({ doc: body, extensions: [xml()] });
+  const tree = body ? ensureSyntaxTree(inner, inner.doc.length, DEFAULT_SYNTAX_TREE_TIMEOUT_MS) : null;
+  const elements = tree?.topNode.getChildren(PARSER_NODE_NAMES.element) ?? [];
+
+  if (!tree || elements.length !== 1 || !isOnlyElement(inner, tree.topNode) || hasErrorNode(tree.topNode)) {
+    return null;
+  }
+
+  const found: FetchXmlDiagnostic[] = [];
+  collectSyntaxErrors(inner, tree.topNode, found);
+
+  if (found.length > 0) {
+    return null;
+  }
+
+  const tagNameNode = elements[0].firstChild?.getChild(PARSER_NODE_NAMES.tagName);
+  const tagName = tagNameNode ? inner.sliceDoc(tagNameNode.from, tagNameNode.to) : '';
+
+  if (!isNodeTag(tagName) || !canBeTurnedOff(tagName)) {
+    return null;
+  }
+
+  const parsed = readElement(inner, elements[0], parent, found, unknownAttributes);
+
+  for (const diagnostic of found) {
+    diagnostics.push({ ...diagnostic, from: comment.from, to: comment.to });
+  }
+
+  if (parsed) {
+    parsed.disabled = true;
+  }
+
+  return parsed;
+}
+
+/** Nothing but the element: white space around it is layout, anything else would be lost. */
+function isOnlyElement(state: EditorState, topNode: SyntaxNode): boolean {
+  for (let child = topNode.firstChild; child; child = child.nextSibling) {
+    if (child.name !== PARSER_NODE_NAMES.element && !(child.name === PARSER_NODE_NAMES.text && !state.sliceDoc(child.from, child.to).trim())) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 function addComment(parsed: ParsedElement, place: keyof NodeComments, comments: string[]): void {
@@ -501,9 +570,18 @@ function readElement(
         comments.element(parsedChild, child);
         break;
       }
-      case PARSER_NODE_NAMES.comment:
-        comments.comment(child);
+      case PARSER_NODE_NAMES.comment: {
+        const turnedOff = readTurnedOff(state, child, parsed, diagnostics, unknownAttributes);
+
+        if (turnedOff) {
+          endRun();
+          parsed.children.push(turnedOff);
+          comments.element(turnedOff, child);
+        } else {
+          comments.comment(child);
+        }
         break;
+      }
       case PARSER_NODE_NAMES.processingInstruction:
         diagnostics.push(removedDeclarationWarning(state, child));
         comments.separator();

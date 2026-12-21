@@ -15,6 +15,7 @@ import { DefaultTopService, MAX_TOP, MIN_TOP, isValidTop } from 'src/app/service
 import { DuplicateAttributesMode, DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { SkipValidationExecuteSource, SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
 import { ResultValueFormat, ResultValueFormatService } from 'src/app/services/result-value-format.service';
+import { ShortcutHintsService } from 'src/app/services/shortcut-hints.service';
 import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 
@@ -48,6 +49,7 @@ export class SettingsDialogComponent {
   private readonly defaultTopService = inject(DefaultTopService);
   private readonly valueFormatService = inject(ResultValueFormatService);
   private readonly duplicateAttributesService = inject(DuplicateAttributesService);
+  private readonly shortcutHintsService = inject(ShortcutHintsService);
   private readonly executeSourceService = inject(SkipValidationExecuteSourceService);
 
   readonly sections = SETTINGS_SECTIONS;
@@ -55,6 +57,7 @@ export class SettingsDialogComponent {
 
   themePreference$ = this.themeService.preference$;
   cacheMetadata$ = this.cacheSettings.enabled$;
+  shortcutHints$ = this.shortcutHintsService.enabled$;
   valueFormat$ = this.valueFormatService.format$;
   duplicateMode$ = this.duplicateAttributesService.mode$;
   duplicateOptions: { value: DuplicateAttributesMode, label: string }[] = [
@@ -89,6 +92,10 @@ export class SettingsDialogComponent {
     if (typeof value === 'string') {
       this.themeService.setPreference(value as ThemePreference);
     }
+  }
+
+  onShortcutHintsChange(enabled: boolean) {
+    this.shortcutHintsService.setEnabled(enabled);
   }
 
   onCacheMetadataChange(enabled: boolean) {

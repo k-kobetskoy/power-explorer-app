@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideInfo, lucideSettings } from '@ng-icons/lucide';
@@ -7,6 +7,7 @@ import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { AboutDialogComponent } from './about-dialog/about-dialog.component';
 import { SettingsDialogComponent } from './settings-dialog/settings-dialog.component';
+import { SettingsLauncherService } from '../../query-builder/services/shortcuts/settings-launcher.service';
 
 /** The application menu in the toolbar. It is available with or without a signed-in account. */
 @Component({
@@ -17,19 +18,21 @@ import { SettingsDialogComponent } from './settings-dialog/settings-dialog.compo
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrls: ['./app-menu.component.css']
 })
-export class AppMenuComponent {
+export class AppMenuComponent implements OnDestroy {
   @ViewChild('menuButton', { read: ElementRef }) private menuButton: ElementRef<HTMLButtonElement>;
   private settingsDialogOpen = false;
 
-  constructor(private dialog: HlmDialogService) { }
+  private readonly unregisterLauncher: () => void;
 
-  /** Ctrl+, (Cmd+, on macOS) opens Settings; a second press does nothing while it is open. */
-  @HostListener('document:keydown', ['$event'])
-  onKeydown(event: KeyboardEvent) {
-    if ((event.ctrlKey || event.metaKey) && event.key === ',') {
-      event.preventDefault();
-      this.openSettings(false);
-    }
+  private readonly dialog = inject(HlmDialogService);
+
+  constructor() {
+    // Ctrl+, (Cmd+, on macOS) is a row of the shortcut table; it opens Settings through the launcher
+    this.unregisterLauncher = inject(SettingsLauncherService).register(() => this.openSettings(false));
+  }
+
+  ngOnDestroy() {
+    this.unregisterLauncher();
   }
 
   onSettingsClick() {

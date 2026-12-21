@@ -1,6 +1,7 @@
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { HeaderMetadata, MatTableRawData } from '../xml-executor.service';
 import { ColumnPlan, PlannedAttribute, PlannedEntity } from './column-plan';
+import { CROSS_APPLY_LINK_TYPE } from '../../models/constants/ui/link-type-options';
 
 export interface CellData {
   attributeLogicalName: string;
@@ -30,14 +31,12 @@ interface Column {
 }
 
 const LOOKUP_TYPES = ['Lookup', 'Customer', 'Owner'];
-/** The columns of such a link come back under their SchemaName, without the alias prefix */
-const CROSS_APPLY_LINK_TYPE = 'matchfirstrowusingcrossapply';
 const LOOKUP_KEY = /^_(.+)_value$/;
 
 /** The entities whose attribute metadata shapeResult uses. */
 export function entitiesNeedingMetadata(plan: ColumnPlan): string[] {
   const names = plan.entities
-    .filter((entity, index) => index === 0 || entity.attributes.length > 0)
+    .filter((entity, index) => index === 0 || entity.attributes.length > 0 || isCrossApplyAllAttributes(entity))
     .map(entity => entity.entityName);
 
   return [...new Set(names)];
@@ -104,6 +103,11 @@ function mapColumns(dataKeys: string[], plan: ColumnPlan, metadata: EntityMetada
 
   const namedKeys = new Set(named.flat().map(([key]) => key));
 
+  // Their keys have no prefix: they are taken before the primary block, which would take every key without one
+  const crossApplyBlocks = plan.entities.map((entity, index) => isCrossApplyAllAttributes(entity)
+    ? crossApplyBlock(entity, labels[index], metadata, claim)
+    : null);
+
   const columns = new Map<string, Column>();
   const add = (key: string, column: Column) => {
     if (!columns.has(key)) {
@@ -117,7 +121,7 @@ function mapColumns(dataKeys: string[], plan: ColumnPlan, metadata: EntityMetada
     if (entity.allAttributes) {
       const block = index === 0
         ? primaryBlock(entity, metadata, namedKeys, unclaimed, claim)
-        : linkBlock(entity, prefixes[index], labels[index], unclaimed, claim);
+        : crossApplyBlocks[index] ?? linkBlock(entity, prefixes[index], labels[index], unclaimed, claim);
       block.forEach(([key, column]) => add(key, column));
     }
   });
@@ -257,6 +261,37 @@ function linkBlock(
         header: { logicalName: key, displayName: `${linkName}.${name}`, type: undefined }
       }];
     });
+}
+
+function isCrossApplyAllAttributes(entity: PlannedEntity): boolean {
+  return entity.allAttributes && entity.linkType === CROSS_APPLY_LINK_TYPE;
+}
+
+/**
+ * The columns of an all-attributes block of a cross apply link: the properties whose name is the SchemaName of
+ * a column of the table, which is how that link returns them. A property the metadata does not explain is left
+ * to the blocks that follow.
+ */
+function crossApplyBlock(
+  entity: PlannedEntity,
+  linkName: string,
+  metadata: EntityMetadata,
+  claim: (...candidates: string[]) => string | null
+): [string, Column][] {
+  const models = [...(metadata.get(entity.entityName) ?? new Map<string, AttributeModel>())]
+    .filter(([, model]) => model.schemaName)
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  return models.flatMap(([name, model]): [string, Column][] => {
+    const dataKey = claim(model.schemaName);
+
+    return dataKey ? [[dataKey, {
+      dataKey,
+      entityName: entity.entityName,
+      attributeLogicalName: name,
+      header: { logicalName: dataKey, displayName: `${linkName}.${name}`, type: model.attributeType }
+    }]] : [];
+  });
 }
 
 /**

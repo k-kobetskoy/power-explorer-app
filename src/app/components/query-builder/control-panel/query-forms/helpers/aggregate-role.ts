@@ -1,3 +1,4 @@
+import { activeDescendants } from '../../../models/active-nodes';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
@@ -159,7 +160,7 @@ export function suggestAlias(node: QueryNode): string | null {
   }
 
   const taken = new Set<string>();
-  for (let other = node.getRootNode()?.next; other; other = other.next) {
+  for (const other of activeDescendants(node.getRootNode())) {
     if (other !== node && other.tagName === QueryNodeData.Attribute.TagName) {
       taken.add(valueOf(other, AttributeNames.attributeAlias).toLowerCase());
       taken.add(valueOf(other, AttributeNames.attributeName).toLowerCase());

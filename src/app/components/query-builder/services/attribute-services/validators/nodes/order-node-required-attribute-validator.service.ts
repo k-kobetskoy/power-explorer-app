@@ -1,3 +1,4 @@
+import { activeDescendants } from '../../../../models/active-nodes';
 import { Injectable, Injector, inject } from '@angular/core';
 import { Observable, combineLatest, distinctUntilChanged, map, merge, switchMap, takeUntil } from 'rxjs';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
@@ -68,7 +69,7 @@ export class OrderNodeRequiredAttributeValidatorService implements INodeValidato
   private sortsByAliasTwice(node: QueryNode, alias: string): boolean {
     const entityName = valueOf(node, AttributeNames.orderEntity);
     let count = 0;
-    for (let other = node.getRootNode()?.next; other; other = other.next) {
+    for (const other of activeDescendants(node.getRootNode())) {
       if (other.tagName === QueryNodeData.Order.TagName && other.parent === node.parent
         && valueOf(other, AttributeNames.orderEntity) === entityName
         && valueOf(other, AttributeNames.orderAlias).toLowerCase() === alias.toLowerCase()) {

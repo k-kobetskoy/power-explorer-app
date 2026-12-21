@@ -125,3 +125,75 @@ test.describe('PER-167 what Dataverse accepts is not blocked', () => {
     await expectNoMark(window);
   });
 });
+
+// Dataverse names the columns of such a link without a prefix (sandbox, PER-149), so they can collide with the main entity
+test.describe('PER-209 (PER-190) columns of a matchfirstrowusingcrossapply link', () => {
+  const crossApply = (attributes: string, type = 'matchfirstrowusingcrossapply') =>
+    `<link-entity name="contact" from="parentcustomerid" to="accountid" link-type="${type}">${attributes}</link-entity>`;
+  const columnMessage = (name: string) => `The column name '${name}' is used by another attribute; column names must be unique in the query`;
+
+  test('a column named like a column of the main entity marks both, and a plain link with the same column gives no mark', async ({ app, window }) => {
+    await loadQuery(app, window, accountQuery(`<attribute name="description"/>${crossApply('<attribute name="description"/>')}`));
+
+    await expect(attributeRows(window)).toHaveCount(2);
+    await expectError(window, attributeRows(window).nth(0), columnMessage('description'));
+    await expectError(window, attributeRows(window).nth(1), columnMessage('description'));
+    await expect(execute(window)).toBeDisabled();
+
+    await loadQuery(app, window, accountQuery(`<attribute name="description"/>${crossApply('<attribute name="description"/>', 'inner')}`));
+    await expectNoMark(window);
+  });
+
+  test('a column named like the primary key of the main entity is marked although the key is not selected', async ({ app, window }) => {
+    await loadQuery(app, window,
+      '<fetch top="5"><entity name="businessunit"><attribute name="name"/>' +
+      '<link-entity name="systemuser" from="businessunitid" to="businessunitid" link-type="matchfirstrowusingcrossapply">' +
+      '<attribute name="businessunitid"/></link-entity></entity></fetch>');
+
+    await expectError(window, attributeRows(window).nth(1),
+      "The column name 'businessunitid' is the primary key of the main entity, which Dataverse returns on its own; column names must be unique in the query");
+    await expect(attributeRows(window).nth(0).locator('.error-icon')).toHaveCount(0);
+    await expect(execute(window)).toBeDisabled();
+  });
+
+  test('the same column of two such links marks both', async ({ app, window }) => {
+    await loadQuery(app, window, accountQuery(crossApply('<attribute name="fullname"/>') + crossApply('<attribute name="fullname"/>')));
+
+    await expectError(window, attributeRows(window).nth(0), columnMessage('fullname'));
+    await expectError(window, attributeRows(window).nth(1), columnMessage('fullname'));
+    await expect(execute(window)).toBeDisabled();
+  });
+
+  test('the same column twice in one such link stays a warning', async ({ app, window }) => {
+    await loadQuery(app, window, accountQuery(crossApply('<attribute name="fullname"/><attribute name="fullname"/>')));
+
+    await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
+    await expect(attributeRows(window).nth(0).locator('.warning-icon')).toBeVisible();
+    await expect(window.locator('.tree-row .error-icon')).toHaveCount(0);
+  });
+
+  test('an alias on a column of such a link is an error of that column', async ({ app, window }) => {
+    await loadQuery(app, window, accountQuery(crossApply('<attribute name="fullname" alias="n"/>')));
+
+    await expectError(window, attributeRows(window).nth(0),
+      "A link-entity of type 'matchfirstrowusingcrossapply' does not accept an alias on its columns: Dataverse rejects the query");
+    await expect(execute(window)).toBeDisabled();
+  });
+
+  test('changing the link type in the form takes the errors off, and changing it back brings them back', async ({ app, window }) => {
+    await loadQuery(app, window, accountQuery(
+      `<attribute name="description"/>${crossApply('<attribute name="description"/><attribute name="fullname" alias="n"/>')}`));
+    await expectError(window, attributeRows(window).nth(0));
+    await expect(window.locator('.tree-row .error-icon')).toHaveCount(3);
+
+    await linkRows(window).nth(0).click();
+    await window.locator('#link-type').click();
+    await window.getByRole('option', { name: /^inner\b/ }).first().click();
+    await expectNoMark(window);
+
+    await window.locator('#link-type').click();
+    await window.getByRole('option', { name: /^matchfirstrowusingcrossapply\b/ }).first().click();
+    await expect(window.locator('.tree-row .error-icon')).toHaveCount(3);
+    await expect(execute(window)).toBeDisabled();
+  });
+});

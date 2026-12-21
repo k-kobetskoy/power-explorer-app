@@ -62,8 +62,9 @@ const IDS = [T.UNIQUE_IDENTIFIER, T.LOOKUP, T.OWNER, T.CUSTOMER] as const;
 const IDS_BUT_OWNER = [T.UNIQUE_IDENTIFIER, T.LOOKUP, T.CUSTOMER] as const;
 const DATES = [T.DATE_TIME] as const;
 const OWNERS = [T.OWNER] as const;
+const MULTI_SELECTS = [T.MULTI_SELECT_PICKLIST] as const;
 const TEXTS = [T.STRING, T.MEMO, T.ENTITY_NAME, T.CALENDAR_RULES, T.MANAGED_PROPERTY, T.PARTY_LIST] as const;
-const ALL = [...NUMBERS, ...CHOICES, ...IDS, ...DATES, ...TEXTS, T.BOOLEAN] as const;
+const ALL = [...NUMBERS, ...CHOICES, ...IDS, ...DATES, ...TEXTS, ...MULTI_SELECTS, T.BOOLEAN] as const;
 const NOT_OFFERED = [] as const;
 
 function operator(
@@ -193,8 +194,8 @@ export const CONDITION_OPERATORS: readonly OperatorDefinition[] = [
   operator('eq-useroruserhierarchy', 'Equal User Or User Hierarchy', 'none', OWNERS),
   operator('eq-useroruserhierarchyandteams', 'Equal User Or User Hierarchy And Teams', 'none', OWNERS),
   operator('eq-userlanguage', 'Equal User Language', 'none', [T.INTEGER]),
-  operator('contain-values', 'Contain Values', 'many', NOT_OFFERED),
-  operator('not-contain-values', 'Does Not Contain Values', 'many', NOT_OFFERED),
+  operator('contain-values', 'Contain Values', 'many', MULTI_SELECTS),
+  operator('not-contain-values', 'Does Not Contain Values', 'many', MULTI_SELECTS),
   operator('neq', 'Not Equal', 'one', NOT_OFFERED),
 ];
 

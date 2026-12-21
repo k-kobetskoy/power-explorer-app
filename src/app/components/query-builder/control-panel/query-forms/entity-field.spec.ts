@@ -272,7 +272,7 @@ describe('Entity field and hints of the forms', () => {
   describe('changing Entity', () => {
     const valueField = () => element().querySelector('app-string-form, app-scalar-value-form');
 
-    it('keeps the column, the operator and the value, and does not reset them', fakeAsync(() => {
+    it('keeps the column, the operator and the value, hides their inputs while the new entity lacks the column (PER-189), and does not reset them', fakeAsync(() => {
       parse(query(link('name="contact" alias="c"') + `<filter>${condition('attribute="city" operator="like" value="Par%"')}</filter>`));
       select(firstCondition());
       const form = fixture.debugElement.query(By.directive(FilterConditionFormComponent)).componentInstance as FilterConditionFormComponent;
@@ -284,7 +284,12 @@ describe('Entity field and hints of the forms', () => {
       expect(value(firstCondition(), 'operator')).toBe('like');
       expect(value(firstCondition(), 'value')).toBe('Par%');
       expect(xmlText()).toContain('<condition entityname="c" attribute="city" operator="like" value="Par%"');
+      expect(valueField()).toBeNull();
+
+      choose('account');
       expect(valueField()).toBeTruthy();
+      expect(value(firstCondition(), 'operator')).toBe('like');
+      expect(value(firstCondition(), 'value')).toBe('Par%');
       finish();
     }));
 
@@ -297,10 +302,11 @@ describe('Entity field and hints of the forms', () => {
       expect(attributeError()).toBe(`'city' is not a valid attribute.`);
       expect(value(firstCondition(), 'attribute')).toBe('city');
       expect(value(firstCondition(), 'value')).toBe('Paris');
-      expect(element().querySelector('app-string-form')).toBeTruthy();
+      expect(element().querySelector('app-string-form')).toBeNull();
 
       choose('account');
       expect(attributeError()).toBeNull();
+      expect(element().querySelector('app-string-form')).toBeTruthy();
       expect(value(firstCondition(), 'value')).toBe('Paris');
       finish();
     }));

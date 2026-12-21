@@ -313,14 +313,17 @@
   letter-spacing: normal;
 }
 
-/* The footer: under both frames, on the whole width of the result view */
+/* The footer: under both frames, on the whole width of the result view. Where the row count and the pager do not fit side by side, the pager moves to a second line */
 .table-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 4px 16px;
   flex: none;
-  height: 48px;
+  min-height: 48px;
+  padding-block: 4px;
+  box-sizing: border-box;
   font-size: 13px;
   line-height: 20px;
   container-type: inline-size;
@@ -329,11 +332,12 @@
 
 .footer-rows {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
+  flex: 1 1 auto;
   min-width: 0;
   color: var(--muted-foreground);
-  white-space: nowrap;
 }
 
 .footer-pager {
@@ -341,6 +345,7 @@
   align-items: center;
   gap: 16px;
   flex: none;
+  margin-left: auto;
 }
 
 .footer-rows-per-page,

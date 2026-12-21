@@ -14,12 +14,16 @@ import { OperatorSelectComponent } from '../../shared/operator-select.component'
 import { clearAndFocus } from '../../helpers/clear-field';
 import { FieldErrorComponent } from '../../shared/field-error.component';
 import { FieldErrorsDirective } from '../../shared/field-errors.directive';
+import { CompareModeToggleComponent } from '../../shared/compare-mode-toggle.component';
+import { ValueOfFieldComponent } from '../../shared/valueof-field.component';
 @Component({
     imports: [
         FloatFieldComponent,
         OperatorSelectComponent,
         FieldErrorComponent,
         FieldErrorsDirective,
+        CompareModeToggleComponent,
+        ValueOfFieldComponent,
         NgIcon,
         HlmInputGroupImports,
         HlmButtonImports,

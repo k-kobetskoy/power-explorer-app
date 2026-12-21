@@ -6,6 +6,8 @@ export interface AttributeDefinitionModel {
     SchemaName?: string,
     MetadataId: string,
     AttributeType: string,
+    /** Tells the columns that share the type `Virtual`: `MultiSelectPicklistType`, `FileType`, `ImageType` */
+    AttributeTypeName?: { Value?: string | null } | null,
     DisplayName: DisplayNameModel,
     IsValidForForm?: boolean,
     IsValidForRead?: boolean,
