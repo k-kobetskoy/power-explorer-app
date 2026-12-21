@@ -30,7 +30,7 @@ export class ShortcutDispatcherService implements OnDestroy {
   /** Returns the row that took the key, if any. */
   handle(event: KeyboardEvent): ShortcutDefinition | undefined {
     // A handler closer to the focus (the editor, a menu, a field) has already taken the key
-    if (event.defaultPrevented || event.isComposing || isReservedKey(event)) return undefined;
+    if ((event.defaultPrevented && !isEnterInAutocomplete(event)) || event.isComposing || isReservedKey(event)) return undefined;
 
     const pane = this.activePane.pane;
     for (const shortcut of SHORTCUT_TABLE) {
@@ -87,4 +87,9 @@ export class ShortcutDispatcherService implements OnDestroy {
       pane
     });
   }
+}
+
+/** The autocomplete input takes every Enter, also with Ctrl or Cmd: it picks the option and stops the key. */
+function isEnterInAutocomplete(event: KeyboardEvent): boolean {
+  return event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.target instanceof HTMLInputElement && event.target.getAttribute('role') === 'combobox';
 }

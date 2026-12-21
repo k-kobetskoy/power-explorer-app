@@ -319,6 +319,20 @@ describe('ShortcutDispatcherService', () => {
       expect(parse).not.toHaveBeenCalled();
     });
 
+    it('run from an autocomplete field, which takes every Enter, and leave a plain Enter alone', () => {
+      const field = document.createElement('input');
+      field.setAttribute('role', 'combobox');
+      field.addEventListener('keydown', event => event.preventDefault());
+      builder.appendChild(field);
+      field.focus();
+
+      const withCtrl = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, cancelable: true, bubbles: true });
+      field.dispatchEvent(withCtrl);
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true }));
+
+      expect(execute).toHaveBeenCalledTimes(1);
+    });
+
     it('leave the key alone when the button is not there to run it', () => {
       actions.register('parse', { canRun: () => false, run: parse });
       builder.focus();
