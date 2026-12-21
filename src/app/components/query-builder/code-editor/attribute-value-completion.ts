@@ -4,6 +4,7 @@ import { EditorState } from '@codemirror/state';
 import { Observable, take, timeout } from 'rxjs';
 import { AttributeData } from '../models/constants/attribute-data';
 import { LinkTypeOptions } from '../models/constants/ui/link-type-options';
+import { EntityNameScope, EntitySite, entityNameSiteProblem, findEntitySiteNamedBy } from '../models/entity-name-rule';
 import { AttributeValidatorId, NODE_TYPES, NodeTag, isNodeTag } from '../models/node-types';
 import { FILTER_TYPES } from '../services/attribute-services/validators/attributes/filter-type-validator.service';
 
@@ -51,7 +52,7 @@ export function attributeValues(tag: string, attributeName: string): readonly st
  * equals sign with no value the parser puts error nodes there that do not belong to the attribute.
  */
 function attributeBefore(context: CompletionContext): SyntaxNode | null {
-  for (let node = syntaxTree(context.state).resolveInner(context.pos, -1); node; node = node.parent) {
+  for (let node: SyntaxNode | null = syntaxTree(context.state).resolveInner(context.pos, -1); node; node = node.parent) {
     if (node.name === 'OpenTag' || node.name === 'SelfClosingTag') {
       return node.getChildren('Attribute').filter(attribute => attribute.from < context.pos).pop() ?? null;
     }
@@ -132,30 +133,48 @@ function enclosingEntity(state: EditorState, element: SyntaxNode): SyntaxNode | 
   return null;
 }
 
+/** The nearest element above an element; the elements of the syntax tree are not its direct parents. */
+function parentElement(element: SyntaxNode): SyntaxNode | null {
+  for (let parent = element.parent; parent; parent = parent.parent) {
+    if (parent.name === 'Element') return parent;
+  }
+  return null;
+}
+
+/** The element as the `entityname` rule sees it (models/entity-name-rule.ts): the same data a query node gives. */
+function siteOf(state: EditorState, element: SyntaxNode): EntitySite {
+  const tag = elementTag(element);
+  return {
+    tag: tagNameOf(state, tag),
+    linkType: (attributeText(state, tag, 'link-type') ?? '').trim(),
+    name: attributeText(state, tag, 'name') ?? '',
+    alias: attributeText(state, tag, 'alias') ?? '',
+    get parent() {
+      const parent = parentElement(element);
+      return parent && siteOf(state, parent);
+    }
+  };
+}
+
 /**
- * The entity an `entityname` refers to, by the same rule as `findEntityNamedBy` (validators/attributes/column-owner.ts):
- * the link-entity with that alias, or with that name when it has no alias, then any entity or link-entity of that name.
+ * The entity whose columns an `entityname` asks for: the one the form finds, by the same rule (models/entity-name-rule.ts).
+ * Null when the form reports an error for that `entityname`, so that the list stays empty.
  */
-function entityNamedBy(state: EditorState, entityName: string): string | null {
-  const candidates: { tag: string; name: string; alias: string }[] = [];
+function entityNamedBy(state: EditorState, holder: SyntaxNode, entityName: string): string | null {
+  const sites: EntitySite[] = [];
   syntaxTree(state).iterate({
     enter: node => {
-      if (node.name !== 'Element') return;
-      const tag = elementTag(node.node);
-      const tagName = tagNameOf(state, tag);
-      if (ENTITY_TAGS.includes(tagName)) {
-        candidates.push({
-          tag: tagName,
-          name: attributeText(state, tag, 'name') ?? '',
-          alias: attributeText(state, tag, 'alias') ?? ''
-        });
+      if (node.name === 'Element' && ENTITY_TAGS.includes(tagNameOf(state, elementTag(node.node)))) {
+        sites.push(siteOf(state, node.node));
       }
     }
   });
-
-  const link = candidates.find(candidate =>
-    candidate.tag === 'link-entity' && (candidate.alias ? candidate.alias === entityName : candidate.name === entityName));
-  return (link ?? candidates.find(candidate => candidate.name === entityName))?.name || null;
+  const scope: EntityNameScope = {
+    holder: siteOf(state, holder),
+    main: sites.find(site => site.tag === 'entity') ?? null,
+    links: sites.filter(site => site.tag === 'link-entity')
+  };
+  return entityNameSiteProblem(scope, entityName) ? null : findEntitySiteNamedBy(scope, entityName)?.name || null;
 }
 
 /** The entity whose columns the attribute under the cursor names, or null when the text names none. */
@@ -166,7 +185,7 @@ function columnOwnerName(state: EditorState, tag: SyntaxNode, owner: ColumnOwner
   if (owner === 'ownName') return attributeText(state, tag, 'name') || null;
   if (owner === 'entityname') {
     const entityName = attributeText(state, tag, 'entityname');
-    if (entityName) return entityNamedBy(state, entityName);
+    if (entityName) return entityNamedBy(state, element, entityName);
   }
   const entity = enclosingEntity(state, element);
   return entity ? attributeText(state, elementTag(entity), 'name') || null : null;
@@ -225,7 +244,7 @@ function completeAttributeValue(
   const tagNode = attribute.parent;
   const tagName = tagNode?.getChild('TagName');
   const attributeName = attribute.getChild('AttributeName');
-  if (!tagName || !attributeName) return null;
+  if (!tagNode || !tagName || !attributeName) return null;
 
   const tag = doc.sliceString(tagName.from, tagName.to);
   const name = doc.sliceString(attributeName.from, attributeName.to);
@@ -250,7 +269,7 @@ function completeAttributeValue(
     const text = valueNode ? doc.sliceString(valueNode.from, valueNode.to) : opening;
     closed = isClosed(text);
     if (closed) {
-      const closingQuote = valueNode.to - 1;
+      const closingQuote = valueNode!.to - 1;
       if (context.pos > closingQuote) return null;
       to = closingQuote;
     }
@@ -276,6 +295,8 @@ function completeAttributeValue(
   });
 
   if (fixedValues) return result(fixedValues.map(value => ({ value })), 'enum');
+
+  if (!target || !names) return null;
 
   const owner = target.kind === 'column' ? columnOwnerName(context.state, tagNode, target.owner) : null;
   const suggestions$ = namesFor(names, target, owner);

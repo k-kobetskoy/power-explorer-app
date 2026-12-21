@@ -14,8 +14,8 @@ export class BooleanEntityService {
   /** Emits when a list that failed to load is worth asking for again. */
   readonly changes$ = this.loader.changes$;
 
-  getBooleanValues(entityLogicalName: string, attributeName: string, loading?: Subject<boolean>): Observable<BooleanModel> {
-    return this.loader.load<BooleanResponseModel, BooleanModel>({
+  getBooleanValues(entityLogicalName: string, attributeName: string, loading?: Subject<boolean>): Observable<BooleanModel | null> {
+    return this.loader.load<BooleanResponseModel, BooleanModel | null>({
       kind: CacheKeys.BooleanValues,
       parts: [entityLogicalName, attributeName],
       url: envUrl => API_ENDPOINTS.boolean.getResourceUrl(envUrl, entityLogicalName, attributeName),

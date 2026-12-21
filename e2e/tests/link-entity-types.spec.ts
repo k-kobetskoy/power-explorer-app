@@ -89,3 +89,28 @@ test.describe('PER-149 link-entity types, empty From and To, and the limit of 15
     expect((await cell.innerText()).trim()).not.toBe('');
   });
 });
+
+test.describe('PER-209 (PER-191) the columns of a matchfirstrowusingcrossapply link in the result table', () => {
+  test('<all-attributes/> under such a link shows its columns under the link, not among the main entity', async ({ app, window }) => {
+    await loadQuery(app, window, systemUserQuery(
+      businessUnitLink('<all-attributes/>', ' link-type="matchfirstrowusingcrossapply"')));
+    await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
+
+    await execute(window).click();
+    await window.locator('button.view-tab', { hasText: 'Result' }).click();
+    await expect(window.locator('tr.result-row').first()).toBeVisible({ timeout: RESULT_WAIT });
+    await expect(window.locator('.error-message')).toHaveCount(0);
+
+    const names = await window.locator('.header-name').allInnerTexts();
+    expect(names).toContain('businessunit.name');
+    expect(names).toContain('businessunit.businessunitid');
+    // The raw keys of the response, which the link block takes before the main entity can
+    expect(names).not.toContain('Name');
+    expect(names).not.toContain('BusinessUnitId');
+    expect(names.indexOf('businessunit.name')).toBeGreaterThan(names.indexOf('Full Name'));
+
+    const cell = window.locator('tr.result-row').first().locator('td.result-cell').nth(names.indexOf('businessunit.name'));
+    await expect(cell).not.toHaveClass(/empty-cell/);
+    expect((await cell.innerText()).trim()).not.toBe('');
+  });
+});

@@ -1,3 +1,4 @@
+import { activeNodes } from '../../../models/active-nodes';
 import { Observable, combineLatest, defer, merge, of, timer } from 'rxjs';
 import { debounce, distinctUntilChanged, map, startWith, switchMap } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
@@ -54,7 +55,7 @@ const SETTLE_MS = 150;
 export function columnUsageOf(entity: QueryNode): ColumnUsage {
   const usage: ColumnUsage = { columns: [], joinColumns: [] };
 
-  for (let node = entity.getRootNode(); node; node = node.next) {
+  for (const node of activeNodes(entity.getRootNode())) {
     switch (node.nodeName) {
       case QueryNodeData.Attribute.NodeName:
         addColumn(usage.columns, node, AttributeNames.attributeName, node.getParentEntity() === entity);

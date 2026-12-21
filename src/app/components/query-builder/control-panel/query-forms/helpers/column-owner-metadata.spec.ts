@@ -11,7 +11,7 @@ import { columnOwnerIsValid$, columnOwnerMetadata$ } from './entity-metadata';
 describe('columnOwnerMetadata$', () => {
   function setUp() {
     TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting()] });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
       { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' }
     ]));
@@ -69,7 +69,7 @@ describe('columnOwnerIsValid$ (PER-208, PER-161)', () => {
     TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting()] });
     // Without an environment every name counts as valid
     TestBed.inject(SessionStore).setEnvironment({ url: 'https://org.crm.dynamics.com', apiUrl: 'https://org.crm.dynamics.com', friendlyName: 'Test', urlName: 'org' });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
       { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' }
     ]));
@@ -95,32 +95,32 @@ describe('columnOwnerIsValid$ (PER-208, PER-161)', () => {
   it('follows the parent entity when the condition has no entityname', fakeAsync(() => {
     const { entity, condition } = setUp();
     const isValid = validity(condition);
-    expect(isValid()).toBeTrue();
+    expect(isValid()).toBe(true);
 
     entity.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
     tick(100);
-    expect(isValid()).toBeFalse();
+    expect(isValid()).toBe(false);
   }));
 
   it('follows the link-entity that entityname names, not the parent entity', fakeAsync(() => {
     const { entity, link, condition } = setUp();
     condition.setAttribute(AttributeData.Condition.Entity, 'c');
     const isValid = validity(condition);
-    expect(isValid()).toBeTrue();
+    expect(isValid()).toBe(true);
 
     link.setAttribute(AttributeData.Link.Entity, 'no_such_entity');
     tick(100);
-    expect(isValid()).toBeFalse();
+    expect(isValid()).toBe(false);
 
     link.setAttribute(AttributeData.Link.Entity, 'contact');
     entity.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
     tick(100);
-    expect(isValid()).toBeTrue();
+    expect(isValid()).toBe(true);
   }));
 
   it('is false when entityname names no entity', fakeAsync(() => {
     const { condition } = setUp();
     condition.setAttribute(AttributeData.Condition.Entity, 'missing');
-    expect(validity(condition)()).toBeFalse();
+    expect(validity(condition)()).toBe(false);
   }));
 });

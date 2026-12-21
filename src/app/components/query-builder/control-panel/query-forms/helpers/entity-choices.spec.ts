@@ -31,7 +31,7 @@ describe('Entity of a condition or an order', () => {
 
   function parse(text: string): void {
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     tick(50);
   }
 

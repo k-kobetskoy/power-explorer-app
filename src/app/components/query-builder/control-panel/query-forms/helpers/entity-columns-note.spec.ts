@@ -42,7 +42,7 @@ describe('Note about columns an entity does not have', () => {
   function parse(text: string): void {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
   }
 
   const nodes = (tagName: string) => [...nodeTree.getNodeTree().value].filter(node => node.tagName === tagName);
@@ -335,7 +335,7 @@ describe('Note about columns an entity does not have', () => {
           subscriber.complete();
         }
       });
-      spyOn(console, 'error');
+      vi.spyOn(console, 'error').mockReturnValue(undefined);
       parse(query(`<attribute name="nope"/>${link('to="nope"')}`));
       const note = watch(first('entity'));
       tick(150);

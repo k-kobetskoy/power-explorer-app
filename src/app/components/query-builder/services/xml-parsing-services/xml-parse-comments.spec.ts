@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -105,7 +106,7 @@ describe('Comments in the query (PER-123)', () => {
       const { root, diagnostics } = readFetchXml(stateOf('<fetch><entity name="account" <!-- c --> /></fetch>'));
 
       expect(root).toBeNull();
-      expect(diagnostics.some(d => d.severity === 'error')).toBeTrue();
+      expect(diagnostics.some(d => d.severity === 'error')).toBe(true);
     });
 
     it('still refuses text next to the root, comments or not', () => {
@@ -132,7 +133,7 @@ describe('Comments in the query (PER-123)', () => {
 
         expect(root).not.toBeNull();
         expect(diagnostics.length).toBe(1);
-        expect(diagnostics[0]).toEqual(jasmine.objectContaining({ message, severity: 'warning', ignoredText: true }));
+        expect(diagnostics[0]).toEqual(expect.objectContaining({ message, severity: 'warning', ignoredText: true }));
         expect(source.slice(diagnostics[0].from, diagnostics[0].to)).toBe(text);
       });
     }
@@ -157,7 +158,7 @@ describe('Comments in the query (PER-123)', () => {
   describe('Parse and the render', () => {
     let parseService: XmlParseService;
     let nodeTreeService: NodeTreeService;
-    let notifications: jasmine.SpyObj<NotificationService>;
+    let notifications: MockedObject<NotificationService>;
     let view: EditorView;
 
     function parse(text: string) {
@@ -183,7 +184,12 @@ describe('Comments in the query (PER-123)', () => {
     }
 
     beforeEach(() => {
-      notifications = jasmine.createSpyObj('NotificationService', ['showError', 'showSuccess', 'showInfo', 'showWarning']);
+      notifications = {
+        showError: vi.fn().mockName('NotificationService.showError'),
+        showSuccess: vi.fn().mockName('NotificationService.showSuccess'),
+        showInfo: vi.fn().mockName('NotificationService.showInfo'),
+        showWarning: vi.fn().mockName('NotificationService.showWarning')
+      };
       TestBed.configureTestingModule({
         providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }]
       });
@@ -219,7 +225,7 @@ describe('Comments in the query (PER-123)', () => {
     ].join('\n');
 
     it('keeps every comment where it was, and the render of the render is the same text', fakeAsync(() => {
-      expect(parse(everywhere).success).toBeTrue();
+      expect(parse(everywhere).success).toBe(true);
       const first = rendered();
 
       expect(first).toBe(everywhere);
@@ -302,9 +308,9 @@ describe('Comments in the query (PER-123)', () => {
     it('tells that a declaration was removed, once', fakeAsync(() => {
       const result = parse('<?xml version="1.0"?>\n<!-- kept -->\n<fetch><entity name="account" /></fetch>');
 
-      expect(result.success).toBeTrue();
+      expect(result.success).toBe(true);
       expect(rendered()).toBe('<!-- kept -->\n<fetch>\n  <entity name="account" />\n</fetch>');
-      expect(notifications.showWarning).toHaveBeenCalledOnceWith(
+      expect(notifications.showWarning).toHaveBeenCalledExactlyOnceWith(
         'Parsed with a warning. The XML declaration "<?xml version="1.0"?>" is removed: only comments are kept.');
       flush();
     }));

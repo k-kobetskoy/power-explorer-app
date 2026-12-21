@@ -15,10 +15,11 @@ const LOOKUP_BY_NAME = 'Sorted by the name of the related record';
 
 /** How Dataverse sorts a column of this type, or null when there is nothing to say (other types, unknown column). */
 export function orderSortHint(columnType: string | null | undefined, sortChoicesByNumber: boolean): string | null {
-  if (CHOICE_TYPES.includes(columnType)) {
+  const type = columnType ?? '';
+  if (CHOICE_TYPES.includes(type)) {
     return sortChoicesByNumber ? CHOICE_BY_NUMBER : CHOICE_BY_LABEL;
   }
-  return LOOKUP_TYPES.includes(columnType) ? LOOKUP_BY_NAME : null;
+  return LOOKUP_TYPES.includes(type) ? LOOKUP_BY_NAME : null;
 }
 
 function valueOf$(node: QueryNode, attributeName: string): Observable<string> {

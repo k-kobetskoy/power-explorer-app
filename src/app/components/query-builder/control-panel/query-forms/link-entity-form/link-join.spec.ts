@@ -64,7 +64,7 @@ describe('link-join, N:N (PER-88)', () => {
       expect(manyToMany.map(option => option.entity)).toEqual(['account', 'account']);
       expect(manyToMany.map(option => option.junction.from)).toEqual(['accountidone', 'accountidtwo']);
       expect(manyToMany.map(option => option.to)).toEqual(['accountidtwo', 'accountidone']);
-      expect(manyToMany.every(option => option.junction.to === 'accountid' && option.from === 'accountid')).toBeTrue();
+      expect(manyToMany.every(option => option.junction.to === 'accountid' && option.from === 'accountid')).toBe(true);
     });
 
     it('offers nothing while a primary key is unknown, and nothing for a response without N:N', () => {

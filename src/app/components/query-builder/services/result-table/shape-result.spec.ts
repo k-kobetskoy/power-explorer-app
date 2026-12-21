@@ -39,7 +39,7 @@ describe('result columns', () => {
   function plan(text: string): ColumnPlan {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     const columnPlan = nodeTreeService.getColumnPlan();
     flush();
     return columnPlan;
@@ -90,7 +90,7 @@ describe('result columns', () => {
     it('records aggregate and groupby', fakeAsync(() => {
       const columnPlan = plan(aggregate.xml);
 
-      expect(columnPlan.aggregate).toBeTrue();
+      expect(columnPlan.aggregate).toBe(true);
       expect(columnPlan.entities[0].attributes.map(a => `${a.alias}:${a.aggregate}:${a.groupBy}`))
         .toEqual(['AccountCount:count:false', 'Employees:sum:false', 'Owner:null:true', 'Industry:null:true']);
     }));
@@ -439,6 +439,60 @@ describe('result columns', () => {
 
       expect(labels(result)).toEqual(['Account Name', 'contact.fullname', 'FullName']);
     }));
+
+    describe('with <all-attributes/> (PER-191)', () => {
+      const row = {
+        name: 'Sample Account',
+        FullName: 'Sample Contact',
+        Name: 'Sample Name',
+        ParentCustomerId: 'id-1',
+        'ParentCustomerId@Microsoft.Dynamics.CRM.lookuplogicalname': 'account'
+      };
+
+      it('shows the columns of the link under its table, not among the columns of the main entity', fakeAsync(() => {
+        const result = cross('<attribute name="name" />' + crossApply('<all-attributes />'), [row]);
+
+        expect(keys(result)).toEqual(['name', 'FullName', 'Name', 'ParentCustomerId']);
+        expect(labels(result)).toEqual(['Account Name', 'contact.fullname', 'contact.name', 'contact.parentcustomerid']);
+        expect(values(result)).toEqual(['Sample Account', 'Sample Contact', 'Sample Name', 'id-1']);
+        expect(result.rows[0].attributes.get('ParentCustomerId').link).toContain('etn=account&id=id-1');
+      }));
+
+      it('takes the keys before the all-attributes block of the main entity', fakeAsync(() => {
+        const result = cross('<all-attributes />' + crossApply('<all-attributes />'), [row]);
+
+        expect(labels(result)).toEqual(['Account Name', 'contact.fullname', 'contact.name', 'contact.parentcustomerid']);
+        expect([...result.rows[0].attributes.values()].map(cell => cell.entityName)).toEqual(['account', 'contact', 'contact', 'contact']);
+      }));
+
+      it('names the columns after the link alias', fakeAsync(() => {
+        const result = cross(crossApply('<all-attributes />', 'c'), [row]);
+
+        // a query without attributes of the main entity returns all of its columns, so the main block takes its own key
+        expect(labels(result)).toEqual(['Account Name', 'c.fullname', 'c.name', 'c.parentcustomerid']);
+      }));
+
+      it('leaves a column of the named attributes where it is', fakeAsync(() => {
+        const result = cross(crossApply('<attribute name="name" /><all-attributes />'), [row]);
+
+        expect(labels(result)).toEqual(['Account Name', 'contact.name', 'contact.fullname', 'contact.parentcustomerid']);
+      }));
+
+      it('leaves a column without a SchemaName in the metadata to the main entity, as before', fakeAsync(() => {
+        const withoutSchemaName: EntityMetadata = new Map([...crossMetadata, ['contact', new Map([
+          model('fullname', 'Full Name'), column('name', 'Name', 'String', 'Name')
+        ])]]);
+        const result = cross(crossApply('<all-attributes />'), [{ FullName: 'Sample Contact', Name: 'Sample Name' }], withoutSchemaName);
+
+        expect(labels(result)).toEqual(['FullName', 'Account Name', 'contact.name']);
+      }));
+
+      it('asks for the metadata of a link that has only <all-attributes/>', fakeAsync(() => {
+        const columnPlan = plan(query(crossApply('<all-attributes />') + link('businessunit', []) + '<link-entity name="team" from="a" to="b"><all-attributes /></link-entity>'));
+
+        expect(entitiesNeedingMetadata(columnPlan)).toEqual(['account', 'contact']);
+      }));
+    });
 
     it('still reads the prefix of an inner link of the same table', fakeAsync(() => {
       const result = shapeLinks(link('contact', ['fullname'], 'c'), [{ 'c.fullname': 'Sample Contact' }]);

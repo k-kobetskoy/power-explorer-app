@@ -27,17 +27,17 @@ describe('Query forms: a node selected again shows its values', () => {
       imports: [ControlPanelComponent, TreePanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(
       ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
     const attributeService = TestBed.inject(AttributeEntityService);
     const columns = of([column('name', 'String'), column('statecode', 'State'), column('prioritycode', 'Picklist'),
       column('donotemail', 'Boolean'), column('primarycontactid', 'Lookup'), column('contactid', 'Uniqueidentifier'), column('createdon', 'DateTime')]);
-    spyOn(attributeService, 'getAttributes').and.returnValue(columns);
-    spyOn(attributeService, 'getJoinAttributes').and.returnValue(columns);
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
-    spyOn(TestBed.inject(StatusEntityService), 'getStateOrStatusCodeValues').and.returnValue(of(options as never));
-    spyOn(TestBed.inject(PicklistEntityService), 'getOptions').and.returnValue(of(options as never));
-    spyOn(TestBed.inject(BooleanEntityService), 'getBooleanValues').and.returnValue(of(
+    vi.spyOn(attributeService, 'getAttributes').mockReturnValue(columns);
+    vi.spyOn(attributeService, 'getJoinAttributes').mockReturnValue(columns);
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    vi.spyOn(TestBed.inject(StatusEntityService), 'getStateOrStatusCodeValues').mockReturnValue(of(options as never));
+    vi.spyOn(TestBed.inject(PicklistEntityService), 'getOptions').mockReturnValue(of(options as never));
+    vi.spyOn(TestBed.inject(BooleanEntityService), 'getBooleanValues').mockReturnValue(of(
       { true: { value: 1, label: 'Yes' }, false: { value: 0, label: 'No' } } as never));
 
     nodeTree = TestBed.inject(NodeTreeService);
@@ -77,10 +77,10 @@ describe('Query forms: a node selected again shows its values', () => {
     const read = () => Object.keys(expected).reduce((values, id) => ({ ...values, [id]: shown(id) }), {});
 
     select(node);
-    expect(read()).withContext('selected for the first time').toEqual(expected);
+    expect(read(), 'selected for the first time').toEqual(expected);
     select(other);
     select(node);
-    expect(read()).withContext('selected again').toEqual(expected);
+    expect(read(), 'selected again').toEqual(expected);
 
     fixture.destroy();
     flush();
@@ -158,8 +158,8 @@ describe('Query forms: a node selected again shows its values', () => {
     for (const [value, label] of [['true', 'Yes (1)'], ['True', 'Yes (1)'], ['false', 'No (0)'], ['FALSE', 'No (0)'], ['1', 'Yes (1)'], ['0', 'No (0)']]) {
       const node = condition('donotemail', 'eq', value);
       select(node);
-      expect(shown('boolean-value')).withContext(value).toBe(label);
-      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).withContext(value).toBe(value);
+      expect(shown('boolean-value'), value).toBe(label);
+      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value, value).toBe(value);
       nodeTree.removeNode(node);
     }
     fixture.destroy();
@@ -176,9 +176,9 @@ describe('Query forms: a node selected again shows its values', () => {
       const node = condition('createdon', operator, '2026-01-05T10:30:00');
       select(node);
       const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#scalar-value');
-      expect(input.type).withContext(operator).toBe('date');
-      expect(input.value).withContext(operator).toBe('2026-01-05');
-      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).withContext(operator).toBe('2026-01-05T10:30:00');
+      expect(input.type, operator).toBe('date');
+      expect(input.value, operator).toBe('2026-01-05');
+      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value, operator).toBe('2026-01-05T10:30:00');
       nodeTree.removeNode(node);
     }
     fixture.destroy();
@@ -204,8 +204,8 @@ describe('Query forms: a node selected again shows its values', () => {
       ['2026-01-01T10:30:00+02:00', '2026-01-01T10:30'], ['2026-01-01T10:30:15', '2026-01-01T10:30:15']]) {
       const node = condition('createdon', 'eq', value);
       select(node);
-      expect(shown('scalar-value')).withContext(value).toBe(shownValue);
-      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).withContext(value).toBe(value);
+      expect(shown('scalar-value'), value).toBe(shownValue);
+      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value, value).toBe(value);
       nodeTree.removeNode(node);
     }
     fixture.destroy();

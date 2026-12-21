@@ -36,15 +36,14 @@ describe('Query forms with unparsed edits in the XML editor', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
       { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' }
     ]));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.returnValue(of([column('name'), column('city')]));
-    spyOn(attributeService, 'getJoinAttributes').and.returnValue(of([column('name'), column('city')]));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities')
-      .and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    vi.spyOn(attributeService, 'getAttributes').mockReturnValue(of([column('name'), column('city')]));
+    vi.spyOn(attributeService, 'getJoinAttributes').mockReturnValue(of([column('name'), column('city')]));
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
     nodeTree = TestBed.inject(NodeTreeService);
     editorText = TestBed.inject(EditorTextService);

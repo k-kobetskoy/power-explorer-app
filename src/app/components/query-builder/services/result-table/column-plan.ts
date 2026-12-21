@@ -1,3 +1,4 @@
+import { activeDescendants } from '../../models/active-nodes';
 import { AttributeNames } from '../../models/constants/attribute-names';
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { QueryNodeData } from '../../models/constants/query-node-data';
@@ -44,7 +45,7 @@ export function buildColumnPlan(root: QueryNode): ColumnPlan {
   const withAllAttributes = new Set<QueryNode>();
 
   // pre-order, so an entity node comes before its attributes and entity nodes come in document order
-  for (let node = root?.next; node; node = node.next) {
+  for (const node of activeDescendants(root)) {
     if (node.tagName === QueryNodeData.Link.TagName && isFilteringLink(node)) {
       // Returns no columns, so it has no part in the plan (and must not take a generated prefix of another link)
       continue;
@@ -54,13 +55,13 @@ export function buildColumnPlan(root: QueryNode): ColumnPlan {
       entityNodes.push(node);
       attributesByNode.set(node, []);
     } else if (node.tagName === QueryNodeData.AllAttributes.TagName) {
-      withAllAttributes.add(node.parent);
+      withAllAttributes.add(node.parent!);
     } else if (node.tagName === QueryNodeData.Attribute.TagName) {
       const name = valueOf(node, AttributeNames.attributeName);
       const alias = valueOf(node, AttributeNames.attributeAlias);
 
       if (name || alias) {
-        attributesByNode.get(node.parent)?.push({
+        attributesByNode.get(node.parent!)?.push({
           name,
           alias,
           aggregate: valueOf(node, AttributeNames.attributeAggregate),
@@ -79,10 +80,10 @@ export function buildColumnPlan(root: QueryNode): ColumnPlan {
   const entities = entityNodes
     .filter(node => valueOf(node, AttributeNames.entityName))
     .map((node): PlannedEntity => {
-      const attributes = attributesByNode.get(node);
+      const attributes = attributesByNode.get(node)!;
 
       return {
-        entityName: valueOf(node, AttributeNames.entityName),
+        entityName: valueOf(node, AttributeNames.entityName)!,
         alias: valueOf(node, AttributeNames.entityAlias),
         linkType: valueOf(node, AttributeNames.linkType)?.trim().toLowerCase() || null,
         attributes,

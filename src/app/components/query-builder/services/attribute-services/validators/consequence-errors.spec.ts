@@ -15,8 +15,8 @@ describe('consequence errors (PER-153)', () => {
       PARENT_ENTITY_NOT_VALID, LINK_ENTITY_NAME_NOT_VALID, COLUMN_ENTITY_NOT_VALID,
       PARENT_ENTITY_COULD_NOT_BE_CHECKED, LINK_ENTITY_COULD_NOT_BE_CHECKED, COLUMN_ENTITY_COULD_NOT_BE_CHECKED
     ]) {
-      expect(isConsequenceError(message)).withContext(message).toBeTrue();
+      expect(isConsequenceError(message), message).toBe(true);
     }
-    expect(isConsequenceError('Could not check: offline')).toBeFalse();
+    expect(isConsequenceError('Could not check: offline')).toBe(false);
   });
 });

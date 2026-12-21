@@ -1,3 +1,4 @@
+import type { Mock, MockedObject } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { AccountInfo } from '../../models/account-info';
@@ -16,12 +17,12 @@ describe('ExtensionConnectionStore', () => {
   });
 
   let chrome: FakeChrome;
-  let auth: jasmine.SpyObj<Pick<AuthProvider, 'getToken' | 'login'>>;
+  let auth: MockedObject<Pick<AuthProvider, 'getToken' | 'login'>>;
   let accountChanged: Subject<AccountInfo | null>;
   let announced: (EnvironmentModel | null)[];
   let store: ExtensionConnectionStore;
-  let whoAmI: jasmine.Spy;
-  let restoreSession: jasmine.Spy;
+  let whoAmI: Mock;
+  let restoreSession: Mock;
 
   function createStore(): ExtensionConnectionStore {
     TestBed.resetTestingModule().configureTestingModule({
@@ -38,12 +39,15 @@ describe('ExtensionConnectionStore', () => {
 
   beforeEach(() => {
     chrome = new FakeChrome();
-    auth = jasmine.createSpyObj('AuthProvider', ['getToken', 'login']);
-    auth.getToken.and.resolveTo({ success: true, accessToken: 'token' });
+    auth = {
+      getToken: vi.fn().mockName('AuthProvider.getToken'),
+      login: vi.fn().mockName('AuthProvider.login')
+    };
+    auth.getToken.mockResolvedValue({ success: true, accessToken: 'token' });
     accountChanged = new Subject();
     announced = [];
-    whoAmI = spyOn(window, 'fetch').and.callFake(async () => new Response('{}'));
-    restoreSession = jasmine.createSpy('restoreSession').and.resolveTo();
+    whoAmI = vi.spyOn(window, 'fetch').mockImplementation(async () => new Response('{}'));
+    restoreSession = vi.fn().mockName('restoreSession').mockResolvedValue(undefined);
     store = createStore();
   });
 
@@ -55,7 +59,7 @@ describe('ExtensionConnectionStore', () => {
   it('saves the environment, makes it active and announces it on connect', async () => {
     expect(await store.connect(environment('one'))).toEqual({ success: true });
 
-    expect(whoAmI.calls.mostRecent().args[0]).toBe('https://one.crm.dynamics.com/api/data/v9.2/WhoAmI');
+    expect(vi.mocked(whoAmI).mock.lastCall![0]).toBe('https://one.crm.dynamics.com/api/data/v9.2/WhoAmI');
     expect(await store.getActive()).toEqual(environment('one'));
     expect(await store.getEnvironments()).toEqual([environment('one')]);
     expect(announced).toEqual([environment('one')]);
@@ -79,18 +83,18 @@ describe('ExtensionConnectionStore', () => {
 
   for (const answer of [{ success: false, loginRequired: true }, { success: false, refused: true }]) {
     it(`signs in first when the token answer is ${JSON.stringify(answer)}`, async () => {
-      auth.getToken.and.returnValues(Promise.resolve(answer), Promise.resolve({ success: true, accessToken: 'token' }));
-      auth.login.and.resolveTo({ success: true });
+      auth.getToken.mockReturnValueOnce(Promise.resolve(answer)).mockReturnValueOnce(Promise.resolve({ success: true, accessToken: 'token' }));
+      auth.login.mockResolvedValue({ success: true });
 
-      expect((await store.connect(environment('one'))).success).toBeTrue();
-      expect(auth.login).toHaveBeenCalledOnceWith(environment('one'));
+      expect((await store.connect(environment('one'))).success).toBe(true);
+      expect(auth.login).toHaveBeenCalledExactlyOnceWith(environment('one'));
     });
   }
 
   it('stays where it was when the sign-in fails', async () => {
     await store.connect(environment('one'));
-    auth.getToken.and.resolveTo({ success: false, loginRequired: true });
-    auth.login.and.resolveTo({ success: false, error: 'closed' });
+    auth.getToken.mockResolvedValue({ success: false, loginRequired: true });
+    auth.login.mockResolvedValue({ success: false, error: 'closed' });
 
     expect((await store.connect(environment('two'))).reason).toBe('sign-in');
 
@@ -100,7 +104,7 @@ describe('ExtensionConnectionStore', () => {
   });
 
   it('does not connect on another token error', async () => {
-    auth.getToken.and.resolveTo({ success: false, error: 'offline' });
+    auth.getToken.mockResolvedValue({ success: false, error: 'offline' });
 
     expect(await store.connect(environment('one'))).toEqual({ success: false, reason: 'token', error: 'offline' });
     expect(auth.login).not.toHaveBeenCalled();
@@ -117,7 +121,7 @@ describe('ExtensionConnectionStore', () => {
 
   it('changes nothing and brings the account back when the environment refuses it', async () => {
     await store.connect(environment('one'));
-    whoAmI.and.callFake(async () => new Response('{}', { status: 403 }));
+    whoAmI.mockImplementation(async () => new Response('{}', { status: 403 }));
 
     expect((await store.connect(environment('two'))).reason).toBe('access-denied');
 
@@ -132,7 +136,7 @@ describe('ExtensionConnectionStore', () => {
     const second = store.connect(environment('two'));
 
     expect((await first).reason).toBe('superseded');
-    expect((await second).success).toBeTrue();
+    expect((await second).success).toBe(true);
     expect(await store.getEnvironments()).toEqual([environment('two')]);
   });
 

@@ -29,7 +29,7 @@ describe('<all-attributes/>', () => {
   function parse(text: string): QueryNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     return root();
   }
 
@@ -102,13 +102,13 @@ describe('<all-attributes/>', () => {
 
     it('keeps explicit attributes only when there is no all-attributes', fakeAsync(() => {
       const plan = buildColumnPlan(parse('<fetch><entity name="account"><attribute name="name" /></entity></fetch>'));
-      expect(plan.entities[0].allAttributes).toBeFalse();
+      expect(plan.entities[0].allAttributes).toBe(false);
       flush();
     }));
 
     it('does not ask for all columns in an aggregate query', fakeAsync(() => {
       const plan = buildColumnPlan(parse('<fetch aggregate="true"><entity name="account"><all-attributes /></entity></fetch>'));
-      expect(plan.entities[0].allAttributes).toBeFalse();
+      expect(plan.entities[0].allAttributes).toBe(false);
       flush();
     }));
   });

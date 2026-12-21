@@ -23,7 +23,7 @@ describe('ThemeService', () => {
     const service = TestBed.inject(ThemeService);
     service.setPreference('dark');
     expect(await firstValueFrom(service.resolvedTheme$)).toBe('dark');
-    expect(document.documentElement.classList.contains('dark')).toBeTrue();
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(document.documentElement.style.colorScheme).toBe('dark');
   });
 
@@ -32,7 +32,7 @@ describe('ThemeService', () => {
     service.setPreference('dark');
     service.setPreference('light');
     expect(await firstValueFrom(service.resolvedTheme$)).toBe('light');
-    expect(document.documentElement.classList.contains('dark')).toBeFalse();
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(document.documentElement.style.colorScheme).toBe('light');
   });
 

@@ -70,7 +70,7 @@ describe('checkValueFormat', () => {
   for (const [name, { kind, cases }] of Object.entries(CASES)) {
     it(`takes ${name} as Dataverse does`, () => {
       for (const [text, ok] of cases) {
-        expect(checkValueFormat(kind, text) === null).withContext(`${kind}: '${text}'`).toBe(ok);
+        expect(checkValueFormat(kind, text) === null, `${kind}: '${text}'`).toBe(ok);
       }
     });
   }
@@ -88,9 +88,9 @@ describe('checkValueFormat', () => {
 
   it('takes an empty or blank value for no error: a missing value is not a format problem', () => {
     for (const kind of ['integer', 'number', 'guid', 'boolean', 'date', 'count', 'fiscalYear'] as ValueKind[]) {
-      expect(checkValueFormat(kind, '')).withContext(kind).toBeNull();
-      expect(checkValueFormat(kind, '   ')).withContext(kind).toBeNull();
-      expect(checkValueFormat(kind, undefined)).withContext(kind).toBeNull();
+      expect(checkValueFormat(kind, ''), kind).toBeNull();
+      expect(checkValueFormat(kind, '   '), kind).toBeNull();
+      expect(checkValueFormat(kind, undefined), kind).toBeNull();
     }
   });
 });
@@ -102,9 +102,11 @@ describe('valueKindFor', () => {
       ['eq', 'Boolean', 'boolean'], ['eq', 'Picklist', 'option'], ['eq', 'State', 'option'], ['eq', 'Status', 'option'],
       ['eq', 'Uniqueidentifier', 'guid'], ['eq', 'Lookup', 'guid'], ['in', 'Owner', 'guid'], ['eq', 'Customer', 'guid'],
       ['eq', 'DateTime', 'date'], ['between', 'DateTime', 'date'], ['eq', 'String', 'text'], ['like', 'Memo', 'text'],
+      ['eq', 'MultiSelectPicklist', 'option'], ['in', 'MultiSelectPicklist', 'option'], ['contain-values', 'MultiSelectPicklist', 'option'],
+      ['not-contain-values', 'MultiSelectPicklist', 'option'],
     ];
     for (const [operator, type, kind] of kinds) {
-      expect(valueKindFor(operator, type)).withContext(`${operator} on ${type}`).toBe(kind);
+      expect(valueKindFor(operator, type), `${operator} on ${type}`).toBe(kind);
     }
   });
 
@@ -128,19 +130,30 @@ describe('valueKindFor', () => {
     expect(valueKindFor('not-on', 'DateTime')).toBeUndefined();
     expect(valueKindFor('neq', 'Integer')).toBeUndefined();
     expect(valueKindFor('eq', 'Virtual')).toBeUndefined();
+    expect(valueKindFor('null', 'MultiSelectPicklist')).toBeUndefined();
+    expect(valueKindFor('contain-values', 'Picklist')).toBeUndefined();
+    expect(valueKindFor('contain-values', 'File')).toBeUndefined();
+  });
+
+  it('checks the values of a multi-select choice column as numbers of options (PER-215)', () => {
+    const kind = valueKindFor('contain-values', 'MultiSelectPicklist');
+
+    expect(checkValueFormat(kind, '727000000')).toBeNull();
+    expect(checkValueFormat(kind, '727000000,727000002')).toBe("'727000000,727000002' is not the number of an option.");
+    expect(checkValueFormat(kind, 'red')).toBe("'red' is not the number of an option.");
   });
 });
 
 describe('booleanCode', () => {
   it('maps true and false, any case, to the options 1 and 0', () => {
-    for (const text of ['1', 'true', 'True', 'TRUE', ' true ']) expect(booleanCode(text)).withContext(text).toBe('1');
-    for (const text of ['0', 'false', 'False', ' 0 ']) expect(booleanCode(text)).withContext(text).toBe('0');
+    for (const text of ['1', 'true', 'True', 'TRUE', ' true ']) expect(booleanCode(text), text).toBe('1');
+    for (const text of ['0', 'false', 'False', ' 0 ']) expect(booleanCode(text), text).toBe('0');
     expect(booleanCode(1)).toBe('1');
     expect(booleanCode(0)).toBe('0');
   });
 
   it('knows nothing about other text', () => {
-    for (const text of ['2', 'yes', '', 'abc', null, undefined]) expect(booleanCode(text)).withContext(String(text)).toBeUndefined();
+    for (const text of ['2', 'yes', '', 'abc', null, undefined]) expect(booleanCode(text), String(text)).toBeUndefined();
   });
 });
 

@@ -9,7 +9,7 @@ describe('joinColumnCheck (PER-153)', () => {
   };
 
   it('accepts a column that can be joined', () => {
-    expect(joinColumnCheck(columns, 'contactid', 'contact').isValid).toBeTrue();
+    expect(joinColumnCheck(columns, 'contactid', 'contact').isValid).toBe(true);
   });
 
   it('says that the name is not a column of the entity when the entity has no such column', () => {
@@ -22,7 +22,7 @@ describe('joinColumnCheck (PER-153)', () => {
 
     expect(text('entityimage')).toEqual(["'entityimage' is a column of contact, but this app does not support joins on its type."]);
     expect(text('owneridtype')).toEqual(["'owneridtype' is a column of contact, but this app does not support joins on its type."]);
-    expect(joinColumnCheck(columns, 'entityimage', 'contact').isValid).toBeFalse();
+    expect(joinColumnCheck(columns, 'entityimage', 'contact').isValid).toBe(false);
   });
 
   it('says that no columns were loaded, whatever the name, when the entity has none', () => {
