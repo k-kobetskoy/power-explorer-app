@@ -2,16 +2,18 @@ import { Injectable, OnDestroy, inject } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ActivePane, ActivePaneService } from '../active-pane.service';
 import { ShortcutHintService } from './shortcut-hint.service';
-import { ShortcutOutcome, ShortcutRegistryService } from './shortcut-registry.service';
+import { ShortcutKeysService } from './shortcut-keys.service';
+import { ShortcutHandler, ShortcutOutcome, ShortcutRegistryService } from './shortcut-registry.service';
 import { UnappliedTextService } from './unapplied-text.service';
 import { SHORTCUT_TABLE, ShortcutDefinition, isMacPlatform, isReservedKey, keysLabel, matchesKeys } from './shortcut-table';
 
-/** The one document-level key handler. It finds the row of SHORTCUT_TABLE for the key and the focused pane, and runs it. */
+/** The one document-level key handler. It finds the row of SHORTCUT_TABLE for the key (as the user set it) and the focused pane, and runs it. */
 @Injectable({ providedIn: 'root' })
 export class ShortcutDispatcherService implements OnDestroy {
   private readonly registry = inject(ShortcutRegistryService);
   private readonly activePane = inject(ActivePaneService);
   private readonly hints = inject(ShortcutHintService);
+  private readonly keys = inject(ShortcutKeysService);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly unappliedText = inject(UnappliedTextService);
   private readonly isMac = isMacPlatform();
@@ -28,19 +30,19 @@ export class ShortcutDispatcherService implements OnDestroy {
   /** Returns the row that took the key, if any. */
   handle(event: KeyboardEvent): ShortcutDefinition | undefined {
     // A handler closer to the focus (the editor, a menu, a field) has already taken the key
-    if (event.defaultPrevented || event.isComposing || isReservedKey(event)) return undefined;
+    if ((event.defaultPrevented && !isEnterInAutocomplete(event)) || event.isComposing || isReservedKey(event)) return undefined;
 
     const pane = this.activePane.pane;
     for (const shortcut of SHORTCUT_TABLE) {
       if (!this.appliesHere(shortcut, pane)) continue;
-      const pressed = shortcut.keys.find(keys => matchesKeys(keys, event, this.isMac));
+      const pressed = this.keys.keysOf(shortcut.id).find(keys => matchesKeys(keys, event, this.isMac));
       if (!pressed) continue;
       if (shortcut.yieldsToTypedText && this.unappliedText.pending) continue;
       const handler = this.registry.handlerFor(shortcut.id);
       if (!handler || handler.canRun?.() === false) continue;
 
       event.preventDefault();
-      this.report(shortcut, pressed, handler.run(), pane);
+      this.runAndReport(shortcut, pressed, handler, pane);
       return shortcut;
     }
     return undefined;
@@ -60,8 +62,17 @@ export class ShortcutDispatcherService implements OnDestroy {
     const shortcut = SHORTCUT_TABLE.find(row => row.id === id);
     const handler = shortcut && this.registry.handlerFor(id);
     if (!handler || handler.canRun?.() === false) return false;
-    this.report(shortcut, pressed, handler.run(), 'editor');
+    this.runAndReport(shortcut, pressed, handler, 'editor');
     return true;
+  }
+
+  private runAndReport(shortcut: ShortcutDefinition, pressed: string, handler: ShortcutHandler, pane: 'builder' | 'editor' | null): void {
+    const result = handler.run();
+    if (result instanceof Promise) {
+      void result.then(outcome => this.report(shortcut, pressed, outcome, pane));
+    } else {
+      this.report(shortcut, pressed, result, pane);
+    }
   }
 
   private report(shortcut: ShortcutDefinition, pressed: string, outcome: ShortcutOutcome | void, pane: 'builder' | 'editor' | null): void {
@@ -76,4 +87,9 @@ export class ShortcutDispatcherService implements OnDestroy {
       pane
     });
   }
+}
+
+/** The autocomplete input takes every Enter, also with Ctrl or Cmd: it picks the option and stops the key. */
+function isEnterInAutocomplete(event: KeyboardEvent): boolean {
+  return event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.target instanceof HTMLInputElement && event.target.getAttribute('role') === 'combobox';
 }

@@ -8,6 +8,9 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { AboutDialogComponent } from './about-dialog/about-dialog.component';
 import { SettingsDialogComponent } from './settings-dialog/settings-dialog.component';
 import { SettingsLauncherService } from '../../query-builder/services/shortcuts/settings-launcher.service';
+import { ShortcutKeysService } from '../../query-builder/services/shortcuts/shortcut-keys.service';
+import { isMacPlatform, keysLabel } from '../../query-builder/services/shortcuts/shortcut-table';
+import { map } from 'rxjs';
 
 /** The application menu in the toolbar. It is available with or without a signed-in account. */
 @Component({
@@ -26,8 +29,11 @@ export class AppMenuComponent implements OnDestroy {
 
   private readonly dialog = inject(HlmDialogService);
 
+  /** The key of Settings as the user has it now, or nothing when the command has none. */
+  readonly settingsKeys$ = inject(ShortcutKeysService).keys$('open-settings').pipe(map(keys => keys[0] ? keysLabel(keys[0], isMacPlatform()) : ''));
+
   constructor() {
-    // Ctrl+, (Cmd+, on macOS) is a row of the shortcut table; it opens Settings through the launcher
+    // Ctrl+, (Cmd+, on macOS) is a row of the shortcut table, and the user can change it; it opens Settings through the launcher
     this.unregisterLauncher = inject(SettingsLauncherService).register(() => this.openSettings(false));
   }
 

@@ -6,6 +6,7 @@ import { NodeTag, canBeTurnedOff } from '../../models/node-types';
 import { SettingsLauncherService } from './settings-launcher.service';
 import { BuilderUiEventsService } from '../builder-ui-events.service';
 import { ActivePaneService } from '../active-pane.service';
+import { QueryActionResult, QueryActionsService } from './query-actions.service';
 
 /** What a shortcut did, for the hint and for the screen reader. A refusal is muted. */
 export interface ShortcutOutcome {
@@ -16,7 +17,7 @@ export interface ShortcutOutcome {
 export interface ShortcutHandler {
   /** False lets the key pass on as if the table had no row for it. */
   canRun?: () => boolean;
-  run: () => ShortcutOutcome | void;
+  run: () => QueryActionResult;
 }
 
 /** Binds the ids of SHORTCUT_TABLE to the commands. A new shortcut is a row in the table plus a handler here. */
@@ -28,8 +29,14 @@ export class ShortcutRegistryService {
   private readonly settings = inject(SettingsLauncherService);
   private readonly uiEvents = inject(BuilderUiEventsService);
   private readonly activePane = inject(ActivePaneService);
+  private readonly queryActions = inject(QueryActionsService);
 
   private readonly handlers: Record<string, ShortcutHandler> = {
+    // The buttons register the code a click runs: a key does the same
+    'execute': this.queryAction('execute'),
+    'execute-in-editor': this.queryAction('execute'),
+    'parse': this.queryAction('parse'),
+    'parse-in-editor': this.queryAction('parse'),
     'undo': { run: () => this.undo('Undo') },
     'redo': { run: () => this.redo('Redo') },
     // The editor keeps its own text history: these run only when it has none to give
@@ -55,6 +62,16 @@ export class ShortcutRegistryService {
 
   handlerFor(id: string): ShortcutHandler | undefined {
     return this.handlers[id];
+  }
+
+  private queryAction(name: 'execute' | 'parse'): ShortcutHandler {
+    return {
+      canRun: () => {
+        const action = this.queryActions.get(name);
+        return !!action && action.canRun?.() !== false;
+      },
+      run: () => this.queryActions.get(name)?.run()
+    };
   }
 
   private undo(text: string): ShortcutOutcome {

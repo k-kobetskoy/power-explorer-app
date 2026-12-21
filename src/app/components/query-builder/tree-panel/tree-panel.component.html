@@ -93,7 +93,7 @@
         <ng-icon name="lucideEllipsis" size="14" [strokeWidth]="2.25" />
       </button>
       <button type="button" tabindex="-1" class="node-action remove-button" (click)="$event.stopPropagation(); removeNode(item)"
-        aria-label="Delete node" [hlmTooltip]="deleteTooltip" [showDelay]="300">
+        aria-label="Delete node" [hlmTooltip]="deleteTooltip$ | async" [showDelay]="300">
         <ng-icon name="lucideX" size="16" [strokeWidth]="2" />
       </button>
     </div>
@@ -107,12 +107,16 @@
     <button hlmDropdownMenuItem type="button" [disabled]="!canTurnOff(item) || !item.parent" (triggered)="toggleOff(item)" data-testid="menu-turn-off">
       <ng-icon [name]="item.disabled ? 'lucideEyeOff' : 'lucideEye'" />
       {{ item.disabled ? 'Turn on' : 'Turn off' }}
-      <hlm-dropdown-menu-shortcut>{{ keyHint('toggle-off') }}</hlm-dropdown-menu-shortcut>
+      @if (keyHint('toggle-off'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
     </button>
     <button hlmDropdownMenuItem type="button" [disabled]="!canDuplicate(item)" (triggered)="duplicate(item)" data-testid="menu-duplicate">
       <ng-icon name="lucideCopyPlus" />
       Duplicate
-      <hlm-dropdown-menu-shortcut>{{ keyHint('duplicate') }}</hlm-dropdown-menu-shortcut>
+      @if (keyHint('duplicate'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
     </button>
     <button hlmDropdownMenuItem type="button" [disabled]="!canAddSibling(item)" (triggered)="addSiblingNode(item)" data-testid="menu-add-another">
       <ng-icon name="lucideListPlus" />
@@ -122,18 +126,24 @@
     <button hlmDropdownMenuItem type="button" [disabled]="!canMove(item, -1)" (triggered)="move(item, -1)" data-testid="menu-move-up">
       <ng-icon name="lucideArrowUp" />
       Move up
-      <hlm-dropdown-menu-shortcut>{{ keyHint('move-up') }}</hlm-dropdown-menu-shortcut>
+      @if (keyHint('move-up'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
     </button>
     <button hlmDropdownMenuItem type="button" [disabled]="!canMove(item, 1)" (triggered)="move(item, 1)" data-testid="menu-move-down">
       <ng-icon name="lucideArrowDown" />
       Move down
-      <hlm-dropdown-menu-shortcut>{{ keyHint('move-down') }}</hlm-dropdown-menu-shortcut>
+      @if (keyHint('move-down'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
     </button>
     <div hlmDropdownMenuSeparator></div>
     <button hlmDropdownMenuItem type="button" variant="destructive" [disabled]="!item.parent" (triggered)="removeNode(item)" data-testid="menu-delete">
       <ng-icon name="lucideX" />
       Delete
-      <hlm-dropdown-menu-shortcut>{{ keyHint('delete-node') }}</hlm-dropdown-menu-shortcut>
+      @if (keyHint('delete-node'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
     </button>
   </div>
 </ng-template>

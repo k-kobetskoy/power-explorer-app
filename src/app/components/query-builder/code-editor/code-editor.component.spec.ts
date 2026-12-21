@@ -4,6 +4,7 @@ import { undo, undoDepth } from '@codemirror/commands';
 import { forceLinting, forEachDiagnostic } from '@codemirror/lint';
 import { foldEffect, unfoldAll } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
+import { Transaction } from '@codemirror/state';
 import { provideIcons } from '@ng-icons/core';
 import { lucideArrowLeftRight } from '@ng-icons/lucide';
 import { CodeEditorComponent, fetchXmlElementSpecs } from './code-editor.component';
@@ -18,6 +19,9 @@ import { QueryRenderService } from '../services/query-render.service';
 import { QueryNode } from '../models/query-node';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
+import { QueryActionsService } from '../services/shortcuts/query-actions.service';
+import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
+import { isMacPlatform } from '../services/shortcuts/shortcut-table';
 
 describe('CodeEditorComponent', () => {
   let fixture: ComponentFixture<CodeEditorComponent>;
@@ -71,6 +75,109 @@ describe('CodeEditorComponent', () => {
 
   it('tells how to leave the editor with the keyboard', () => {
     expect(view.contentDOM.getAttribute('aria-description')).toBe('Tab indents. To leave the editor, press Esc, then Tab.');
+  });
+
+  describe('the Execute and Parse keys (PER-126)', () => {
+    const mod = isMacPlatform() ? { metaKey: true } : { ctrlKey: true };
+    let actions: QueryActionsService;
+    const execute = vi.fn().mockName('execute');
+
+    function press(init: KeyboardEventInit): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true, ...init });
+      view.contentDOM.dispatchEvent(event);
+      return event;
+    }
+
+    afterEach(() => localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY));
+
+    beforeEach(() => {
+      localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY);
+      execute.mockReset().mockReturnValue({ text: 'Execute' });
+      actions = TestBed.inject(QueryActionsService);
+      actions.register('execute', { run: execute });
+      // Not a render of the tree: the editor then marks the node lines of that tree, which this text does not have
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '<fetch />' }, annotations: Transaction.addToHistory.of(false) });
+    });
+
+    it('run Execute on Ctrl+Enter, and the editor gets no blank line', () => {
+      const event = press(mod);
+
+      expect(execute).toHaveBeenCalledOnce();
+      expect(event.defaultPrevented).toBe(true);
+      expect(view.state.doc.toString()).toBe('<fetch />');
+    });
+
+    it('run Parse on Ctrl+Shift+Enter through the button code', () => {
+      const parse = vi.spyOn(fixture.componentInstance, 'parseXml').mockReturnValue({ success: true, errors: [] });
+
+      const event = press({ ...mod, shiftKey: true });
+
+      expect(parse).toHaveBeenCalledOnce();
+      expect(execute).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('leave Enter and Shift+Enter to type a new line, as before', () => {
+      view.dispatch({ selection: { anchor: 3 } });
+
+      press({});
+      expect(view.state.doc.lines).toBe(2);
+
+      press({ shiftKey: true });
+      expect(view.state.doc.lines).toBe(3);
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it('offers Parse only while the Xml tab is on the screen', () => {
+      const parse = actions.get('parse')!;
+      fixture.nativeElement.style.height = '200px';
+      view.dom.style.height = '200px';
+      expect(parse.canRun!()).toBe(true);
+
+      fixture.nativeElement.style.display = 'none';
+      expect(parse.canRun!()).toBe(false);
+    });
+
+    it('follow the keys the user chose, at once: the new key runs Execute, and Ctrl+Enter is a blank line again', () => {
+      TestBed.inject(ShortcutKeysService).assign('execute', 0, 'Mod+E');
+
+      press({ ...mod, key: 'e', keyCode: 69 });
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(view.state.doc.toString()).toBe('<fetch />');
+
+      view.dispatch({ selection: { anchor: 3 } });
+      press(mod);
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(view.state.doc.lines).toBe(2);
+    });
+
+    it('follow the keys of Undo: the editor undoes its own text by the new key', () => {
+      TestBed.inject(ShortcutKeysService).assign('undo', 0, 'Mod+J');
+      type('<!-- note -->', 0);
+
+      press({ ...mod, key: 'j', keyCode: 74 });
+
+      expect(view.state.doc.toString()).toBe('<fetch />');
+    });
+
+    it('names the key of Parse in the tooltip of the button, and follows the user', () => {
+      const tips: string[] = [];
+      fixture.componentInstance.parseTooltip$.subscribe(text => tips.push(text));
+      expect(tips.at(-1)).toMatch(/^Load the XML into the query tree \((Ctrl|Cmd)\+Shift\+Enter\)\. From the editor: Esc, then Tab\.$/);
+
+      const keys = TestBed.inject(ShortcutKeysService);
+      keys.assign('parse', 0, 'Mod+P');
+      expect(tips.at(-1)).toMatch(/^Load the XML into the query tree \((Ctrl|Cmd)\+P\)\. From the editor: Esc, then Tab\.$/);
+
+      keys.remove('parse', 'Mod+P');
+      expect(tips.at(-1)).toBe('Load the XML into the query tree. From the editor: Esc, then Tab.');
+    });
+
+    it('stops offering Parse when the editor is gone', () => {
+      fixture.destroy();
+
+      expect(actions.get('parse')).toBeUndefined();
+    });
   });
 
   it('publishes its text for the code that runs the text, and clears it when destroyed', () => {
