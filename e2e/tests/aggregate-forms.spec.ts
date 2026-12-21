@@ -83,7 +83,7 @@ test.describe('PER-66 aggregate queries in the forms', () => {
     await attributeRows(window).nth(0).click();
     await expect(window.locator('#attribute-use-as')).toContainText('Group by + Count rows (count)');
     await expect(window.locator('#error-aggregate')).toContainText('Use either Group by or a function, not both.');
-    await expect.poll(() => renderedXml(window)).toContain('groupby="true"aggregate="count"');
+    await expect.poll(() => renderedXml(window)).toContain('<attributename="fullname"alias="n"aggregate="count"groupby="true"/>');
     await expect(execute(window)).toBeDisabled();
 
     await chooseOption(window, 'attribute-use-as', 'Group by');
