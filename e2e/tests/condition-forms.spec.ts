@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { Locator, Page } from '@playwright/test';
 import { chooseOption, field, loadQuery, nodeRow, selectRow, toast, treeRow } from '../support/builder';
 import { editorText, withoutWhitespace } from '../support/editor';
 import { expect, test } from '../support/fixtures';
@@ -31,11 +31,14 @@ test.describe('PER-136 the value field follows the operator', () => {
     await expect(field(window, 'multi-values')).toHaveCount(0);
   });
 
-  test('In Fiscal Period And Year keeps both values and shows the multi-value input', async ({ app, window }) => {
+  test('In Fiscal Period And Year keeps both values and shows the Period and Year fields', async ({ app, window }) => {
     await openCondition(app, window,
       '<condition attribute="createdon" operator="in-fiscal-period-and-year"><value>3</value><value>2026</value></condition>');
 
-    await expect(field(window, 'multi-values')).toBeVisible({ timeout: METADATA_WAIT });
+    await expect(field(window, 'multi-value-first')).toHaveValue('3', { timeout: METADATA_WAIT });
+    await expect(field(window, 'multi-value-second')).toHaveValue('2026');
+    await expect(window.getByRole('textbox', { name: 'Period' })).toBeVisible();
+    await expect(window.getByRole('textbox', { name: 'Year' })).toBeVisible();
     await expect.poll(() => renderedXml(window)).toContain('<value>3</value><value>2026</value>');
   });
 
@@ -151,6 +154,327 @@ test.describe('PER-138 several values of a condition', () => {
     await values.press('Enter');
     await expect.poll(() => valueNodes(window)).toBe(3);
     expect(await renderedXml(window)).toContain('<value>1</value><value>2</value><value>3</value>');
+  });
+});
+
+test.describe('PER-145 the values of a condition as chips', () => {
+  const chips = (window: Page) => window.locator('app-multi-value-form app-value-chips li');
+  const valueNodes = async (window: Page) => ((await renderedXml(window)).match(/<value>/g) ?? []).length;
+
+  /** The clipboard of the system is shared with the owner, so the paste is an event with its own data. */
+  async function pasteText(window: Page, text: string): Promise<void> {
+    await field(window, 'multi-values').evaluate((input, pasted) => {
+      const data = new DataTransfer();
+      data.setData('text', pasted);
+      input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, text);
+  }
+
+  test('the values from the XML are chips, and the x of a chip removes its value from the XML', async ({ app, window }) => {
+    await openCondition(app, window,
+      '<condition attribute="name" operator="in"><value>Contoso</value><value>Fabrikam</value><value>Northwind</value></condition>');
+
+    await expect(chips(window)).toHaveCount(3, { timeout: METADATA_WAIT });
+    await expect(window.locator('app-multi-value-form')).toContainText('3 values');
+
+    await window.getByRole('button', { name: 'Remove Fabrikam' }).click();
+
+    await expect(chips(window)).toHaveCount(2);
+    await expect.poll(() => renderedXml(window)).toContain('<value>Contoso</value><value>Northwind</value>');
+    expect(await renderedXml(window)).not.toContain('Fabrikam');
+  });
+
+  test('a pasted list of three lines adds three values, and a comma inside a line stays', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="name" operator="in"/>');
+    await expect(field(window, 'multi-values')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await pasteText(window, 'Contoso\r\nSmith, John\nFabrikam\n');
+
+    await expect(chips(window)).toHaveCount(3);
+    // The helper strips whitespace, so the space after the comma is not in the text it returns
+    await expect.poll(() => renderedXml(window)).toContain('<value>Contoso</value><value>Smith,John</value><value>Fabrikam</value>');
+    expect(await valueNodes(window)).toBe(3);
+    await expect(field(window, 'multi-values')).toHaveValue('');
+  });
+
+  test('Remove all empties the list and puts the focus in the field', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="name" operator="in"><value>a</value><value>b</value></condition>');
+    await expect(chips(window)).toHaveCount(2, { timeout: METADATA_WAIT });
+
+    await window.getByRole('button', { name: 'Remove all' }).click();
+
+    await expect(chips(window)).toHaveCount(0);
+    await expect(field(window, 'multi-values')).toBeFocused();
+    await expect.poll(() => valueNodes(window)).toBe(0);
+  });
+
+  test('the tooltip of a long value without spaces stays narrow and inside the window', async ({ app, window }) => {
+    const long = 'x'.repeat(260);
+    await openCondition(app, window, `<condition attribute="name" operator="in"><value>${long}</value></condition>`);
+    await expect(chips(window)).toHaveCount(1, { timeout: METADATA_WAIT });
+
+    await chips(window).first().locator('.chip-text').hover();
+
+    const tooltip = window.getByRole('tooltip').filter({ hasText: long });
+    await expect(tooltip).toBeVisible();
+    const box = await tooltip.boundingBox();
+    const viewportWidth = await window.evaluate(() => window.innerWidth);
+    // 320 px of text and 12 px of padding on each side
+    expect(box.width).toBeLessThanOrEqual(350);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth);
+  });
+
+  test('the tooltip opens on the text of a cut-off chip and not on its x', async ({ app, window }) => {
+    const long = 'Northwind Traders International Holdings and Subsidiaries of the Western Region Group';
+    await openCondition(app, window, `<condition attribute="name" operator="in"><value>${long}</value></condition>`);
+    await expect(chips(window)).toHaveCount(1, { timeout: METADATA_WAIT });
+    const tooltip = window.getByRole('tooltip').filter({ hasText: long });
+
+    await chips(window).first().getByRole('button', { name: /^Remove / }).hover();
+    await window.waitForTimeout(700);
+    await expect(tooltip).toHaveCount(0);
+
+    await chips(window).first().locator('.chip-text').hover();
+    await expect(tooltip).toBeVisible();
+  });
+
+  test('Between has a field for each value: no chips', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="createdon" operator="between"><value>1</value><value>2</value></condition>');
+
+    await expect(field(window, 'multi-value-first')).toHaveValue('1', { timeout: METADATA_WAIT });
+    await expect(field(window, 'multi-value-second')).toHaveValue('2');
+    await expect(field(window, 'multi-values')).toHaveCount(0);
+    await expect(window.locator('app-value-chips')).toHaveCount(0);
+  });
+});
+
+test.describe('PER-204 two fields for the operators with two values', () => {
+  const first = (window: Page) => field(window, 'multi-value-first');
+  const second = (window: Page) => field(window, 'multi-value-second');
+  const chips = (window: Page) => window.locator('app-multi-value-form app-value-chips li');
+  // An empty value renders as <value/>
+  const valueNodes = async (window: Page) => ((await renderedXml(window)).match(/<value[/>]/g) ?? []).length;
+
+  /** The clipboard of the system is shared with the owner, so the paste is an event with its own data. */
+  async function pasteInto(input: Locator, text: string): Promise<void> {
+    await input.evaluate((element, pasted) => {
+      const data = new DataTransfer();
+      data.setData('text', pasted);
+      element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, text);
+  }
+
+  test('From and To write the values in order, also when To is filled first', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"/>');
+    await expect(second(window)).toBeVisible({ timeout: METADATA_WAIT });
+    expect(await valueNodes(window)).toBe(0);
+
+    await second(window).fill('50');
+    await expect.poll(() => valueNodes(window)).toBe(2);
+    await expect.poll(() => renderedXml(window)).toContain('<value/><value>50</value>');
+
+    await first(window).fill('10');
+    await expect.poll(() => renderedXml(window)).toContain('<value>10</value><value>50</value>');
+
+    await first(window).fill('5');
+    await expect.poll(() => renderedXml(window)).toContain('<value>5</value><value>50</value>');
+  });
+
+  test('the same value in both fields is kept, and the condition is valid', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"/>');
+    await expect(first(window)).toBeVisible({ timeout: METADATA_WAIT });
+
+    await first(window).fill('5');
+    await second(window).fill('5');
+    await second(window).press('Tab');
+
+    await expect.poll(() => renderedXml(window)).toContain('<value>5</value><value>5</value>');
+    await expect(window.locator('.tree-row .error-icon')).toHaveCount(0);
+    await expect(window.locator('#error-values')).toHaveCount(0);
+  });
+
+  test('an empty To goes when the focus leaves the pair, and the error shows under it', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"/>');
+    await expect(first(window)).toBeVisible({ timeout: METADATA_WAIT });
+
+    await first(window).fill('1');
+    await second(window).fill('2');
+    await second(window).fill('');
+    await expect.poll(() => valueNodes(window)).toBe(2);
+    await second(window).press('Tab');
+
+    await expect.poll(() => valueNodes(window)).toBe(1);
+    await expect(window.locator('#error-values')).toContainText('needs exactly two values');
+    await expect(second(window)).toHaveAttribute('aria-invalid', 'true');
+    await expect(first(window)).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('an empty To of a Between from the XML is marked for a screen reader after a click in and out, without typing', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"><value>10</value></condition>');
+    await expect(first(window)).toHaveValue('10', { timeout: METADATA_WAIT });
+
+    await second(window).click();
+    await second(window).press('Tab');
+
+    await expect(window.locator('#error-values')).toContainText('needs exactly two values');
+    await expect(second(window)).toHaveAttribute('aria-invalid', 'true');
+    await expect(second(window)).toHaveAttribute('aria-describedby', 'error-values');
+    await expect(first(window)).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(first(window)).not.toHaveAttribute('aria-describedby', /.+/);
+  });
+
+  test('a refused paste keeps the error and shows its hint under it', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"><value>10</value></condition>');
+    await expect(first(window)).toHaveValue('10', { timeout: METADATA_WAIT });
+    await second(window).click();
+    await second(window).press('Tab');
+    await expect(window.locator('#error-values')).toBeVisible();
+
+    await pasteInto(second(window), 'a\nb\nc');
+
+    const form = window.locator('app-multi-value-form');
+    await expect(form.locator('#error-values')).toBeVisible();
+    await expect(form.getByText('Paste one or two values.', { exact: true }).and(form.locator('p.text-muted-foreground'))).toBeVisible();
+    await expect(second(window)).toHaveAttribute('aria-describedby', 'error-values');
+    expect(await valueNodes(window)).toBe(1);
+  });
+
+  test('the x of a field empties it and nothing else', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"><value>1</value><value>2</value></condition>');
+    await expect(first(window)).toHaveValue('1', { timeout: METADATA_WAIT });
+
+    await window.getByRole('button', { name: 'Clear From' }).click();
+
+    await expect(first(window)).toHaveValue('');
+    await expect(second(window)).toHaveValue('2');
+    await expect(first(window)).toBeFocused();
+    await expect.poll(() => renderedXml(window)).toContain('<value>2</value>');
+  });
+
+  test('a paste of two lines fills both fields, three lines add nothing', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"/>');
+    await expect(first(window)).toBeVisible({ timeout: METADATA_WAIT });
+
+    await pasteInto(second(window), '10\n50');
+    await expect(first(window)).toHaveValue('10');
+    await expect(second(window)).toHaveValue('50');
+    await expect.poll(() => renderedXml(window)).toContain('<value>10</value><value>50</value>');
+
+    await pasteInto(first(window), 'a\nb\nc');
+    await expect(window.locator('app-multi-value-form')).toContainText('Paste one or two values.');
+    await expect(first(window)).toHaveValue('10');
+    expect(await valueNodes(window)).toBe(2);
+  });
+
+  test('values beyond the second are chips, and Remove all removes only them', async ({ app, window }) => {
+    await openCondition(app, window,
+      '<condition attribute="numberofemployees" operator="between"><value>1</value><value>2</value><value>3</value><value>4</value></condition>');
+
+    await expect(first(window)).toHaveValue('1', { timeout: METADATA_WAIT });
+    await expect(second(window)).toHaveValue('2');
+    await expect(chips(window)).toHaveCount(2);
+    await expect(window.locator('app-multi-value-form')).toContainText('2 extra values');
+    await expect(first(window)).not.toHaveAttribute('aria-invalid', 'true');
+
+    await window.getByRole('button', { name: 'Remove all' }).click();
+
+    await expect(chips(window)).toHaveCount(0);
+    await expect.poll(() => valueNodes(window)).toBe(2);
+    await expect.poll(() => renderedXml(window)).toContain('<value>1</value><value>2</value>');
+  });
+});
+
+test.describe('PER-196 the values of In and Not In are picked from the options', () => {
+  const chips = (window: Page) => window.locator('app-option-multi-select app-value-chips li');
+  const option = (window: Page, name: string | RegExp) => window.getByRole('option', { name });
+
+  test('two options picked in the list are written at the end, and an uncheck removes only its value', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="in"/>');
+    await expect(field(window, 'status-values')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await field(window, 'status-values').click();
+    await expect(window.getByRole('listbox')).toHaveAttribute('aria-multiselectable', 'true');
+    await option(window, /^Inactive/).click();
+    await option(window, /^Active/).click();
+
+    await expect(field(window, 'status-values')).toContainText('2 selected');
+    await expect.poll(() => renderedXml(window)).toContain('<value>1</value><value>0</value>');
+    await expect(chips(window)).toHaveCount(2);
+    await expect(chips(window).first()).toContainText('Inactive');
+
+    await option(window, /^Inactive/).click();
+
+    await expect.poll(() => renderedXml(window)).not.toContain('<value>1</value>');
+    expect(await renderedXml(window)).toContain('<value>0</value>');
+    await expect(field(window, 'status-values')).toContainText('1 selected');
+  });
+
+  test('a letter typed in the open list moves the highlight to the option whose name starts with it', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="in"/>');
+    await expect(field(window, 'status-values')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await field(window, 'status-values').click();
+    await expect(window.getByRole('listbox')).toBeVisible();
+    // The codes are 0 and 1: only the names can start with a letter
+    await window.keyboard.press('i');
+
+    await expect(window.locator('hlm-select-item[data-highlighted]')).toContainText('Inactive');
+  });
+
+  test('a code that is not in the list stays, with its mark, and the x of its chip removes it', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="in"><value>0</value><value>999</value></condition>');
+    await expect(chips(window)).toHaveCount(2, { timeout: METADATA_WAIT });
+    await expect(chips(window).nth(1)).toContainText('not in the list');
+    await expect(field(window, 'status-values')).toContainText('2 selected');
+
+    await field(window, 'status-values').click();
+    await option(window, /^Inactive/).click();
+    await expect.poll(() => renderedXml(window)).toContain('<value>0</value><value>999</value><value>1</value>');
+
+    await window.keyboard.press('Escape');
+    await window.getByRole('button', { name: 'Remove 999' }).click();
+    await expect.poll(() => renderedXml(window)).toContain('<value>0</value><value>1</value>');
+  });
+
+  test('a Boolean that holds true in the XML is shown as the checked option 1', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="donotemail" operator="in"><value>true</value></condition>');
+    await expect(field(window, 'boolean-values')).toContainText('1 selected', { timeout: METADATA_WAIT });
+    await expect(chips(window)).toHaveCount(1);
+    await expect(chips(window).first()).not.toContainText('not in the list');
+
+    await field(window, 'boolean-values').click();
+    await expect(window.getByRole('option', { selected: true })).toHaveCount(1);
+    await expect(window.getByRole('option', { selected: true })).toContainText('(1)');
+
+    await window.getByRole('option', { name: /\(0\)/ }).click();
+    // The value written is the code, and the one from the XML stays as it is
+    await expect.poll(() => renderedXml(window)).toContain('<value>true</value><value>0</value>');
+  });
+
+  test('Enter codes instead shows the field of the codes with the paste of a list, and Choose from the list comes back', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="in"/>');
+    await expect(field(window, 'status-values')).toBeVisible({ timeout: METADATA_WAIT });
+
+    await window.getByRole('button', { name: 'Enter codes instead' }).click();
+    await expect(field(window, 'multi-values')).toBeFocused();
+    await field(window, 'multi-values').evaluate(input => {
+      const data = new DataTransfer();
+      data.setData('text', '0\n1\n');
+      input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await expect.poll(() => renderedXml(window)).toContain('<value>0</value><value>1</value>');
+
+    await window.getByRole('button', { name: 'Choose from the list' }).click();
+    await expect(field(window, 'status-values')).toContainText('2 selected');
+    await expect(chips(window)).toHaveCount(2);
+  });
+
+  test('Between keeps the two fields of the codes', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="statecode" operator="between"><value>0</value><value>1</value></condition>');
+
+    await expect(field(window, 'multi-value-first')).toHaveValue('0', { timeout: METADATA_WAIT });
+    await expect(field(window, 'multi-value-second')).toHaveValue('1');
+    await expect(window.locator('app-option-multi-select')).toHaveCount(0);
   });
 });
 

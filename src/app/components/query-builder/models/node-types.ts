@@ -39,9 +39,14 @@ export type NodeValidatorId =
   | 'entityRequiredName'
   | 'attributeRequiredName'
   | 'attributeAggregateRequiredAlias'
+  | 'attributeAggregateRole'
+  | 'attributeAggregateColumnType'
   | 'conditionRequiredParts'
+  | 'conditionValueFormat'
   | 'orderRequiredAttribute'
-  | 'aliasCollision';
+  | 'aliasCollision'
+  | 'linkPlacement'
+  | 'filteringLinkColumns';
 
 export interface AttributeType {
   /** The XML attribute name. Case-sensitive. */
@@ -70,12 +75,6 @@ export interface NodeType {
   order: number;
   /** The elements that can be added under this one, in the order of the "add" actions. */
   children: NodeTag[];
-  /**
-   * The elements FetchXML allows under this one, when that is more than `children`: the XML can nest
-   * a link-entity in a filter (any, all), which the tree has no "add" action for.
-   * Default: `children`.
-   */
-  xmlChildren?: NodeTag[];
   validators: NodeValidatorId[];
   /**
    * Every attribute FetchXML allows on the element, including the ones without a form field: those are
@@ -105,7 +104,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
       { name: 'top', order: 1, treeViewName: 'Top', treeViewStyle: nameWithValue, validators: ['positiveInteger5000'] },
       { name: 'count', order: 2, treeViewName: 'Cnt', treeViewStyle: nameWithValue, validators: ['positiveInteger5000'] },
       { name: 'returntotalrecordcount', order: 3, treeViewName: 'Trc', treeViewStyle: onlyName, ignoreFalse: true },
-      { name: 'aggregate', order: 4, treeViewName: 'Agg', treeViewStyle: onlyName, ignoreFalse: true },
+      { name: 'aggregate', order: 4, treeViewName: 'Aggregate', treeViewStyle: onlyName, ignoreFalse: true },
       { name: 'distinct', order: 5, treeViewName: 'Dst', treeViewStyle: onlyName, ignoreFalse: true },
       { name: 'page', order: 6, treeViewName: 'Pg', treeViewStyle: nameWithValue, validators: ['positiveInteger'] },
       { name: 'latematerialize', order: 7, treeViewStyle: none, ignoreFalse: true },
@@ -141,7 +140,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     // Sorts before every other child, so `<all-attributes/>` renders first among its siblings
     order: 1.5,
     children: [],
-    validators: [],
+    validators: ['filteringLinkColumns'],
     attributes: [],
   },
   'attribute': {
@@ -149,7 +148,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Attribute',
     order: 3,
     children: [],
-    validators: ['attributeRequiredName', 'attributeAggregateRequiredAlias', 'aliasCollision'],
+    validators: ['attributeRequiredName', 'attributeAggregateRequiredAlias', 'attributeAggregateRole', 'attributeAggregateColumnType', 'aliasCollision', 'filteringLinkColumns'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'AttributeName', treeViewStyle: onlyValue, validators: ['attributeName'] },
       { name: 'alias', order: 2, treeViewName: 'Alias', treeViewStyle: alias, validators: ['alias'] },
@@ -159,8 +158,8 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
       },
       { name: 'groupby', order: 4, treeViewName: 'GrpBy', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean', 'groupBy'] },
       { name: 'distinct', order: 5, treeViewName: 'Dst', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
-      { name: 'usertimezone', order: 6, treeViewStyle: none, validators: ['boolean'] },
-      { name: 'dategrouping', order: 7, treeViewStyle: none, ignoreFalse: true, validators: ['dateGrouping'] },
+      { name: 'usertimezone', order: 6, treeViewStyle: onlyValue, validators: ['boolean'] },
+      { name: 'dategrouping', order: 7, treeViewStyle: onlyValue, ignoreFalse: true, validators: ['dateGrouping'] },
       { name: 'rowaggregate' },
       { name: 'build' },
       { name: 'addedby' },
@@ -171,7 +170,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Link Entity',
     order: 5,
     children: ['all-attributes', 'attribute', 'filter', 'order', 'link-entity'],
-    validators: ['entityRequiredName', 'aliasCollision'],
+    validators: ['entityRequiredName', 'aliasCollision', 'linkPlacement'],
     attributes: [
       { name: 'name', order: 1, treeViewName: 'LinkEntity', treeViewStyle: onlyValue, validators: ['entityName'] },
       { name: 'from', order: 2, treeViewStyle: none, validators: ['linkFromAttribute'] },
@@ -188,8 +187,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     tag: 'filter',
     label: 'Filter',
     order: 6,
-    children: ['condition', 'filter'],
-    xmlChildren: ['condition', 'filter', 'link-entity'],
+    children: ['condition', 'filter', 'link-entity'],
     validators: [],
     attributes: [
       { name: 'type', order: 1, treeViewName: 'FilterType', treeViewStyle: onlyValue, ignoreFalse: true, defaultValue: 'and', validators: ['filterType'] },
@@ -204,7 +202,7 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Condition',
     order: 2,
     children: ['value'],
-    validators: ['conditionRequiredParts'],
+    validators: ['conditionRequiredParts', 'conditionValueFormat'],
     attributes: [
       { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['nodeEntityName'] },
       { name: 'attribute', order: 2, treeViewName: 'Attribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
@@ -237,12 +235,12 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
     label: 'Order',
     order: 2,
     children: [],
-    validators: ['orderRequiredAttribute'],
+    validators: ['orderRequiredAttribute', 'filteringLinkColumns'],
     attributes: [
-      { name: 'attribute', order: 1, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
-      { name: 'alias', order: 2, treeViewName: 'OrderAlias', treeViewStyle: alias },
-      { name: 'descending', order: 3, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
-      { name: 'entityname', validators: ['nodeEntityName'] },
+      { name: 'entityname', order: 1, treeViewName: 'Entity', treeViewStyle: onlyValue, validators: ['nodeEntityName'] },
+      { name: 'attribute', order: 2, treeViewName: 'OrderAttribute', treeViewStyle: onlyValue, validators: ['nodeColumnName'] },
+      { name: 'alias', order: 3, treeViewName: 'OrderAlias', treeViewStyle: onlyValue },
+      { name: 'descending', order: 4, treeViewName: 'Desc', treeViewStyle: onlyName, ignoreFalse: true, validators: ['boolean'] },
     ],
   },
 };
@@ -251,11 +249,6 @@ export const NODE_TAGS = Object.keys(NODE_TYPES) as NodeTag[];
 
 export function isNodeTag(tag: string): tag is NodeTag {
   return Object.prototype.hasOwnProperty.call(NODE_TYPES, tag);
-}
-
-/** The elements FetchXML allows directly under the element. */
-export function allowedXmlChildren(tag: NodeTag): NodeTag[] {
-  return NODE_TYPES[tag].xmlChildren ?? NODE_TYPES[tag].children;
 }
 
 /** Finds a node type by its label. "Link" (the name of the add action) is accepted for "Link Entity". */

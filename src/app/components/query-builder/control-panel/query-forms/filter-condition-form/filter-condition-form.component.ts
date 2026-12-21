@@ -19,7 +19,7 @@ import { FormsModule } from '@angular/forms';
 import { MultiValueNodesService } from '../../../services/multi-value-nodes.service';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
-import { conditionEntityMetadata$ } from '../helpers/entity-metadata';
+import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
@@ -33,6 +33,9 @@ import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { VALUES_FIELD } from '../../../models/node-errors';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { EntityFieldComponent } from '../shared/entity-field.component';
+import { EntityHintComponent } from '../shared/entity-hint.component';
 
 @Component({
     imports: [
@@ -40,6 +43,8 @@ import { VALUES_FIELD } from '../../../models/node-errors';
         AutocompleteFieldDirective,
         FieldErrorComponent,
         FieldErrorsDirective,
+        EntityFieldComponent,
+        EntityHintComponent,
         UnplacedErrorsComponent,
         NgIcon,
         HlmSpinner,
@@ -65,6 +70,9 @@ export class FilterConditionFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private unparsedEdits = inject(UnparsedEditsService);
+  /** The value of a pick that waits for the answer: the list is closed by the question, so the pick cannot be seen later. */
+  private pickedAtQuestion: unknown = null;
 
   errors: FormErrors;
   readonly clearAndFocus = clearAndFocus;
@@ -98,6 +106,8 @@ export class FilterConditionFormComponent implements OnInit {
 
     this.setupSelectedAttribute();
 
+    this.unparsedEdits.guardControl(this.attributeFormControl, value => this.pickedAtQuestion = this.isPicked(value as string) ? value : null);
+
     bindControlToAttribute(this.attributeFormControl, this.selectedNode(), this.conditionAttribute, this.destroyRef, { changeDetector: this.cdr });
 
     // Not (valueChange) of the autocomplete: a pick of the text that is already typed does not emit it
@@ -111,6 +121,7 @@ export class FilterConditionFormComponent implements OnInit {
     const operator = this.conditionOperator.EditorName;
     const value = this.conditionValue.EditorName;
     this.errors = this.formErrors.create(this.selectedNode(), {
+      [AttributeData.Condition.Entity.EditorName]: 'immediately',
       [this.conditionAttribute.EditorName]: 'afterLeave',
       [operator]: 'immediately',
       [value]: 'afterLeave',
@@ -129,7 +140,7 @@ export class FilterConditionFormComponent implements OnInit {
   }
 
   setupAttributesSubscription() {
-    this.attributes$ = conditionEntityMetadata$<AttributeModel[]>(this.selectedNode(), {
+    this.attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.selectedNode(), {
       load: (entityName, loading) => this.attributeEntityService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,
@@ -152,9 +163,16 @@ export class FilterConditionFormComponent implements OnInit {
   // The control reports every change of the text; only a value taken from the list is committed here,
   // a typed name is committed by Enter or by the change event of the input
   private commitPickedAttribute(value: string) {
-    if (value && this.attributeAutocomplete?.keyManager.activeItem?.value() === value) {
+    const pickedBeforeQuestion = this.pickedAtQuestion === value;
+    this.pickedAtQuestion = null;
+
+    if (value && (pickedBeforeQuestion || this.isPicked(value))) {
       this.commitAttribute(value);
     }
+  }
+
+  private isPicked(value: string): boolean {
+    return !!value && this.attributeAutocomplete?.keyManager.activeItem?.value() === value;
   }
 
   // The user has chosen an attribute: an option of the list, or a typed name confirmed by Enter or by leaving the input

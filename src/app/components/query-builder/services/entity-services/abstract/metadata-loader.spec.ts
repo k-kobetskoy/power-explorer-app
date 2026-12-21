@@ -53,6 +53,72 @@ describe('MetadataLoader', () => {
     expect(lists[0]).toEqual([{ logicalName: 'name', displayName: '', attributeType: 'String' }]);
   });
 
+  describe('the hierarchical keys of an entity (PER-176)', () => {
+    const isHierarchy = (url: string) => url.includes('/OneToManyRelationships?');
+
+    it('keeps the answer that there is no hierarchy, so the next call sends no request', () => {
+      const answers: unknown[] = [];
+      service.getHierarchyKeys('pet_task').subscribe(keys => answers.push(keys));
+      http.expectOne(request => isHierarchy(request.url)).flush({ value: [] });
+      expect(answers).toEqual([[]]);
+
+      service.getHierarchyKeys('PET_TASK').subscribe(keys => answers.push(keys));
+      http.expectNone(request => isHierarchy(request.url));
+      expect(answers).toEqual([[], []]);
+    });
+
+    it('gives the keys in lower case, once each', () => {
+      const answers: unknown[] = [];
+      service.getHierarchyKeys('account').subscribe(keys => answers.push(keys));
+      http.expectOne(request => isHierarchy(request.url)).flush({ value: [{ ReferencedAttribute: 'AccountId' }, { ReferencedAttribute: 'accountid' }] });
+      expect(answers).toEqual([['accountid']]);
+    });
+
+    it('gives an error, not an empty list, when the request fails, and asks again for the next call', () => {
+      const errors: unknown[] = [];
+      service.getHierarchyKeys('account').subscribe({ error: error => errors.push(error) });
+      http.expectOne(request => isHierarchy(request.url)).flush('boom', { status: 500, statusText: 'Server Error' });
+      expect(errors.length).toBe(1);
+
+      service.getHierarchyKeys('account').subscribe();
+      http.expectOne(request => isHierarchy(request.url)).flush({ value: [] });
+    });
+  });
+
+  describe('the date columns of an entity (PER-175)', () => {
+    const isDateColumns = (url: string) => url.includes('.DateTimeAttributeMetadata?');
+
+    it('keeps the answer that there is no date column, so the next call sends no request', () => {
+      const answers: unknown[] = [];
+      service.getDateColumns('pet_task').subscribe(columns => answers.push(columns));
+      http.expectOne(request => isDateColumns(request.url)).flush({ value: [] });
+      expect(answers).toEqual([{}]);
+
+      service.getDateColumns('PET_TASK').subscribe(columns => answers.push(columns));
+      http.expectNone(request => isDateColumns(request.url));
+      expect(answers).toEqual([{}, {}]);
+    });
+
+    it('reads the format and the behavior of each column', () => {
+      const answers: unknown[] = [];
+      service.getDateColumns('contact').subscribe(columns => answers.push(columns));
+      http.expectOne(request => isDateColumns(request.url)).flush({
+        value: [{ LogicalName: 'birthdate', Format: 'DateOnly', DateTimeBehavior: { Value: 'DateOnly' } }]
+      });
+      expect(answers).toEqual([{ birthdate: { format: 'DateOnly', behavior: 'DateOnly' } }]);
+    });
+
+    it('gives an error, not an empty answer, when the request fails, and asks again for the next call', () => {
+      const errors: unknown[] = [];
+      service.getDateColumns('contact').subscribe({ error: error => errors.push(error) });
+      http.expectOne(request => isDateColumns(request.url)).flush('boom', { status: 500, statusText: 'Server Error' });
+      expect(errors.length).toBe(1);
+
+      service.getDateColumns('contact').subscribe();
+      http.expectOne(request => isDateColumns(request.url)).flush({ value: [] });
+    });
+  });
+
   it('does not let a late response to a cleared cache into the new one', () => {
     const cache = TestBed.inject(CacheStorageService);
     const first: AttributeModel[][] = [];

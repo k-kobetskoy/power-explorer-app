@@ -1,4 +1,4 @@
-import { Directive, ElementRef, HostListener, Renderer2, forwardRef, inject } from '@angular/core';
+import { Directive, ElementRef, HostListener, Input, Renderer2, forwardRef, inject } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
 const DATE_ONLY = /^(\d{4}-\d{2}-\d{2})$/;
@@ -21,9 +21,21 @@ export function toDateTimeLocalValue(value: string | null | undefined): string {
   return dateTime ? `${dateTime[1]}T${dateTime[2]}` : text;
 }
 
+const DATE_PART = /^(\d{4}-\d{2}-\d{2})(?:[T ]|$)/;
+
 /**
- * Value accessor that shows the value of the control in a form a datetime-local input accepts. The control
- * keeps its value: only what the user picks is written to it. Inputs of another type show the value as it is.
+ * What a date input can show for the value of a condition: the day of a date with a time. The time stays in
+ * the query until the user picks another day. Text that is no date is returned as it is.
+ */
+export function toDateValue(value: string | null | undefined): string {
+  const text = (value ?? '').trim();
+  return DATE_PART.exec(text)?.[1] ?? text;
+}
+
+/**
+ * Value accessor that shows the value of the control in a form a datetime-local or a date input accepts. The
+ * control keeps its value: only what the user picks is written to it. Inputs of another type show the value as it is.
+ * It also sets the type of the input (`[type]`), so the value is shown again in the form of the new type.
  */
 @Directive({
   selector: 'input[appDateTimeLocal]',
@@ -34,17 +46,32 @@ export class DateTimeLocalValueAccessor implements ControlValueAccessor {
   private readonly element = inject<ElementRef<HTMLInputElement>>(ElementRef);
   private readonly renderer = inject(Renderer2);
 
+  private value: string | null = null;
+
+  @Input() set type(type: string) {
+    this.renderer.setProperty(this.element.nativeElement, 'type', type);
+    this.show();
+  }
+
   onChange: (value: string) => void = () => { };
   onTouched: () => void = () => { };
 
   @HostListener('input')
   protected onInput(): void {
-    this.onChange(this.element.nativeElement.value);
+    this.value = this.element.nativeElement.value;
+    this.onChange(this.value);
   }
 
   writeValue(value: string | null): void {
+    this.value = value;
+    this.show();
+  }
+
+  private show(): void {
     const input = this.element.nativeElement;
-    const shown = input.type === 'datetime-local' ? toDateTimeLocalValue(value) : (value ?? '');
+    const shown = input.type === 'datetime-local' ? toDateTimeLocalValue(this.value)
+      : input.type === 'date' ? toDateValue(this.value)
+      : (this.value ?? '');
     this.renderer.setProperty(input, 'value', shown);
   }
 

@@ -1,18 +1,42 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Injector, ViewChild, afterNextRender, effect, inject, input, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
+import { map, startWith } from 'rxjs/operators';
 import { QueryNode } from '../../../../models/query-node';
-import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
+import { AddValuesResult, MultiValueNodesService, isPastedList, splitPastedList } from '../../../../services/multi-value-nodes.service';
+import { NodeTreeService } from '../../../../services/node-tree.service';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { AsyncPipe } from '@angular/common';
+import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { FieldErrorComponent } from '../../shared/field-error.component';
 import { FieldErrorsDirective } from '../../shared/field-errors.directive';
 import { FormErrors } from '../../shared/form-errors';
+import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
+import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
+import { VALUES_FIELD } from '../../../../models/node-errors';
+import { ValueAttributeData } from '../../../../models/constants/attribute-data';
+import { clearAndFocus, returnFocusToAfterQuestion } from '../../helpers/clear-field';
+import { ChipRemoval, ValueChip, ValueChipsComponent } from './value-chips.component';
 
-/** Input for the values of In, Between and the like; each value becomes a value node of the condition. */
+interface ValueRows {
+  chips: ValueChip[];
+  /** The values after the first two. Only the operators with exactly two values show them apart. */
+  extras: ValueChip[];
+}
+
+/** The number of values of the operators that take a pair. */
+const PAIR_SIZE = 2;
+
+/**
+ * Input for the values of In, Between and the like; each value becomes a value node of the condition.
+ * The values show as chips, except for the operators with exactly two values: they have a field for each value,
+ * and the values beyond the second show as chips.
+ * What the parent puts inside shows under the hint, in the group that decides when the error shows.
+ */
 @Component({
     imports: [
         AsyncPipe,
@@ -20,9 +44,11 @@ import { FormErrors } from '../../shared/form-errors';
         FieldErrorsDirective,
         FloatFieldComponent,
         NgIcon,
+        NgTemplateOutlet,
         HlmInputGroupImports,
         HlmButtonImports,
-        ReactiveFormsModule
+        ReactiveFormsModule,
+        ValueChipsComponent
     ],
     selector: 'app-multi-value-form',
     templateUrl: './multi-value-form.component.html',
@@ -31,23 +57,274 @@ import { FormErrors } from '../../shared/form-errors';
 })
 export class MultiValueFormComponent {
     private multiValueNodesService = inject(MultiValueNodesService);
+    private nodeTree = inject(NodeTreeService);
+    private unparsedEdits = inject(UnparsedEditsService);
+    private cdr = inject(ChangeDetectorRef);
+    private injector = inject(Injector);
+    private destroyRef = inject(DestroyRef);
 
     readonly selectedNode = input<QueryNode>(undefined);
     readonly errors = input.required<FormErrors>();
+    readonly operator = input<string>(undefined);
+    /** Replaces the hint under the field and stays when an error shows: the reason the values are typed. */
+    readonly note = input<string>(undefined);
+
+    @ViewChild('group') private group: ElementRef<HTMLElement>;
 
     multiValueControl = new FormControl('');
+    readonly firstControl = new FormControl('');
+    readonly secondControl = new FormControl('');
+    readonly clearAndFocus = clearAndFocus;
+    readonly firstId = 'multi-value-first';
+    readonly secondId = 'multi-value-second';
+
+    /** What the last add did, shown next to the count until the values change. */
+    summary: { text: string; count: number } = null;
+    /** A paste of more than two values was refused: the hint says so until the next change. */
+    pasteRefused = false;
+    /** Read by screen readers: the live region is always in the page. */
+    announcement = '';
+
+    /** The values of the condition, as the tree has them now. */
+    readonly rows$: Observable<ValueRows> = this.nodeTree.treeChanged$.pipe(
+        startWith(undefined),
+        map(() => {
+            const chips = this.multiValueNodesService.getValueNodes(this.selectedNode())
+                .map(node => ({ id: node, text: this.multiValueNodesService.valueOf(node) }));
+            return { chips, extras: chips.slice(PAIR_SIZE) };
+        })
+    );
+
+    /** Set by a change in a field of the pair; the empty values at the end go when the user leaves the group. */
+    private pairEdited = false;
+
+    constructor() {
+        this.unparsedEdits.guardControls(this.multiValueControl, this.firstControl, this.secondControl);
+
+        this.firstControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(text => this.write(0, text ?? ''));
+        this.secondControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(text => this.write(1, text ?? ''));
+
+        // The fields follow the tree, also when the operator becomes one with two values
+        this.nodeTree.treeChanged$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.showPair());
+        effect(() => {
+            this.operator();
+            this.selectedNode();
+            untracked(() => this.showPair());
+        });
+    }
+
+    /** The labels of the two fields: the fiscal operators take a period and a year. */
+    pairLabels(): { first: string; second: string } {
+        return this.operator()?.includes('fiscal') ? { first: 'Period', second: 'Year' } : { first: 'From', second: 'To' };
+    }
+
+    /** Only an empty field shows the error, and none while there are values beyond the pair. */
+    isInvalid(control: FormControl, message: string | null, extraCount: number): boolean {
+        return !!message && extraCount === 0 && !control.value;
+    }
+
+    /** The one place that tells the views apart: the operators with exactly two values have a field for each value. */
+    showsChips(): boolean {
+        return !FilterStaticData.isTwoValueOperator(this.operator());
+    }
 
     onMultiValueBlur(): void {
-        this.processMultiValues();
+        this.addTyped();
     }
 
     onMultiValueEnter(event: Event): void {
         event.preventDefault();
-        this.processMultiValues();
+        this.addTyped();
     }
 
-    private processMultiValues(): void {
-        this.multiValueNodesService.processMultiValues(this.selectedNode(), this.multiValueControl.value);
-        this.multiValueControl.setValue('', { emitEvent: false });
+    onPaste(event: ClipboardEvent): void {
+        const text = event.clipboardData?.getData('text') ?? '';
+        if (!isPastedList(text)) {
+            return;
+        }
+
+        event.preventDefault();
+        this.unparsedEdits.run(() => this.reportAdded(this.multiValueNodesService.processPastedList(this.selectedNode(), text)));
+    }
+
+    onRemoved(removal: ChipRemoval): void {
+        const node = removal.id as QueryNode;
+        const text = this.multiValueNodesService.valueOf(node);
+        const left = this.rowCount() - 1;
+        // The mouse leaves the focus where it is. From the keyboard it goes to the next chip, or to the field when there is none
+        const focusTarget = removal.viaKeyboard ? removal.focusNext ?? this.fieldElement() : null;
+
+        this.change(focusTarget, () => {
+            this.nodeTree.removeNodes([node]);
+            this.announce(`Removed ${text === '' ? 'empty value' : text}. ${left} ${left === 1 ? 'value' : 'values'} left.`);
+        });
+    }
+
+    onPairPaste(event: ClipboardEvent): void {
+        const text = event.clipboardData?.getData('text') ?? '';
+        const lines = isPastedList(text) ? splitPastedList(text) : [];
+        // One value goes in as usual
+        if (lines.length < PAIR_SIZE) {
+            return;
+        }
+
+        event.preventDefault();
+        if (lines.length > PAIR_SIZE) {
+            this.pasteRefused = true;
+            this.announce('Paste one or two values.');
+            return;
+        }
+
+        this.pasteRefused = false;
+        this.unparsedEdits.run(() => {
+            lines.forEach((line, index) => this.write(index, line));
+            this.announce('2 values pasted.');
+        });
+    }
+
+    removeAll(): void {
+        this.removeNodes(this.multiValueNodesService.getValueNodes(this.selectedNode()), 'All values removed.');
+    }
+
+    removeExtras(): void {
+        this.removeNodes(this.multiValueNodesService.getValueNodes(this.selectedNode()).slice(PAIR_SIZE), 'Extra values removed.');
+    }
+
+    private removeNodes(nodes: QueryNode[], message: string): void {
+        this.change(this.fieldElement(), () => {
+            this.nodeTree.removeNodes(nodes);
+            this.announce(message);
+        });
+    }
+
+    /** Leaving the group (the field, the chips, Remove all) is leaving the field; a move inside it is not. */
+    onGroupFocusOut(event: FocusEvent): void {
+        const group = event.currentTarget as HTMLElement;
+        if (event.relatedTarget && group.contains(event.relatedTarget as Node)) {
+            return;
+        }
+
+        this.pasteRefused = false;
+        if (!this.showsChips()) {
+            this.trimEmptyTail();
+        }
+        this.errors().field(VALUES_FIELD).leave(event);
+    }
+
+    /** The value of one field goes into its value node. A value after the first needs the ones before it, empty if they are. */
+    private write(index: number, text: string): void {
+        const nodes = this.multiValueNodesService.getValueNodes(this.selectedNode());
+        const node = nodes[index];
+
+        if (node) {
+            if (text !== '' || this.multiValueNodesService.valueOf(node) !== '') {
+                node.setAttribute(ValueAttributeData.InnerText, text);
+            }
+        } else if (text !== '') {
+            this.nodeTree.addValueNodes(this.selectedNode(), [...new Array<string>(index - nodes.length).fill(''), text]);
+        }
+        this.pairEdited = true;
+    }
+
+    // Values beyond the pair are left alone: they are shown as they are, and the user decides what goes
+    private trimEmptyTail(): void {
+        if (!this.pairEdited) {
+            return;
+        }
+
+        this.unparsedEdits.run(() => {
+            this.pairEdited = false;
+            const nodes = this.multiValueNodesService.getValueNodes(this.selectedNode());
+            if (nodes.length > PAIR_SIZE) {
+                return;
+            }
+
+            let keep = nodes.length;
+            while (keep > 0 && this.multiValueNodesService.valueOf(nodes[keep - 1]) === '') {
+                keep--;
+            }
+            if (keep < nodes.length) {
+                this.nodeTree.removeNodes(nodes.slice(keep));
+            }
+        });
+    }
+
+    private showPair(): void {
+        if (this.showsChips()) {
+            return;
+        }
+
+        const nodes = this.multiValueNodesService.getValueNodes(this.selectedNode());
+        const texts = [0, 1].map(index => nodes[index] ? this.multiValueNodesService.valueOf(nodes[index]) : '');
+        [this.firstControl, this.secondControl].forEach((control, index) => {
+            if (control.value !== texts[index]) {
+                control.setValue(texts[index], { emitEvent: false });
+            }
+        });
+        this.cdr.markForCheck();
+    }
+
+    // The field is emptied together with the add: after "Cancel" the typed text stays. The action reads the field when it
+    // runs, so a second call that waits for the same answer finds it empty and adds nothing
+    private addTyped(): void {
+        if (!this.multiValueControl.value?.trim()) {
+            return;
+        }
+
+        this.unparsedEdits.run(() => {
+            const text = this.multiValueControl.value;
+            if (!text?.trim()) {
+                return;
+            }
+
+            const result = this.multiValueNodesService.processMultiValues(this.selectedNode(), text);
+            this.multiValueControl.setValue('', { emitEvent: false });
+            this.reportAdded(result);
+        });
+    }
+
+    /** A removal: the error waits for the user to leave the group, unless the user is not in it. */
+    private change(focusTarget: HTMLElement | null, removal: () => void): void {
+        const inside = !!this.group?.nativeElement.contains(document.activeElement);
+
+        returnFocusToAfterQuestion(focusTarget, () => this.unparsedEdits.run(() => {
+            removal();
+            focusTarget?.focus();
+            // A chip that was hidden until now can take the focus only after it is drawn
+            if (focusTarget) {
+                afterNextRender(() => focusTarget.focus(), { injector: this.injector });
+            }
+
+            if (inside) {
+                this.errors().field(VALUES_FIELD).reset();
+            } else {
+                this.errors().field(VALUES_FIELD).leave();
+            }
+            this.cdr.markForCheck();
+        }));
+    }
+
+    private reportAdded(result: AddValuesResult): void {
+        if (result.added + result.duplicates === 0) {
+            return;
+        }
+
+        const already = `${result.duplicates} already in the list`;
+        const text = result.added === 0 ? `Nothing added: ${already}` : result.duplicates ? `${result.added} added, ${already}` : `${result.added} added`;
+        this.summary = { text, count: this.rowCount() };
+        this.announce(`${text}.`);
+    }
+
+    private announce(text: string): void {
+        this.announcement = text;
+        this.cdr.markForCheck();
+    }
+
+    private rowCount(): number {
+        return this.multiValueNodesService.getValueNodes(this.selectedNode()).length;
+    }
+
+    private fieldElement(): HTMLElement | null {
+        return document.getElementById(this.showsChips() ? 'multi-values' : this.firstId);
     }
 }

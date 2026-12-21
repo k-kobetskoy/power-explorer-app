@@ -1,6 +1,6 @@
 <div class="tree-container">
   <!-- Tree content only -->
-  <div class="tree">
+  <div #tree class="tree" tabindex="-1">
     @for (node of dataSource$ | async; track $index) {
       @if (node && node.visible) {
         <!-- The whole row, indent included, selects the node -->
@@ -19,8 +19,14 @@
           @if (getNodeIcon(node); as icon) {
             <ng-icon [name]="icon" size="16" class="type-icon" [class.attribute-icon]="node.tagName === 'attribute'" />
           }
-          <p class="prevent-select">
-            {{node.nodeDisplayValue$|async}}
+          @let label = node.nodeDisplayValue$ | async;
+          @let parts = (node.nodeLabelParts$ | async) ?? [{ text: label }];
+          <!-- A part that is styled needs the full text in a title, as the label can be cut. The entity of a column squeezes first, so that the column stays visible -->
+          <p class="prevent-select" [class.tree-label-split]="parts[0].kind === 'owner'" [attr.title]="parts.length > 1 ? label : null">
+            @for (part of parts; track $index) {
+              <span [class.tree-label-owner]="part.kind === 'owner'" [class.tree-label-owner-long]="part.kind === 'owner' && part.text.length > 10"
+                [class.tree-label-rest]="part.kind === 'rest'" [class.tree-label-muted]="part.kind === 'muted'">{{part.text}}</span>
+            }
           </p>
           <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: node }" />
         </div>
@@ -34,13 +40,17 @@
 <ng-template #nodeIcons let-node>
   @let item = asNode(node);
   @let warnings = (warnings$|async)?.get(item);
-  @if (!(item.validationResult$|async)?.isValid) {
-    <span class="error-icon" role="img" aria-label="error"
-      [hlmTooltip]="((item.validationResult$|async)?.errors || []).join('
+  @let result = item.validationResult$|async;
+  <!-- A mark waits for its text: a tooltip that opens with an empty text does not open again when the text comes -->
+  @if (result && !result.isValid) {
+    @if (result.errors?.length) {
+      <span class="error-icon" role="img" aria-label="error"
+        [hlmTooltip]="result.errors.join('
 ')" [showDelay]="400" position="bottom">
-      <ng-icon name="peIconError" size="14" class="icon-error" />
-    </span>
-  } @else if (warnings?.length) {
+        <ng-icon name="peIconError" size="14" class="icon-error" />
+      </span>
+    }
+  } @else if (result && warnings?.length) {
     <span class="warning-icon" role="img" aria-label="warning"
       [hlmTooltip]="warnings.join('
 ')" [showDelay]="400" position="bottom">

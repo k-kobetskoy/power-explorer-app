@@ -1,6 +1,6 @@
 import { LinkEntityResponseModel, ManyToManyModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import {
-  JoinCardInput, RelationOption, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, relationOptions, secondHalves
+  JoinCardInput, RelationOption, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, rankRelations, relationOptions, relationshipsUnavailable, secondHalves, sortRelations
 } from './link-join';
 
 describe('link-join, N:N (PER-88)', () => {
@@ -201,5 +201,121 @@ describe('link-join, N:N (PER-88)', () => {
 
     expect(options[0].kind).toBe('1:N');
     expect(nodeJoin(options[0])).toEqual({ entity: 'contact', from: 'parentcustomerid', to: 'accountid' });
+  });
+});
+
+describe('link-join, the reasons the relationships are missing (PER-153)', () => {
+  const base: JoinCardInput = {
+    mode: 'relationships', parentName: 'account', parentIsValid: true, loading: false,
+    name: '', from: '', to: '', options: [], note: null
+  };
+  const text = (input: Partial<JoinCardInput>) => describeJoin({ ...base, ...input }).text;
+
+  it('says there is no environment', () => {
+    expect(text({ hasEnvironment: false })).toBe('Connect to an environment to load the relationships.');
+    expect(text({ hasEnvironment: false, name: 'contact' })).toBe('Connect to an environment to load the relationships.');
+  });
+
+  it('says that the relationships did not load, and how to try again', () => {
+    expect(text({ relationshipsFailed: true, name: 'contact' }))
+      .toBe('Could not load the relationships of account. Use Reload metadata at the top of the panel to try again.');
+  });
+
+  it('says that the parent could not be checked, in each mode', () => {
+    expect(text({ parentIsValid: false, parentCouldNotCheck: true })).toBe(
+      'The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata at the top of the panel to try again, or switch to All entities.');
+    expect(text({ mode: 'all', parentIsValid: false, parentCouldNotCheck: true })).toBe(
+      'The parent entity could not be checked, so To has no columns to offer. Use Reload metadata at the top of the panel to try again.');
+  });
+
+  it('keeps the text of a parent that is not valid', () => {
+    expect(text({ parentIsValid: false })).toBe('The parent has no valid entity yet, so there are no relationships. Set the parent first, or switch to All entities.');
+  });
+
+  it('checks the reasons in order: environment, parent not checked, parent not valid, loading, failed load, the rest', () => {
+    const all = { hasEnvironment: false, parentCouldNotCheck: true, parentIsValid: false, loading: true, relationshipsFailed: true };
+
+    expect(text(all)).toContain('Connect to an environment');
+    expect(text({ ...all, hasEnvironment: true })).toContain('could not be checked');
+    expect(text({ ...all, hasEnvironment: true, parentCouldNotCheck: false })).toContain('has no valid entity');
+    expect(text({ ...all, hasEnvironment: true, parentCouldNotCheck: false, parentIsValid: true })).toBe('Loading relationships of account…');
+    expect(text({ ...all, hasEnvironment: true, parentCouldNotCheck: false, parentIsValid: true, loading: false })).toContain('Could not load the relationships');
+  });
+
+  it('puts the notes of the last change before every reason', () => {
+    expect(text({ hasEnvironment: false, note: 'cleared', name: '' })).toContain('Entity cleared');
+    expect(text({ relationshipsFailed: true, note: 'changed', name: 'contact' })).toContain('Entity changed');
+  });
+
+  it('keeps Pick an entity in All entities without an entity, when there is no environment or the load failed', () => {
+    expect(text({ mode: 'all', hasEnvironment: false })).toBe('Pick an entity, then set From and To yourself.');
+    expect(text({ mode: 'all', relationshipsFailed: true })).toBe('Pick an entity, then set From and To yourself.');
+    expect(text({ mode: 'all', hasEnvironment: false, name: 'contact' })).toBe('Connect to an environment to load the relationships.');
+  });
+
+  it('says No relationship between only when the relationships loaded and there is none', () => {
+    expect(text({ name: 'contact' })).toBe('No relationship between contact and account. Set From and To yourself.');
+  });
+
+  it('gives the same reason to the card and to the list', () => {
+    const state = { hasEnvironment: true, parentCouldNotCheck: false, parentIsValid: true, loading: false, failed: false };
+
+    expect(relationshipsUnavailable({ ...state, hasEnvironment: false, loading: true })).toBe('no-environment');
+    expect(relationshipsUnavailable({ ...state, parentCouldNotCheck: true, parentIsValid: false })).toBe('parent-not-checked');
+    expect(relationshipsUnavailable({ ...state, parentIsValid: false })).toBe('parent-invalid');
+    expect(relationshipsUnavailable({ ...state, loading: true, failed: true })).toBe('loading');
+    expect(relationshipsUnavailable({ ...state, failed: true })).toBe('load-failed');
+    expect(relationshipsUnavailable(state)).toBe('none');
+  });
+});
+
+describe('link-join, the order of the list (PER-152)', () => {
+  const option = (entity: string, schema: string, from = 'a', to = 'b', junction?: RelationOption['junction']): RelationOption => ({
+    relation: { SchemaName: schema } as RelationOption['relation'], kind: '1:N', entity, from, to, junction
+  });
+  const schemas = (options: RelationOption[]) => options.map(item => item.relation.SchemaName);
+
+  describe('sortRelations', () => {
+    it('sorts by the entity, then by the name of the relationship, and leaves the given list as it is', () => {
+      const given = [option('contact', 'c_b'), option('account', 'z'), option('contact', 'c_a')];
+
+      expect(schemas(sortRelations(given))).toEqual(['z', 'c_a', 'c_b']);
+      expect(schemas(given)).toEqual(['c_b', 'z', 'c_a']);
+    });
+  });
+
+  describe('rankRelations', () => {
+    it('puts the entity that is the text first, then one that starts with it, then one that contains it', () => {
+      const sorted = sortRelations([option('xaccount', 'r1'), option('accountnote', 'r2'), option('account', 'r3'), option('lead', 'r4')]);
+
+      expect(schemas(rankRelations(sorted, 'account'))).toEqual(['r3', 'r2', 'r1']);
+    });
+
+    it('puts a match only by the relationship, From, To or the intersect table last, after every match by the entity', () => {
+      const sorted = sortRelations([
+        option('lead', 'account_lead'),
+        option('lead2', 'r2', 'accountid', 'x'),
+        option('lead3', 'r3', 'x', 'accountid'),
+        option('lead4', 'r4', 'x', 'y', { entity: 'accountleads', from: 'k', to: 'k' }),
+        option('lead5', 'r5', 'x', 'y', { entity: 'z', from: 'accountid', to: 'k' }),
+        option('lead6', 'r6'),
+        option('zaccount', 'r7')
+      ]);
+
+      expect(schemas(rankRelations(sorted, 'account'))).toEqual(['r7', 'account_lead', 'r2', 'r3', 'r4', 'r5']);
+    });
+
+    it('keeps the order of the relationships of one entity', () => {
+      const sorted = sortRelations([option('contact', 'b'), option('contact', 'a')]);
+
+      expect(schemas(rankRelations(sorted, 'contact'))).toEqual(['a', 'b']);
+    });
+
+    it('ignores the case, and gives everything for an empty text', () => {
+      const sorted = sortRelations([option('Contact', 'r1'), option('lead', 'r2')]);
+
+      expect(schemas(rankRelations(sorted, 'contact'))).toEqual(['r1']);
+      expect(schemas(rankRelations(sorted, ''))).toEqual(['r1', 'r2']);
+    });
   });
 });

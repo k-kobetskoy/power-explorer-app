@@ -17,10 +17,13 @@ import { FieldErrorComponent } from '../shared/field-error.component';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
+import { AggregateMismatchCardComponent } from '../shared/aggregate-mismatch-card.component';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 
 @Component({
     imports: [
         FieldErrorComponent,
+        AggregateMismatchCardComponent,
         UnplacedErrorsComponent,
         FieldErrorsDirective,
         FloatFieldComponent,
@@ -42,6 +45,7 @@ export class RootFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private unparsedEdits = inject(UnparsedEditsService);
 
   readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'retained', label: 'Retained (long-term retention)' }, { value: 'bin', label: 'Deleted (recycle bin)' }];
 
@@ -86,6 +90,7 @@ export class RootFormComponent implements OnInit {
 
     // A number input holds a number while the node holds its text: the same number is not a change
     private bindText(control: FormControl<string>, attributeData: IAttributeData) {
+        this.unparsedEdits.guardControls(control);
         bindControlToAttribute(control, this.selectedNode(), attributeData, this.destroyRef, {
             fromModel: value => value !== null && String(control.value) === value ? control.value : value,
             changeDetector: this.cdr
@@ -93,6 +98,7 @@ export class RootFormComponent implements OnInit {
     }
 
     private bindCheckbox(control: FormControl<boolean>, attributeData: IAttributeData) {
+        this.unparsedEdits.guardControls(control);
         bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
             fromModel: value => isFetchXmlTrue(value),
             toModel: value => value.toString(),

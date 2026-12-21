@@ -47,6 +47,8 @@
                       <label hlmLabel for="late-materialize-checkbox">Late materialize</label>
                     </div>
 
+                    <app-aggregate-mismatch-card class="input-full-width" [node]="selectedNode()" />
+
                     <!-- Advanced options in expansion panel -->
                     <hlm-accordion class="input-full-width">
 <hlm-accordion-item [isOpened]="advancedOpened">

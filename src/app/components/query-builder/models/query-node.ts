@@ -7,6 +7,12 @@ import { IAttributeData } from "./constants/attribute-data";
 import { IAttributeFactory } from "../services/attribute-services/abstract/i-attribute-validators-factory";
 import { ValidationResult } from './validation-result';
 
+/** `owner`: the entity of a column, squeezed first; `rest`: what follows it; `muted`: a part that is less important. */
+export interface LabelPart {
+    text: string;
+    kind?: 'owner' | 'rest' | 'muted';
+}
+
 export class QueryNode {
     rootNode: QueryNode;
     defaultNodeDisplayValue: string;
@@ -37,6 +43,8 @@ export class QueryNode {
     visible: boolean;
     entitySetName$: BehaviorSubject<string> = new BehaviorSubject<string>(null);
     nodeDisplayValue$: Observable<string>;
+    /** The label cut into parts, so that the tree can style them: the entity of a column (`c` in `c.lastname`), the role of an attribute (`sum`). */
+    nodeLabelParts$: Observable<LabelPart[]>;
 
     validators: INodeValidator[];
     validationResult$: Observable<ValidationResult>;

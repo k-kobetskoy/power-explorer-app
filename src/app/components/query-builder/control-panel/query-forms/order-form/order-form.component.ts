@@ -2,18 +2,26 @@ import { FloatFieldComponent } from '../../../../shared/float-field/float-field.
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule    } from '@angular/forms';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, merge } from 'rxjs';
+import { distinctUntilChanged, map, startWith } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
+import { AttributeNames } from '../../../models/constants/attribute-names';
+import { isAggregateQuery$ } from '../../../services/attribute-services/validators/nodes/node-values';
+import { AggregateAlias, orderAliasChoices } from '../../../services/aggregate-aliases';
+import { DATE_GROUPING_CHOICES, FUNCTION_CHOICES, GROUP_BY } from '../helpers/aggregate-role';
 import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
-import { parentEntityMetadata$ } from '../helpers/entity-metadata';
+import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
+import { orderSortHint$ } from '../helpers/order-sort-hint';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
@@ -26,6 +34,9 @@ import { FieldErrorComponent } from '../shared/field-error.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { EntityFieldComponent } from '../shared/entity-field.component';
+import { EntityHintComponent } from '../shared/entity-hint.component';
 
 @Component({
     imports: [
@@ -33,6 +44,8 @@ import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
         AutocompleteFieldDirective,
         FieldErrorComponent,
         FieldErrorsDirective,
+        EntityFieldComponent,
+        EntityHintComponent,
         UnplacedErrorsComponent,
         HlmLabel,
         HlmCheckbox,
@@ -41,6 +54,7 @@ import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
         HlmInputGroupImports,
         HlmAutocompleteImports,
         HlmButtonImports,
+        HlmSelectImports,
         CommonModule,
         ReactiveFormsModule,
         FormShellComponent,
@@ -57,32 +71,59 @@ export class OrderFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private unparsedEdits = inject(UnparsedEditsService);
 
   errors: FormErrors;
   readonly clearAndFocus = clearAndFocus;
 
   readonly isLoadingAttributes$ = new BehaviorSubject<boolean>(false);
   filteredAttributes$: Observable<AttributeModel[]>;
+  sortHint$: Observable<string | null>;
 
   attributeFormControl = new FormControl('');
+  aliasFormControl = new FormControl('');
   descendingFormControl = new FormControl(false);
+
+  /** An aggregate query sorts by an alias, an ordinary one by a column. */
+  isAggregate$: Observable<boolean>;
+  /** The aliases this order can sort by; null while it is not known which entity they belong to. */
+  aliasChoices$: Observable<AliasChoice[] | null>;
 
   readonly selectedNode = input<QueryNode>(undefined);
 
   ngOnInit() {
     this.errors = this.formErrors.create(this.selectedNode(), {
-      [AttributeData.Order.Attribute.EditorName]: 'afterLeave',
+      [AttributeData.Order.Entity.EditorName]: 'immediately',
+      [AttributeData.Order.Attribute.EditorName]: 'immediately',
+      [AttributeData.Order.Alias.EditorName]: 'immediately',
       [AttributeData.Order.Desc.EditorName]: 'immediately'
     }, this.destroyRef);
 
     this.setupBindings();
 
     this.setupAttributeAutocomplete();
+
+    this.setupAliasChoices();
   }
 
   private setupBindings() {
     const selectedNode = this.selectedNode();
+    this.unparsedEdits.guardControls(this.attributeFormControl, this.aliasFormControl, this.descendingFormControl);
+
     bindControlToAttribute(this.attributeFormControl, selectedNode, AttributeData.Order.Attribute, this.destroyRef, { changeDetector: this.cdr });
+    bindControlToAttribute(this.aliasFormControl, selectedNode, AttributeData.Order.Alias, this.destroyRef, { changeDetector: this.cdr });
+
+    // Dataverse takes a column or an alias, never both: the one the user picks replaces the other
+    this.attributeFormControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(column => {
+      if (column) {
+        selectedNode.removeAttribute(AttributeNames.orderAlias);
+      }
+    });
+    this.aliasFormControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(alias => {
+      if (alias) {
+        selectedNode.removeAttribute(AttributeNames.orderAttribute);
+      }
+    });
 
     bindControlToAttribute<boolean>(this.descendingFormControl, selectedNode, AttributeData.Order.Desc, this.destroyRef, {
       fromModel: value => isFetchXmlTrue(value),
@@ -91,13 +132,44 @@ export class OrderFormComponent implements OnInit {
   }
 
   private setupAttributeAutocomplete() {
-    const attributes$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode().getParentEntity(), {
+    const attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.selectedNode(), {
       load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,
       retryOn$: this.attributeService.changes$
     });
 
+    this.sortHint$ = orderSortHint$(this.selectedNode(), attributes$);
     this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode())), this.destroyRef);
   }
+
+  private setupAliasChoices() {
+    const node = this.selectedNode();
+    this.isAggregate$ = isAggregateQuery$(node);
+
+    // The aliases belong to other nodes: only the tree reports that one is added, removed or edited
+    this.aliasChoices$ = merge(this.nodeTreeService.treeChanged$, node.attributes$).pipe(
+      startWith(null),
+      map(() => orderAliasChoices(node)?.map(toAliasChoice) ?? null),
+      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b))
+    );
+  }
+}
+
+export interface AliasChoice {
+  alias: string;
+  description: string;
+}
+
+const lowerLabel = (value: string): string => DATE_GROUPING_CHOICES.find(choice => choice.value === value)?.label.toLowerCase() ?? value;
+
+/** `Sum · revenue`, `Group by · createdon by month`, `Count values · accountid, distinct`. */
+function toAliasChoice(entry: AggregateAlias): AliasChoice {
+  const column = entry.column || 'no column';
+  if (entry.role === GROUP_BY) {
+    return { alias: entry.alias, description: `Group by · ${column}${entry.dateGrouping ? ` by ${lowerLabel(entry.dateGrouping)}` : ''}` };
+  }
+
+  const label = FUNCTION_CHOICES.find(choice => choice.value === entry.role)?.label ?? entry.role;
+  return { alias: entry.alias, description: `${label} · ${column}${entry.distinct ? ', distinct' : ''}` };
 }

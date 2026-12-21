@@ -1,4 +1,5 @@
 import { LinkEntityResponseModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
+import { matchRank } from '../helpers/suggestions';
 
 /** Which list the Entity field offers. Form state only, never written to the node or the XML. */
 export type EntityListMode = 'relationships' | 'all';
@@ -73,6 +74,34 @@ export function relationOptions(relationships: LinkEntityResponseModel, primaryK
 }
 
 const same = (a: string, b: string) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
+
+const entityKey = (option: RelationOption) => (option.entity ?? '').toLowerCase();
+const relationKey = (option: RelationOption) => (option.relation?.SchemaName ?? '').toLowerCase();
+
+/** A copy in the order of the entity names, and of the relationship names for the same entity. */
+export function sortRelations(options: RelationOption[]): RelationOption[] {
+  const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+  return [...options].sort((a, b) => compare(entityKey(a), entityKey(b)) || compare(relationKey(a), relationKey(b)));
+}
+
+/**
+ * The options that match the search text (lower case), best match first: the entity is the text, starts with it,
+ * contains it, and last an option that matches only by its relationship, From, To or intersect entity.
+ * Within a rank the order of `options` stays.
+ */
+export function rankRelations(options: RelationOption[], text: string): RelationOption[] {
+  const ranks: RelationOption[][] = [[], [], [], []];
+  const otherParts = (option: RelationOption) => [option.relation?.SchemaName, option.from, option.to, option.junction?.entity, option.junction?.from];
+
+  for (const option of options) {
+    const rank = matchRank(option.entity, text) ?? (otherParts(option).some(part => (part ?? '').toLowerCase().includes(text)) ? 3 : undefined);
+    if (rank !== undefined) {
+      ranks[rank].push(option);
+    }
+  }
+
+  return ranks.flat();
+}
 
 /**
  * How many options of each group fit a limit: the groups share it equally, and a group that has less than
@@ -171,11 +200,49 @@ export function defaultMode(parentIsValid: boolean, name: string, match: Relatio
   return parentIsValid ? 'relationships' : 'all';
 }
 
+/** Why the relationships of the parent are not there, in the order the reasons are checked. `none`: they are there. */
+export type RelationshipsUnavailable = 'no-environment' | 'parent-not-checked' | 'parent-invalid' | 'loading' | 'load-failed' | 'none';
+
+export interface RelationshipsState {
+  hasEnvironment: boolean;
+  /** The name of the parent could not be checked: the check failed, the name may be right. */
+  parentCouldNotCheck: boolean;
+  parentIsValid: boolean;
+  loading: boolean;
+  /** The last request of the relationships failed. */
+  failed: boolean;
+}
+
+export function relationshipsUnavailable(state: RelationshipsState): RelationshipsUnavailable {
+  if (!state.hasEnvironment) return 'no-environment';
+  if (state.parentCouldNotCheck) return 'parent-not-checked';
+  if (!state.parentIsValid) return 'parent-invalid';
+  if (state.loading) return 'loading';
+  return state.failed ? 'load-failed' : 'none';
+}
+
+export const NO_ENVIRONMENT_TEXT = 'Connect to an environment to load the relationships.';
+
+export const relationshipsFailedText = (parent: string) =>
+  `Could not load the relationships of ${parent}. Use Reload metadata at the top of the panel to try again.`;
+
+export const parentNotCheckedText = (mode: EntityListMode) => mode === 'relationships'
+  ? 'The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata at the top of the panel to try again, or switch to All entities.'
+  : 'The parent entity could not be checked, so To has no columns to offer. Use Reload metadata at the top of the panel to try again.';
+
+export const parentInvalidText = (mode: EntityListMode) => mode === 'relationships'
+  ? 'The parent has no valid entity yet, so there are no relationships. Set the parent first, or switch to All entities.'
+  : 'The parent has no valid entity yet, so To has no columns to offer. Set the parent first.';
+
 export interface JoinCardInput {
   mode: EntityListMode;
   parentName: string;
   parentIsValid: boolean;
   loading: boolean;
+  /** Absent: there is an environment, and the checks and loads went well. */
+  hasEnvironment?: boolean;
+  parentCouldNotCheck?: boolean;
+  relationshipsFailed?: boolean;
   name: string;
   from: string;
   to: string;
@@ -203,6 +270,8 @@ export interface JoinCard {
   add: { option: RelationOption; ariaLabel: string; tooltip: string } | null;
 }
 
+const PICK_ENTITY_TEXT = 'Pick an entity, then set From and To yourself.';
+
 /** What the card under the Entity field says about the state of the join. */
 export function describeJoin(input: JoinCardInput): JoinCard {
   const { name, from, to, note } = input;
@@ -227,20 +296,25 @@ export function describeJoin(input: JoinCardInput): JoinCard {
     return card('lucideRotateCcw', `Entity changed, so ${columns} were cleared.${aboutTarget}`);
   }
 
-  if (!input.parentIsValid) {
-    return card('lucideInfo', input.mode === 'relationships'
-      ? 'The parent has no valid entity yet, so there are no relationships. Set the parent first, or switch to All entities.'
-      : 'The parent has no valid entity yet, so To has no columns to offer. Set the parent first.');
-  }
+  const unavailable = relationshipsUnavailable({
+    hasEnvironment: input.hasEnvironment !== false, parentCouldNotCheck: !!input.parentCouldNotCheck,
+    parentIsValid: input.parentIsValid, loading: input.loading, failed: !!input.relationshipsFailed
+  });
+  // Without a name there is nothing to say about the relationships in All entities: the user picks the entity
+  const pickEntity = input.mode === 'all' && !name;
 
-  if (input.loading) {
-    return card(null, `Loading relationships of ${input.parentName}…`, true);
+  switch (unavailable) {
+    case 'no-environment': return pickEntity ? card('lucideInfo', PICK_ENTITY_TEXT) : card('lucideInfo', NO_ENVIRONMENT_TEXT);
+    case 'parent-not-checked': return card('lucideInfo', parentNotCheckedText(input.mode));
+    case 'parent-invalid': return card('lucideInfo', parentInvalidText(input.mode));
+    case 'loading': return card(null, `Loading relationships of ${input.parentName}…`, true);
+    case 'load-failed': return pickEntity ? card('lucideInfo', PICK_ENTITY_TEXT) : card('lucideInfo', relationshipsFailedText(parent));
   }
 
   if (!name) {
     return card('lucideInfo', input.mode === 'relationships'
       ? 'Pick a relationship to fill From and To.'
-      : 'Pick an entity, then set From and To yourself.');
+      : PICK_ENTITY_TEXT);
   }
 
   const match = findMatch(input.options, name, from, to);

@@ -44,6 +44,25 @@ describe('buildColumnPlanFromText', () => {
     expect(result.entities.map(entity => entity.linkType)).toEqual([null, 'matchfirstrowusingcrossapply', null]);
   });
 
+  it('leaves out a link that only filters the parent rows, wherever it sits (PER-70)', () => {
+    const result = plan(`<fetch><entity name="account"><attribute name="name" />
+      <link-entity name="contact" from="contactid" to="primarycontactid" link-type="any"><filter><condition attribute="fullname" operator="eq" value="x" /></filter></link-entity>
+      <filter><link-entity name="systemuser" from="systemuserid" to="ownerid" link-type="not all"><filter /></link-entity></filter>
+      <link-entity name="lead" from="a" to="b" link-type="outer"><attribute name="subject" /></link-entity>
+      <link-entity name="lead" from="a" to="b"><link-entity name="task" from="a" to="b" link-type="any" /></link-entity>
+    </entity></fetch>`);
+
+    expect(result.entities.map(entity => entity.entityName)).toEqual(['account', 'lead', 'lead', 'task']);
+  });
+
+  it('keeps a link of a filter type under another link-entity: that is an error of the node, not a filter (PER-70)', () => {
+    const result = plan(`<fetch><entity name="account"><attribute name="name" />
+      <link-entity name="contact" from="a" to="b" link-type="outer"><link-entity name="task" from="a" to="b" link-type="any" /></link-entity>
+    </entity></fetch>`);
+
+    expect(result.entities.map(entity => entity.entityName)).toEqual(['account', 'contact', 'task']);
+  });
+
   it('reads aggregate and group by, and shows no all-attributes for an aggregate query', () => {
     const result = plan(`<fetch aggregate="true"><entity name="account">
       <attribute name="statecode" alias="state" groupby="true" /><attribute name="revenue" alias="total" aggregate="sum" /></entity></fetch>`);

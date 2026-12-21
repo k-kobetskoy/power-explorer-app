@@ -34,10 +34,29 @@ export const API_ENDPOINTS = {
             return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes?$select=${select}&$filter=((IsValidForForm eq true or IsValidForRead eq true) and AttributeType ne 'Virtual' and AttributeType ne 'EntityName')`;
         }
     },
-    // Columns a link-entity can join on. Not filtered by IsValidForForm: primary keys are not valid for forms
+    // Every column of the entity: the client sorts out the ones a link-entity can join on (see toJoinColumns).
+    // Not filtered by IsValidForForm: primary keys are not valid for forms
     joinAttributes: {
         getResourceUrl(apiUrl: string, entityLogicalName: string) {
-            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes?$select=${API_ENDPOINTS.attributes.attributeParameters.join(',')}&$filter=(AttributeType ne 'Virtual' and AttributeType ne 'EntityName')`;
+            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes?$select=${API_ENDPOINTS.attributes.attributeParameters.join(',')}`;
+        }
+    },
+    // The tables the lookup columns of an entity point to. Targets belongs to the lookup type, so the column list cannot ask for it
+    lookupTargets: {
+        getResourceUrl(apiUrl: string, entityLogicalName: string) {
+            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets`;
+        }
+    },
+    // The Format and the DateTimeBehavior of the date columns of an entity: they belong to the date type, so the column list cannot ask for them
+    dateColumns: {
+        getResourceUrl(apiUrl: string, entityLogicalName: string) {
+            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,Format,DateTimeBehavior`;
+        }
+    },
+    // The columns that the hierarchical relationships of an entity point to: the only columns the hierarchy operators work on
+    hierarchyKeys: {
+        getResourceUrl(apiUrl: string, entityLogicalName: string) {
+            return `${apiUrl}/api/data/v9.2/${entityKey(entityLogicalName)}/OneToManyRelationships?$select=ReferencedAttribute&$filter=IsHierarchical eq true`;
         }
     },
     picklist: {

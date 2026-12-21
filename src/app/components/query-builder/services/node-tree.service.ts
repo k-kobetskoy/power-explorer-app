@@ -3,7 +3,7 @@ import { BehaviorSubject, Observable, combineLatest, of, Subject, Subscription, 
 import { QueryNodeTree } from '../models/query-node-tree';
 import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
-import { ConditionAttributeData, IAttributeData, ValueAttributeData } from '../models/constants/attribute-data';
+import { ConditionAttributeData, IAttributeData, LinkAttributeData, ValueAttributeData } from '../models/constants/attribute-data';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { NodeFactoryService } from './attribute-services/node-factory.service';
 import { VALID_RESULT, ValidationResult, ValidationService, stateErrors, stateResult } from './validation.service';
@@ -12,10 +12,11 @@ import { AttributeNames } from '../models/constants/attribute-names';
 import { tap, shareReplay, map, startWith, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { DefaultTopService } from 'src/app/services/default-top.service';
 import { ColumnPlan, buildColumnPlan } from './result-table/column-plan';
-import { QueryWarnings, findQueryWarnings, isAggregateQuery, usedSiblingNames } from './query-warnings';
+import { NodeWarnings, QueryWarnings, findNodeWarnings, isAggregateQuery, usedSiblingNames, warningMessages } from './query-warnings';
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
 import { linkJoinWarnings$ } from '../control-panel/query-forms/helpers/join-type-warnings';
 import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
+import { DEFAULT_FILTER_LINK_TYPE } from '../models/filtering-link';
 import { childrenOf, findNodeByPath, selectionPathOf } from './selection-path';
 @Injectable({ providedIn: 'root' })
 export class NodeTreeService {
@@ -43,12 +44,21 @@ export class NodeTreeService {
   private _treeChanged$ = new Subject<void>();
 
   /**
+   * The structural warnings (see query-warnings.ts) with the field each is about. One run serves the tree
+   * (warnings$) and the forms, which show a warning under its field.
+   */
+  readonly fieldWarnings$: Observable<NodeWarnings> = merge(this._nodeTree$, this._treeChanged$).pipe(
+    map(() => findNodeWarnings(this._nodeTree$.value?.root)),
+    shareReplay({ bufferSize: 1, refCount: true })
+  );
+
+  /**
    * Warnings of the whole query (see query-warnings.ts). Separate from validationResult$ on purpose:
    * a warning never disables Execute and never makes an entity unfit for loading metadata.
    * Parse replaces the tree without treeChanged$, so nodeTree$ is watched as well.
    */
   readonly warnings$: Observable<QueryWarnings> = combineLatest([
-    merge(this._nodeTree$, this._treeChanged$).pipe(map(() => findQueryWarnings(this._nodeTree$.value?.root))),
+    this.fieldWarnings$.pipe(map(warningMessages)),
     // Column types come from the metadata of the environment, so they arrive later than the structural warnings
     this.joinTypeWarnings$()
   ]).pipe(
@@ -173,6 +183,11 @@ export class NodeTreeService {
     // The default operator belongs to the new node; selecting a node never writes to it
     if (newNodeName === QueryNodeData.Condition.NodeName) {
       newNode.setAttribute(ConditionAttributeData.Operator, FilterStaticData.DefaultOperator);
+    }
+
+    // Dataverse rejects a link inside a filter without one of these types
+    if (newNodeName === QueryNodeData.Link.NodeName && parentNode.tagName === QueryNodeData.Filter.TagName) {
+      newNode.setAttribute(LinkAttributeData.Type, DEFAULT_FILTER_LINK_TYPE);
     }
 
     if (parent) {

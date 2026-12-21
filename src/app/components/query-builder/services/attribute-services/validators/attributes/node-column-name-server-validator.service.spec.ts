@@ -2,7 +2,7 @@ import { TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
-import { Observable, Subject, Subscription, of } from 'rxjs';
+import { Observable, Subject, Subscription, of, throwError } from 'rxjs';
 import { AttributeData } from '../../../../models/constants/attribute-data';
 import { QueryNode } from '../../../../models/query-node';
 import { AttributeEntityService } from '../../../entity-services/attribute-entity.service';
@@ -24,6 +24,7 @@ describe('NodeColumnNameServerValidatorService', () => {
   let subscriptions: Subscription[];
   let columnLoads: string[];
   let hasActiveEnvironment: boolean;
+  let entityListFails: boolean;
 
   function parse(text: string): void {
     view?.destroy();
@@ -51,6 +52,7 @@ describe('NodeColumnNameServerValidatorService', () => {
   beforeEach(() => {
     columnLoads = [];
     hasActiveEnvironment = true;
+    entityListFails = false;
     subscriptions = [];
     const changes$ = new Subject<void>();
     const attributeService = {
@@ -65,7 +67,7 @@ describe('NodeColumnNameServerValidatorService', () => {
     const entityService = {
       changes$,
       get hasActiveEnvironment() { return hasActiveEnvironment; },
-      getEntities: () => of(Object.keys(COLUMNS).map(logicalName => ({ logicalName }))),
+      getEntities: () => entityListFails ? throwError(() => new Error('offline')) : of(Object.keys(COLUMNS).map(logicalName => ({ logicalName }))),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -134,6 +136,14 @@ describe('NodeColumnNameServerValidatorService', () => {
       parse(query(condition('attribute="revenue"')).replace('name="account"', 'name="accont"'));
       const result = columnResult('condition');
       expect(result().errors).toEqual(['The entity of this column is not valid']);
+      flush();
+    }));
+
+    it('says that the entity could not be checked, not that it is not valid, when the entity list does not load (PER-153)', fakeAsync(() => {
+      entityListFails = true;
+      parse(query(condition('attribute="revenue"')));
+      const result = columnResult('condition');
+      expect(result().errors).toEqual(['The entity of this column could not be checked']);
       flush();
     }));
 
@@ -270,23 +280,23 @@ describe('NodeColumnNameServerValidatorService', () => {
     }));
 
     it('loads the columns again only when the entity it reads from changes', fakeAsync(() => {
-      // No other node loads columns of contact: the loads below are the ones of this validator
+      // The name check and the value format check of the condition each load them once (the loader caches the answer)
       parse(`<fetch><entity name="account">${condition('entityname="c" attribute="fullname"')}<link-entity name="contact" from="contactid" to="primarycontactid" alias="c"/></entity></fetch>`);
       const result = columnResult('condition');
       expect(result().isValid).toBeTrue();
       const contactLoads = () => columnLoads.filter(entity => entity === 'contact').length;
-      expect(contactLoads()).toBe(1);
+      expect(contactLoads()).toBe(2);
 
       // Unrelated edits: the tree reports each of them
       first('condition').setAttribute(AttributeData.Condition.Value, 'y');
       first('entity').setAttribute(AttributeData.Entity.Alias, 'a');
       first('link-entity').setAttribute(AttributeData.Link.Alias, 'c');
       first('condition').setAttribute(AttributeData.Condition.Attribute, 'contactid');
-      expect(contactLoads()).toBe(1);
+      expect(contactLoads()).toBe(2);
 
       first('link-entity').setAttribute(AttributeData.Link.Alias, 'other');
       first('link-entity').setAttribute(AttributeData.Link.Alias, 'c');
-      expect(contactLoads()).toBe(1);
+      expect(contactLoads()).toBe(2);
       expect(result().isValid).toBeTrue();
       flush();
     }));
@@ -300,6 +310,14 @@ describe('NodeColumnNameServerValidatorService', () => {
 
       first('order').setAttribute(AttributeData.Order.Attribute, 'name');
       expect(result().isValid).toBeTrue();
+      flush();
+    }));
+
+    it('says that the entity could not be checked when the entity list does not load (PER-153)', fakeAsync(() => {
+      entityListFails = true;
+      parse(query('<order attribute="name"/>'));
+      const result = columnResult('order');
+      expect(result().errors).toEqual(['The entity of this column could not be checked']);
       flush();
     }));
 

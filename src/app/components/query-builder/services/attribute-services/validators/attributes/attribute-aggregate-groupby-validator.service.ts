@@ -37,14 +37,7 @@ export class AttributeAggregateGroupByValidatorService implements IAttributeVali
                 : VALID_RESULT;
             }
 
-            // Check if function name is provided
-            if (!isGroupBy || isGroupBy.trim() === '') {
-              return {
-                isValid: false,
-                errors: ['Value is required']
-              };
-            }
-
+            // An empty value is the same as no attribute: AttributeNodeAggregateRoleValidatorService asks for a role
             return VALID_RESULT;
           })
         );

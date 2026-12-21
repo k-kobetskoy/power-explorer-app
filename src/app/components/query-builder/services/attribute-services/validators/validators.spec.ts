@@ -1,14 +1,17 @@
-import { BehaviorSubject, NEVER, firstValueFrom, of } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, firstValueFrom, of } from 'rxjs';
+import { AttributeEntityService } from '../../entity-services/attribute-entity.service';
 import { NodeAttribute } from '../../../models/node-attribute';
 import { QueryNode } from '../../../models/query-node';
 import { QueryNodeTree } from '../../../models/query-node-tree';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { ValidationResult } from '../../validation.service';
+import { couldNotCheck } from '../../../models/validation-result';
 import { AttributeAliasValueValidatorService } from './attributes/attribute-alias-value-validator.service';
 import { TypeBooleanValidatorService } from './attributes/parser/type-boolean-validator.service';
 import { AttributeConditionOperatorValidatorService } from './attributes/parser/attribute-condition-operator-validator.service';
 import { FilterStaticData } from 'src/app/components/query-builder/models/constants/ui/filter-static-data';
 import { AttributeData } from 'src/app/components/query-builder/models/constants/attribute-data';
+import { AttributeType } from 'src/app/components/query-builder/models/constants/dataverse/attribute-types';
 import { AttributeAggregateFunctionNameValidatorService } from './attributes/parser/attribute-aggregate-function-name-validator.service';
 import { AttributeDateGroupingNameValidatorService } from './attributes/parser/attribute-dategrouping-name-validator.service';
 import { EntityNodeRequiredNameValidatorService } from './nodes/entity-node-required-name-validator.service';
@@ -114,10 +117,7 @@ describe('Attribute validators', () => {
     });
 
     it('knows every operator offered by the UI lists', () => {
-      const lists = Object.entries(FilterStaticData)
-        .filter(([key]) => /^Filter.+Operators$/.test(key))
-        .map(([, list]) => list as { value: string }[]);
-      const offered = lists.flat().map(o => o.value);
+      const offered = Object.values(AttributeType).flatMap(type => FilterStaticData.operatorOptions(type).map(o => o.value));
       expect(offered.length).toBeGreaterThan(0);
       for (const value of offered) {
         expect(AttributeData.ConditionOperators).withContext(value).toContain(value);
@@ -137,7 +137,7 @@ describe('Attribute validators', () => {
 
 describe('Server-backed attribute name validators', () => {
   const columns = [{ logicalName: 'name' }, { logicalName: 'accountid' }];
-  const service = { hasActiveEnvironment: true, getAttributes: () => of(columns), getJoinAttributes: () => of(columns) } as any;
+  const service = { hasActiveEnvironment: true, getAttributes: () => of(columns), getJoinAttributes: () => of(columns), getJoinColumns: () => of({ usable: columns, unsupported: [] }) } as any;
 
   // The node holding the attribute under test has a valid `name` attribute and is its own parent entity
   function attributeUnderTest(value: string): NodeAttribute {
@@ -155,6 +155,65 @@ describe('Server-backed attribute name validators', () => {
     expect(await verdict(validator, 'name')).toBeTrue();
     expect(await verdict(validator, ' name ')).toBeFalse();
     expect(await verdict(validator, 'NAME')).toBeFalse();
+  });
+
+  describe('texts of the failures (PER-153)', () => {
+    const unsupported = { logicalName: 'entityimage', attributeType: 'Virtual' };
+    const withColumns = {
+      hasActiveEnvironment: true,
+      getAttributes: () => of(columns),
+      getJoinColumns: () => of({ usable: columns, unsupported: [unsupported] })
+    } as unknown as AttributeEntityService;
+    const emptyService = { ...withColumns, getAttributes: () => of([]), getJoinColumns: () => of({ usable: [], unsupported: [] }) } as unknown as AttributeEntityService;
+
+    function attributeOf(value: string, entityNameResult: ValidationResult = { isValid: true, errors: [] }): NodeAttribute {
+      const entityName = { editorName: 'name', value$: new BehaviorSubject('account'), validationResult$: of(entityNameResult) } as unknown as NodeAttribute;
+      const node = { attributes$: new BehaviorSubject([entityName]), getParentEntity: () => node, parentEntity$: () => of(node) } as unknown as QueryNode;
+      return { value$: new BehaviorSubject(value), parentNode: node, destroyed$: NEVER } as unknown as NodeAttribute;
+    }
+
+    const errorsOf = (validator: { validate(a: NodeAttribute): Observable<ValidationResult> }, attribute: NodeAttribute): Promise<string[]> =>
+      firstValueFrom(validator.validate(attribute)).then(result => result.errors);
+
+    const notValid: ValidationResult = { isValid: false, errors: ["Entity 'account' not found."] };
+    const notChecked = couldNotCheck(new Error('offline'));
+
+    it('names the parent that could not be checked apart from the parent that is not valid', async () => {
+      for (const create of [
+        () => new AttributeNameWithParentEntityServerValidatorService(withColumns),
+        () => new ToAttributeLinkEntityServerValidatorService(withColumns)
+      ]) {
+        expect(await errorsOf(create(), attributeOf('name', notValid))).toEqual(['Parent entity is not valid']);
+        expect(await errorsOf(create(), attributeOf('name', notChecked))).toEqual(['Parent entity could not be checked']);
+      }
+    });
+
+    it('names the link entity that could not be checked apart from the one that is not valid', async () => {
+      const from = new FromAttributeLinkEntityServerValidatorService(withColumns);
+
+      expect(await errorsOf(from, attributeOf('name', notValid))).toEqual(['Link entity name is not valid']);
+      expect(await errorsOf(from, attributeOf('name', notChecked))).toEqual(['Link entity could not be checked']);
+    });
+
+    it('gives From and To the same texts for a column that is missing and for one that a join does not support', async () => {
+      const from = new FromAttributeLinkEntityServerValidatorService(withColumns);
+      const to = new ToAttributeLinkEntityServerValidatorService(withColumns);
+
+      for (const validator of [from, to]) {
+        expect(await errorsOf(validator, attributeOf('nope'))).toEqual(["'nope' is not a column of account."]);
+        expect(await errorsOf(validator, attributeOf('entityimage'))).toEqual(["'entityimage' is a column of account, but this app does not support joins on its type."]);
+      }
+    });
+
+    it('says No columns loaded when the column list is empty, for the attribute name, From and To', async () => {
+      for (const validator of [
+        new AttributeNameWithParentEntityServerValidatorService(emptyService),
+        new FromAttributeLinkEntityServerValidatorService(emptyService),
+        new ToAttributeLinkEntityServerValidatorService(emptyService)
+      ]) {
+        expect(await errorsOf(validator, attributeOf('name'))).toEqual(['No columns loaded']);
+      }
+    });
   });
 
   it('From and To give the same verdict for the same text', async () => {

@@ -5,6 +5,7 @@ import { distinctUntilChanged, map, shareReplay } from 'rxjs/operators';
 import { NO_FIELD_NOTE, NodeError, describeError, errorsOf } from '../../../models/node-errors';
 import { QueryNode } from '../../../models/query-node';
 import { NodeTreeService } from '../../../services/node-tree.service';
+import { NodeWarning } from '../../../services/query-warnings';
 
 /**
  * When the error of a field shows. 'immediately': as soon as there is one. 'afterLeave': once the user has left the
@@ -19,6 +20,8 @@ export interface FieldLayout {
   enter?: boolean;
   /** Typing hides the error until the next leave. Default true. */
   hideWhileTyping?: boolean;
+  /** Other fields of the layout that have no input of their own: their errors show under this field. */
+  alsoShows?: string[];
 }
 
 /** The fields of a form by the editor name of their attribute, with the way each shows its errors. */
@@ -32,10 +35,13 @@ export function fieldErrorId(field: string): string {
 export class FieldErrorState {
   readonly id: string;
   readonly message$: Observable<string>;
+  /** The warning of the field: the same place as the error, shown while the field has none. */
+  readonly warning$: Observable<string>;
 
   constructor(readonly field: string, private readonly form: FormErrors) {
     this.id = fieldErrorId(field);
     this.message$ = form.messageOf$(field);
+    this.warning$ = form.warningOf$(field);
   }
 
   /** The focus left the field. The clear button is part of the field, so a move inside it is not leaving. */
@@ -76,6 +82,7 @@ export class FormErrors {
   private readonly held$ = new BehaviorSubject<ReadonlySet<string>>(new Set());
   private readonly states = new Map<string, FieldErrorState>();
   private readonly all$: Observable<NodeError[]>;
+  private readonly warnings$: Observable<NodeWarning[]>;
 
   /** The errors that have no input in the form, each with the note that says where to fix it. */
   readonly unplaced$: Observable<string[]>;
@@ -97,10 +104,16 @@ export class FormErrors {
       shareReplay({ bufferSize: 1, refCount: true })
     );
 
+    this.warnings$ = nodeTree.fieldWarnings$.pipe(
+      map(warnings => warnings.get(node) ?? []),
+      takeUntilDestroyed(destroyRef),
+      shareReplay({ bufferSize: 1, refCount: true })
+    );
+
     this.unplaced$ = combineLatest([this.all$, this.placed$, this.held$]).pipe(
       map(([errors, placed, held]) => errors
         .filter(error => (!error.field || !placed.has(error.field)) && !held.has(error.field))
-        .map(error => `${describeError(node, error)} ${NO_FIELD_NOTE}`)),
+        .map(error => `${describeError(node, error)} ${error.remedy ?? NO_FIELD_NOTE}`)),
       distinctUntilChanged((a, b) => a.length === b.length && a.every((message, index) => message === b[index]))
     );
   }
@@ -138,8 +151,17 @@ export class FormErrors {
   }
 
   messageOf$(field: string): Observable<string> {
+    const fields = [field, ...(this.layoutOf(field).alsoShows ?? [])];
     return combineLatest([this.all$, this.revealed$]).pipe(
-      map(([errors, revealed]) => errors.find(error => error.field === field && this.isShown(error, revealed))?.message ?? ''),
+      map(([errors, revealed]) => errors.find(error => fields.includes(error.field) && this.isShown(error, revealed))?.message ?? ''),
+      distinctUntilChanged()
+    );
+  }
+
+  /** The first warning of the node that is about the field. A warning never waits for the user to leave the field. */
+  warningOf$(field: string): Observable<string> {
+    return this.warnings$.pipe(
+      map(warnings => warnings.find(warning => warning.field === field)?.message ?? ''),
       distinctUntilChanged()
     );
   }

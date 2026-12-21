@@ -32,10 +32,108 @@
               <app-field-error [field]="errors.field('name')" />
             </div>
 
+            @if (roleShown$ | async) {
+              <div class="flex flex-col gap-1.5 input-full-width">
+                <app-float-field label="Use as" for="attribute-use-as" [pin]="true" [appFieldErrors]="errors.field('aggregate')">
+                  <hlm-select [formControl]="roleControl" [itemToString]="roleText">
+                    <hlm-select-trigger buttonId="attribute-use-as" class="w-full">
+                      <hlm-select-value class="block truncate" placeholder="Group by or a function" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      @if (offerNone$ | async) {
+                        <hlm-select-item value="">None</hlm-select-item>
+                        <hlm-select-separator />
+                      }
+                      <hlm-select-item value="groupby">
+                        <div class="flex w-full min-w-0 items-baseline justify-between gap-3">
+                          <span class="truncate text-sm">Group by</span>
+                          <span class="shrink-0 text-xs text-muted-foreground">groupby</span>
+                        </div>
+                      </hlm-select-item>
+                      <hlm-select-separator />
+                      <hlm-select-group>
+                        <hlm-select-label>Function</hlm-select-label>
+                        @let hints = functionHints$ | async;
+                        @for (choice of functionChoices; track choice.value) {
+                          <hlm-select-item [value]="choice.value">
+                            <div class="flex w-full min-w-0 items-baseline justify-between gap-3">
+                              <span class="truncate text-sm">{{ choice.label }}</span>
+                              <span class="shrink-0 text-xs text-muted-foreground">{{ hints?.[choice.value] }}{{ choice.description }}</span>
+                            </div>
+                          </hlm-select-item>
+                        }
+                      </hlm-select-group>
+                    </hlm-select-content>
+                  </hlm-select>
+                </app-float-field>
+                <app-field-error [field]="errors.field('aggregate')" />
+              </div>
+            }
+
+            @if (dateGroupingShown$ | async) {
+              <div class="flex flex-col gap-1.5">
+                <app-float-field label="Date grouping" for="attribute-date-grouping" [pin]="true" [appFieldErrors]="errors.field('dategrouping')">
+                  <hlm-select [formControl]="dateGroupingControl" [itemToString]="dateGroupingText">
+                    <hlm-select-trigger buttonId="attribute-date-grouping" class="w-full">
+                      <hlm-select-value class="block truncate" placeholder="None" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      <hlm-select-item value="">None</hlm-select-item>
+                      <hlm-select-separator />
+                      @for (choice of dateGroupingChoices; track choice.value) {
+                        <hlm-select-item [value]="choice.value">{{ choice.label }}</hlm-select-item>
+                      }
+                    </hlm-select-content>
+                  </hlm-select>
+                </app-float-field>
+                <app-field-error [field]="errors.field('dategrouping')" />
+              </div>
+            }
+
+            @if (timeZoneShown$ | async) {
+              <div class="flex flex-col gap-1.5">
+                <app-float-field label="Time zone" for="attribute-time-zone" [pin]="true" [appFieldErrors]="errors.field('usertimezone')">
+                  <hlm-select [formControl]="timeZoneControl" [itemToString]="timeZoneText">
+                    <hlm-select-trigger buttonId="attribute-time-zone" class="w-full">
+                      <hlm-select-value class="block truncate" placeholder="User time zone" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      <hlm-select-item value="default">
+                        <div class="flex min-w-0 flex-col">
+                          <span class="truncate text-sm">User time zone</span>
+                          <span class="text-xs text-muted-foreground">Default</span>
+                        </div>
+                      </hlm-select-item>
+                      <hlm-select-item value="utc">UTC</hlm-select-item>
+                    </hlm-select-content>
+                  </hlm-select>
+                </app-float-field>
+                <app-field-error [field]="errors.field('usertimezone')" />
+              </div>
+            }
+
+            @if (distinctShown$ | async) {
+              <div class="flex flex-col gap-1.5 input-full-width" [appFieldErrors]="errors.field('distinct')">
+                <div class="flex items-center gap-2">
+                  <hlm-checkbox inputId="attribute-distinct" [formControl]="distinctControl" />
+                  <label hlmLabel for="attribute-distinct">Distinct values only</label>
+                </div>
+                <app-field-error [field]="errors.field('distinct')" />
+              </div>
+            }
+
               <div class="flex flex-col gap-1.5 input-full-width">
                 <app-float-field label="Alias" for="attribute-alias" [appFieldErrors]="errors.field('alias')">
                   <hlm-input-group>
                     <input hlmInputGroupInput id="attribute-alias" type="text" formControlName="alias" placeholder="Enter an alias"  />
+                    @let suggestion = aliasSuggestion$ | async;
+                    @if (!attributeForm.value.alias && suggestion) {
+                      <hlm-input-group-addon align="inline-end" class="max-w-[75%]">
+                        <button hlmInputGroupButton size="xs" variant="secondary" type="button" class="max-w-full truncate" [title]="'Use ' + suggestion" (click)="useSuggestedAlias(suggestion)">
+                          <span class="truncate">Use {{ suggestion }}</span>
+                        </button>
+                      </hlm-input-group-addon>
+                    }
                     @if (attributeForm.value.alias) {
                         <hlm-input-group-addon align="inline-end">
                           <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="clearAndFocus(attributeForm.controls['alias'], 'attribute-alias')">

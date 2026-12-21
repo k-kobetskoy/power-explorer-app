@@ -11,12 +11,31 @@ import { FilterStaticData } from '../models/constants/ui/filter-static-data';
  */
 export type QueryWarnings = ReadonlyMap<QueryNode, string[]>;
 
+/** A warning with the input of the node it is about. The tree shows the message; the form of the node shows it under the field. */
+export interface NodeWarning {
+  message: string;
+  /** The editor name of the attribute whose input shows the warning. Missing: the tree is the only place. */
+  field?: string;
+}
+
+export type NodeWarnings = ReadonlyMap<QueryNode, NodeWarning[]>;
+
+/** The messages of the warnings, as the tree shows them. */
+export function warningMessages(warnings: NodeWarnings): QueryWarnings {
+  return new Map([...warnings].map(([node, list]) => [node, list.map(warning => warning.message)]));
+}
+
 /**
  * Finds attributes selected twice (same name and alias), order columns used twice in one entity or
  * link-entity and values on a condition whose operator takes none. Every node of a group is reported, not
  * only the later ones. Alias and column name collisions are errors, not warnings: see findAliasCollisions.
  */
 export function findQueryWarnings(root: QueryNode): QueryWarnings {
+  return warningMessages(findNodeWarnings(root));
+}
+
+/** The warnings of findQueryWarnings with the field each one is about. */
+export function findNodeWarnings(root: QueryNode): NodeWarnings {
   const groups = new Map<string, QueryNode[]>();
   const messages = new Map<string, string>();
 
@@ -43,15 +62,17 @@ export function findQueryWarnings(root: QueryNode): QueryWarnings {
     }
   }
 
-  const warnings = new Map<QueryNode, string[]>();
+  const warnings = new Map<QueryNode, NodeWarning[]>();
   addAllAttributesWarnings(root, warnings);
+  addAggregateAttributeWarnings(root, warnings);
   addValuelessConditionWarnings(root, warnings);
   addColumnsOfFilteringLinkWarnings(root, warnings);
   addEmptyFromAndToWarnings(root, warnings);
   addLinkLimitWarnings(root, warnings);
+  addDistinctWithoutOrderWarning(root, warnings);
   groups.forEach((nodes, key) => {
     if (nodes.length > 1) {
-      nodes.forEach(node => warnings.set(node, [...(warnings.get(node) ?? []), messages.get(key)]));
+      nodes.forEach(node => addWarning(warnings, node, messages.get(key)));
     }
   });
   return warnings;
@@ -114,7 +135,7 @@ export function findAliasCollisions(root: QueryNode): ReadonlyMap<QueryNode, str
  * `<all-attributes/>` twice in one entity, next to explicit attributes, or in an aggregate query. How
  * Dataverse handles these is not verified, so they are warnings only.
  */
-function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   const aggregate = isAggregateQuery(root);
   const byParent = new Map<QueryNode, QueryNode[]>();
   const withAttributes = new Set<QueryNode>();
@@ -128,7 +149,7 @@ function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, stri
     }
   }
 
-  const warn = (node: QueryNode, message: string) => warnings.set(node, [...(warnings.get(node) ?? []), message]);
+  const warn = (node: QueryNode, message: string) => addWarning(warnings, node, message);
 
   byParent.forEach((nodes, parent) => {
     nodes.forEach(node => {
@@ -143,10 +164,36 @@ function addAllAttributesWarnings(root: QueryNode, warnings: Map<QueryNode, stri
 }
 
 /**
+ * Attributes of an aggregate query that carry a setting which does nothing without its partner: Dataverse runs them
+ * (checked on an environment), so they are warnings. Date grouping without Group by, Distinct without
+ * `countcolumn`, a time zone without Date grouping.
+ */
+function addAggregateAttributeWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
+  if (!isAggregateQuery(root)) return;
+
+  for (let node = root?.next; node; node = node.next) {
+    if (node.tagName !== QueryNodeData.Attribute.TagName || !node.parent) continue;
+
+    const dateGrouping = valueOf(node, AttributeNames.attributeDateGrouping);
+    if (dateGrouping && !isFetchXmlTrue(valueOf(node, AttributeNames.attributeGroupBy))) {
+      addWarning(warnings, node, 'Date grouping may have no effect without Group by.', AttributeNames.attributeDateGrouping);
+    }
+
+    if (isFetchXmlTrue(valueOf(node, AttributeNames.attributeDistinct)) && valueOf(node, AttributeNames.attributeAggregate) !== 'countcolumn') {
+      addWarning(warnings, node, 'Distinct may have no effect without Count values (countcolumn).', AttributeNames.attributeDistinct);
+    }
+
+    if (valueOf(node, AttributeNames.attributeUserTimeZone) && !dateGrouping) {
+      addWarning(warnings, node, 'Time zone may have no effect without Date grouping.', AttributeNames.attributeUserTimeZone);
+    }
+  }
+}
+
+/**
  * A condition with an operator that takes no value, but with a value, a valueof or a <value> child (the XML
  * editor allows `operator="null" value="x"`). How Dataverse handles it is not verified, so it is a warning only.
  */
-function addValuelessConditionWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+function addValuelessConditionWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   const withValueNodes = new Set<QueryNode>();
 
   for (let node = root?.next; node; node = node.next) {
@@ -161,7 +208,7 @@ function addValuelessConditionWarnings(root: QueryNode, warnings: Map<QueryNode,
     const operator = valueOf(node, AttributeNames.conditionOperator);
     const hasValue = valueOf(node, AttributeNames.conditionValue) || valueOf(node, AttributeNames.conditionValueOf) || withValueNodes.has(node);
     if (FilterStaticData.isValuelessOperator(operator) && hasValue) {
-      warnings.set(node, [...(warnings.get(node) ?? []), `The operator '${operator}' takes no value, but this condition has one`]);
+      addWarning(warnings, node, `The operator '${operator}' takes no value, but this condition has one`);
     }
   }
 }
@@ -173,7 +220,7 @@ const MAX_LINK_ENTITIES = 15;
 const FILTERING_LINK_TYPES = ['exists', 'in'];
 
 /** An `<attribute>` or `<all-attributes>` under a link-entity of type `exists` or `in`. Every such node is marked. */
-function addColumnsOfFilteringLinkWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+function addColumnsOfFilteringLinkWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   for (let node = root?.next; node; node = node.next) {
     const isColumn = node.tagName === QueryNodeData.AllAttributes.TagName
       || (node.tagName === QueryNodeData.Attribute.TagName && !!valueOf(node, AttributeNames.attributeName));
@@ -191,7 +238,7 @@ function addColumnsOfFilteringLinkWarnings(root: QueryNode, warnings: Map<QueryN
  * relationship links the two tables (error 0x80041102 otherwise). One of the two alone is accepted.
  * Without an entity the node already shows its own error.
  */
-function addEmptyFromAndToWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+function addEmptyFromAndToWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   for (let node = root?.next; node; node = node.next) {
     if (node.tagName === QueryNodeData.Link.TagName && node.parent
       && valueOf(node, AttributeNames.linkEntity)
@@ -206,7 +253,7 @@ function addEmptyFromAndToWarnings(root: QueryNode, warnings: Map<QueryNode, str
  * Link-entities beyond the 15th, in document order. Nested ones count, links inside a `<filter>` do not
  * (checked on an environment for `link-type="any"`).
  */
-function addLinkLimitWarnings(root: QueryNode, warnings: Map<QueryNode, string[]>) {
+function addLinkLimitWarnings(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
   const counted: QueryNode[] = [];
 
   for (let node = root?.next; node; node = node.next) {
@@ -219,6 +266,28 @@ function addLinkLimitWarnings(root: QueryNode, warnings: Map<QueryNode, string[]
     addWarning(warnings, node, `The query has ${counted.length} link-entities; Dataverse allows at most ${MAX_LINK_ENTITIES}`));
 }
 
+/**
+ * `distinct` without any order: Dataverse adds no default order then, so rows come in any order and the pages the
+ * app loads one after another can repeat or miss rows. An order in a link-entity counts (not verified that it makes
+ * the pages stable). Not for `top` (one page) or an aggregate query. The fetch node is outside the walk of the
+ * other warnings, so it is marked here.
+ */
+function addDistinctWithoutOrderWarning(root: QueryNode, warnings: Map<QueryNode, NodeWarning[]>) {
+  if (!root || !isFetchXmlTrue(valueOf(root, AttributeNames.rootDistinct))
+    || valueOf(root, AttributeNames.rootTop) || isAggregateQuery(root)) {
+    return;
+  }
+
+  for (let node = root.next; node; node = node.next) {
+    if (node.tagName === QueryNodeData.Order.TagName
+      && (valueOf(node, AttributeNames.orderAttribute) || valueOf(node, AttributeNames.orderAlias))) {
+      return;
+    }
+  }
+
+  addWarning(warnings, root, 'Distinct without an order: rows may come in random order, so loading more pages can repeat or miss rows. Add an order');
+}
+
 function hasAncestor(node: QueryNode, tagName: string): boolean {
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (parent.tagName === tagName) return true;
@@ -226,8 +295,8 @@ function hasAncestor(node: QueryNode, tagName: string): boolean {
   return false;
 }
 
-function addWarning(warnings: Map<QueryNode, string[]>, node: QueryNode, message: string) {
-  warnings.set(node, [...(warnings.get(node) ?? []), message]);
+function addWarning(warnings: Map<QueryNode, NodeWarning[]>, node: QueryNode, message: string, field?: string) {
+  warnings.set(node, [...(warnings.get(node) ?? []), field ? { message, field } : { message }]);
 }
 
 /** Names already taken by the other nodes of the same kind under the same entity, lower case. */

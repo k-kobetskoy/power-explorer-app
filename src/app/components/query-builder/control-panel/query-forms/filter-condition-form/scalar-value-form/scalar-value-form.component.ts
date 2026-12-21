@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { FilterOperatorTypes } from '../../../../models/constants/ui/option-set-types';
+import { valueInputFor, valueKindFor } from '../../../../models/constants/value-format';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -19,13 +20,13 @@ export type ScalarFilterType = typeof FilterOperatorTypes.NUMBER | typeof Filter
 
 const SCALAR_FILTERS = {
   [FilterOperatorTypes.NUMBER]: {
-    operators: FilterStaticData.FilterNumberOperators, inputType: 'text', placeholder: 'Enter numeric value'
+    inputType: 'text', placeholder: 'Enter numeric value'
   },
   [FilterOperatorTypes.ID]: {
-    operators: FilterStaticData.FilterIdOperators, inputType: 'text', placeholder: 'Enter GUID or ID value'
+    inputType: 'text', placeholder: 'Enter GUID or ID value'
   },
   [FilterOperatorTypes.DATE_TIME]: {
-    operators: FilterStaticData.FilterDateTimeOperators, inputType: 'datetime-local', placeholder: 'Choose a date and time'
+    inputType: 'datetime-local', placeholder: 'Choose a date and time'
   },
 };
 
@@ -56,12 +57,24 @@ export class ScalarValueFormComponent extends OperatorValueBaseFormComponent {
     return SCALAR_FILTERS[this.filterType()];
   }
 
-  // Operators with a count, a year or a period take a number, whatever the column type
+  // The kind of the value says the input: a count, a year or a period is a number whatever the column type, `on` takes a day
+  // and so does a date of a column that holds only a day. A time already in the query stays until another day is picked.
+  private get input() {
+    const kind = valueKindFor(this.operatorFormControl.value, this.attributeType());
+    return valueInputFor(kind === 'date' && this.dateOnly ? 'day' : kind);
+  }
+
   get inputType(): string {
-    return FilterStaticData.isIntegerOperator(this.operatorFormControl.value) ? 'text' : this.settings.inputType;
+    return this.input?.type ?? (FilterStaticData.isIntegerOperator(this.operatorFormControl.value) ? 'text' : this.settings.inputType);
   }
 
   get placeholder(): string {
-    return FilterStaticData.isIntegerOperator(this.operatorFormControl.value) ? 'Enter a whole number' : this.settings.placeholder;
+    return this.input?.placeholder
+      ?? (FilterStaticData.isIntegerOperator(this.operatorFormControl.value) ? 'Enter a whole number' : this.settings.placeholder);
+  }
+
+  /** The label of a date input stays above it, as the browser shows its own format inside. */
+  get isDateInput(): boolean {
+    return this.inputType === 'datetime-local' || this.inputType === 'date';
   }
 }

@@ -1,0 +1,86 @@
+:host {
+  display: block;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 24px;
+  padding-left: 8px;
+  border-radius: 6px;
+  background: var(--field-hover);
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.chip-missing {
+  background: transparent;
+  outline: 1px dashed var(--ring);
+  outline-offset: -1px;
+}
+
+.chip[hidden] {
+  display: none;
+}
+
+.chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-empty {
+  color: var(--field-label);
+  font-style: italic;
+}
+
+.chip-code {
+  margin-left: 6px;
+  color: var(--field-label);
+  white-space: nowrap;
+}
+
+.chip-remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chip-remove:hover {
+  background: var(--toggle-on);
+  color: var(--foreground);
+}
+
+.chip-remove:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+/* The content of the tooltip of a cut-off text: a value without spaces would make the tooltip as wide as the text */
+.chip-tip {
+  display: block;
+  max-width: min(320px, calc(100vw - 16px));
+  text-align: left;
+  text-wrap: wrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
