@@ -58,8 +58,10 @@ export class ScalarValueFormComponent extends OperatorValueBaseFormComponent {
   }
 
   // The kind of the value says the input: a count, a year or a period is a number whatever the column type, `on` takes a day
+  // and so does a date of a column that holds only a day. A time already in the query stays until another day is picked.
   private get input() {
-    return valueInputFor(valueKindFor(this.operatorFormControl.value, this.attributeType()));
+    const kind = valueKindFor(this.operatorFormControl.value, this.attributeType());
+    return valueInputFor(kind === 'date' && this.dateOnly ? 'day' : kind);
   }
 
   get inputType(): string {
