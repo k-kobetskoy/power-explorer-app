@@ -29,6 +29,7 @@ import { ConditionNodeHierarchyOperatorValidatorService } from './validators/nod
 import { EntityNodeRequiredNameValidatorService } from './validators/nodes/entity-node-required-name-validator.service';
 import { LinkPlacementNodeValidatorService } from './validators/nodes/link-placement-node-validator.service';
 import { FilteringLinkColumnsNodeValidatorService } from './validators/nodes/filtering-link-columns-node-validator.service';
+import { FetchNodeTopPagingValidatorService } from './validators/nodes/fetch-node-top-paging-validator.service';
 import { OrderNodeRequiredAttributeValidatorService } from './validators/nodes/order-node-required-attribute-validator.service';
 
 // The registry (models/node-types.ts) names validators by id; this is where an id becomes a class.
@@ -67,6 +68,7 @@ const NODE_VALIDATORS: Record<NodeValidatorId, Type<INodeValidator>> = {
   aliasCollision: AliasCollisionNodeValidatorService,
   linkPlacement: LinkPlacementNodeValidatorService,
   filteringLinkColumns: FilteringLinkColumnsNodeValidatorService,
+  fetchTopPaging: FetchNodeTopPagingValidatorService,
 };
 
 @Injectable({ providedIn: 'root' })
