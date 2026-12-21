@@ -208,6 +208,12 @@ The scenarios for PER-151:
 | `form-errors.spec.ts`: a new attribute is not red and shows its error after the empty field is left; a query from XML with a wrong column shows the error at the field at once; a disabled Execute lists the errors on hover, Tab and click and sends no request; a valid name typed in Entity runs with the new name on the first click of Execute, an invalid one runs nothing and opens the reason | PER-144 | metadata of `account` and `systemuser`, rows of `team` |
 | `selection-rules.spec.ts`: after a delete the selection goes to the previous sibling or the parent, Parse keeps the selected condition (and the form that opens does not change the query), collapsing a link-entity selects it only when the selected node was inside | PER-151 | nothing from the sandbox data |
 
+The scenarios for PER-65:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `fetch-top-paging.spec.ts`: Page size, Page or Total record count next to Top mark Top and the Fetch node and disable Execute, clearing Top or the other field removes the error; FetchXML pasted into the editor with `top` and `count` or `returntotalrecordcount="true"` is marked at once; `returntotalrecordcount="false"` is valid | PER-65 | metadata of `systemuser` |
+
 The scenarios for PER-121:
 
 | Spec | Task | Needs |
