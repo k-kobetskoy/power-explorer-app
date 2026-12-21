@@ -242,6 +242,7 @@ export class FilterConditionFormComponent implements OnInit {
       case AttributeType.CUSTOMER:
         return FilterOperatorTypes.ID;
       case AttributeType.PICKLIST:
+      case AttributeType.MULTI_SELECT_PICKLIST:
         return FilterOperatorTypes.PICKLIST;
       case AttributeType.STATE:
       case AttributeType.STATUS:

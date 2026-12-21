@@ -289,3 +289,9 @@ The scenarios for PER-152:
 | Spec | Task | Needs |
 |---|---|---|
 | `suggestion-order.spec.ts`: a filled attribute, order, condition and entity field open the full list with the current value first and other names after it; typing `name` in the attribute field and `contact` in the entity field puts the exact match first; after a pick the list is full again | PER-152 | metadata of `account` and `contact` |
+
+The scenarios for PER-215 (they close PER-200 and PER-174):
+
+| Spec | Task | Needs |
+|---|---|---|
+| `multi-select-and-virtual-columns.spec.ts`: a multi-select choice column in a condition (the operator list is Equal, Not Equal, In, Not In, Null, Not Null, Contain Values and Does Not Contain Values; Null has no value field; Contain Values picks its values from the options of the column, writes one value node for each and runs; Does Not Contain Values from the XML shows its values as checked options; a value that is not a number is an error; the column list offers the column and not the File, the Image or the companion column; the column is picked with its operators; the column as an attribute runs), an order or a Group by on it is an error and the Order list does not offer it, and MultiSelect, File and EntityName columns in From and To are accepted, the Image column and the companion column keep their message, the lists offer them, a join on a multi-select column runs and joining it to an id gets the type warning | PER-215 | the test table `pet_project` with `pet_channels`, `pet_contract`, `pet_logo` and `owneridtype` (`scripts/test-schema/`) |
