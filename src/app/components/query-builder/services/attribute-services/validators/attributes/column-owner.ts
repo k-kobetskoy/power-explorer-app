@@ -1,3 +1,4 @@
+import { activeNodes, isOff } from '../../../../models/active-nodes';
 import { AttributeNames } from '../../../../models/constants/attribute-names';
 import { QueryNodeData } from '../../../../models/constants/query-node-data';
 import {
@@ -21,7 +22,8 @@ class NodeScope {
     const root = holder.getRootNode();
     const main = root?.next?.nodeName === QueryNodeData.Entity.NodeName ? root.next : null;
     const links: QueryNode[] = [];
-    for (let candidate = root; candidate; candidate = candidate.next) {
+    // A turned-off link is not part of the query, so nothing can refer to it
+    for (const candidate of root ? activeNodes(root) : []) {
       if (candidate.nodeName === QueryNodeData.Link.NodeName) links.push(candidate);
     }
     this.scope = {
@@ -83,5 +85,20 @@ export function entityNameAmbiguity(node: QueryNode, entityName: string): string
 
 /** The error of the `entityname` of a condition or an order, or null when Dataverse accepts it. */
 export function entityNameProblem(node: QueryNode, entityName: string): string | null {
-  return entityNameSiteProblem(new NodeScope(node).scope, entityName);
+  const { scope } = new NodeScope(node);
+  if (entityName && !isInsideLinkSite(scope.holder) && !findEntitySiteNamedBy(scope, entityName) && namesTurnedOffLink(node, entityName)) {
+    return `The link-entity '${entityName}' is turned off. Turn it on, or clear Entity.`;
+  }
+  return entityNameSiteProblem(scope, entityName);
+}
+
+function namesTurnedOffLink(node: QueryNode, entityName: string): boolean {
+  const valueOf = (link: QueryNode, attributeName: string) => link.findAttribute(attributeName)?.value$.value ?? '';
+  for (let candidate = node.getRootNode(); candidate; candidate = candidate.next) {
+    if (candidate.nodeName === QueryNodeData.Link.NodeName && isOff(candidate)) {
+      const alias = valueOf(candidate, AttributeNames.linkAlias);
+      if (alias ? alias === entityName : valueOf(candidate, AttributeNames.entityName) === entityName) return true;
+    }
+  }
+  return false;
 }

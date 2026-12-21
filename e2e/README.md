@@ -183,6 +183,12 @@ The scenarios for PER-198:
 |---|---|---|
 | `quick-actions.spec.ts`: the quick actions of an entity and of a link-entity are Attribute, Filter, Order and Link, with no All Attributes, and every button of the toolbar, also the copy and delete buttons on the right, lies inside the left panel at its minimum width of 392 px (the boxes are compared, because a cut-off button still counts as visible); `<all-attributes/>` from the XML is still parsed, shown in the tree and rendered back | PER-198 | nothing from the sandbox data |
 
+The scenarios for PER-177 and PER-186:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `builder-actions.spec.ts`: a turned-off filter changes the result, shows as an `off:` comment and can be turned on again; Dataverse accepts a filter whose conditions are all turned off; Ctrl+/ turns the selected node off and on and refuses the entity; Undo and Redo after a delete (strip and keyboard); Ctrl+Z in the editor goes to the builder history when the editor has no text history; Reset and its Undo; Move up changes the order in the XML and the order of the result columns; Move at the end of the list; the row menu from Shift+F10; Ctrl+D; the tree roles, arrows, Home, End, collapse, expand and Delete; Enter and Esc between the tree and the form; Expand all and Collapse all; the focus goes to the first empty field of the form after Add link and Add another (row and form), to the tree after Duplicate (keys and row menu), and stays on the tree after a click on a row; Ctrl+Z in a field erases text that is not applied yet and keeps the node and the focus, an applied value is a builder step and the focus returns to the field with the same id, and goes to the tree when the field is gone; the ⋯ button opens the row menu and the row buttons take no room at rest; a comment in the editor has the muted color and the hint is at least a line of code high; the hint shows the pressed keys (Ctrl+Shift+Z); Ctrl+Z in the editor keeps the redo of typed text; the dot follows the focus; a hint with a repeat count; the Shortcut hints setting; Ctrl+, from the tree and from the editor; Copy XML | PER-177, PER-186 | rows and metadata of `systemuser` |
+
 The scenarios for PER-150:
 
 | Spec | Tasks | Needs |

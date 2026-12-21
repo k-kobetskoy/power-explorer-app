@@ -6,6 +6,7 @@ import { INodeData, QueryNodeData } from "./constants/query-node-data";
 import { IAttributeData } from "./constants/attribute-data";
 import { IAttributeFactory } from "../services/attribute-services/abstract/i-attribute-validators-factory";
 import { ValidationResult } from './validation-result';
+import { newNodeId } from './query-snapshot';
 
 /** `owner`: the entity of a column, squeezed first; `rest`: what follows it; `muted`: a part that is less important. */
 export interface LabelPart {
@@ -31,11 +32,14 @@ export class QueryNode {
     expandable: boolean;
     nodeName: string; // Fetch, Entity+, Condition +, Attribute +, Filter +/-, Link, Order, Value +
     tagName: string; // fetch, entity, condition, attribute, filter, link, order, value
-    id?: string;
+    /** Known by this while the node lives; a snapshot of the query keeps it, so a rebuilt node is still the same node. */
+    id: string = newNodeId();
     actions?: string[];
     level?: number;
     isExpanded?: boolean;
     comments?: NodeComments;
+    /** Turned off: the node and its subtree stay in the query but are not part of what it asks for. */
+    disabled?: boolean;
     next?: QueryNode | null;
     // This is the parent node not the node above. A link-entity can get a new parent (see NodeTreeService.insertLinkAbove).
     private _parent: QueryNode | null = null;

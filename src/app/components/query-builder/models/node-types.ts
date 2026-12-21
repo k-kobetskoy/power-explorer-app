@@ -251,6 +251,11 @@ export const NODE_TYPES: Record<NodeTag, NodeType> = {
 
 export const NODE_TAGS = Object.keys(NODE_TYPES) as NodeTag[];
 
+/** The query always has a fetch and an entity, and the values of a condition are edited as a list: the others can be turned off. */
+export function canBeTurnedOff(tag: NodeTag): boolean {
+  return tag !== 'fetch' && tag !== 'entity' && tag !== 'value';
+}
+
 export function isNodeTag(tag: string): tag is NodeTag {
   return Object.prototype.hasOwnProperty.call(NODE_TYPES, tag);
 }

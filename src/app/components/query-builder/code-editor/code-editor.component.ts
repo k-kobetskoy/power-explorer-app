@@ -9,8 +9,8 @@ import { NodeSpan } from '../models/rendered-xml';
 
 import { xml } from "@codemirror/lang-xml";
 import { Compartment, EditorState, Extension, Transaction } from '@codemirror/state';
-import { keymap, EditorView, ViewPlugin, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { KeyBinding, keymap, EditorView, ViewPlugin, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine } from '@codemirror/view';
+import { defaultKeymap, history, historyKeymap, indentWithTab, redo, redoDepth, undo, undoDepth } from '@codemirror/commands';
 import { forceLinting, lintGutter } from "@codemirror/lint"
 import { defaultHighlightStyle, syntaxHighlighting, indentOnInput, bracketMatching } from "@codemirror/language";
 import { closeBrackets } from "@codemirror/autocomplete";
@@ -35,6 +35,9 @@ import { AttributeEntityService } from '../services/entity-services/attribute-en
 // Import theme configuration from dedicated file
 import { powerExplorerThemeFor, foldGutterStyle, customFoldGutter } from './code-editor.theme';
 import { ThemeService } from 'src/app/services/theme.service';
+import { PaneIndicatorComponent } from '../pane-indicator/pane-indicator.component';
+import { ShortcutDispatcherService } from '../services/shortcuts/shortcut-dispatcher.service';
+import { SHORTCUT_TABLE, codeMirrorKey } from '../services/shortcuts/shortcut-table';
 
 /** The Parse button floats over the bottom of the editor: a line under it is as good as hidden. */
 const PARSE_BAR_HEIGHT = 44;
@@ -59,7 +62,8 @@ export function fetchXmlElementSpecs(): XmlElementSpecs {
     AsyncPipe,
     NgIcon,
     HlmButtonImports,
-    HlmTooltip
+    HlmTooltip,
+    PaneIndicatorComponent
 ],
     selector: 'app-code-editor',
     templateUrl: './code-editor.component.html',
@@ -89,6 +93,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   private historyCompartment = new Compartment();
   private readonly editorText = inject(EditorTextService);
   private readonly unparsedEdits = inject(UnparsedEditsService);
+  private readonly shortcuts = inject(ShortcutDispatcherService);
   private unregisterEditor: () => void;
   /** The text the tree rendered last. The editor text that differs from it holds edits the tree does not have. */
   private shownXml = '';
@@ -104,10 +109,12 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       key: 'pe-parse-button-position',
       read: v => ({
         gutter: v.dom.querySelector<HTMLElement>('.cm-gutters')?.offsetWidth ?? 0,
-        scrollbar: v.scrollDOM.offsetHeight - v.scrollDOM.clientHeight
+        scrollbar: v.scrollDOM.offsetHeight - v.scrollDOM.clientHeight,
+        scrollbarWidth: v.scrollDOM.offsetWidth - v.scrollDOM.clientWidth
       }),
-      write: ({ gutter, scrollbar }) => {
+      write: ({ gutter, scrollbar, scrollbarWidth }) => {
         const style = this.editorContainer.nativeElement.style;
+        style.setProperty('--editor-scrollbar-width', `${scrollbarWidth}px`);
         style.setProperty('--editor-gutter-width', `${gutter}px`);
         style.setProperty('--editor-scrollbar-height', `${scrollbar}px`);
       }
@@ -154,6 +161,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       highlightActiveLine(),
       highlightSelectionMatches(),
       keymap.of([
+        ...this.builderHistoryKeymap(),
         ...defaultKeymap,
         ...searchKeymap,
         ...historyKeymap,
@@ -212,6 +220,28 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       showTree: () => this.runReplacingEdits(() => this.queryRendererService.renderXmlRequest()),
       reveal: position => this.reveal(position)
     });
+  }
+
+  /**
+   * The editor undoes its own text first. When it has nothing left to undo, the key goes to the builder history,
+   * which is what the user means after a change in the tree: the editor history is dropped on every render.
+   * The keys come from the shortcut table.
+   */
+  private builderHistoryKeymap(): KeyBinding[] {
+    // `other` is the history on the opposite side: text that was undone keeps its redo, so the builder gets the key only when that is empty
+    const own = {
+      'undo-in-editor': { command: undo, depth: undoDepth, other: redoDepth },
+      'redo-in-editor': { command: redo, depth: redoDepth, other: undoDepth }
+    };
+    return SHORTCUT_TABLE.filter(row => row.pane === 'editor').flatMap(row => row.keys.map((keys): KeyBinding => ({
+      key: codeMirrorKey(keys),
+      preventDefault: true,
+      run: view => {
+        const { command, depth, other } = own[row.id];
+        if (depth(view.state) > 0) return command(view);
+        return other(view.state) === 0 && this.shortcuts.runFromEditor(row.id, keys);
+      }
+    })));
   }
 
   /**
