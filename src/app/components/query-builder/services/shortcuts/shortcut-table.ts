@@ -1,5 +1,5 @@
-/** Where a shortcut works: the builder (tree and form), the editor, or both. */
-export type ShortcutPane = 'builder' | 'editor' | 'any';
+/** Where a shortcut works: the builder (tree and form), the tree itself, the editor, or everywhere. */
+export type ShortcutPane = 'builder' | 'tree' | 'editor' | 'any';
 
 export interface ShortcutDefinition {
   id: string;
@@ -21,6 +21,19 @@ export const SHORTCUT_TABLE: readonly ShortcutDefinition[] = [
   { id: 'undo-in-editor', keys: ['Mod+Z'], pane: 'editor', label: 'Undo in builder' },
   { id: 'redo-in-editor', keys: ['Mod+Y', 'Mod+Shift+Z'], pane: 'editor', label: 'Redo in builder' },
   { id: 'toggle-off', keys: ['Mod+/'], pane: 'builder', label: 'Turn off' },
+  { id: 'duplicate', keys: ['Mod+D'], pane: 'tree', label: 'Duplicate' },
+  { id: 'move-up', keys: ['Alt+ArrowUp'], pane: 'tree', label: 'Move up' },
+  { id: 'move-down', keys: ['Alt+ArrowDown'], pane: 'tree', label: 'Move down' },
+  { id: 'delete-node', keys: ['Delete'], pane: 'tree', label: 'Delete' },
+  { id: 'tree-next', keys: ['ArrowDown'], pane: 'tree', label: 'Next node', silent: true },
+  { id: 'tree-previous', keys: ['ArrowUp'], pane: 'tree', label: 'Previous node', silent: true },
+  { id: 'tree-first', keys: ['Home'], pane: 'tree', label: 'First node', silent: true },
+  { id: 'tree-last', keys: ['End'], pane: 'tree', label: 'Last node', silent: true },
+  { id: 'tree-right', keys: ['ArrowRight'], pane: 'tree', label: 'Expand or go to the first child', silent: true },
+  { id: 'tree-left', keys: ['ArrowLeft'], pane: 'tree', label: 'Collapse or go to the parent', silent: true },
+  { id: 'tree-to-form', keys: ['Enter'], pane: 'tree', label: 'Go to the form', silent: true },
+  { id: 'tree-row-menu', keys: ['Shift+F10', 'ContextMenu'], pane: 'tree', label: 'Row menu', silent: true },
+  { id: 'form-to-tree', keys: ['Escape'], pane: 'builder', label: 'Back to the tree', silent: true },
   { id: 'open-settings', keys: ['Mod+,'], pane: 'any', label: 'Settings', silent: true }
 ];
 
@@ -97,7 +110,7 @@ export function isReservedKey(event: KeyEventLike): boolean {
 
 /** `Mod+Shift+Z` as people read it: `Ctrl+Shift+Z`, or `Cmd+Shift+Z` on macOS. */
 export function keysLabel(keys: string, isMac: boolean): string {
-  return keys.replace(/\bMod\b/, isMac ? 'Cmd' : 'Ctrl');
+  return keys.replace(/\bMod\b/, isMac ? 'Cmd' : 'Ctrl').replace('ArrowUp', 'Up').replace('ArrowDown', 'Down').replace('Delete', 'Del');
 }
 
 /** The key form CodeMirror reads: `Mod-Shift-z`. */

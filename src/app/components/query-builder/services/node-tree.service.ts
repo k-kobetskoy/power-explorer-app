@@ -1,5 +1,5 @@
 import { activeDescendants } from '../models/active-nodes';
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Observable, combineLatest, of, Subject, Subscription, merge } from 'rxjs';
 import { QueryNodeTree } from '../models/query-node-tree';
 import { QueryNode } from '../models/query-node';
@@ -20,8 +20,13 @@ import { DuplicateAttributesService } from 'src/app/services/duplicate-attribute
 import { DEFAULT_FILTER_LINK_TYPE } from '../models/filtering-link';
 import { childrenOf, findNodeByPath, selectionPathOf } from './selection-path';
 import { NodeTag, canBeTurnedOff } from '../models/node-types';
+import { QueryTreeBuilderService } from './query-tree-builder.service';
+import { snapshotOfNode } from './query-snapshot-reader';
+import { withNewIds } from '../models/query-snapshot';
 @Injectable({ providedIn: 'root' })
 export class NodeTreeService {
+  private readonly treeBuilder = inject(QueryTreeBuilderService);
+
   private _nodeTree$: BehaviorSubject<QueryNodeTree> = new BehaviorSubject<QueryNodeTree>(null);
 
   xmlRequest$: BehaviorSubject<string> = new BehaviorSubject<string>('');
@@ -270,6 +275,77 @@ export class NodeTreeService {
 
     this._nodeTree$.next(this._nodeTree$.value);
     this._treeChanged$.next();
+  }
+
+  /** Everything but the fetch, the entity and a value can be copied: a copy of those would not be a valid query. */
+  canDuplicate(node: QueryNode): boolean {
+    return !!node.parent && node.tagName !== QueryNodeData.Entity.TagName && node.tagName !== QueryNodeData.Value.TagName;
+  }
+
+  /**
+   * Puts a copy of the node and its subtree right under the node, selects it and returns it. The copy keeps the
+   * attributes (the alias too), the comments and the turned-off state, and gets new ids.
+   */
+  duplicateNode(node: QueryNode): QueryNode | null {
+    if (!this.canDuplicate(node)) {
+      return null;
+    }
+
+    const copies = this.treeBuilder.buildSubtree(withNewIds(snapshotOfNode(node)), this._nodeTree$.value.root, node.parent);
+    copies[0].visible = node.visible;
+
+    let previous = lastOfSubtree(node);
+    const after = previous.next;
+    for (const copy of copies) {
+      previous.next = copy;
+      previous = copy;
+    }
+    previous.next = after;
+
+    this.selectedNode$ = copies[0];
+    this._nodeTree$.next(this._nodeTree$.value);
+    this._treeChanged$.next();
+
+    return copies[0];
+  }
+
+  /** The neighbour the node would swap places with: the previous or next sibling of the same type. */
+  moveTarget(node: QueryNode, offset: -1 | 1): QueryNode | null {
+    if (!node.parent) {
+      return null;
+    }
+
+    const sameType = childrenOf(node.parent).filter(sibling => sibling.tagName === node.tagName);
+    return sameType[sameType.indexOf(node) + offset] ?? null;
+  }
+
+  /**
+   * Moves the node, with its subtree, one place up or down among the siblings of its type. The order of the
+   * siblings is the order in the XML, so for attributes it is the order of the result columns.
+   */
+  moveNode(node: QueryNode, offset: -1 | 1): boolean {
+    const target = this.moveTarget(node, offset);
+    if (!target) {
+      return false;
+    }
+
+    const [first, second] = offset < 0 ? [target, node] : [node, target];
+    const firstEnd = lastOfSubtree(first);
+    if (firstEnd.next !== second) {
+      return false;
+    }
+
+    const before = this.getPreviousNode(first);
+    const secondEnd = lastOfSubtree(second);
+    const after = secondEnd.next;
+    before.next = second;
+    secondEnd.next = first;
+    firstEnd.next = after;
+
+    this._nodeTree$.next(this._nodeTree$.value);
+    this._treeChanged$.next();
+
+    return true;
   }
 
   /** True from the creation of the node by addNode until its form is first closed. */
@@ -545,6 +621,14 @@ export class NodeTreeService {
       current = next;
     }
   }
+}
+
+function lastOfSubtree(node: QueryNode): QueryNode {
+  let last = node;
+  while (last.next && last.next.level > node.level) {
+    last = last.next;
+  }
+  return last;
 }
 
 function linkEntityNodes(root: QueryNode): QueryNode[] {

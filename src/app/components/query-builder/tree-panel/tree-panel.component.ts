@@ -1,5 +1,5 @@
 // TreePanelComponent - Added to fix component declaration issue
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, ViewEncapsulation, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, ViewEncapsulation, afterNextRender, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 
@@ -13,7 +13,12 @@ import { STATUS_ICONS } from '../../shared/status-icons';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { canAddSiblingNode } from '../control-panel/query-forms/helpers/condition-operator';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
-import { lucideEye, lucideEyeOff } from '@ng-icons/lucide';
+import { lucideArrowDown, lucideArrowUp, lucideCopyPlus, lucideEye, lucideEyeOff, lucideListPlus, lucideX } from '@ng-icons/lucide';
+import { CdkContextMenuTrigger } from '@angular/cdk/menu';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { BuilderUiEventsService } from '../services/builder-ui-events.service';
+import { childrenOf } from '../services/selection-path';
+import { keysLabel, isMacPlatform, shortcutById, tooltipWithKeys } from '../services/shortcuts/shortcut-table';
 import { BuilderCommandsService } from '../services/builder-commands.service';
 import { isOff } from '../models/active-nodes';
 import { NodeTag, canBeTurnedOff } from '../models/node-types';
@@ -34,10 +39,12 @@ const NODE_ICONS: Record<string, string> = {
     styleUrls: ['./tree-panel.component.css'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    providers: [provideIcons(STATUS_ICONS), provideIcons({ lucideEye, lucideEyeOff })],
+    providers: [provideIcons(STATUS_ICONS), provideIcons({ lucideArrowDown, lucideArrowUp, lucideCopyPlus, lucideEye, lucideEyeOff, lucideListPlus, lucideX })],
     imports: [
     HlmTooltip,
         BuilderStripComponent,
+        CdkContextMenuTrigger,
+        HlmDropdownMenuImports,
         NgIcon,
         CommonModule,
     ]
@@ -52,6 +59,11 @@ private readonly unparsedEdits = inject(UnparsedEditsService)
 private readonly commands = inject(BuilderCommandsService)
 private readonly destroyRef = inject(DestroyRef)
 private readonly treeElement = viewChild<ElementRef<HTMLElement>>('tree')
+private readonly uiEvents = inject(BuilderUiEventsService)
+private readonly injector = inject(Injector)
+
+readonly keyHint = (id: string) => keysLabel(shortcutById(id).keys[0], isMacPlatform())
+readonly deleteTooltip = tooltipWithKeys('delete-node', 'Delete node')
 
 constructor(
   private nodeTreeProcessor: NodeTreeService) { }
@@ -59,6 +71,13 @@ constructor(
 ngOnInit() {
   // After a Parse the form that had the focus is gone
   this.unparsedEdits.focusTree$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.treeElement()?.nativeElement.focus())
+
+  // The row menu opens from the keyboard (Shift+F10) at the selected row, as a right click would
+  this.uiEvents.rowMenu$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.openMenuOfSelectedRow())
+
+  // A node chosen from the keyboard can be out of sight
+  this.nodeTreeProcessor.selectedNode$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() =>
+    afterNextRender(() => this.treeElement()?.nativeElement.querySelector('.tree-row.selected')?.scrollIntoView({ block: 'nearest' }), { injector: this.injector }))
 
   this.dataSource$ = this.nodeTreeProcessor.getNodeTree()
   this.selectedNode$ = this.nodeTreeProcessor.selectedNode$
@@ -80,7 +99,51 @@ canAddSibling(node: QueryNode): boolean {
 
 // Adds an empty node of the same type, not a copy
 addSiblingNode(node: QueryNode) {
-  this.unparsedEdits.run(() => this.nodeTreeProcessor.addNode(node.nodeName, node.parent))
+  this.commands.addNode(node.nodeName, node.parent)
+}
+
+canDuplicate(node: QueryNode): boolean {
+  return this.nodeTreeProcessor.canDuplicate(node)
+}
+
+duplicate(node: QueryNode) {
+  this.commands.duplicate(node)
+}
+
+canMove(node: QueryNode, offset: -1 | 1): boolean {
+  return this.commands.canMove(node, offset)
+}
+
+move(node: QueryNode, offset: -1 | 1) {
+  this.commands.move(node, offset)
+}
+
+// The right click selects the row it is on, then the menu opens for it
+onContextMenu(node: QueryNode) {
+  this.selectNode(node)
+}
+
+// Back to the tree: the menu returns the focus to the row, which cannot take it
+onMenuClosed() {
+  this.treeElement()?.nativeElement.focus()
+}
+
+private openMenuOfSelectedRow() {
+  const tree = this.treeElement()?.nativeElement
+  const row = tree?.querySelector<HTMLElement>('.tree-row.selected')
+  if (!row) return
+  const box = row.getBoundingClientRect()
+  row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + 32, clientY: box.bottom }))
+}
+
+// aria-level starts at 1; the fetch root is the first level
+ariaLevel(node: QueryNode): number {
+  return node.level + 1
+}
+
+position(node: QueryNode): { size: number; index: number } {
+  const siblings = node.parent ? childrenOf(node.parent) : [node]
+  return { size: siblings.length, index: siblings.indexOf(node) + 1 }
 }
 
 removeNode(node: QueryNode) {

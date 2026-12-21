@@ -1,6 +1,6 @@
 import { Injectable, OnDestroy, inject } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { ActivePaneService } from '../active-pane.service';
+import { ActivePane, ActivePaneService } from '../active-pane.service';
 import { ShortcutHintService } from './shortcut-hint.service';
 import { ShortcutOutcome, ShortcutRegistryService } from './shortcut-registry.service';
 import { SHORTCUT_TABLE, ShortcutDefinition, isMacPlatform, isReservedKey, keysLabel, matchesShortcut } from './shortcut-table';
@@ -30,7 +30,7 @@ export class ShortcutDispatcherService implements OnDestroy {
 
     const pane = this.activePane.pane;
     for (const shortcut of SHORTCUT_TABLE) {
-      if (shortcut.pane === 'editor' || (shortcut.pane === 'builder' && pane !== 'builder')) continue;
+      if (!this.appliesHere(shortcut, pane)) continue;
       if (!matchesShortcut(shortcut, event, this.isMac)) continue;
       const handler = this.registry.handlerFor(shortcut.id);
       if (!handler || handler.canRun?.() === false) continue;
@@ -40,6 +40,15 @@ export class ShortcutDispatcherService implements OnDestroy {
       return shortcut;
     }
     return undefined;
+  }
+
+  private appliesHere(shortcut: ShortcutDefinition, pane: ActivePane): boolean {
+    switch (shortcut.pane) {
+      case 'any': return true;
+      case 'builder': return pane === 'builder';
+      case 'tree': return this.activePane.inTree;
+      case 'editor': return false;
+    }
   }
 
   /** The CodeMirror keymap calls this for the rows that are in the editor. */

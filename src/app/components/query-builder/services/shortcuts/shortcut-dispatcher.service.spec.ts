@@ -10,6 +10,9 @@ import { ActivePaneService } from '../active-pane.service';
 import { ShortcutDispatcherService } from './shortcut-dispatcher.service';
 import { HINT_VISIBLE_MS, ShortcutHint, ShortcutHintService } from './shortcut-hint.service';
 import { SettingsLauncherService } from './settings-launcher.service';
+import { UnparsedEditsService } from '../unparsed-edits.service';
+import { BuilderUiEventsService } from '../builder-ui-events.service';
+import { AttributeAttriubuteData } from '../../models/constants/attribute-data';
 
 describe('ShortcutDispatcherService', () => {
   let dispatcher: ShortcutDispatcherService;
@@ -223,6 +226,121 @@ describe('ShortcutDispatcherService', () => {
 
       expect(hint?.pane).toBe('builder');
       expect(TestBed.inject(ActivePaneService).pane).toBe('builder');
+    });
+  });
+
+  describe('tree keys', () => {
+    let treeElement: HTMLElement;
+
+    beforeEach(() => {
+      const host = document.createElement('div');
+      host.dataset['pane'] = 'builder';
+      treeElement = document.createElement('div');
+      treeElement.tabIndex = 0;
+      treeElement.setAttribute('data-tree', '');
+      host.appendChild(treeElement);
+      document.body.appendChild(host);
+    });
+
+    afterEach(() => treeElement.parentElement.remove());
+
+    function attribute(name: string) {
+      const node = tree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      node.setAttribute(AttributeAttriubuteData.Name, name);
+      return node;
+    }
+
+    it('act only when the tree itself has the focus', () => {
+      const a = attribute('a');
+      tree.selectedNode$ = entity();
+
+      builder.focus();
+      expect(press({ key: 'ArrowDown' }).defaultPrevented).toBeFalse();
+      expect(tree.selectedNode).toBe(entity());
+
+      treeElement.focus();
+      expect(press({ key: 'ArrowDown' }).defaultPrevented).toBeTrue();
+      expect(tree.selectedNode).toBe(a);
+    });
+
+    it('delete the selected node with Delete, and say so', fakeAsync(() => {
+      const a = attribute('a');
+      tree.selectedNode$ = a;
+      treeElement.focus();
+
+      press({ key: 'Delete' });
+
+      expect(entity().next).toBeNull();
+      expect(hint?.text).toBe('Delete');
+      flush();
+    }));
+
+    it('refuse to delete the fetch', () => {
+      tree.selectedNode$ = tree.getNodeTree().value.root;
+      treeElement.focus();
+
+      press({ key: 'Delete' });
+
+      expect(hint?.text).toBe("Can't delete fetch");
+      expect(hint?.muted).toBeTrue();
+    });
+
+    it('duplicate with Ctrl+D and move with Alt+Up', fakeAsync(() => {
+      attribute('a');
+      const b = attribute('b');
+      tree.selectedNode$ = b;
+      treeElement.focus();
+
+      ctrl('d');
+      expect(tree.selectedNode).not.toBe(b);
+      expect(hint?.text).toBe('Duplicate');
+
+      tree.selectedNode$ = b;
+      press({ key: 'ArrowUp', altKey: true });
+      expect(entity().next).toBe(b);
+      expect(hint?.text).toBe('Move up');
+
+      press({ key: 'ArrowUp', altKey: true });
+      expect(hint?.text).toBe('Already first');
+      flush();
+    }));
+
+    it('send Enter to the form and Shift+F10 to the row menu', () => {
+      const events = TestBed.inject(BuilderUiEventsService);
+      const formFocus = jasmine.createSpy('formFocus');
+      const rowMenu = jasmine.createSpy('rowMenu');
+      events.formFocus$.subscribe(formFocus);
+      events.rowMenu$.subscribe(rowMenu);
+      treeElement.focus();
+
+      press({ key: 'Enter' });
+      press({ key: 'F10', shiftKey: true });
+      press({ key: 'ContextMenu' });
+
+      expect(formFocus).toHaveBeenCalledTimes(1);
+      expect(rowMenu).toHaveBeenCalledTimes(2);
+    });
+
+    it('send Esc from the form back to the tree, but not when a list is open', () => {
+      const focusTree = jasmine.createSpy('focusTree');
+      TestBed.inject(UnparsedEditsService).focusTree$.subscribe(focusTree);
+      builder.focus();
+
+      press({ key: 'Escape' });
+      expect(focusTree).toHaveBeenCalledTimes(1);
+
+      const overlay = document.createElement('div');
+      overlay.className = 'cdk-overlay-pane';
+      document.body.appendChild(overlay);
+      press({ key: 'Escape' });
+      overlay.remove();
+      expect(focusTree).toHaveBeenCalledTimes(1);
+    });
+
+    it('leave Esc alone when the tree has the focus', () => {
+      treeElement.focus();
+
+      expect(press({ key: 'Escape' }).defaultPrevented).toBeFalse();
     });
   });
 });

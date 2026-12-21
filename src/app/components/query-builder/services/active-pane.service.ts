@@ -21,6 +21,11 @@ export class ActivePaneService implements OnDestroy {
     document.addEventListener('focusout', () => setTimeout(this.onFocusChange), true);
   }
 
+  /** The tree itself has the focus, not a button in a row or a field of the form. The keys of the tree act only then. */
+  get inTree(): boolean {
+    return document.activeElement?.hasAttribute('data-tree') ?? false;
+  }
+
   get pane(): ActivePane {
     return this.paneSubject.value;
   }

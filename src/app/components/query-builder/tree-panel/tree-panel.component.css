@@ -38,6 +38,16 @@ app-tree-panel .tree-row {
   overflow: hidden;
 }
 
+/* The tree is one tab stop; the selected row shows the focus when the tree has it from the keyboard */
+app-tree-panel .tree:focus-visible {
+  outline: none;
+}
+
+app-tree-panel .tree:focus-visible .tree-row.selected {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 app-tree-panel .tree-row:hover {
   background-color: var(--accent);
 }

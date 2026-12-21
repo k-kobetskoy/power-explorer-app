@@ -55,6 +55,7 @@ import {
 } from './link-join';
 import { findTargetLink, isEmptyLink } from './link-pair';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { BuilderUiEventsService } from '../../../services/builder-ui-events.service';
 import { LinkTypeGroup, linkTypeGroups } from './link-type-groups';
 import { LinkPlace, isFilteringLink, linkPlaceOf, pairTypeOf } from '../../../models/filtering-link';
 
@@ -119,6 +120,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   private nodeTree = inject(NodeTreeService);
   private formErrors = inject(FormErrorsFactory);
   private unparsedEdits = inject(UnparsedEditsService);
+  private uiEvents = inject(BuilderUiEventsService);
   private session = inject(SessionStore);
 
   errors: FormErrors;
@@ -803,6 +805,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
         targetLink.setAttribute(AttributeData.Link.Type, 'outer');
       }
       this.relationMemory.remember(targetLink, { ...option, kind: 'N:N half' });
+      this.uiEvents.requestFormFocus();
     });
   }
 
