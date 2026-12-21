@@ -1,5 +1,6 @@
 import { EditorView, gutter, lineNumbers } from '@codemirror/view';
-import { foldGutter } from "@codemirror/language";
+import { HighlightStyle, defaultHighlightStyle, foldGutter, syntaxHighlighting } from "@codemirror/language";
+import { tags } from '@lezer/highlight';
 import { Extension } from '@codemirror/state';
 import { ERROR_ICON_PATH, WARNING_MARK_PATH, WARNING_TRIANGLE_PATH } from '../../shared/status-icons';
 
@@ -43,6 +44,14 @@ const filledMarker = (shape: string, mark: string, fill: string, markColor: stri
   }
 });
 
+const underline = (color: string) => ({
+  backgroundImage: 'none',
+  paddingBottom: '0',
+  textDecoration: `underline wavy ${color}`,
+  textDecorationSkipInk: 'none',
+  textUnderlineOffset: '3px'
+});
+
 /**
  * Editor chrome (background, text, gutters, selection) reads the app's theme tokens, so it
  * follows the active theme by itself. The two theme objects below only differ in what has no token:
@@ -67,6 +76,31 @@ const chromeTheme = {
   },
   '.cm-activeLine': {
     backgroundColor: 'color-mix(in oklab, var(--editor-foreground) 6%, transparent) !important'
+  },
+  // The lines of the selected node (see node-highlight.ts). The cursor line has an !important fill, so it needs its own rule
+  '.pe-node-tag-line': {
+    backgroundColor: 'var(--row-selected)'
+  },
+  '.cm-activeLine.pe-node-tag-line': {
+    backgroundColor: 'color-mix(in oklab, var(--editor-foreground) 13%, transparent) !important'
+  },
+  '.pe-node-stripe-gutter': {
+    minWidth: '2px'
+  },
+  '.pe-node-stripe': {
+    width: '2px',
+    height: '100%',
+    backgroundColor: 'var(--muted-foreground)'
+  },
+  '.cm-foldPlaceholder': {
+    backgroundColor: 'var(--field)',
+    border: '1px solid var(--input)',
+    color: 'var(--muted-foreground)'
+  },
+  '.pe-node-hidden .cm-foldPlaceholder': {
+    backgroundColor: 'var(--row-selected)',
+    border: '1px solid var(--muted-foreground)',
+    color: 'var(--foreground)'
   },
   '.cm-gutters': {
     backgroundColor: 'var(--card)',
@@ -115,8 +149,13 @@ const chromeTheme = {
     content: '""',
     '&::before': { display: 'none !important' },
     '&::after': { display: 'none !important' }
-  }
-};;
+  },
+  // The wave under a diagnostic is a text decoration: the SVG that CodeMirror draws in background-image cannot read CSS variables
+  '.cm-lintRange-error': underline('var(--error-icon)'),
+  '.cm-lintRange-warning': underline('var(--warning)'),
+  '.cm-diagnostic-error': { borderLeftColor: 'var(--error-icon)' },
+  '.cm-diagnostic-warning': { borderLeftColor: 'var(--warning)' }
+};
 
 /**
  * Dark theme for the CodeMirror editor
@@ -141,11 +180,20 @@ export const powerExplorerDarkTheme = EditorView.theme({
 }, { dark: true });
 
 /**
+ * The default highlight style with darker tag names: #008855 is 4.32:1 on the background, #006b45 is 6.31:1,
+ * and 5.12:1 on the fill of a selected node. A style that is set replaces the fallback, so it repeats the default rules.
+ */
+const lightHighlightStyle = HighlightStyle.define([...defaultHighlightStyle.specs, { tag: tags.tagName, color: '#006b45' }]);
+
+/**
  * Light theme for the CodeMirror editor: syntax colours come from CodeMirror's default highlight style
  */
-export const powerExplorerLightTheme = EditorView.theme({
-  ...chromeTheme
-}, { dark: false });
+export const powerExplorerLightTheme: Extension = [
+  EditorView.theme({
+    ...chromeTheme
+  }, { dark: false }),
+  syntaxHighlighting(lightHighlightStyle)
+];
 
 /** The theme extension for a resolved app theme, to be swapped through a Compartment */
 export function powerExplorerThemeFor(theme: 'light' | 'dark'): Extension {

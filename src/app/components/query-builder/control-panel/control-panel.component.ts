@@ -12,6 +12,7 @@ import { OrderFormComponent } from './query-forms/order-form/order-form.componen
 import { LinkEntityFormComponent } from './query-forms/link-entity-form/link-entity-form.component';
 import { AttributeFormComponent } from './query-forms/attribute-form/attribute-form.component';
 import { ValueFormComponent } from './query-forms/value-form/value-form.component';
+import { AllAttributesFormComponent } from './query-forms/all-attributes-form/all-attributes-form.component';
 import { RootFormComponent } from './query-forms/root-form/root-form.component';
 
 
@@ -25,7 +26,8 @@ import { RootFormComponent } from './query-forms/root-form/root-form.component';
         FilterConditionFormComponent,
         LinkEntityFormComponent,
         OrderFormComponent,
-        ValueFormComponent
+        ValueFormComponent,
+        AllAttributesFormComponent
     ],
     selector: 'app-control-panel',
     templateUrl: './control-panel.component.html',

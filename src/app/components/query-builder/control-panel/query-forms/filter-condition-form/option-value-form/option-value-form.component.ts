@@ -4,7 +4,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, Subject, combineLatest, throwError } from 'rxjs';
 import { catchError, distinctUntilChanged, map } from 'rxjs/operators';
 import { SessionStore } from 'src/app/services/session-store';
-import { AttributeType } from '../../../../models/constants/dataverse/attribute-types';
 import { BooleanEntityService } from '../../../../services/entity-services/boolean-entity.service';
 import { PicklistEntityService } from '../../../../services/entity-services/picklist-entity.service';
 import { StatusEntityService } from '../../../../services/entity-services/status-entity.service';
@@ -24,6 +23,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { CenterHighlightedOptionDirective } from '../../helpers/center-highlighted-option.directive';
 
 /** The id of the field of the codes, in MultiValueFormComponent. */
 const MULTI_VALUES_ID = 'multi-values';
@@ -50,6 +50,7 @@ export type EmptyOptionsReason = 'no-environment' | 'invalid-entity' | 'load-fai
         ReactiveFormsModule,
         MultiValueFormComponent,
         OptionMultiSelectComponent,
+        CenterHighlightedOptionDirective,
         FormsModule
     ],
     selector: 'app-option-value-form',
@@ -193,7 +194,7 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
       case 'status':
         return this.statusService.getStateOrStatusCodeValues(entityName, this.attributeValue(), loading);
       default:
-        return this.picklistService.getOptions(entityName, this.attributeValue(), AttributeType.PICKLIST, loading);
+        return this.picklistService.getOptions(entityName, this.attributeValue(), this.attributeType(), loading);
     }
   }
 

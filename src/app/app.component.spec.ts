@@ -44,7 +44,7 @@ describe('AppComponent', () => {
 
     expect(notification()?.textContent).toContain('Version 9.9.9');
 
-    (notification().querySelector('.dismiss-btn') as HTMLButtonElement).click();
+    (notification()!.querySelector('.dismiss-btn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(notification()).toBeNull();

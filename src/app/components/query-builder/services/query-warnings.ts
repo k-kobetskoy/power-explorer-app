@@ -4,6 +4,7 @@ import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryNode } from '../models/query-node';
 import { ValueAttributeData } from '../models/constants/attribute-data';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
+import { CROSS_APPLY_LINK_TYPE } from '../models/constants/ui/link-type-options';
 
 /**
  * Things worth a second look that do not make the query invalid: they never block Execute.
@@ -87,28 +88,45 @@ export function findNodeWarnings(root: QueryNode): NodeWarnings {
  * The same attribute twice without an alias is accepted too, so it stays a duplicate warning above.
  * An attribute alias equal to a link-entity alias, or to the name of another attribute that has its own
  * alias, is accepted as well.
+ *
+ * A link-entity of type `matchfirstrowusingcrossapply` returns its columns without a prefix, so a column of it
+ * without an alias is named by its `name` and joins the group of the main entity's columns. That also holds
+ * for the primary key of the main entity, which Dataverse returns on its own: `primaryKeyOf` gives it by entity
+ * name, and without it the key is not checked. An alias on such a column is an error of its own: Dataverse
+ * rejects the query (sandbox, PER-149).
  */
-export function findAliasCollisions(root: QueryNode): ReadonlyMap<QueryNode, string> {
+export function findAliasCollisions(root: QueryNode, primaryKeyOf?: (entityName: string) => string | undefined): ReadonlyMap<QueryNode, string> {
   const linkAliases = new Map<string, QueryNode[]>();
   const columns = new Map<string, QueryNode[]>();
   const columnNames = new Map<QueryNode, string>();
   const bareDuplicateKeys = new Map<QueryNode, string>();
+  const crossApplyColumns: QueryNode[] = [];
+  const aliasedCrossApplyColumns: QueryNode[] = [];
+  let primaryEntity: QueryNode;
 
   for (let node = root?.next; node; node = node.next) {
     if (!node.parent) continue;
 
-    if (node.tagName === QueryNodeData.Link.TagName) {
+    if (node.tagName === QueryNodeData.Entity.TagName) {
+      primaryEntity ??= node;
+    } else if (node.tagName === QueryNodeData.Link.TagName) {
       const alias = valueOf(node, AttributeNames.linkAlias);
       if (alias) add(linkAliases, alias.toLowerCase(), node);
     } else if (node.tagName === QueryNodeData.Attribute.TagName) {
       const name = valueOf(node, AttributeNames.attributeName);
       const alias = valueOf(node, AttributeNames.attributeAlias);
-      // Without an alias a link-entity column is named "<prefix>.<name>" and cannot collide
-      const column = node.parent.tagName === QueryNodeData.Link.TagName ? alias : alias || name;
+      const crossApply = isCrossApplyLink(node.parent);
+      if (name && alias && crossApply) {
+        aliasedCrossApplyColumns.push(node);
+        continue;
+      }
+      // Without an alias a column of a link-entity is named "<prefix>.<name>" and cannot collide, except for a cross apply link
+      const column = node.parent.tagName === QueryNodeData.Link.TagName && !crossApply ? alias : alias || name;
       if (!name || !column) continue;
       add(columns, column.toLowerCase(), node);
       columnNames.set(node, column);
       bareDuplicateKeys.set(node, alias ? null : `${nodeKey(node.parent)}|${name.toLowerCase()}`);
+      if (crossApply) crossApplyColumns.push(node);
     }
   }
 
@@ -128,7 +146,20 @@ export function findAliasCollisions(root: QueryNode): ReadonlyMap<QueryNode, str
       `The column name '${columnNames.get(node)}' is used by another attribute; column names must be unique in the query`));
   });
 
+  const primaryKey = primaryKeyOf?.(valueOf(primaryEntity, AttributeNames.entityName))?.toLowerCase();
+  if (primaryKey) {
+    crossApplyColumns.filter(node => !collisions.has(node) && columnNames.get(node).toLowerCase() === primaryKey).forEach(node =>
+      collisions.set(node, `The column name '${columnNames.get(node)}' is the primary key of the main entity, which Dataverse returns on its own; column names must be unique in the query`));
+  }
+
+  aliasedCrossApplyColumns.forEach(node => collisions.set(node,
+    `A link-entity of type '${CROSS_APPLY_LINK_TYPE}' does not accept an alias on its columns: Dataverse rejects the query`));
+
   return collisions;
+}
+
+function isCrossApplyLink(node: QueryNode): boolean {
+  return node.tagName === QueryNodeData.Link.TagName && valueOf(node, AttributeNames.linkType).toLowerCase() === CROSS_APPLY_LINK_TYPE;
 }
 
 /**

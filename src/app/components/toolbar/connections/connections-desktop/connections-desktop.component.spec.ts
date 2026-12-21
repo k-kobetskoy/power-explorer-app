@@ -28,7 +28,7 @@ describe('ConnectionsDesktopComponent', () => {
 
   const element = () => fixture.nativeElement as HTMLElement;
   const button = (text: string) => Array.from(element().querySelectorAll('button'))
-    .find(candidate => candidate.textContent.includes(text));
+    .find(candidate => candidate.textContent.includes(text))!;
 
   async function open(): Promise<void> {
     fixture = TestBed.createComponent(ConnectionsDesktopComponent);
@@ -82,7 +82,7 @@ describe('ConnectionsDesktopComponent', () => {
     fixture.detectChanges();
 
     expect(authService.setActiveEnvironment).toHaveBeenCalledOnceWith(environment('other'));
-    expect(element().querySelector('[role="alert"]').textContent).toContain('No access.');
+    expect(element().querySelector('[role="alert"]')!.textContent).toContain('No access.');
     expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
@@ -106,7 +106,7 @@ describe('ConnectionsDesktopComponent', () => {
       environments: [{ ...environment('found'), id: 'id-1', uniqueName: 'unq1', region: 'EUR', enabled: true }]
     });
     await open();
-    const chevron = () => element().querySelector<HTMLButtonElement>('[aria-label="Details of found"]');
+    const chevron = () => element().querySelector<HTMLButtonElement>('[aria-label="Details of found"]')!;
 
     expect(element().textContent).toContain('https://found.crm.dynamics.com');
     expect(element().textContent).not.toContain('unq1');
@@ -117,7 +117,7 @@ describe('ConnectionsDesktopComponent', () => {
 
     expect(chevron().getAttribute('aria-expanded')).toBe('true');
     for (const detail of ['unq1', 'found', 'EUR', 'id-1']) {
-      expect(element().querySelector('dl').textContent).toContain(detail);
+      expect(element().querySelector('dl')!.textContent).toContain(detail);
     }
     expect(authService.setActiveEnvironment).not.toHaveBeenCalled();
     expect(dialogRef.close).not.toHaveBeenCalled();
@@ -225,7 +225,7 @@ describe('ConnectionsDesktopComponent in its dialog', () => {
     const zone = TestBed.inject(NgZone);
     const dialog = zone.run(() => TestBed.inject(HlmDialogService).open(ConnectionsDesktopComponent));
     const click = (selector: string, text = '') => Array.from(document.body.querySelectorAll<HTMLButtonElement>(selector))
-      .find(candidate => candidate.textContent.includes(text)).click();
+      .find(candidate => candidate.textContent.includes(text))!.click();
     // As a platform answer would arrive: later, and with nothing telling Angular about it
     const later = async (answer: () => void) => {
       await nextTask();

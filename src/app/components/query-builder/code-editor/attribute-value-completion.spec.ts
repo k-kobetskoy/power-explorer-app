@@ -359,6 +359,74 @@ describe('attribute value completion from the metadata of the environment', () =
       expect(await labelsWith(`${head}<filter><condition attribute="|" entityname="c"`)).toEqual(['fullname', 'parentcustomerid']);
     });
 
+    describe('follows the rule of the form (PER-203)', () => {
+      const link = (attributes: string, body = '') => `<link-entity ${attributes} from="a" to="b">${body}</link-entity>`;
+      const condition = (entityname: string) => `<filter><condition entityname="${entityname}" attribute="|"`;
+      const order = (entityname: string) => `<order entityname="${entityname}" attribute="|"`;
+      const query = (links: string, holder: string) => `<fetch><entity name="account">${links}${holder}`;
+
+      it('gives nothing for a link that only filters the parent rows, directly under the entity', async () => {
+        const text = query(link('name="contact" alias="c" link-type="any"'), condition('c'));
+        expect(await labelsWith(text)).toEqual([]);
+        expect(columnRequests).toEqual([]);
+      });
+
+      it('gives nothing for a link inside a filter, also when it is nested deeper', async () => {
+        const inFilter = link('name="contact" alias="c" link-type="any"', link('name="systemuser" alias="u"'));
+        const text = query(`<filter>${inFilter}</filter>`, condition('c'));
+        expect(await labelsWith(text)).toEqual([]);
+        expect(await labelsWith(query(`<filter>${inFilter}</filter>`, condition('u')))).toEqual([]);
+        expect(columnRequests).toEqual([]);
+      });
+
+      it('gives nothing for the name of a filtering link, and not the columns of another entity of that name', async () => {
+        const text = query(link('name="contact" link-type="not any"'), order('contact'));
+        expect(await labelsWith(text)).toEqual([]);
+      });
+
+      it('gives the columns of a link under another link-entity, even when its own type is a filter type', async () => {
+        const inner = link('name="systemuser" alias="u" link-type="any"');
+        expect(await labelsWith(query(link('name="contact"', inner), condition('u')))).toEqual(['domainname']);
+      });
+
+      it('gives nothing when two link-entities have the name', async () => {
+        const text = query(link('name="contact"') + link('name="contact"'), condition('contact'));
+        expect(await labelsWith(text)).toEqual([]);
+        expect(columnRequests).toEqual([]);
+      });
+
+      it('gives nothing when the main entity and a link-entity have the name', async () => {
+        const text = query(link('name="account"'), order('account'));
+        expect(await labelsWith(text)).toEqual([]);
+        expect(columnRequests).toEqual([]);
+      });
+
+      it('gives the columns when the alias settles what the name leaves open', async () => {
+        const links = link('name="contact" alias="first"') + link('name="contact" alias="second"');
+        expect(await labelsWith(query(links, condition('first')))).toEqual(['fullname', 'parentcustomerid']);
+        expect(await labelsWith(query(link('name="account" alias="a"'), condition('a')))).toEqual(['accountid', 'name']);
+      });
+
+      it('gives nothing in an order for a link of the type exists, but still in a condition', async () => {
+        const links = link('name="contact" alias="c" link-type="exists"');
+        expect(await labelsWith(query(links, order('c')))).toEqual([]);
+        expect(await labelsWith(query(links, condition('c')))).toEqual(['fullname', 'parentcustomerid']);
+      });
+
+      it('gives nothing for a condition or an order inside a link-entity, whatever the entityname is', async () => {
+        const inCondition = `<filter><condition entityname="contact" attribute="|"`;
+        expect(await labelsWith(query(link('name="contact"', inCondition), ''))).toEqual([]);
+        expect(await labelsWith(query(link('name="contact"', order('contact')), ''))).toEqual([]);
+        expect(columnRequests).toEqual([]);
+      });
+
+      it('gives the columns of the main entity for its name, and of an inner link for its alias, when the link is not filtering', async () => {
+        const links = link('name="contact" alias="c"', link('name="systemuser" alias="u"'));
+        expect(await labelsWith(query(links, condition('account')))).toEqual(['accountid', 'name']);
+        expect(await labelsWith(query(links, condition('u')))).toEqual(['domainname']);
+      });
+    });
+
     it('is lost in an unclosed quote, without an error', async () => {
       await expectAsync(completeWith(`${head}<filter><condition entityname="c attribute="|"`)).toBeResolved();
     });
