@@ -309,6 +309,36 @@ test.describe('PER-204 two fields for the operators with two values', () => {
     await expect(first(window)).not.toHaveAttribute('aria-invalid', 'true');
   });
 
+  test('an empty To of a Between from the XML is marked for a screen reader after a click in and out, without typing', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"><value>10</value></condition>');
+    await expect(first(window)).toHaveValue('10', { timeout: METADATA_WAIT });
+
+    await second(window).click();
+    await second(window).press('Tab');
+
+    await expect(window.locator('#error-values')).toContainText('needs exactly two values');
+    await expect(second(window)).toHaveAttribute('aria-invalid', 'true');
+    await expect(second(window)).toHaveAttribute('aria-describedby', 'error-values');
+    await expect(first(window)).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(first(window)).not.toHaveAttribute('aria-describedby', /.+/);
+  });
+
+  test('a refused paste keeps the error and shows its hint under it', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"><value>10</value></condition>');
+    await expect(first(window)).toHaveValue('10', { timeout: METADATA_WAIT });
+    await second(window).click();
+    await second(window).press('Tab');
+    await expect(window.locator('#error-values')).toBeVisible();
+
+    await pasteInto(second(window), 'a\nb\nc');
+
+    const form = window.locator('app-multi-value-form');
+    await expect(form.locator('#error-values')).toBeVisible();
+    await expect(form.getByText('Paste one or two values.', { exact: true }).and(form.locator('p.text-muted-foreground'))).toBeVisible();
+    await expect(second(window)).toHaveAttribute('aria-describedby', 'error-values');
+    expect(await valueNodes(window)).toBe(1);
+  });
+
   test('the x of a field empties it and nothing else', async ({ app, window }) => {
     await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"><value>1</value><value>2</value></condition>');
     await expect(first(window)).toHaveValue('1', { timeout: METADATA_WAIT });

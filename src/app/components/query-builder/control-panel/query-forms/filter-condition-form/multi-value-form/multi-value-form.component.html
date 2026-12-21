@@ -35,24 +35,25 @@
     @let message = errors().field('values').message$ | async;
     @let labels = pairLabels();
     <div class="grid grid-cols-2 gap-2">
-      <app-float-field [label]="labels.first" [for]="firstId" [class.fl-invalid]="isInvalid(firstControl, message, extras.length)">
+      <app-float-field [label]="labels.first" [for]="firstId" [appFieldErrors]="errors().field('values')" [appFieldLeaves]="false" [appFieldInvalid]="isInvalid(firstControl, message, extras.length)">
         <hlm-input-group>
-          <input hlmInputGroupInput [id]="firstId" type="text" [formControl]="firstControl" [attr.aria-invalid]="isInvalid(firstControl, message, extras.length) || null" [attr.aria-describedby]="isInvalid(firstControl, message, extras.length) ? errors().field('values').id : null" (input)="pasteRefused = false" (paste)="onPairPaste($event)" />
+          <input hlmInputGroupInput [id]="firstId" type="text" [formControl]="firstControl" (input)="pasteRefused = false" (paste)="onPairPaste($event)" />
           <ng-container *ngTemplateOutlet="pairClear; context: { control: firstControl, id: firstId, label: labels.first }" />
         </hlm-input-group>
       </app-float-field>
-      <app-float-field [label]="labels.second" [for]="secondId" [class.fl-invalid]="isInvalid(secondControl, message, extras.length)">
+      <app-float-field [label]="labels.second" [for]="secondId" [appFieldErrors]="errors().field('values')" [appFieldLeaves]="false" [appFieldInvalid]="isInvalid(secondControl, message, extras.length)">
         <hlm-input-group>
-          <input hlmInputGroupInput [id]="secondId" type="text" [formControl]="secondControl" [attr.aria-invalid]="isInvalid(secondControl, message, extras.length) || null" [attr.aria-describedby]="isInvalid(secondControl, message, extras.length) ? errors().field('values').id : null" (input)="pasteRefused = false" (paste)="onPairPaste($event)" />
+          <input hlmInputGroupInput [id]="secondId" type="text" [formControl]="secondControl" (input)="pasteRefused = false" (paste)="onPairPaste($event)" />
           <ng-container *ngTemplateOutlet="pairClear; context: { control: secondControl, id: secondId, label: labels.second }" />
         </hlm-input-group>
       </app-float-field>
     </div>
-    <!-- The hint and the error share the place under the pair: the hint of a refused paste goes first -->
+    <!-- The hint of a refused paste stays under the error, so a red field never loses its reason -->
+    @if (message) {
+      <app-field-error [field]="errors().field('values')" />
+    }
     @if (pasteRefused) {
       <p class="text-muted-foreground text-xs">Paste one or two values.</p>
-    } @else if (message) {
-      <app-field-error [field]="errors().field('values')" />
     }
     @if (extras.length) {
       <div class="text-muted-foreground flex h-6 items-center justify-between text-xs">

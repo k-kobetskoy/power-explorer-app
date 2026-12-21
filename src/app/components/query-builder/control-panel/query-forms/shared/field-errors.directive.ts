@@ -1,4 +1,4 @@
-import { DestroyRef, Directive, DoCheck, ElementRef, Input, OnChanges, Renderer2, afterEveryRender, inject } from '@angular/core';
+import { DestroyRef, Directive, DoCheck, ElementRef, Input, OnChanges, Renderer2, SimpleChanges, afterEveryRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { FieldErrorState } from './form-errors';
@@ -27,6 +27,8 @@ export class FieldErrorsDirective implements OnChanges, DoCheck {
   @Input() appFieldHint: string | null = null;
   /** False when the field is one part of a group that decides itself when the user has left (it calls `state.leave`). Default true. */
   @Input() appFieldLeaves = true;
+  /** Marks the field invalid or not whatever the message says. For one field of a pair under one error. Null: follow the message. */
+  @Input() appFieldInvalid: boolean | null = null;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly renderer = inject(Renderer2);
@@ -40,7 +42,11 @@ export class FieldErrorsDirective implements OnChanges, DoCheck {
     afterEveryRender(() => this.apply());
   }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['state']) {
+      return;
+    }
+
     this.subscription?.unsubscribe();
     this.message = '';
     this.subscription = this.state?.message$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(message => {
@@ -67,7 +73,7 @@ export class FieldErrorsDirective implements OnChanges, DoCheck {
   }
 
   private apply(): void {
-    const invalid = !!this.message;
+    const invalid = this.appFieldInvalid ?? !!this.message;
     if (this.host.classList.contains('fl-invalid') !== invalid) {
       if (invalid) {
         this.renderer.addClass(this.host, 'fl-invalid');

@@ -975,15 +975,43 @@ describe('MultiValueFormComponent', () => {
         finish();
       }));
 
-      it('gives way to the hint of a refused paste', fakeAsync(() => {
+      it('shows the error and under it the hint of a refused paste, and the empty field still points to the error', fakeAsync(() => {
         setup('between');
         typeInto(first(), '1');
         leaveGroup();
 
         pasteInto(first(), 'a\nb\nc');
 
-        expect(message()).toBe('');
+        expect(message()).toContain('needs exactly two values');
         expect(hint()).toBe('Paste one or two values.');
+        const lines = Array.from(el.querySelectorAll('app-field-error p, p.text-muted-foreground')).map(line => line.textContent.trim());
+        expect(lines[0]).toContain('needs exactly two values');
+        expect(lines[1]).toBe('Paste one or two values.');
+        expect(el.querySelector('#' + second().getAttribute('aria-describedby'))).not.toBeNull();
+        finish();
+      }));
+
+      it('marks the empty field for a screen reader when the error comes without typing in it', fakeAsync(() => {
+        setup('between', ['10']);
+        second().focus();
+        settle();
+        expect(second().getAttribute('aria-invalid')).toBeNull();
+
+        leaveGroup();
+
+        expect(message()).toContain('needs exactly two values');
+        expect(second().getAttribute('aria-invalid')).toBe('true');
+        expect(el.querySelector('#' + second().getAttribute('aria-describedby'))).not.toBeNull();
+        expect(first().getAttribute('aria-invalid')).toBeNull();
+        expect(first().getAttribute('aria-describedby')).toBeNull();
+        finish();
+      }));
+
+      it('does not point to an error that is not there', fakeAsync(() => {
+        setup('between', ['1', '2']);
+
+        expect(first().getAttribute('aria-describedby')).toBeNull();
+        expect(second().getAttribute('aria-describedby')).toBeNull();
         finish();
       }));
     });
