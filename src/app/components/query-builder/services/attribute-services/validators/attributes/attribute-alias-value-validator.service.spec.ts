@@ -22,11 +22,11 @@ describe('AttributeAliasValueValidatorService', () => {
 
   it('rejects the characters that Dataverse rejects (PER-156)', () => {
     ['a-b', '\u00e4', '#x', 'a$', 'a b', '.x', '1a'].forEach(alias =>
-      expect(check(alias)).toEqual({ isValid: false, errors: [ALIAS_RULE_MESSAGE] }, alias));
+      expect(check(alias), alias).toEqual({ isValid: false, errors: [ALIAS_RULE_MESSAGE] }));
   });
 
   it('accepts what Dataverse accepts', () => {
     ['', 'x1', '_x', 'A_1', 'a.b', 'a.', 'x.y.z', 'a..b'].forEach(alias =>
-      expect(check(alias)).toEqual({ isValid: true, errors: [] }, alias));
+      expect(check(alias), alias).toEqual({ isValid: true, errors: [] }));
   });
 });

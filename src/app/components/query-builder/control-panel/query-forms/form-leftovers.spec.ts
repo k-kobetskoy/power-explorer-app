@@ -33,14 +33,14 @@ describe('Query forms: condition attribute, join columns and valueless operators
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(
       ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: `${logicalName}s` }))));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities')
-      .and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities')
+      .mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
     accountColumns$ = new ReplaySubject<AttributeModel[]>(1);
     attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.callFake((): Observable<AttributeModel[]> => accountColumns$);
-    spyOn(attributeService, 'getJoinAttributes').and.callFake((name: string) => of([column(`${name}id`), ...columns]));
+    vi.spyOn(attributeService, 'getAttributes').mockImplementation((): Observable<AttributeModel[]> => accountColumns$);
+    vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation((name: string) => of([column(`${name}id`), ...columns]));
 
     nodeTree = TestBed.inject(NodeTreeService);
     entity = nodeTree.getNodeTree().value.root.next;

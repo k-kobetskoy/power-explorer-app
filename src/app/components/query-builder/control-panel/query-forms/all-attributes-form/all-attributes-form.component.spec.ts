@@ -28,7 +28,7 @@ describe('AllAttributesFormComponent (PER-197)', () => {
   function openAllAttributes(linkType: string): QueryNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: query(linkType), extensions: [xml()] }) });
-    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBeTrue();
+    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
     tick(50);
     const node = nodes().find(candidate => candidate.tagName === 'all-attributes');
     nodeTree.selectedNode$ = node;

@@ -42,9 +42,9 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
   });
 
   it('asks for a column and a value from a new condition, and blocks the query', fakeAsync(() => {
-    expect(conditionResult.isValid).toBeFalse();
+    expect(conditionResult.isValid).toBe(false);
     expect(errors()).toEqual([`Attribute 'attribute' is required.`, `Operator 'eq' needs a value.`]);
-    expect(treeResult.isValid).toBeFalse();
+    expect(treeResult.isValid).toBe(false);
     flush();
   }));
 
@@ -52,8 +52,8 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
     configure('eq');
     condition.setAttribute(AttributeData.Condition.Value, 'x');
 
-    expect(conditionResult.isValid).toBeTrue();
-    expect(treeResult.isValid).toBeTrue();
+    expect(conditionResult.isValid).toBe(true);
+    expect(treeResult.isValid).toBe(true);
     flush();
   }));
 
@@ -74,11 +74,11 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
 
   it('takes valueof, a comparison with another column, for a value', fakeAsync(() => {
     configure('eq');
-    expect(conditionResult.isValid).toBeFalse();
+    expect(conditionResult.isValid).toBe(false);
 
     condition.setAttribute(AttributeData.Condition.ValueOf, 'revenue');
 
-    expect(conditionResult.isValid).toBeTrue();
+    expect(conditionResult.isValid).toBe(true);
     flush();
   }));
 
@@ -90,7 +90,7 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
     expect(conditionResult.targets).toEqual([{ field: 'valueof' }]);
 
     condition.setAttribute(AttributeData.Condition.ValueOf, 'revenue');
-    expect(conditionResult.isValid).toBeTrue();
+    expect(conditionResult.isValid).toBe(true);
     flush();
   }));
 
@@ -104,19 +104,19 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
 
   it('does not ask for a value when the operator takes none, whatever its case', fakeAsync(() => {
     configure('null');
-    expect(conditionResult.isValid).toBeTrue();
+    expect(conditionResult.isValid).toBe(true);
 
     condition.setAttribute(AttributeData.Condition.Operator, 'NOT-NULL');
-    expect(conditionResult.isValid).toBeTrue();
+    expect(conditionResult.isValid).toBe(true);
 
     condition.setAttribute(AttributeData.Condition.Operator, 'This-Month');
-    expect(conditionResult.isValid).toBeTrue();
+    expect(conditionResult.isValid).toBe(true);
     flush();
   }));
 
   it('follows the operator: a value is asked for again when it changes to eq', fakeAsync(() => {
     configure('null');
-    expect(conditionResult.isValid).toBeTrue();
+    expect(conditionResult.isValid).toBe(true);
 
     condition.setAttribute(AttributeData.Condition.Operator, 'eq');
 
@@ -145,27 +145,27 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
     it('does not count a <value> without text, and follows its text', fakeAsync(() => {
       configure('in');
       const valueNode = addValue('');
-      expect(conditionResult.isValid).toBeFalse();
+      expect(conditionResult.isValid).toBe(false);
 
       valueNode.setAttribute(AttributeData.Value.InnerText, 'a');
-      expect(conditionResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
 
       valueNode.setAttribute(AttributeData.Value.InnerText, '  ');
-      expect(conditionResult.isValid).toBeFalse();
+      expect(conditionResult.isValid).toBe(false);
       flush();
     }));
 
     it('clears the error when a value is added and brings it back when the last one is removed', fakeAsync(() => {
       configure('in');
-      expect(conditionResult.isValid).toBeFalse();
+      expect(conditionResult.isValid).toBe(false);
 
       const valueNode = addValue('a');
-      expect(conditionResult.isValid).toBeTrue();
-      expect(treeResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
+      expect(treeResult.isValid).toBe(true);
 
       nodeTree.removeNode(valueNode);
       expect(errors()).toEqual([`Operator 'in' needs at least one value.`]);
-      expect(treeResult.isValid).toBeFalse();
+      expect(treeResult.isValid).toBe(false);
       flush();
     }));
 
@@ -174,7 +174,7 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
 
       multiValues.processMultiValues(condition, 'a, b');
 
-      expect(conditionResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
       flush();
     }));
 
@@ -184,7 +184,7 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
       expect(errors()).toEqual([`Operator 'eq' takes one value in the 'value' attribute, not <value> elements.`]);
 
       condition.setAttribute(AttributeData.Condition.Operator, 'in');
-      expect(conditionResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
       flush();
     }));
   });
@@ -198,7 +198,7 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
 
       expect(errors()).toEqual([reason]);
       expect(conditionResult.targets).toEqual([{ field: 'value' }]);
-      expect(treeResult.isValid).toBeFalse();
+      expect(treeResult.isValid).toBe(false);
       flush();
     }));
 
@@ -223,11 +223,11 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
       configure('eq');
       condition.setAttribute(AttributeData.Condition.Value, 'abc');
       const valueNode = addValue('def');
-      expect(conditionResult.isValid).toBeFalse();
+      expect(conditionResult.isValid).toBe(false);
 
       nodeTree.removeNode(valueNode);
 
-      expect(conditionResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
       flush();
     }));
 
@@ -235,7 +235,7 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
       configure('in');
       addValue('a');
 
-      expect(conditionResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
       flush();
     }));
 
@@ -252,7 +252,7 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
       configure('null');
       addValue('a');
 
-      expect(conditionResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
       flush();
     }));
   });
@@ -264,9 +264,9 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
     ];
 
     it('is every one of the operators the form treats so', () => {
-      expect(operators.every(operator => FilterStaticData.isTwoValueOperator(operator))).toBeTrue();
+      expect(operators.every(operator => FilterStaticData.isTwoValueOperator(operator))).toBe(true);
       expect([...FilterStaticData.TwoValueOperators].sort()).toEqual([...operators].sort());
-      expect(FilterStaticData.TwoValueOperators.every(operator => FilterStaticData.isMultiValueOperator(operator))).toBeTrue();
+      expect(FilterStaticData.TwoValueOperators.every(operator => FilterStaticData.isMultiValueOperator(operator))).toBe(true);
     });
 
     operators.forEach(operator => {
@@ -279,13 +279,13 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
         expect(errors()).toEqual([message]);
 
         addValue('2');
-        expect(conditionResult.isValid).toBeTrue();
+        expect(conditionResult.isValid).toBe(true);
 
         const third = addValue('3');
         expect(errors()).toEqual([message]);
 
         nodeTree.removeNode(third);
-        expect(conditionResult.isValid).toBeTrue();
+        expect(conditionResult.isValid).toBe(true);
 
         nodeTree.removeNode(first);
         expect(errors()).toEqual([message]);
@@ -297,10 +297,10 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
       configure('Between');
       addValue('1');
       addValue('2');
-      expect(conditionResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
 
       condition.setAttribute(AttributeData.Condition.Operator, 'NOT-BETWEEN');
-      expect(conditionResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
 
       addValue('');
       expect(errors()).toEqual([`Operator 'NOT-BETWEEN' needs exactly two values.`]);
@@ -317,7 +317,7 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
         expect(errors()).toEqual([message]);
 
         nodeTree.removeNode(empty);
-        expect(conditionResult.isValid).toBeTrue();
+        expect(conditionResult.isValid).toBe(true);
         flush();
       }));
     });
@@ -327,7 +327,7 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
       addValue('1');
       addValue('2');
       const third = addValue('');
-      expect(conditionResult.isValid).toBeFalse();
+      expect(conditionResult.isValid).toBe(false);
 
       third.setAttribute(AttributeData.Value.InnerText, '3');
       expect(errors()).toEqual([`Operator 'between' needs exactly two values.`]);
@@ -340,7 +340,7 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
       addValue('2');
       addValue('   ');
 
-      expect(conditionResult.isValid).toBeFalse();
+      expect(conditionResult.isValid).toBe(false);
       flush();
     }));
 
@@ -348,25 +348,25 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
       configure('between');
       const first = addValue('1');
       const second = addValue('2');
-      expect(conditionResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
 
       second.setAttribute(AttributeData.Value.InnerText, '');
-      expect(conditionResult.isValid).toBeFalse();
+      expect(conditionResult.isValid).toBe(false);
 
       second.setAttribute(AttributeData.Value.InnerText, '5');
       first.setAttribute(AttributeData.Value.InnerText, '1');
-      expect(conditionResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
       flush();
     }));
 
     it('clears the error when the second value is typed with a comma', fakeAsync(() => {
       configure('between');
       addValue('1');
-      expect(conditionResult.isValid).toBeFalse();
+      expect(conditionResult.isValid).toBe(false);
 
       multiValues.processMultiValues(condition, '2');
 
-      expect(conditionResult.isValid).toBeTrue();
+      expect(conditionResult.isValid).toBe(true);
       flush();
     }));
   });
@@ -382,8 +382,8 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
 
     nodeTree.addValueNode(condition, 'a');
 
-    expect(secondResult.isValid).toBeTrue();
-    expect(conditionResult.isValid).toBeTrue();
+    expect(secondResult.isValid).toBe(true);
+    expect(conditionResult.isValid).toBe(true);
     flush();
   }));
 });

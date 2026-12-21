@@ -31,13 +31,13 @@ describe('Condition Column mode (PER-173)', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'pet_task', displayName: 'Task', entitySetName: 'pet_tasks' },
       { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' }
     ]));
-    spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').and.callFake(entityName =>
+    vi.spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').mockImplementation(entityName =>
       entityName === 'contact' && contactColumns ? contactColumns : of([attribute]));
-    spyOn(TestBed.inject(PicklistEntityService), 'getOptions').and.returnValue(of([{ value: 0, label: 'Active' }]));
+    vi.spyOn(TestBed.inject(PicklistEntityService), 'getOptions').mockReturnValue(of([{ value: 0, label: 'Active' }]));
 
     const nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
@@ -107,7 +107,7 @@ describe('Condition Column mode (PER-173)', () => {
       it('offers the switch for Equal and starts in the Value mode', fakeAsync(() => {
         setUp(column, 'eq', { value: '' });
 
-        expect(hasToggle()).toBeTrue();
+        expect(hasToggle()).toBe(true);
         expect(columnField()).toBeNull();
         expect(fixture.nativeElement.querySelector(valueId)).not.toBeNull();
         finish();
@@ -172,20 +172,20 @@ describe('Condition Column mode (PER-173)', () => {
 
   it('has no switch for an operator that cannot compare columns, nor for one without a value', fakeAsync(() => {
     setUp(text, 'like', { value: 'a%' });
-    expect(hasToggle()).toBeFalse();
+    expect(hasToggle()).toBe(false);
 
     chooseOperator('null');
-    expect(hasToggle()).toBeFalse();
+    expect(hasToggle()).toBe(false);
 
     chooseOperator('in');
-    expect(hasToggle()).toBeFalse();
+    expect(hasToggle()).toBe(false);
     finish();
   }));
 
   it('shows the column of a condition from the XML whose operator cannot compare columns, without a switch', fakeAsync(() => {
     setUp(text, 'like', { columnName: 'pc.fullname' });
 
-    expect(hasToggle()).toBeFalse();
+    expect(hasToggle()).toBe(false);
     expect(columnField().value).toBe('pc.fullname');
     expect(fixture.nativeElement.querySelector('#string-value')).toBeNull();
     // Nothing is deleted silently: the validator marks it

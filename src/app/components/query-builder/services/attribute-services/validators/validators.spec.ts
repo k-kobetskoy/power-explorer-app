@@ -54,15 +54,15 @@ describe('Attribute validators', () => {
     const validator = new AttributeAliasValueValidatorService();
 
     it('accepts an empty value and a regular alias', async () => {
-      expect((await validateValue(validator, '')).isValid).toBeTrue();
-      expect((await validateValue(validator, 'acc_1')).isValid).toBeTrue();
+      expect((await validateValue(validator, '')).isValid).toBe(true);
+      expect((await validateValue(validator, 'acc_1')).isValid).toBe(true);
     });
 
     it('rejects an alias that starts with a digit or contains whitespace', async () => {
       const startsWithDigit = await validateValue(validator, '1acc');
-      expect(startsWithDigit.isValid).toBeFalse();
+      expect(startsWithDigit.isValid).toBe(false);
       expect(startsWithDigit.errors.length).toBe(1);
-      expect((await validateValue(validator, 'my alias')).isValid).toBeFalse();
+      expect((await validateValue(validator, 'my alias')).isValid).toBe(false);
     });
   });
 
@@ -70,16 +70,16 @@ describe('Attribute validators', () => {
     const validator = new TypeBooleanValidatorService();
 
     it('accepts true, false, 1, 0 and an empty value', async () => {
-      expect((await validateValue(validator, 'true')).isValid).toBeTrue();
-      expect((await validateValue(validator, 'false')).isValid).toBeTrue();
-      expect((await validateValue(validator, '1')).isValid).toBeTrue();
-      expect((await validateValue(validator, '0')).isValid).toBeTrue();
-      expect((await validateValue(validator, '')).isValid).toBeTrue();
+      expect((await validateValue(validator, 'true')).isValid).toBe(true);
+      expect((await validateValue(validator, 'false')).isValid).toBe(true);
+      expect((await validateValue(validator, '1')).isValid).toBe(true);
+      expect((await validateValue(validator, '0')).isValid).toBe(true);
+      expect((await validateValue(validator, '')).isValid).toBe(true);
     });
 
     it('rejects anything else', async () => {
-      expect((await validateValue(validator, 'True')).isValid).toBeFalse();
-      expect((await validateValue(validator, 'yes')).isValid).toBeFalse();
+      expect((await validateValue(validator, 'True')).isValid).toBe(false);
+      expect((await validateValue(validator, 'yes')).isValid).toBe(false);
     });
   });
 
@@ -88,13 +88,13 @@ describe('Attribute validators', () => {
 
     it('accepts known aggregate functions', async () => {
       for (const name of ['avg', 'count', 'countcolumn', 'max', 'min', 'sum']) {
-        expect((await validateValue(validator, name)).isValid).withContext(name).toBeTrue();
+        expect((await validateValue(validator, name)).isValid, name).toBe(true);
       }
     });
 
     it('rejects an unknown function with a message naming it', async () => {
       const result = await validateValue(validator, 'median');
-      expect(result.isValid).toBeFalse();
+      expect(result.isValid).toBe(false);
       expect(result.errors[0]).toContain('median');
     });
   });
@@ -105,7 +105,7 @@ describe('Attribute validators', () => {
     it('rejects operators FetchXML does not have', async () => {
       for (const name of ['contains', 'does-not-contain']) {
         const result = await validateValue(validator, name);
-        expect(result.isValid).withContext(name).toBeFalse();
+        expect(result.isValid, name).toBe(false);
         expect(result.errors[0]).toBe(`'${name}' is not a valid condition operator`);
       }
     });
@@ -113,14 +113,14 @@ describe('Attribute validators', () => {
     it('rejects not-on, any case, which Dataverse answers with "Unknown Condition Operator" (PER-208)', async () => {
       for (const name of ['not-on', 'NOT-ON', ' not-on ']) {
         const result = await validateValue(validator, name);
-        expect(result.isValid).withContext(name).toBeFalse();
-        expect(result.errors).withContext(name).toEqual([`Dataverse does not support the operator 'not-on'`]);
+        expect(result.isValid, name).toBe(false);
+        expect(result.errors, name).toEqual([`Dataverse does not support the operator 'not-on'`]);
       }
     });
 
     it('accepts valid operators, any case, and an empty value', async () => {
       for (const name of ['like', 'neq', 'contain-values', 'eq-userteams', 'EQ', ' eq ', '']) {
-        expect((await validateValue(validator, name)).isValid).withContext(name).toBeTrue();
+        expect((await validateValue(validator, name)).isValid, name).toBe(true);
       }
     });
 
@@ -128,7 +128,7 @@ describe('Attribute validators', () => {
       const offered = Object.values(AttributeType).flatMap(type => FilterStaticData.operatorOptions(type).map(o => o.value));
       expect(offered.length).toBeGreaterThan(0);
       for (const value of offered) {
-        expect(AttributeData.ConditionOperators).withContext(value).toContain(value);
+        expect(AttributeData.ConditionOperators, value).toContain(value);
       }
     });
   });
@@ -137,8 +137,8 @@ describe('Attribute validators', () => {
     const validator = new AttributeDateGroupingNameValidatorService();
 
     it('accepts known date groupings and rejects unknown ones', async () => {
-      expect((await validateValue(validator, 'fiscal-year')).isValid).toBeTrue();
-      expect((await validateValue(validator, 'decade')).isValid).toBeFalse();
+      expect((await validateValue(validator, 'fiscal-year')).isValid).toBe(true);
+      expect((await validateValue(validator, 'decade')).isValid).toBe(false);
     });
   });
 });
@@ -160,9 +160,9 @@ describe('Server-backed attribute name validators', () => {
 
   it('attribute name is compared exactly: spaces and a different case are invalid', async () => {
     const validator = new AttributeNameWithParentEntityServerValidatorService(service);
-    expect(await verdict(validator, 'name')).toBeTrue();
-    expect(await verdict(validator, ' name ')).toBeFalse();
-    expect(await verdict(validator, 'NAME')).toBeFalse();
+    expect(await verdict(validator, 'name')).toBe(true);
+    expect(await verdict(validator, ' name ')).toBe(false);
+    expect(await verdict(validator, 'NAME')).toBe(false);
   });
 
   describe('texts of the failures (PER-153)', () => {
@@ -228,8 +228,8 @@ describe('Server-backed attribute name validators', () => {
     const from = new FromAttributeLinkEntityServerValidatorService(service);
     const to = new ToAttributeLinkEntityServerValidatorService(service);
     for (const text of ['accountid', 'accountid ', 'ACCOUNTID']) {
-      expect(await verdict(to, text)).withContext(`To "${text}"`).toBe(text === 'accountid');
-      expect(await verdict(from, text)).withContext(`From "${text}"`).toBe(text === 'accountid');
+      expect(await verdict(to, text), `To "${text}"`).toBe(text === 'accountid');
+      expect(await verdict(from, text), `From "${text}"`).toBe(text === 'accountid');
     }
   });
 });
@@ -240,12 +240,12 @@ describe('Node validators', () => {
 
     it('is valid when the entity node has a name attribute', async () => {
       const result = await firstValueFrom(validator.validate(nodeWithAttributes(['name', 'alias'])));
-      expect(result.isValid).toBeTrue();
+      expect(result.isValid).toBe(true);
     });
 
     it('is invalid without a name attribute', async () => {
       const result = await firstValueFrom(validator.validate(nodeWithAttributes(['alias'])));
-      expect(result.isValid).toBeFalse();
+      expect(result.isValid).toBe(false);
       expect(result.errors).toEqual(['Entity name is required.']);
     });
   });
@@ -257,7 +257,7 @@ describe('Tree validators', () => {
 
     it('is valid for fetch followed by entity', async () => {
       const result = await firstValueFrom(validator.validate(treeOf(QueryNodeData.Fetch.NodeName, QueryNodeData.Entity.NodeName)));
-      expect(result.isValid).toBeTrue();
+      expect(result.isValid).toBe(true);
     });
 
     it('requires a fetch root', async () => {

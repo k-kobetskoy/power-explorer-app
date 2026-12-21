@@ -37,15 +37,14 @@ describe('Query forms when the selected node changes', () => {
       providers: [...provideQueryBuilderTesting()]
     });
     // Metadata as an environment would answer it; spied before the tree asks for it
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
       { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' },
     ]));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.callFake((name: string) => of(columns[name] ?? []));
-    spyOn(attributeService, 'getJoinAttributes').and.callFake((name: string) => of(columns[name] ?? []));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities')
-      .and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    vi.spyOn(attributeService, 'getAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
+    vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
     nodeTree = TestBed.inject(NodeTreeService);
     entity = nodeTree.getNodeTree().value.root.next;
@@ -432,7 +431,7 @@ describe('Query forms when the selected node changes', () => {
     const next = find(FilterFormComponent);
     expect(next).not.toBe(form);
     expect(next.filterTypeFormControl.value).toBe('and');
-    expect(next.isQuickFindFieldsFormControl.value).toBeFalse();
+    expect(next.isQuickFindFieldsFormControl.value).toBe(false);
     expect(empty.attributes$.value).toEqual([]);
     finish();
   }));

@@ -159,7 +159,7 @@ describe('MultiValueFormComponent', () => {
       removeButtons()[1].click();
       settle();
 
-      expect(service.getValueNodes(condition)).toEqual([first, jasmine.anything()]);
+      expect(service.getValueNodes(condition)).toEqual([first, expect.anything()]);
       expect(service.getValueNodes(condition)).not.toContain(second);
       expect(values()).toEqual(['a', 'b']);
       finish();
@@ -171,7 +171,7 @@ describe('MultiValueFormComponent', () => {
 
       removeButtons()[0].dispatchEvent(down);
 
-      expect(down.defaultPrevented).toBeTrue();
+      expect(down.defaultPrevented).toBe(true);
       finish();
     }));
 
@@ -442,7 +442,7 @@ describe('MultiValueFormComponent', () => {
 
       const event = paste('Contoso\r\nFabrikam\nNorthwind\n');
 
-      expect(event.defaultPrevented).toBeTrue();
+      expect(event.defaultPrevented).toBe(true);
       expect(values()).toEqual(['Contoso', 'Fabrikam', 'Northwind']);
       expect(field().value).toBe('');
       expect(counter()).toContain('3 values · 3 added');
@@ -484,7 +484,7 @@ describe('MultiValueFormComponent', () => {
 
       const event = paste('a, b');
 
-      expect(event.defaultPrevented).toBeFalse();
+      expect(event.defaultPrevented).toBe(false);
       expect(values()).toEqual([]);
       finish();
     }));
@@ -731,7 +731,7 @@ describe('MultiValueFormComponent', () => {
 
         const event = pasteInto(second(), '10\n50');
 
-        expect(event.defaultPrevented).toBeTrue();
+        expect(event.defaultPrevented).toBe(true);
         expect(values()).toEqual(['10', '50']);
         expect([first().value, second().value]).toEqual(['10', '50']);
         finish();
@@ -760,7 +760,7 @@ describe('MultiValueFormComponent', () => {
 
         const event = pasteInto(first(), 'a\nb\nc');
 
-        expect(event.defaultPrevented).toBeTrue();
+        expect(event.defaultPrevented).toBe(true);
         expect(values()).toEqual(['1', '2']);
         expect(hint()).toBe('Paste one or two values.');
         expect(live()).toBe('Paste one or two values.');
@@ -780,8 +780,8 @@ describe('MultiValueFormComponent', () => {
       it('one line goes into the field as usual', fakeAsync(() => {
         setup('between');
 
-        expect(pasteInto(first(), '5').defaultPrevented).toBeFalse();
-        expect(pasteInto(first(), '5\n').defaultPrevented).toBeFalse();
+        expect(pasteInto(first(), '5').defaultPrevented).toBe(false);
+        expect(pasteInto(first(), '5\n').defaultPrevented).toBe(false);
         expect(values()).toEqual([]);
         finish();
       }));
@@ -936,7 +936,7 @@ describe('MultiValueFormComponent', () => {
 
       it('counts the chips and Remove all as part of the group', fakeAsync(() => {
         setup('between', ['1', '2', '3', '4']);
-        const reveal = spyOn(errors, 'reveal');
+        const reveal = vi.spyOn(errors, 'reveal').mockReturnValue(undefined);
         first().focus();
 
         removeButtons()[0].focus();
@@ -945,7 +945,7 @@ describe('MultiValueFormComponent', () => {
         expect(reveal).not.toHaveBeenCalled();
 
         leaveGroup();
-        expect(reveal).toHaveBeenCalledOnceWith(VALUES_FIELD);
+        expect(reveal).toHaveBeenCalledExactlyOnceWith(VALUES_FIELD);
         finish();
       }));
 
@@ -1220,7 +1220,7 @@ describe('MultiValueFormComponent', () => {
 
     it('counts the field, the chips and Remove all as one group', fakeAsync(() => {
       setup('in', ['a', 'b']);
-      const reveal = spyOn(errors, 'reveal');
+      const reveal = vi.spyOn(errors, 'reveal').mockReturnValue(undefined);
       field().focus();
 
       removeButtons()[0].focus();
@@ -1230,7 +1230,7 @@ describe('MultiValueFormComponent', () => {
 
       (document.activeElement as HTMLElement).blur();
       settle();
-      expect(reveal).toHaveBeenCalledOnceWith(VALUES_FIELD);
+      expect(reveal).toHaveBeenCalledExactlyOnceWith(VALUES_FIELD);
       finish();
     }));
 
@@ -1292,7 +1292,7 @@ describe('MultiValueFormComponent', () => {
       // A real mousedown moves focus (and so fires blur) unless it is default-prevented
       const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
       clear.dispatchEvent(down);
-      expect(down.defaultPrevented).toBeTrue();
+      expect(down.defaultPrevented).toBe(true);
       clear.click();
       fixture.detectChanges();
 

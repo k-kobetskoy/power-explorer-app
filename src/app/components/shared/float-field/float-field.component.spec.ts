@@ -36,16 +36,16 @@ describe('FloatFieldComponent', () => {
   });
 
   it('is not filled while the control is empty', () => {
-    expect(field().classList.contains('fl-filled')).toBeFalse();
+    expect(field().classList.contains('fl-filled')).toBe(false);
   });
 
   it('becomes filled when the control gets a value and empty again on reset', () => {
     host.control.setValue('abc');
     fixture.detectChanges();
-    expect(field().classList.contains('fl-filled')).toBeTrue();
+    expect(field().classList.contains('fl-filled')).toBe(true);
     host.control.setValue('');
     fixture.detectChanges();
-    expect(field().classList.contains('fl-filled')).toBeFalse();
+    expect(field().classList.contains('fl-filled')).toBe(false);
   });
 
   it('counts text typed into the input before the control has a value', () => {
@@ -53,27 +53,27 @@ describe('FloatFieldComponent', () => {
     input.value = 'x';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(field().classList.contains('fl-filled')).toBeTrue();
+    expect(field().classList.contains('fl-filled')).toBe(true);
   });
 
   it('pin keeps the label floated for an empty control', () => {
     host.pin = true;
     fixture.detectChanges();
-    expect(field().classList.contains('fl-filled')).toBeTrue();
-    expect(field().classList.contains('fl-pin')).toBeTrue();
+    expect(field().classList.contains('fl-filled')).toBe(true);
+    expect(field().classList.contains('fl-pin')).toBe(true);
   });
 });
 
 describe('isFieldValueFilled', () => {
   it('treats empty values as not filled and 0 / false / non-empty arrays as filled', () => {
-    expect(isFieldValueFilled(null)).toBeFalse();
-    expect(isFieldValueFilled(undefined)).toBeFalse();
-    expect(isFieldValueFilled('')).toBeFalse();
-    expect(isFieldValueFilled([])).toBeFalse();
-    expect(isFieldValueFilled(0)).toBeTrue();
-    expect(isFieldValueFilled(false)).toBeTrue();
-    expect(isFieldValueFilled([1])).toBeTrue();
-    expect(isFieldValueFilled({ a: 1 })).toBeTrue();
+    expect(isFieldValueFilled(null)).toBe(false);
+    expect(isFieldValueFilled(undefined)).toBe(false);
+    expect(isFieldValueFilled('')).toBe(false);
+    expect(isFieldValueFilled([])).toBe(false);
+    expect(isFieldValueFilled(0)).toBe(true);
+    expect(isFieldValueFilled(false)).toBe(true);
+    expect(isFieldValueFilled([1])).toBe(true);
+    expect(isFieldValueFilled({ a: 1 })).toBe(true);
   });
 });
 
@@ -84,10 +84,10 @@ describe('FloatFieldComponent without value events', () => {
     const el = () => fixture.nativeElement.querySelector('app-float-field') as HTMLElement;
     host.control.setValue('a', { emitEvent: false });
     fixture.detectChanges();
-    expect(el().classList.contains('fl-filled')).toBeTrue();
+    expect(el().classList.contains('fl-filled')).toBe(true);
     host.control.reset('', { emitEvent: false });
     fixture.detectChanges();
-    expect(el().classList.contains('fl-filled')).toBeFalse();
+    expect(el().classList.contains('fl-filled')).toBe(false);
   });
 });
 
@@ -99,20 +99,20 @@ describe('FloatFieldComponent typed text', () => {
     const input = el.querySelector('input') as HTMLInputElement;
     host.control.setValue('name', { emitEvent: false });
     fixture.detectChanges();
-    expect(el.classList.contains('fl-filled')).toBeTrue();
+    expect(el.classList.contains('fl-filled')).toBe(true);
     // The control becomes empty while the input still shows the old text (as an autocomplete does)
     host.control.setValue('', { emitEvent: false });
     input.value = 'name';
     fixture.detectChanges();
-    expect(el.classList.contains('fl-filled')).toBeFalse();
+    expect(el.classList.contains('fl-filled')).toBe(false);
     // Typing counts, and a later change of the control value drops it
     input.value = 'ac';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    expect(el.classList.contains('fl-filled')).toBeTrue();
+    expect(el.classList.contains('fl-filled')).toBe(true);
     host.control.setValue('x', { emitEvent: false });
     host.control.setValue('', { emitEvent: false });
     fixture.detectChanges();
-    expect(el.classList.contains('fl-filled')).toBeFalse();
+    expect(el.classList.contains('fl-filled')).toBe(false);
   });
 });

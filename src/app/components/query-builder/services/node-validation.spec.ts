@@ -93,34 +93,34 @@ describe('Node validation with environment metadata', () => {
     link.setAttribute(AttributeData.Link.To, 'primarycontactid');
     const results = [watch(entity), watch(attribute), watch(link)];
     answerMetadata();
-    expect(treeResult.isValid).toBeTrue();
+    expect(treeResult.isValid).toBe(true);
 
     TestBed.inject(CacheStorageService).clear();
     TestBed.inject(SessionStore).setEnvironment(null);
 
     expect(results.map(result => result().errors)).toEqual([[], [], []]);
-    expect(treeResult.isValid).toBeTrue();
+    expect(treeResult.isValid).toBe(true);
     expect(entity.entitySetName$.value).toBeNull();
     http.expectNone(() => true);
     flush();
   }));
 
   it('reports a link-entity without a name and makes the tree invalid', fakeAsync(() => {
-    expect(treeResult.isValid).toBeTrue();
+    expect(treeResult.isValid).toBe(true);
 
     const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
     const linkResult = watch(link);
     answerMetadata();
 
-    expect(linkResult()).toEqual(jasmine.objectContaining({ isValid: false, errors: ['Entity name is required.'] }));
-    expect(treeResult.isValid).toBeFalse();
+    expect(linkResult()).toEqual(expect.objectContaining({ isValid: false, errors: ['Entity name is required.'] }));
+    expect(treeResult.isValid).toBe(false);
     expect(treeResult.errors).toContain('Entity name is required.');
 
     link.setAttribute(AttributeData.Link.Entity, 'contact');
     answerMetadata();
 
-    expect(linkResult().isValid).toBeTrue();
-    expect(treeResult.isValid).toBeTrue();
+    expect(linkResult().isValid).toBe(true);
+    expect(treeResult.isValid).toBe(true);
     flush();
   }));
 
@@ -129,13 +129,13 @@ describe('Node validation with environment metadata', () => {
     const linkResult = watch(link);
     link.setAttribute(AttributeData.Link.Entity, 'contact');
     answerMetadata();
-    expect(linkResult().isValid).toBeTrue();
+    expect(linkResult().isValid).toBe(true);
 
     link.setAttribute(AttributeData.Link.From, 'nope');
     answerMetadata();
 
-    expect(linkResult()).toEqual(jasmine.objectContaining({ isValid: false, errors: ["'nope' is not a column of contact."] }));
-    expect(treeResult.isValid).toBeFalse();
+    expect(linkResult()).toEqual(expect.objectContaining({ isValid: false, errors: ["'nope' is not a column of contact."] }));
+    expect(treeResult.isValid).toBe(false);
     flush();
   }));
 
@@ -152,7 +152,7 @@ describe('Node validation with environment metadata', () => {
       expect(urls.length).toBeGreaterThan(0);
       expect(urls.filter(url => url.includes('IsValidFor'))).toEqual([]);
       expect(result()).toEqual({ isValid: true, errors: [] });
-      expect(treeResult.isValid).toBeTrue();
+      expect(treeResult.isValid).toBe(true);
       flush();
     }));
   }
@@ -177,14 +177,14 @@ describe('Node validation with environment metadata', () => {
     link.addAttribute(TestBed.inject(AttributeFactoryService)
       .createAttribute(AttributeData.Link.Type.EditorName, link, 'innr'));
     answerMetadata();
-    expect(result()).toEqual(jasmine.objectContaining({ isValid: false, errors: ['Invalid link type.'] }));
-    expect(treeResult.isValid).toBeFalse();
+    expect(result()).toEqual(expect.objectContaining({ isValid: false, errors: ['Invalid link type.'] }));
+    expect(treeResult.isValid).toBe(false);
 
     for (const linkType of ['inner', 'in']) {
       link.setAttribute(AttributeData.Link.Type, linkType);
-      expect(result()).withContext(linkType).toEqual({ isValid: true, errors: [] });
+      expect(result(), linkType).toEqual({ isValid: true, errors: [] });
     }
-    expect(treeResult.isValid).toBeTrue();
+    expect(treeResult.isValid).toBe(true);
 
     link.setAttribute(AttributeData.Link.Type, 'oute');
     expect(result().errors).toEqual(['Invalid link type.']);
@@ -216,12 +216,12 @@ describe('Node validation with environment metadata', () => {
     attributeNode.setAttribute(AttributeData.Attribute.Alias, 'n');
     answerMetadata();
     expect(result()).toEqual({ isValid: true, errors: [] });
-    expect(treeResult.isValid).toBeTrue();
+    expect(treeResult.isValid).toBe(true);
 
     attributeNode.removeAttribute(AttributeData.Attribute.Alias.EditorName);
     answerMetadata();
     expect(result().errors).toContain(missingAlias);
-    expect(treeResult.isValid).toBeFalse();
+    expect(treeResult.isValid).toBe(false);
     flush();
   }));
 
@@ -266,7 +266,7 @@ describe('Node validation with environment metadata', () => {
     for (const value of ['0', ' false ']) {
       fetch.setAttribute(AttributeData.Root.Aggregate, value);
       answerMetadata();
-      expect(result()).withContext(value).toEqual({ isValid: true, errors: [] });
+      expect(result(), value).toEqual({ isValid: true, errors: [] });
     }
     flush();
   }));
@@ -326,10 +326,10 @@ describe('Node validation with environment metadata', () => {
     expect(pending.length).toBeGreaterThan(0);
     pending.forEach(request => request.flush('', { status: 500, statusText: 'Server Error' }));
 
-    expect(result().isValid).toBeFalse();
+    expect(result().isValid).toBe(false);
     expect(result().errors.length).toBe(1);
     expect(result().errors[0]).toContain('Could not check:');
-    expect(treeResult.isValid).toBeFalse();
+    expect(treeResult.isValid).toBe(false);
     flush();
   }));
 });
@@ -374,7 +374,7 @@ describe('Node validation when the attributes cannot be loaded', () => {
     answerEntities();
     failAttributes();
 
-    expect(result().isValid).toBeFalse();
+    expect(result().isValid).toBe(false);
     expect(result().errors[0]).toContain('Could not check:');
     expect(result().errors.join()).not.toContain('verify the entity name');
     flush();
@@ -389,9 +389,9 @@ describe('Node validation when the attributes cannot be loaded', () => {
     answerEntities();
     failAttributes();
 
-    expect(result().isValid).toBeFalse();
+    expect(result().isValid).toBe(false);
     expect(result().errors.length).toBe(2);
-    expect(result().errors.every(error => error.startsWith('Could not check:'))).toBeTrue();
+    expect(result().errors.every(error => error.startsWith('Could not check:'))).toBe(true);
     flush();
   }));
 });

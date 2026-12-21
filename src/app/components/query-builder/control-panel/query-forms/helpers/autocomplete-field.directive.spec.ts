@@ -54,7 +54,7 @@ describe('AutocompleteFieldDirective Escape', () => {
   });
 
   it('sends the focus to the tree when Escape is pressed with the list closed, and not with the list open', async () => {
-    const focusTree = jasmine.createSpy('focusTree');
+    const focusTree = vi.fn().mockName('focusTree');
     TestBed.inject(UnparsedEditsService).focusTree$.subscribe(focusTree);
 
     input.focus();

@@ -32,7 +32,7 @@ describe('ConditionNodeValueFormatValidatorService', () => {
   function parse(text: string): void {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
   }
 
   const first = (tagName: string): QueryNode => [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName);
@@ -105,7 +105,7 @@ describe('ConditionNodeValueFormatValidatorService', () => {
       parse(query(condition('numberofemployees', 'eq', '1,5')));
       const result = conditionResult();
 
-      expect(result().isValid).toBeFalse();
+      expect(result().isValid).toBe(false);
       expect(formatErrors(result())).toEqual([`'1,5' is not a whole number.`]);
       expect(formatTargets(result())).toEqual(['value']);
       flush();
@@ -115,7 +115,7 @@ describe('ConditionNodeValueFormatValidatorService', () => {
       parse(query(condition('numberofemployees', 'eq', '15')));
       const result = conditionResult();
 
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
@@ -135,7 +135,7 @@ describe('ConditionNodeValueFormatValidatorService', () => {
       for (const [column, operator, value, expected] of cases) {
         parse(query(condition(column, operator, value)));
         const result = conditionResult();
-        expect(formatErrors(result())).withContext(`${column} ${operator} ${value}`).toEqual(expected);
+        expect(formatErrors(result()), `${column} ${operator} ${value}`).toEqual(expected);
       }
       flush();
     }));
@@ -173,7 +173,7 @@ describe('ConditionNodeValueFormatValidatorService', () => {
 
     it('trims the value before it checks it', fakeAsync(() => {
       parse(query(condition('numberofemployees', 'eq', ' 15 ')));
-      expect(conditionResult()().isValid).toBeTrue();
+      expect(conditionResult()().isValid).toBe(true);
       flush();
     }));
   });
@@ -324,11 +324,11 @@ describe('ConditionNodeValueFormatValidatorService', () => {
       let treeResult: ValidationResult;
       subscriptions.push(nodeTree.validationResult$.subscribe(result => treeResult = result));
 
-      expect(treeResult.isValid).toBeFalse();
+      expect(treeResult.isValid).toBe(false);
       expect(treeResult.errors).toContain(`'abc' is not a whole number.`);
 
       first('condition').setAttribute(AttributeData.Condition.Value, '3');
-      expect(treeResult.isValid).toBeTrue();
+      expect(treeResult.isValid).toBe(true);
       flush();
     }));
   });

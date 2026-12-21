@@ -27,7 +27,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
   function parse(text: string): QueryNode[] {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     return [...nodeTree.getNodeTree().value];
   }
 
@@ -62,7 +62,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       expect(roleText('countcolumn')).toBe('Count values (countcolumn)');
       expect(roleText('groupby+sum')).toBe('Group by + Sum (sum)');
       expect(roleText('median')).toBe('median');
-      expect(isGrouped('groupby+sum')).toBeTrue();
+      expect(isGrouped('groupby+sum')).toBe(true);
     });
 
     it('reads usertimezone: only false and 0 are UTC', () => {

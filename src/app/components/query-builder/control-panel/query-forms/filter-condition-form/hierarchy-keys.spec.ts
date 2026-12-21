@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of } from 'rxjs';
@@ -23,8 +24,8 @@ describe('Hierarchy operators of an id column follow the hierarchy of its table'
   let fixture: ComponentFixture<ControlPanelComponent>;
   let nodeTree: NodeTreeService;
   let condition: QueryNode;
-  let getHierarchyKeys: jasmine.Spy;
-  let getLookupTargets: jasmine.Spy;
+  let getHierarchyKeys: Mock;
+  let getLookupTargets: Mock;
   let dialog: FakeDialogService;
 
   const HIERARCHY_OPERATORS = ['above', 'eq-or-above', 'under', 'eq-or-under', 'not-under'];
@@ -38,13 +39,13 @@ describe('Hierarchy operators of an id column follow the hierarchy of its table'
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'pet_task', displayName: 'Task', entitySetName: 'pet_tasks' }
     ]));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.returnValue(of([attribute]));
-    getLookupTargets = spyOn(attributeService, 'getLookupTargets').and.returnValue(of({}));
-    getHierarchyKeys = spyOn(attributeService, 'getHierarchyKeys').and.returnValue(keys);
+    vi.spyOn(attributeService, 'getAttributes').mockReturnValue(of([attribute]));
+    getLookupTargets = vi.spyOn(attributeService, 'getLookupTargets').mockReturnValue(of({}));
+    getHierarchyKeys = vi.spyOn(attributeService, 'getHierarchyKeys').mockReturnValue(keys);
 
     nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
@@ -123,7 +124,7 @@ describe('Hierarchy operators of an id column follow the hierarchy of its table'
   it('asks for the hierarchy of the entity of the condition, once', fakeAsync(() => {
     setUp(column('pet_taskid'), of(['pet_taskid']));
 
-    expect(getHierarchyKeys.calls.allArgs().map(([entity]) => entity)).toEqual(['pet_task']);
+    expect(vi.mocked(getHierarchyKeys).mock.calls.map(([entity]) => entity)).toEqual(['pet_task']);
     expect(getLookupTargets).not.toHaveBeenCalled();
     finish();
   }));
@@ -158,7 +159,7 @@ describe('Hierarchy operators of an id column follow the hierarchy of its table'
   }));
 
   it('shows the full list when the request fails, and narrows it after Reload', fakeAsync(() => {
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
     let calls = 0;
     setUp(column('processid'), new Observable<HierarchyKeys>(subscriber => {
       calls++;

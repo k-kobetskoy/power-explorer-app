@@ -30,23 +30,23 @@ describe('QueryHistoryService', () => {
     beforeEach(() => configure());
 
     it('starts with nothing to undo or redo', () => {
-      expect(history.canUndo).toBeFalse();
-      expect(history.canRedo).toBeFalse();
+      expect(history.canUndo).toBe(false);
+      expect(history.canRedo).toBe(false);
     });
 
     it('undoes and redoes an added node, which keeps its id', fakeAsync(() => {
       const attribute = tree.addNode(QueryNodeData.Attribute.NodeName, entity());
       const id = attribute.id;
       settle();
-      expect(history.canUndo).toBeTrue();
+      expect(history.canUndo).toBe(true);
 
       history.undo();
       expect(entity().next).toBeNull();
-      expect(history.canRedo).toBeTrue();
+      expect(history.canRedo).toBe(true);
 
       history.redo();
       expect(entity().next.id).toBe(id);
-      expect(history.canRedo).toBeFalse();
+      expect(history.canRedo).toBe(false);
       flush();
     }));
 
@@ -74,7 +74,7 @@ describe('QueryHistoryService', () => {
       history.undo();
 
       expect(entity().next).toBeNull();
-      expect(history.canUndo).toBeFalse();
+      expect(history.canUndo).toBe(false);
       flush();
     }));
 
@@ -111,12 +111,12 @@ describe('QueryHistoryService', () => {
       tree.addNode(QueryNodeData.Attribute.NodeName, entity());
       settle();
       history.undo();
-      expect(history.canRedo).toBeTrue();
+      expect(history.canRedo).toBe(true);
 
       tree.addNode(QueryNodeData.Order.NodeName, entity());
       settle();
 
-      expect(history.canRedo).toBeFalse();
+      expect(history.canRedo).toBe(false);
       flush();
     }));
 
@@ -132,7 +132,7 @@ describe('QueryHistoryService', () => {
       settle();
 
       expect(history.canUndo).toBe(steps);
-      expect(history.canRedo).toBeFalse();
+      expect(history.canRedo).toBe(false);
       flush();
     }));
 
@@ -276,14 +276,14 @@ describe('QueryHistoryService', () => {
       tree.addNode(QueryNodeData.Attribute.NodeName, entity());
       settle();
       tree.toggleNode(filter);
-      expect(filter.isExpanded).toBeFalse();
+      expect(filter.isExpanded).toBe(false);
 
       history.undo();
 
       const same = entity().next;
       expect(same.id).toBe(filter.id);
-      expect(same.isExpanded).toBeFalse();
-      expect(same.next.visible).toBeFalse();
+      expect(same.isExpanded).toBe(false);
+      expect(same.next.visible).toBe(false);
       flush();
     }));
   });
@@ -298,10 +298,10 @@ describe('QueryHistoryService', () => {
       settle();
       const built = xml();
 
-      expect(history.reset()).toBeTrue();
+      expect(history.reset()).toBe(true);
       expect(xml()).toBe('<fetch top="10">\n  <entity />\n</fetch>');
       expect(tree.selectedNode.tagName).toBe('entity');
-      expect(tree.isNewNode(tree.selectedNode)).toBeTrue();
+      expect(tree.isNewNode(tree.selectedNode)).toBe(true);
 
       history.undo();
       expect(xml()).toBe(built);
@@ -309,8 +309,8 @@ describe('QueryHistoryService', () => {
     }));
 
     it('is not a step when the query is the initial one', fakeAsync(() => {
-      expect(history.reset()).toBeFalse();
-      expect(history.canUndo).toBeFalse();
+      expect(history.reset()).toBe(false);
+      expect(history.canUndo).toBe(false);
       flush();
     }));
   });
@@ -324,13 +324,13 @@ describe('QueryHistoryService', () => {
       attribute.setAttribute(AttributeAttriubuteData.Name, 'name');
       settle();
       history.undo();
-      expect(history.canRedo).toBeTrue();
+      expect(history.canRedo).toBe(true);
 
       // The form of the restored node fills in a default
       entity().next.setAttribute(AttributeAttriubuteData.Alias, 'alias');
       settle();
 
-      expect(history.canRedo).toBeTrue();
+      expect(history.canRedo).toBe(true);
       flush();
     }));
   });
@@ -349,7 +349,7 @@ describe('QueryHistoryService', () => {
 
       const rebuilt = TestBed.inject(QueryTreeBuilderService).build(before.root);
 
-      expect(sameQuery(snapshotOf(rebuilt.root, null).root, before.root)).toBeTrue();
+      expect(sameQuery(snapshotOf(rebuilt.root, null).root, before.root)).toBe(true);
       expect(snapshotOf(rebuilt.root, null).root.children[0].children[0].id).toBe(filter.id);
       flush();
     }));

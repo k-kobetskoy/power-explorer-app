@@ -29,7 +29,7 @@ describe('ConditionNodeColumnComparisonValidatorService (PER-173)', () => {
   function parse(text: string): void {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
   }
 
   const first = (tagName: string): QueryNode => [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName);
@@ -171,7 +171,7 @@ describe('ConditionNodeColumnComparisonValidatorService (PER-173)', () => {
         parse(inside(valueOf));
         const result = conditionResult();
         flush();
-        expect(valueOfErrors(result())).withContext(valueOf).toEqual([]);
+        expect(valueOfErrors(result()), valueOf).toEqual([]);
       }
     }));
 

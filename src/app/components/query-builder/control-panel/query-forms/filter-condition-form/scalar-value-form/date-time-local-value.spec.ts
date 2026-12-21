@@ -77,7 +77,7 @@ describe('DateTimeLocalValueAccessor', () => {
   it('does not change the value of the control by showing it', () => {
     const { fixture } = create('2026-01-01');
     expect(fixture.componentInstance.control.value).toBe('2026-01-01');
-    expect(fixture.componentInstance.control.dirty).toBeFalse();
+    expect(fixture.componentInstance.control.dirty).toBe(false);
   });
 
   it('writes what the user picks', () => {

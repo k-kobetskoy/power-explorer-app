@@ -43,16 +43,16 @@ describe('EntityNameServerValidatorService', () => {
 
   it('becomes valid when the list loads after changes$ fired', () => {
     setup(() => throwError(() => new Error('boom')), () => of([{ logicalName: 'account' }]));
-    expect(last().isValid).toBeFalse();
+    expect(last().isValid).toBe(false);
     changes$.next();
-    expect(last().isValid).toBeTrue();
+    expect(last().isValid).toBe(true);
   });
 
   it('drops the previous verdict while the list of a new environment loads', () => {
     // The real list stream follows the environment itself: one subscription, a new list per environment
     const list$ = new BehaviorSubject<any>([{ logicalName: 'account' }]);
     setup(() => list$);
-    expect(last().isValid).toBeTrue();
+    expect(last().isValid).toBe(true);
     changes$.next();
     expect(last()).toEqual({ isValid: false, errors: [] });
     list$.next([{ logicalName: 'contact' }]);

@@ -33,20 +33,20 @@ describe('FetchXML boolean flags', () => {
   }
 
   it('reads true and 1 as on, false and 0 as off', () => {
-    for (const value of ['true', '1', ' 1 ']) { expect(isFetchXmlTrue(value)).toBeTrue(); }
-    for (const value of ['false', '0', '', null, undefined, 'yes', 'True']) { expect(isFetchXmlTrue(value)).toBeFalse(); }
-    for (const value of ['false', '0']) { expect(isFetchXmlFalse(value)).toBeTrue(); }
-    expect(isFetchXmlFalse('')).toBeFalse();
+    for (const value of ['true', '1', ' 1 ']) { expect(isFetchXmlTrue(value)).toBe(true); }
+    for (const value of ['false', '0', '', null, undefined, 'yes', 'True']) { expect(isFetchXmlTrue(value)).toBe(false); }
+    for (const value of ['false', '0']) { expect(isFetchXmlFalse(value)).toBe(true); }
+    expect(isFetchXmlFalse('')).toBe(false);
   });
 
   it('accepts true, false, 1, 0 and empty as a boolean, and nothing else', () => {
-    for (const value of ['true', 'false', '1', '0', '']) { expect(result('boolean', value).isValid).withContext(value).toBeTrue(); }
-    for (const value of ['yes', 'True', '2']) { expect(result('boolean', value).isValid).withContext(value).toBeFalse(); }
+    for (const value of ['true', 'false', '1', '0', '']) { expect(result('boolean', value).isValid, value).toBe(true); }
+    for (const value of ['yes', 'True', '2']) { expect(result('boolean', value).isValid, value).toBe(false); }
   });
 
   it('accepts only lower case and / or as a filter type', () => {
-    for (const value of ['and', 'or', '']) { expect(result('filterType', value).isValid).withContext(value).toBeTrue(); }
-    for (const value of ['AND', 'xor', 'Or']) { expect(result('filterType', value).isValid).withContext(value).toBeFalse(); }
+    for (const value of ['and', 'or', '']) { expect(result('filterType', value).isValid, value).toBe(true); }
+    for (const value of ['AND', 'xor', 'Or']) { expect(result('filterType', value).isValid, value).toBe(false); }
   });
 
   it('checks the flags of filter and order with the boolean validator', () => {
@@ -57,6 +57,6 @@ describe('FetchXML boolean flags', () => {
 
   it('treats aggregate="1" as an aggregate query', () => {
     root.setAttribute(AttributeData.Root.Aggregate, '1');
-    expect(isAggregateQuery(root)).toBeTrue();
+    expect(isAggregateQuery(root)).toBe(true);
   });
 });

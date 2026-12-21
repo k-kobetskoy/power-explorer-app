@@ -7,7 +7,7 @@ describe('ShortcutHintsService', () => {
   it('is on by default', () => {
     localStorage.removeItem(SHORTCUT_HINTS_STORAGE_KEY);
 
-    expect(TestBed.inject(ShortcutHintsService).enabled).toBeTrue();
+    expect(TestBed.inject(ShortcutHintsService).enabled).toBe(true);
   });
 
   it('remembers the choice', () => {
@@ -15,6 +15,6 @@ describe('ShortcutHintsService', () => {
 
     expect(localStorage.getItem(SHORTCUT_HINTS_STORAGE_KEY)).toBe('false');
     TestBed.resetTestingModule();
-    expect(TestBed.inject(ShortcutHintsService).enabled).toBeFalse();
+    expect(TestBed.inject(ShortcutHintsService).enabled).toBe(false);
   });
 });

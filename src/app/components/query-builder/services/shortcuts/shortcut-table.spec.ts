@@ -23,7 +23,7 @@ describe('shortcut table', () => {
     for (const row of SHORTCUT_TABLE) {
       for (const keys of row.keys) {
         const slot = `${row.pane}:${keys}`;
-        expect(seen.get(slot)).withContext(`${slot} is used by ${seen.get(slot)} and ${row.id}`).toBeUndefined();
+        expect(seen.get(slot), `${slot} is used by ${seen.get(slot)} and ${row.id}`).toBeUndefined();
         seen.set(slot, row.id);
       }
     }
@@ -52,53 +52,53 @@ describe('shortcut table', () => {
 
 describe('key matching', () => {
   it('needs Ctrl on Windows and Linux, and Cmd on macOS', () => {
-    expect(matchesKeys('Mod+Z', key({ key: 'z', ctrlKey: true }), false)).toBeTrue();
-    expect(matchesKeys('Mod+Z', key({ key: 'z', metaKey: true }), false)).toBeFalse();
-    expect(matchesKeys('Mod+Z', key({ key: 'z', metaKey: true }), true)).toBeTrue();
-    expect(matchesKeys('Mod+Z', key({ key: 'z', ctrlKey: true }), true)).toBeFalse();
+    expect(matchesKeys('Mod+Z', key({ key: 'z', ctrlKey: true }), false)).toBe(true);
+    expect(matchesKeys('Mod+Z', key({ key: 'z', metaKey: true }), false)).toBe(false);
+    expect(matchesKeys('Mod+Z', key({ key: 'z', metaKey: true }), true)).toBe(true);
+    expect(matchesKeys('Mod+Z', key({ key: 'z', ctrlKey: true }), true)).toBe(false);
   });
 
   it('does not match when a modifier is added or missing', () => {
-    expect(matchesKeys('Mod+Z', key({ key: 'Z', ctrlKey: true, shiftKey: true }), false)).toBeFalse();
-    expect(matchesKeys('Mod+Shift+Z', key({ key: 'Z', ctrlKey: true, shiftKey: true }), false)).toBeTrue();
-    expect(matchesKeys('Mod+Z', key({ key: 'z', ctrlKey: true, altKey: true }), false)).toBeFalse();
-    expect(matchesKeys('Mod+Z', key({ key: 'z' }), false)).toBeFalse();
+    expect(matchesKeys('Mod+Z', key({ key: 'Z', ctrlKey: true, shiftKey: true }), false)).toBe(false);
+    expect(matchesKeys('Mod+Shift+Z', key({ key: 'Z', ctrlKey: true, shiftKey: true }), false)).toBe(true);
+    expect(matchesKeys('Mod+Z', key({ key: 'z', ctrlKey: true, altKey: true }), false)).toBe(false);
+    expect(matchesKeys('Mod+Z', key({ key: 'z' }), false)).toBe(false);
   });
 
   it('matches a Latin letter as typed, whatever its place on the keyboard', () => {
     // Dvorak: the key that sits in the Z place types a ";"
-    expect(matchesKeys('Mod+Z', key({ key: 'z', code: 'Semicolon', ctrlKey: true }), false)).toBeTrue();
+    expect(matchesKeys('Mod+Z', key({ key: 'z', code: 'Semicolon', ctrlKey: true }), false)).toBe(true);
   });
 
   it('matches a letter by its place when the layout is not Latin', () => {
     // Russian layout: Ctrl+Z types "я" on the Z place
-    expect(matchesKeys('Mod+Z', key({ key: 'я', code: 'KeyZ', ctrlKey: true }), false)).toBeTrue();
-    expect(matchesKeys('Mod+Y', key({ key: 'н', code: 'KeyY', ctrlKey: true }), false)).toBeTrue();
-    expect(matchesKeys('Mod+Z', key({ key: 'ч', code: 'KeyX', ctrlKey: true }), false)).toBeFalse();
+    expect(matchesKeys('Mod+Z', key({ key: 'я', code: 'KeyZ', ctrlKey: true }), false)).toBe(true);
+    expect(matchesKeys('Mod+Y', key({ key: 'н', code: 'KeyY', ctrlKey: true }), false)).toBe(true);
+    expect(matchesKeys('Mod+Z', key({ key: 'ч', code: 'KeyX', ctrlKey: true }), false)).toBe(false);
   });
 
   it('matches a symbol by what it types', () => {
-    expect(matchesKeys('Mod+/', key({ key: '/', code: 'Slash', ctrlKey: true }), false)).toBeTrue();
-    expect(matchesKeys('Mod+,', key({ key: ',', code: 'Comma', metaKey: true }), true)).toBeTrue();
+    expect(matchesKeys('Mod+/', key({ key: '/', code: 'Slash', ctrlKey: true }), false)).toBe(true);
+    expect(matchesKeys('Mod+,', key({ key: ',', code: 'Comma', metaKey: true }), true)).toBe(true);
   });
 
   it('finds the row by any of its keys', () => {
     const redo = shortcutById('redo') as ShortcutDefinition;
 
-    expect(matchesShortcut(redo, key({ key: 'y', ctrlKey: true }), false)).toBeTrue();
-    expect(matchesShortcut(redo, key({ key: 'Z', ctrlKey: true, shiftKey: true }), false)).toBeTrue();
-    expect(matchesShortcut(redo, key({ key: 'z', ctrlKey: true }), false)).toBeFalse();
+    expect(matchesShortcut(redo, key({ key: 'y', ctrlKey: true }), false)).toBe(true);
+    expect(matchesShortcut(redo, key({ key: 'Z', ctrlKey: true, shiftKey: true }), false)).toBe(true);
+    expect(matchesShortcut(redo, key({ key: 'z', ctrlKey: true }), false)).toBe(false);
   });
 
   it('knows the keys of Electron', () => {
-    expect(isReservedKey(key({ key: '+', ctrlKey: true }))).toBeTrue();
-    expect(isReservedKey(key({ key: '-', ctrlKey: true }))).toBeTrue();
-    expect(isReservedKey(key({ key: '0', metaKey: true }))).toBeTrue();
-    expect(isReservedKey(key({ key: 'r', ctrlKey: true }))).toBeTrue();
-    expect(isReservedKey(key({ key: 'I', ctrlKey: true, shiftKey: true }))).toBeTrue();
-    expect(isReservedKey(key({ key: 'F5' }))).toBeTrue();
-    expect(isReservedKey(key({ key: 'F12' }))).toBeTrue();
-    expect(isReservedKey(key({ key: 'z', ctrlKey: true }))).toBeFalse();
-    expect(isReservedKey(key({ key: '/', ctrlKey: true }))).toBeFalse();
+    expect(isReservedKey(key({ key: '+', ctrlKey: true }))).toBe(true);
+    expect(isReservedKey(key({ key: '-', ctrlKey: true }))).toBe(true);
+    expect(isReservedKey(key({ key: '0', metaKey: true }))).toBe(true);
+    expect(isReservedKey(key({ key: 'r', ctrlKey: true }))).toBe(true);
+    expect(isReservedKey(key({ key: 'I', ctrlKey: true, shiftKey: true }))).toBe(true);
+    expect(isReservedKey(key({ key: 'F5' }))).toBe(true);
+    expect(isReservedKey(key({ key: 'F12' }))).toBe(true);
+    expect(isReservedKey(key({ key: 'z', ctrlKey: true }))).toBe(false);
+    expect(isReservedKey(key({ key: '/', ctrlKey: true }))).toBe(false);
   });
 });

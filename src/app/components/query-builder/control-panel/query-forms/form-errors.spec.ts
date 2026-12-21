@@ -38,12 +38,12 @@ describe('Form errors', () => {
       imports: [ControlPanelComponent, TreePanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(
       ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
     const columns = of([column('name', 'String'), column('accountid', 'Uniqueidentifier')]);
-    spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').and.returnValue(columns);
-    spyOn(TestBed.inject(AttributeEntityService), 'getJoinAttributes').and.returnValue(columns);
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    vi.spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').mockReturnValue(columns);
+    vi.spyOn(TestBed.inject(AttributeEntityService), 'getJoinAttributes').mockReturnValue(columns);
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
     nodeTree = TestBed.inject(NodeTreeService);
     parseService = TestBed.inject(XmlParseService);
@@ -75,7 +75,7 @@ describe('Form errors', () => {
   function parse(text: string): QueryNode[] {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     return [...nodeTree.getNodeTree().value];
   }
 
@@ -117,7 +117,7 @@ describe('Form errors', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }));
       settle();
       expect(errorOf('name')).toBeNull();
-      expect(input.hasAttribute('aria-invalid')).toBeFalse();
+      expect(input.hasAttribute('aria-invalid')).toBe(false);
 
       input.blur();
       settle();
@@ -150,7 +150,7 @@ describe('Form errors', () => {
       select(attribute);
 
       expect(errorOf('dategrouping')).toContain('Date grouping may have no effect without Group by.');
-      expect(element().querySelector('#attribute-date-grouping')?.hasAttribute('aria-invalid')).toBeFalse();
+      expect(element().querySelector('#attribute-date-grouping')?.hasAttribute('aria-invalid')).toBe(false);
       expect(element().querySelector('#error-dategrouping .icon-warning')).not.toBeNull();
       expect(element().querySelector('#error-dategrouping .icon-error')).toBeNull();
       finish();
@@ -221,19 +221,19 @@ describe('Form errors', () => {
 
     it('a node is new until the first form is closed', () => {
       const attribute = newAttribute();
-      expect(nodeTree.isNewNode(attribute)).toBeTrue();
+      expect(nodeTree.isNewNode(attribute)).toBe(true);
 
       const first = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef);
       expect(messageOf(first, 'name')()).toBe('');
       destroy();
 
-      expect(nodeTree.isNewNode(attribute)).toBeFalse();
+      expect(nodeTree.isNewNode(attribute)).toBe(false);
       expect(messageOf(new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef), 'name')()).not.toBe('');
     });
 
     it('the node of Parse and the start entity: the entity of a started query is new, a parsed node is not', () => {
       const parsed = parse('<fetch><entity name="account"><attribute /></entity></fetch>')[2];
-      expect(nodeTree.isNewNode(parsed)).toBeFalse();
+      expect(nodeTree.isNewNode(parsed)).toBe(false);
     });
 
     it('puts an error of an attribute that the form has no input for on the last line, with the way to fix it', () => {
@@ -306,13 +306,13 @@ describe('Form errors', () => {
         <filter type="xor"><condition attribute="name" operator="zz" value="x" /></filter></entity></fetch>`);
 
       select(nodesOf('order')[0]);
-      expect(marked('attribute')).withContext('order').not.toBeNull();
+      expect(marked('attribute'), 'order').not.toBeNull();
 
       select(nodesOf('filter')[0]);
-      expect(marked('type')).withContext('filter').not.toBeNull();
+      expect(marked('type'), 'filter').not.toBeNull();
 
       select(nodesOf('condition')[0]);
-      expect(marked('operator')).withContext('condition').not.toBeNull();
+      expect(marked('operator'), 'condition').not.toBeNull();
       finish();
     }));
 
@@ -321,7 +321,7 @@ describe('Form errors', () => {
       select(nodesOf('link-entity')[0]);
 
       const form: LinkEntityFormComponent = fixture.debugElement.query(By.directive(LinkEntityFormComponent)).componentInstance;
-      expect(form.advancedOpened).toBeTrue();
+      expect(form.advancedOpened).toBe(true);
       expect(errorOf('intersect')).toContain('boolean');
       finish();
     }));
@@ -365,9 +365,9 @@ describe('Form errors', () => {
           <attribute name="name" alias="${alias}" /><link-entity name="contact" from="a" to="b" alias="${alias}" /></entity></fetch>`);
         settle();
 
-        expect(resultOf(entity).errors).withContext(`entity '${alias}'`).toEqual([]);
-        expect(resultOf(attribute).errors.join()).withContext(`attribute '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
-        expect(resultOf(link).errors.join()).withContext(`link-entity '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
+        expect(resultOf(entity).errors, `entity '${alias}'`).toEqual([]);
+        expect(resultOf(attribute).errors.join(), `attribute '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
+        expect(resultOf(link).errors.join(), `link-entity '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
       }
       finish();
     }));
@@ -395,7 +395,7 @@ describe('Form errors', () => {
       for (const node of withErrors) {
         select(node);
         for (const error of errorsOf(resultOf(node))) {
-          expect(text()).withContext(`${node.tagName}: ${error.message}`).toContain(error.message);
+          expect(text(), `${node.tagName}: ${error.message}`).toContain(error.message);
         }
       }
       finish();
