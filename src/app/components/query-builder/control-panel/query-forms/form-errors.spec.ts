@@ -365,9 +365,9 @@ describe('Form errors', () => {
           <attribute name="name" alias="${alias}" /><link-entity name="contact" from="a" to="b" alias="${alias}" /></entity></fetch>`);
         settle();
 
-        expect(resultOf(entity).errors).withContext(`entity '${alias}'`).toEqual([]);
-        expect(resultOf(attribute).errors.join()).withContext(`attribute '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
-        expect(resultOf(link).errors.join()).withContext(`link-entity '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
+        expect(resultOf(entity).errors, `entity '${alias}'`).toEqual([]);
+        expect(resultOf(attribute).errors.join(), `attribute '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
+        expect(resultOf(link).errors.join(), `link-entity '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
       }
       finish();
     }));
