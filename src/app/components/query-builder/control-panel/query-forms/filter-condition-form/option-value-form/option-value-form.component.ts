@@ -24,6 +24,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { CenterHighlightedOptionDirective } from '../../helpers/center-highlighted-option.directive';
 
 /** The id of the field of the codes, in MultiValueFormComponent. */
 const MULTI_VALUES_ID = 'multi-values';
@@ -50,6 +51,7 @@ export type EmptyOptionsReason = 'no-environment' | 'invalid-entity' | 'load-fai
         ReactiveFormsModule,
         MultiValueFormComponent,
         OptionMultiSelectComponent,
+        CenterHighlightedOptionDirective,
         FormsModule
     ],
     selector: 'app-option-value-form',
