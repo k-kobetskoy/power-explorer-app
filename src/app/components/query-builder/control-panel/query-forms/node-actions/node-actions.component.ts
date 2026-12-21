@@ -32,7 +32,7 @@ export class NodeActionsComponent {
 
   private commands = inject(BuilderCommandsService);
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
 
   constructor() {
     // The button shows the state of the node, which the tree row can change too

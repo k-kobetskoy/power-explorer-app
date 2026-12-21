@@ -50,7 +50,7 @@ export class StringFormComponent extends OperatorValueBaseFormComponent {
     this.operatorFormControl.valueChanges
       .pipe(startWith(this.operatorFormControl.value), takeUntilDestroyed(this.destroyRef))
       .subscribe(value => {
-        this.showWildcardInfo$.next(['like', 'not-like'].includes(value?.toLowerCase()));
+        this.showWildcardInfo$.next(['like', 'not-like'].includes(value?.toLowerCase() ?? ''));
       });
   }
 }

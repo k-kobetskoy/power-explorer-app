@@ -58,6 +58,6 @@ function strayOption(place: LinkPlace | null, type: string): LinkTypeOption | nu
   return {
     value: type,
     label: type,
-    description: place === 'link-entity' ? 'Does not work under a link-entity' : FILTER_OPTIONS.find(option => option.value === type).description
+    description: place === 'link-entity' ? 'Does not work under a link-entity' : FILTER_OPTIONS.find(option => option.value === type)!.description
   };
 }

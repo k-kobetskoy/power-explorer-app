@@ -78,7 +78,7 @@ function entityNameAttribute$(entityNode: QueryNode): Observable<NodeAttribute |
 }
 
 /** Whether the entity name of a node is valid: only the name counts, an error on another attribute does not. */
-export function entityNameIsValid$(entityNode: QueryNode): Observable<boolean> {
+export function entityNameIsValid$(entityNode: QueryNode | null): Observable<boolean> {
   if (!entityNode) {
     return of(false);
   }
@@ -90,7 +90,7 @@ export function entityNameIsValid$(entityNode: QueryNode): Observable<boolean> {
 }
 
 /** Metadata of the entity a node names, loaded only while that name is valid; empty otherwise. */
-export function validEntityMetadata$<T>(entityNode: QueryNode, source: MetadataSource<T>): Observable<T> {
+export function validEntityMetadata$<T>(entityNode: QueryNode | null, source: MetadataSource<T>): Observable<T> {
   if (!entityNode) {
     return of(source.empty);
   }
@@ -108,7 +108,7 @@ export function validEntityMetadata$<T>(entityNode: QueryNode, source: MetadataS
 }
 
 /** Metadata of a parent entity: empty while the name of the parent entity is missing or invalid. */
-export function parentEntityMetadata$<T>(parentEntityNode: QueryNode, source: MetadataSource<T>): Observable<T> {
+export function parentEntityMetadata$<T>(parentEntityNode: QueryNode | null, source: MetadataSource<T>): Observable<T> {
   return validEntityMetadata$(parentEntityNode, source);
 }
 

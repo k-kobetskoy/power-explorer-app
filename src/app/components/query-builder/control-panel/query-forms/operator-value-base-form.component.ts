@@ -50,10 +50,10 @@ export class OperatorValueBaseFormComponent implements OnInit {
     /** The operator can compare columns, whatever the select offers. */
     operatorComparesColumns$ = new BehaviorSubject<boolean>(false);
 
-    readonly attributeValue = input<string>(undefined);
+    readonly attributeValue = input.required<string>();
     /** The type of the column, as Dataverse names it (see AttributeType). */
-    readonly attributeType = input<string>(undefined);
-    readonly selectedNode = input<QueryNode>(undefined);
+    readonly attributeType = input.required<string>();
+    readonly selectedNode = input.required<QueryNode>();
     /** The errors of the condition. The value field of another operator is a new field: its error waits for the user to leave it. */
     readonly errors = input.required<FormErrors>();
 
@@ -81,8 +81,8 @@ export class OperatorValueBaseFormComponent implements OnInit {
         this.updateCompareAvailability(this.operatorFormControl.value);
     }
 
-    private updateCompareAvailability(operator: string) {
-        const compares = comparesColumns(operator);
+    private updateCompareAvailability(operator: string | null) {
+        const compares = comparesColumns(operator ?? '');
         this.operatorComparesColumns$.next(compares);
         this.canCompare$.next(compares && this.operators.some(option => option.value === operator));
     }
@@ -106,8 +106,8 @@ export class OperatorValueBaseFormComponent implements OnInit {
         }
     }
 
-    private followOperatorFacts<T>(load: (entityName: string, loading?: Subject<boolean>) => Observable<T>, keep: (facts: T) => void) {
-        columnOwnerMetadata$<T>(this.selectedNode(), {
+    private followOperatorFacts<T>(load: (entityName: string, loading?: Subject<boolean>) => Observable<T>, keep: (facts: T | undefined) => void) {
+        columnOwnerMetadata$<T | undefined>(this.selectedNode(), {
             load,
             empty: undefined,
             retryOn$: this.attributeService.changes$
@@ -125,9 +125,9 @@ export class OperatorValueBaseFormComponent implements OnInit {
         this.updateInputs(this.operatorFormControl.value);
     }
 
-    private updateInputs(operator: string) {
+    private updateInputs(operator: string | null) {
         this.showMultiValueInput$.next(this.isMultiValueOperator(operator));
-        this.showValueInput$.next(!this.isMultiValueOperator(operator) && !FilterStaticData.isValuelessOperator(operator));
+        this.showValueInput$.next(!this.isMultiValueOperator(operator) && !FilterStaticData.isValuelessOperator(operator ?? ''));
         this.updateCompareAvailability(operator);
     }
 
@@ -189,7 +189,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
     }
 
     // The condition has one of `value` and `valueof`, never both. The other one starts empty
-    private switchCompareMode(mode: CompareMode) {
+    private switchCompareMode(mode: CompareMode | null) {
         const selectedNode = this.selectedNode();
         if (mode === 'column') {
             selectedNode.removeAttribute(AttributeNames.conditionValue);
@@ -203,11 +203,11 @@ export class OperatorValueBaseFormComponent implements OnInit {
     }
 
     // Leaves in the node only the kind of value the operator takes
-    private adjustValuesToOperator(operator: string) {
+    private adjustValuesToOperator(operator: string | null) {
         const selectedNode = this.selectedNode();
 
         // Only some operators compare columns. The user chose this operator in the form, so the column goes with the rest
-        if (!comparesColumns(operator)) {
+        if (!comparesColumns(operator ?? '')) {
             selectedNode.removeAttribute(AttributeNames.conditionValueOf);
         }
 
@@ -218,7 +218,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
 
         this.multiValueNodesService.clearValueNodes(selectedNode);
 
-        if (FilterStaticData.isValuelessOperator(operator)) {
+        if (FilterStaticData.isValuelessOperator(operator ?? '')) {
             selectedNode.removeAttribute(AttributeNames.conditionValue);
         } else if (!selectedNode.findAttribute(AttributeData.Condition.Value.EditorName)
             && !selectedNode.findAttribute(AttributeNames.conditionValueOf)) {
@@ -227,7 +227,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
     }
 
     // Check if the operator is a multi-value operator
-    protected isMultiValueOperator(operatorValue: string): boolean {
-        return FilterStaticData.isMultiValueOperator(operatorValue);
+    protected isMultiValueOperator(operatorValue: string | null): boolean {
+        return FilterStaticData.isMultiValueOperator(operatorValue ?? '');
     }
 }

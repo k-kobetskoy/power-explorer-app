@@ -91,7 +91,9 @@ function mapColumns(dataKeys: string[], plan: ColumnPlan, metadata: EntityMetada
   const unclaimed = new Set(dataKeys);
   const claim = (...candidates: string[]) => {
     const found = candidates.find(candidate => unclaimed.has(candidate));
-    unclaimed.delete(found);
+    if (found !== undefined) {
+      unclaimed.delete(found);
+    }
     return found ?? null;
   };
   const prefixes = resolveLinkPrefixes(dataKeys, plan);
@@ -155,7 +157,8 @@ function namedColumn(
   metadata: EntityMetadata,
   claim: (...candidates: string[]) => string | null
 ): [string, Column] {
-  const { name, alias } = attribute;
+  const { alias } = attribute;
+  const name = attribute.name!;
   const model = metadata.get(entity.entityName)?.get(name);
   const isPrimary = index === 0;
 
@@ -167,7 +170,7 @@ function namedColumn(
   if (isPrimary) {
     // a lookup arrives as _name_value, whether or not the metadata knows that it is one
     dataKey = alias ? claim(alias) : claim(`_${name}_value`, name);
-    key = dataKey ?? alias ?? (LOOKUP_TYPES.includes(model?.attributeType) ? `_${name}_value` : name);
+    key = dataKey ?? alias ?? (model && LOOKUP_TYPES.includes(model.attributeType) ? `_${name}_value` : name);
     logicalName = alias ?? key;
     displayName = alias ?? (model?.displayName || name);
   } else {
@@ -223,7 +226,7 @@ function primaryBlock(
 
   return names.flatMap((name): [string, Column][] => {
     const model = models.get(name);
-    const dataKey = dataKeys.get(name);
+    const dataKey = dataKeys.get(name)!;
     const key = namedKeys.has(name) ? dataKey : name;
 
     return key ? [[key, {
@@ -283,7 +286,7 @@ function crossApplyBlock(
     .sort(([a], [b]) => a.localeCompare(b));
 
   return models.flatMap(([name, model]): [string, Column][] => {
-    const dataKey = claim(model.schemaName);
+    const dataKey = claim(model.schemaName!);
 
     return dataKey ? [[dataKey, {
       dataKey,
@@ -340,7 +343,7 @@ function resolveLinkPrefixes(dataKeys: string[], plan: ColumnPlan): (string | nu
     // the sort is stable: equal matches stay in document order of the links, then ascending number
     links
       .flatMap(({ entity, index }) => generated.map(prefix =>
-        ({ index, prefix, explained: countExplained(entity, properties.get(prefix)) })))
+        ({ index, prefix, explained: countExplained(entity, properties.get(prefix)!) })))
       .filter(match => match.explained > 0)
       .sort((a, b) => b.explained - a.explained)
       .forEach(({ index, prefix }) => take(index, prefix));
@@ -361,7 +364,7 @@ function countExplained(entity: PlannedEntity, properties: string[]): number {
 
 function toCell(row: any, column: Column, environmentBrowserUrl: string): CellData {
   const { dataKey, entityName, attributeLogicalName } = column;
-  const cell: CellData = { attributeLogicalName, entityName, attributeRawValue: row[dataKey] ?? '' };
+  const cell: CellData = { attributeLogicalName, entityName, attributeRawValue: row[dataKey!] ?? '' };
 
   const formattedValue = row[`${dataKey}@OData.Community.Display.V1.FormattedValue`];
   if (formattedValue !== undefined) {
@@ -383,7 +386,7 @@ function recordLink(row: any, plan: ColumnPlan, environmentBrowserUrl: string): 
   const primaryId = `${primary.entityName}id`;
   // an aliased primary id is returned under the alias
   const alias = primary.attributes.find(attribute => attribute.name === primaryId && attribute.alias)?.alias;
-  const id = row[primaryId] ?? row[alias];
+  const id = row[primaryId] ?? row[alias!];
 
   return !plan.aggregate && id && environmentBrowserUrl
     ? recordUrl(environmentBrowserUrl, primary.entityName, id)

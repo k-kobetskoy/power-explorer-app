@@ -52,7 +52,7 @@ export function attributeValues(tag: string, attributeName: string): readonly st
  * equals sign with no value the parser puts error nodes there that do not belong to the attribute.
  */
 function attributeBefore(context: CompletionContext): SyntaxNode | null {
-  for (let node = syntaxTree(context.state).resolveInner(context.pos, -1); node; node = node.parent) {
+  for (let node: SyntaxNode | null = syntaxTree(context.state).resolveInner(context.pos, -1); node; node = node.parent) {
     if (node.name === 'OpenTag' || node.name === 'SelfClosingTag') {
       return node.getChildren('Attribute').filter(attribute => attribute.from < context.pos).pop() ?? null;
     }
@@ -244,7 +244,7 @@ function completeAttributeValue(
   const tagNode = attribute.parent;
   const tagName = tagNode?.getChild('TagName');
   const attributeName = attribute.getChild('AttributeName');
-  if (!tagName || !attributeName) return null;
+  if (!tagNode || !tagName || !attributeName) return null;
 
   const tag = doc.sliceString(tagName.from, tagName.to);
   const name = doc.sliceString(attributeName.from, attributeName.to);
@@ -269,7 +269,7 @@ function completeAttributeValue(
     const text = valueNode ? doc.sliceString(valueNode.from, valueNode.to) : opening;
     closed = isClosed(text);
     if (closed) {
-      const closingQuote = valueNode.to - 1;
+      const closingQuote = valueNode!.to - 1;
       if (context.pos > closingQuote) return null;
       to = closingQuote;
     }
@@ -295,6 +295,8 @@ function completeAttributeValue(
   });
 
   if (fixedValues) return result(fixedValues.map(value => ({ value })), 'enum');
+
+  if (!target || !names) return null;
 
   const owner = target.kind === 'column' ? columnOwnerName(context.state, tagNode, target.owner) : null;
   const suggestions$ = namesFor(names, target, owner);
