@@ -212,6 +212,12 @@ The scenarios for PER-142:
 |---|---|---|
 | `entityname-field.spec.ts`: the Entity field of a new condition and a new order picks a link-entity, writes its alias to the XML (first in an order) and the query runs, the tree shows `bu.name`; another Entity makes a column it does not have an error under Attribute at once and turns Execute off, the operator and the value stay, going back clears it; no field in a query without a link-entity; an order inside a link-entity with an `entityname` is an error under Entity, clearing it fixes it; the hint under an outer link-entity (filter and condition) and none under an inner one; the hint of an order in a link-entity | PER-142 | metadata of `systemuser` and `businessunit`, rows of `systemuser` |
 
+The scenarios for PER-179:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `sort-hints.spec.ts`: `distinct` without an order is a warning on the Fetch node (tooltip text) that goes when an order is added, and Execute stays on; no warning with `top`, without `distinct` or with an order in a link-entity; the Order form says "sorted by label" for a choice column, "by number" with `useraworderby`, "by the name of the related record" for a lookup, and nothing for other columns, and follows the picked column | PER-179 | metadata of `account` |
+
 The scenarios for PER-153:
 
 | Spec | Task | Needs |
