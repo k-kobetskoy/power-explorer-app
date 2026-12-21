@@ -8,23 +8,23 @@ describe('column list filter', () => {
     ({ LogicalName: 'x', MetadataId: '', AttributeType: 'String', DisplayName: { UserLocalizedLabel: { Label: 'x' } } as any, ...extra });
 
   it('keeps a column that is valid for forms', () => {
-    expect(isQueryableAttribute(column({ IsValidForForm: true, IsValidForRead: true, AttributeOf: null }))).toBeTrue();
+    expect(isQueryableAttribute(column({ IsValidForForm: true, IsValidForRead: true, AttributeOf: null }))).toBe(true);
   });
 
   it('keeps a form column even when it has AttributeOf', () => {
-    expect(isQueryableAttribute(column({ IsValidForForm: true, AttributeOf: 'ownerid' }))).toBeTrue();
+    expect(isQueryableAttribute(column({ IsValidForForm: true, AttributeOf: 'ownerid' }))).toBe(true);
   });
 
   it('adds a readable column without AttributeOf that is not valid for forms (primary key)', () => {
-    expect(isQueryableAttribute(column({ LogicalName: 'accountid', IsValidForForm: false, IsValidForRead: true, AttributeOf: null }))).toBeTrue();
+    expect(isQueryableAttribute(column({ LogicalName: 'accountid', IsValidForForm: false, IsValidForRead: true, AttributeOf: null }))).toBe(true);
   });
 
   it('drops a companion column: AttributeOf set and not valid for forms', () => {
-    expect(isQueryableAttribute(column({ LogicalName: 'owneridname', IsValidForForm: false, IsValidForRead: true, AttributeOf: 'ownerid' }))).toBeFalse();
+    expect(isQueryableAttribute(column({ LogicalName: 'owneridname', IsValidForForm: false, IsValidForRead: true, AttributeOf: 'ownerid' }))).toBe(false);
   });
 
   it('drops a column that is neither valid for forms nor readable', () => {
-    expect(isQueryableAttribute(column({ IsValidForForm: false, IsValidForRead: false, AttributeOf: null }))).toBeFalse();
+    expect(isQueryableAttribute(column({ IsValidForForm: false, IsValidForRead: false, AttributeOf: null }))).toBe(false);
   });
 
   it('requests the flags and filters on form or read validity', () => {
@@ -169,12 +169,12 @@ describe('date columns (PER-175)', () => {
   });
 
   it('counts only the behavior DateOnly as a column that holds a day', () => {
-    expect(isDateOnly({ format: 'DateOnly', behavior: 'DateOnly' })).toBeTrue();
-    expect(isDateOnly({ format: 'DateAndTime', behavior: 'UserLocal' })).toBeFalse();
+    expect(isDateOnly({ format: 'DateOnly', behavior: 'DateOnly' })).toBe(true);
+    expect(isDateOnly({ format: 'DateAndTime', behavior: 'UserLocal' })).toBe(false);
     // Dataverse runs the operators of hours and minutes on it (PER-175)
-    expect(isDateOnly({ format: 'DateOnly', behavior: 'UserLocal' })).toBeFalse();
-    expect(isDateOnly({ format: 'DateOnly', behavior: 'TimeZoneIndependent' })).toBeFalse();
-    expect(isDateOnly({ format: undefined, behavior: undefined })).toBeFalse();
+    expect(isDateOnly({ format: 'DateOnly', behavior: 'UserLocal' })).toBe(false);
+    expect(isDateOnly({ format: 'DateOnly', behavior: 'TimeZoneIndependent' })).toBe(false);
+    expect(isDateOnly({ format: undefined, behavior: undefined })).toBe(false);
   });
 
   it('does not know a column the answer does not have', () => {

@@ -1,10 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CenterHighlightedOptionDirective } from './center-highlighted-option.directive';
 
 // The tag name is the selector of the directive. The real list is 1 px high until the overlay has placed it.
 @Component({
   imports: [CenterHighlightedOptionDirective],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <hlm-select-content appCenterHighlightedOption [style.height.px]="height()"
       style="display: block; position: relative; overflow-y: auto; width: 200px">

@@ -30,7 +30,7 @@ describe('AttributeNodeAggregateColumnTypeValidatorService', () => {
     view = new EditorView({
       state: EditorState.create({ doc: `<fetch aggregate="${aggregate}"><entity name="account">${attributeXml}</entity></fetch>`, extensions: [xml()] })
     });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     const attribute: QueryNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'attribute');
     let result: ValidationResult;
     subscriptions.push(attribute.validationResult$.subscribe(value => result = value));
@@ -84,22 +84,21 @@ describe('AttributeNodeAggregateColumnTypeValidatorService', () => {
   }));
 
   it('accepts Sum and Average on a number', fakeAsync(() => {
-    expect(resultOf('<attribute name="revenue" alias="s" aggregate="sum" />').isValid).toBeTrue();
-    expect(resultOf('<attribute name="revenue" alias="s" aggregate="avg" />').isValid).toBeTrue();
+    expect(resultOf('<attribute name="revenue" alias="s" aggregate="sum" />').isValid).toBe(true);
+    expect(resultOf('<attribute name="revenue" alias="s" aggregate="avg" />').isValid).toBe(true);
   }));
 
   it('rejects Minimum and Maximum on text, choice, lookup and yes/no, accepts them on numbers and dates', fakeAsync(() => {
     for (const column of ['name', 'industrycode', 'primarycontactid', 'donotemail']) {
-      expect(typeErrors(resultOf(`<attribute name="${column}" alias="m" aggregate="min" />`)))
-        .withContext(column).toEqual([`Minimum works only on number and date columns, and '${column}' is not one.`]);
+      expect(typeErrors(resultOf(`<attribute name="${column}" alias="m" aggregate="min" />`)), column).toEqual([`Minimum works only on number and date columns, and '${column}' is not one.`]);
     }
-    expect(resultOf('<attribute name="revenue" alias="m" aggregate="max" />').isValid).toBeTrue();
-    expect(resultOf('<attribute name="createdon" alias="m" aggregate="min" />').isValid).toBeTrue();
+    expect(resultOf('<attribute name="revenue" alias="m" aggregate="max" />').isValid).toBe(true);
+    expect(resultOf('<attribute name="createdon" alias="m" aggregate="min" />').isValid).toBe(true);
   }));
 
   it('accepts a count on any column', fakeAsync(() => {
     for (const fn of ['count', 'countcolumn']) {
-      expect(resultOf(`<attribute name="name" alias="c" aggregate="${fn}" />`).isValid).withContext(fn).toBeTrue();
+      expect(resultOf(`<attribute name="name" alias="c" aggregate="${fn}" />`).isValid, fn).toBe(true);
     }
   }));
 
@@ -111,9 +110,9 @@ describe('AttributeNodeAggregateColumnTypeValidatorService', () => {
   }));
 
   it('takes a date grouping, and Group by of other columns, as they are', fakeAsync(() => {
-    expect(resultOf('<attribute name="createdon" alias="d" groupby="true" dategrouping="month" />').isValid).toBeTrue();
-    expect(resultOf('<attribute name="name" alias="d" groupby="true" />').isValid).toBeTrue();
-    expect(resultOf('<attribute name="industrycode" alias="d" groupby="true" />').isValid).toBeTrue();
+    expect(resultOf('<attribute name="createdon" alias="d" groupby="true" dategrouping="month" />').isValid).toBe(true);
+    expect(resultOf('<attribute name="name" alias="d" groupby="true" />').isValid).toBe(true);
+    expect(resultOf('<attribute name="industrycode" alias="d" groupby="true" />').isValid).toBe(true);
   }));
 
   it('rejects Group by of a multi-select choice column, which Dataverse cannot group by, and ties the error to Group by (PER-215)', fakeAsync(() => {
@@ -121,7 +120,7 @@ describe('AttributeNodeAggregateColumnTypeValidatorService', () => {
 
     expect(typeErrors(result)).toEqual(["Dataverse cannot group by the multi-select choice column 'channels'."]);
     expect(result.targets?.map(target => target.field)).toEqual(['groupby']);
-    expect(resultOf('<attribute name="channels" alias="c" aggregate="count" />').isValid).toBeTrue();
+    expect(resultOf('<attribute name="channels" alias="c" aggregate="count" />').isValid).toBe(true);
   }));
 
   it('says nothing in a query without Aggregate', fakeAsync(() => {

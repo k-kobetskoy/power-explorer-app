@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { provideIcons } from '@ng-icons/core';
@@ -12,7 +13,7 @@ import { ShortcutDispatcherService } from '../../query-builder/services/shortcut
 
 describe('AppMenuComponent', () => {
   let fixture: ComponentFixture<AppMenuComponent>;
-  let dialog: jasmine.SpyObj<HlmDialogService>;
+  let dialog: MockedObject<HlmDialogService>;
   let closed$: Subject<unknown>;
 
   const menuButton = () => fixture.nativeElement.querySelector('button') as HTMLButtonElement;
@@ -35,8 +36,10 @@ describe('AppMenuComponent', () => {
 
   beforeEach(() => {
     closed$ = new Subject();
-    dialog = jasmine.createSpyObj<HlmDialogService>('HlmDialogService', ['open']);
-    dialog.open.and.returnValue({ closed$: closed$.asObservable() } as ReturnType<HlmDialogService['open']>);
+    dialog = {
+      open: vi.fn().mockName('HlmDialogService.open')
+    } as unknown as MockedObject<HlmDialogService>;
+    dialog.open.mockReturnValue({ closed$: closed$.asObservable() } as ReturnType<HlmDialogService['open']>);
     TestBed.configureTestingModule({
       imports: [AppMenuComponent],
       providers: [provideQueryBuilderTesting(), provideIcons({ lucideEllipsis }), { provide: HlmDialogService, useValue: dialog }]
@@ -71,7 +74,7 @@ describe('AppMenuComponent', () => {
     openMenu();
 
     menuItem('Settings').click();
-    expect(dialog.open).toHaveBeenCalledOnceWith(SettingsDialogComponent, jasmine.any(Object));
+    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(SettingsDialogComponent, expect.any(Object));
 
     closed$.next(undefined);
     expect(document.activeElement).toBe(menuButton());
@@ -80,7 +83,7 @@ describe('AppMenuComponent', () => {
   it('opens the Settings window on Ctrl+, (Cmd+, on macOS)', () => {
     const event = pressCtrlComma();
 
-    expect(event.defaultPrevented).toBeTrue();
+    expect(event.defaultPrevented).toBe(true);
     expect(dialog.open).toHaveBeenCalledTimes(1);
   });
 
@@ -105,6 +108,6 @@ describe('AppMenuComponent', () => {
 
     menuItem('About').click();
 
-    expect(dialog.open).toHaveBeenCalledOnceWith(AboutDialogComponent, jasmine.objectContaining({ showCloseButton: false }));
+    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(AboutDialogComponent, expect.objectContaining({ showCloseButton: false }));
   });
 });

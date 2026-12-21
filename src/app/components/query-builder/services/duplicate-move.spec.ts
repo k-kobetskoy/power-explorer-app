@@ -76,13 +76,13 @@ describe('Duplicate and Move', () => {
 
       expect(copy.comments.before).toEqual(['kept']);
       expect(copy.comments).not.toBe(original.comments);
-      expect(copy.disabled).toBeTrue();
+      expect(copy.disabled).toBe(true);
     });
 
     it('does not copy the fetch, the entity or a value', () => {
-      expect(tree.canDuplicate(root())).toBeFalse();
-      expect(tree.canDuplicate(entity())).toBeFalse();
-      expect(commands.duplicate(entity())).toBeFalse();
+      expect(tree.canDuplicate(root())).toBe(false);
+      expect(tree.canDuplicate(entity())).toBe(false);
+      expect(commands.duplicate(entity())).toBe(false);
     });
 
     it('is one step of the history', fakeAsync(() => {
@@ -107,7 +107,7 @@ describe('Duplicate and Move', () => {
       attribute('b');
       const third = attribute('c');
 
-      expect(tree.moveNode(third, -1)).toBeTrue();
+      expect(tree.moveNode(third, -1)).toBe(true);
 
       expect(names(entity())).toEqual(['a', 'c', 'b']);
       expect(xml().indexOf('name="c"')).toBeLessThan(xml().indexOf('name="b"'));
@@ -117,7 +117,7 @@ describe('Duplicate and Move', () => {
       const first = attribute('a');
       attribute('b');
 
-      expect(tree.moveNode(first, 1)).toBeTrue();
+      expect(tree.moveNode(first, 1)).toBe(true);
 
       expect(names(entity())).toEqual(['b', 'a']);
     });
@@ -126,9 +126,9 @@ describe('Duplicate and Move', () => {
       const first = attribute('a');
       const last = attribute('b');
 
-      expect(tree.moveNode(first, -1)).toBeFalse();
-      expect(tree.moveNode(last, 1)).toBeFalse();
-      expect(commands.move(first, -1)).toBeFalse();
+      expect(tree.moveNode(first, -1)).toBe(false);
+      expect(tree.moveNode(last, 1)).toBe(false);
+      expect(commands.move(first, -1)).toBe(false);
       expect(names(entity())).toEqual(['a', 'b']);
     });
 
@@ -218,11 +218,11 @@ describe('Duplicate and Move', () => {
       tree.selectedNode$ = entity();
 
       commands.navigate('left');
-      expect(entity().isExpanded).toBeFalse();
-      expect(a.visible).toBeFalse();
+      expect(entity().isExpanded).toBe(false);
+      expect(a.visible).toBe(false);
 
       commands.navigate('right');
-      expect(entity().isExpanded).toBeTrue();
+      expect(entity().isExpanded).toBe(true);
       expect(tree.selectedNode).toBe(entity());
 
       commands.navigate('right');
@@ -247,12 +247,12 @@ describe('Duplicate and Move', () => {
 
       tree.collapseAll();
 
-      expect(root().isExpanded).toBeTrue();
-      expect(entity().isExpanded).toBeTrue();
-      expect(link.isExpanded).toBeFalse();
-      expect(filter.visible).toBeFalse();
-      expect(condition.visible).toBeFalse();
-      expect(link.visible).toBeTrue();
+      expect(root().isExpanded).toBe(true);
+      expect(entity().isExpanded).toBe(true);
+      expect(link.isExpanded).toBe(false);
+      expect(filter.visible).toBe(false);
+      expect(condition.visible).toBe(false);
+      expect(link.visible).toBe(true);
       expect(tree.selectedNode).toBe(link);
     });
 
@@ -262,8 +262,8 @@ describe('Duplicate and Move', () => {
 
       tree.expandAll();
 
-      expect(filter.visible).toBeTrue();
-      expect(condition.visible).toBeTrue();
+      expect(filter.visible).toBe(true);
+      expect(condition.visible).toBe(true);
       expect(commands.visibleNodes.length).toBe(5);
     });
 
@@ -273,13 +273,13 @@ describe('Duplicate and Move', () => {
       const history = TestBed.inject(QueryHistoryService);
       history.undo();
       flushMicrotasks();
-      expect(history.canUndo).toBeFalse();
+      expect(history.canUndo).toBe(false);
 
       commands.collapseAll();
       commands.expandAll();
       flushMicrotasks();
 
-      expect(history.canUndo).toBeFalse();
+      expect(history.canUndo).toBe(false);
       flush();
     }));
   });

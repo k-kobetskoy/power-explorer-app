@@ -150,7 +150,7 @@ describe('CodeEditorComponent', () => {
       render('<fetch top="5" />');
 
       expect(view.state.doc.toString()).toBe('<!-- note --><fetch />');
-      expect(unparsedEdits.hasEdits).toBeTrue();
+      expect(unparsedEdits.hasEdits).toBe(true);
     });
 
     it('stay marked when the text goes back to what the tree showed before the render', () => {
@@ -161,7 +161,7 @@ describe('CodeEditorComponent', () => {
       view.dispatch({ changes: { from: 0, to: 13, insert: '' } });
 
       expect(view.state.doc.toString()).toBe('<fetch />');
-      expect(unparsedEdits.hasEdits).toBeTrue();
+      expect(unparsedEdits.hasEdits).toBe(true);
     });
 
     it('are replaced when the user discards them', () => {
@@ -171,7 +171,7 @@ describe('CodeEditorComponent', () => {
       handle().showTree();
 
       expect(view.state.doc.toString()).toBe(nodeTree.xmlRequest$.value);
-      expect(unparsedEdits.hasEdits).toBeFalse();
+      expect(unparsedEdits.hasEdits).toBe(false);
     });
 
     it('are replaced by the tree that is parsed from them', () => {
@@ -179,22 +179,22 @@ describe('CodeEditorComponent', () => {
 
       const result = handle().parse({ queryNotRun: false });
 
-      expect(result.success).toBeTrue();
+      expect(result.success).toBe(true);
       expect(view.state.doc.toString()).toBe('<fetch top="3">\n  <entity name="account" />\n</fetch>');
-      expect(unparsedEdits.hasEdits).toBeFalse();
+      expect(unparsedEdits.hasEdits).toBe(false);
     });
   });
 
   it('keeps the comments of the text through Parse, and the editor is not marked afterwards (PER-123)', () => {
     const commented = '<!-- top -->\n<fetch>\n  <entity name="account">\n    <attribute name="name" /> <!-- name -->\n    <!-- last -->\n  </entity>\n</fetch>\n<!-- end -->';
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: commented } });
-    expect(unparsedEdits.hasEdits).toBeTrue();
+    expect(unparsedEdits.hasEdits).toBe(true);
 
     const result = handle().parse({ queryNotRun: false });
 
-    expect(result.success).toBeTrue();
+    expect(result.success).toBe(true);
     expect(view.state.doc.toString()).toBe(commented);
-    expect(unparsedEdits.hasEdits).toBeFalse();
+    expect(unparsedEdits.hasEdits).toBe(false);
   });
 
   describe('the lines of the selected node (PER-178)', () => {
@@ -298,7 +298,7 @@ describe('CodeEditorComponent', () => {
       await settle();
 
       expect(view.scrollDOM.scrollTop).toBeGreaterThan(0);
-      expect(isLineVisible(view, view.state.doc.line(74).from, 44)).toBeTrue();
+      expect(isLineVisible(view, view.state.doc.line(74).from, 44)).toBe(true);
     });
 
     it('does not scroll for a node that is in sight', async () => {
@@ -335,7 +335,7 @@ describe('CodeEditorComponent', () => {
       await settle();
       view.scrollDOM.scrollTop = 0;
 
-      expect(handle().parse({ queryNotRun: false }).success).toBeTrue();
+      expect(handle().parse({ queryNotRun: false }).success).toBe(true);
       await settle();
 
       expect(view.scrollDOM.scrollTop).toBe(0);
@@ -420,13 +420,13 @@ describe('CodeEditorComponent', () => {
     expect(insideFetch).not.toContain('xml');
 
     const conditionAttributes = await complete('<fetch><entity name="account"><filter><condition ');
-    expect(conditionAttributes).toEqual(jasmine.arrayContaining(['attribute', 'operator', 'value']));
+    expect(conditionAttributes).toEqual(expect.arrayContaining(['attribute', 'operator', 'value']));
     expect(conditionAttributes).not.toContain('valuenodeinnertext');
   });
 
   it('completes the values of an attribute that has a fixed list, and nothing for one that has not', async () => {
     const operators = await complete('<fetch><entity name="account"><filter><condition operator="');
-    expect(operators).toEqual(jasmine.arrayContaining(['eq', 'not-null']));
+    expect(operators).toEqual(expect.arrayContaining(['eq', 'not-null']));
 
     expect(await complete('<fetch><entity name="account"><filter type="')).toEqual(['and', 'or']);
     expect(await complete('<fetch><entity alias="')).toEqual([]);

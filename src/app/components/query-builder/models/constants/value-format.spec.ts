@@ -70,7 +70,7 @@ describe('checkValueFormat', () => {
   for (const [name, { kind, cases }] of Object.entries(CASES)) {
     it(`takes ${name} as Dataverse does`, () => {
       for (const [text, ok] of cases) {
-        expect(checkValueFormat(kind, text) === null).withContext(`${kind}: '${text}'`).toBe(ok);
+        expect(checkValueFormat(kind, text) === null, `${kind}: '${text}'`).toBe(ok);
       }
     });
   }
@@ -88,9 +88,9 @@ describe('checkValueFormat', () => {
 
   it('takes an empty or blank value for no error: a missing value is not a format problem', () => {
     for (const kind of ['integer', 'number', 'guid', 'boolean', 'date', 'count', 'fiscalYear'] as ValueKind[]) {
-      expect(checkValueFormat(kind, '')).withContext(kind).toBeNull();
-      expect(checkValueFormat(kind, '   ')).withContext(kind).toBeNull();
-      expect(checkValueFormat(kind, undefined)).withContext(kind).toBeNull();
+      expect(checkValueFormat(kind, ''), kind).toBeNull();
+      expect(checkValueFormat(kind, '   '), kind).toBeNull();
+      expect(checkValueFormat(kind, undefined), kind).toBeNull();
     }
   });
 });
@@ -106,7 +106,7 @@ describe('valueKindFor', () => {
       ['not-contain-values', 'MultiSelectPicklist', 'option'],
     ];
     for (const [operator, type, kind] of kinds) {
-      expect(valueKindFor(operator, type)).withContext(`${operator} on ${type}`).toBe(kind);
+      expect(valueKindFor(operator, type), `${operator} on ${type}`).toBe(kind);
     }
   });
 
@@ -146,14 +146,14 @@ describe('valueKindFor', () => {
 
 describe('booleanCode', () => {
   it('maps true and false, any case, to the options 1 and 0', () => {
-    for (const text of ['1', 'true', 'True', 'TRUE', ' true ']) expect(booleanCode(text)).withContext(text).toBe('1');
-    for (const text of ['0', 'false', 'False', ' 0 ']) expect(booleanCode(text)).withContext(text).toBe('0');
+    for (const text of ['1', 'true', 'True', 'TRUE', ' true ']) expect(booleanCode(text), text).toBe('1');
+    for (const text of ['0', 'false', 'False', ' 0 ']) expect(booleanCode(text), text).toBe('0');
     expect(booleanCode(1)).toBe('1');
     expect(booleanCode(0)).toBe('0');
   });
 
   it('knows nothing about other text', () => {
-    for (const text of ['2', 'yes', '', 'abc', null, undefined]) expect(booleanCode(text)).withContext(String(text)).toBeUndefined();
+    for (const text of ['2', 'yes', '', 'abc', null, undefined]) expect(booleanCode(text), String(text)).toBeUndefined();
   });
 });
 

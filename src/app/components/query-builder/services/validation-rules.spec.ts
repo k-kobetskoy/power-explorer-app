@@ -31,7 +31,7 @@ describe('Validation rules', () => {
     validation = TestBed.inject(ValidationService);
     root = TestBed.inject(NodeTreeService).getNodeTree().value.root;
     attribute = TestBed.inject(AttributeFactoryService).createAttribute('top', root, '5');
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
   });
 
   it('merges results: valid when all are, with all the errors in order', () => {
@@ -41,7 +41,7 @@ describe('Validation rules', () => {
   });
 
   it('keeps the mark of a check that could not be made when results are merged', () => {
-    expect(mergeResults([VALID_RESULT, couldNotCheck('offline')]).couldNotCheck).toBeTrue();
+    expect(mergeResults([VALID_RESULT, couldNotCheck('offline')]).couldNotCheck).toBe(true);
     expect(mergeResults([VALID_RESULT, { isValid: false, errors: ['a'] }]).couldNotCheck).toBeUndefined();
   });
 
@@ -70,12 +70,12 @@ describe('Validation rules', () => {
 
     const result = lastResult(validation.setupNodeValidation(root));
 
-    expect(result.isValid).toBeFalse();
+    expect(result.isValid).toBe(false);
     expect(result.errors).toContain('Could not check: node boom');
   });
 
   it('runs the validators when the result is subscribed to, not when it is created', () => {
-    const validate = jasmine.createSpy('validate').and.returnValue(of(VALID_RESULT));
+    const validate = vi.fn().mockName('validate').mockReturnValue(of(VALID_RESULT));
     attribute.validators = [{ validate }];
 
     const result$ = validation.setupNodeAttributeValidation(attribute);

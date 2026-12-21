@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { TestBed, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { NodeTreeService } from '../node-tree.service';
@@ -21,7 +22,7 @@ describe('ShortcutDispatcherService', () => {
   let builder: HTMLElement;
   let editor: HTMLElement;
   let outside: HTMLElement;
-  let announcer: jasmine.SpyObj<LiveAnnouncer>;
+  let announcer: MockedObject<LiveAnnouncer>;
 
   const entity = () => tree.getNodeTree().value.root.next;
 
@@ -44,7 +45,9 @@ describe('ShortcutDispatcherService', () => {
   }
 
   beforeEach(() => {
-    announcer = jasmine.createSpyObj<LiveAnnouncer>('LiveAnnouncer', ['announce']);
+    announcer = {
+      announce: vi.fn().mockName('LiveAnnouncer.announce')
+    } as unknown as MockedObject<LiveAnnouncer>;
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(), { provide: HISTORY_SETTLE_MS, useValue: 0 }, { provide: LiveAnnouncer, useValue: announcer }]
     });
@@ -70,7 +73,7 @@ describe('ShortcutDispatcherService', () => {
 
     const event = ctrl('z');
 
-    expect(event.defaultPrevented).toBeTrue();
+    expect(event.defaultPrevented).toBe(true);
     expect(entity().next).toBeNull();
     expect(hint?.text).toBe('Undo');
     flush();
@@ -81,10 +84,10 @@ describe('ShortcutDispatcherService', () => {
     flushMicrotasks();
 
     editor.focus();
-    expect(ctrl('z').defaultPrevented).toBeFalse();
+    expect(ctrl('z').defaultPrevented).toBe(false);
 
     outside.focus();
-    expect(ctrl('z').defaultPrevented).toBeFalse();
+    expect(ctrl('z').defaultPrevented).toBe(false);
 
     expect(entity().next).not.toBeNull();
     flush();
@@ -116,9 +119,9 @@ describe('ShortcutDispatcherService', () => {
   it('does not take the keys of Electron', () => {
     builder.focus();
 
-    expect(ctrl('r').defaultPrevented).toBeFalse();
-    expect(ctrl('-').defaultPrevented).toBeFalse();
-    expect(press({ key: 'F5' }).defaultPrevented).toBeFalse();
+    expect(ctrl('r').defaultPrevented).toBe(false);
+    expect(ctrl('-').defaultPrevented).toBe(false);
+    expect(press({ key: 'F5' }).defaultPrevented).toBe(false);
   });
 
   it('shows a muted refusal when there is nothing to undo', () => {
@@ -127,7 +130,7 @@ describe('ShortcutDispatcherService', () => {
     ctrl('z');
 
     expect(hint?.text).toBe('Nothing to undo');
-    expect(hint?.muted).toBeTrue();
+    expect(hint?.muted).toBe(true);
     expect(announcer.announce).toHaveBeenCalledWith('Nothing to undo');
   });
 
@@ -174,7 +177,7 @@ describe('ShortcutDispatcherService', () => {
 
       const typed = ctrl('z');
 
-      expect(typed.defaultPrevented).toBeFalse();
+      expect(typed.defaultPrevented).toBe(false);
       expect(entity().next).not.toBeNull();
       expect(hint).toBeNull();
 
@@ -183,7 +186,7 @@ describe('ShortcutDispatcherService', () => {
       flushMicrotasks();
       const applied = ctrl('z');
 
-      expect(applied.defaultPrevented).toBeTrue();
+      expect(applied.defaultPrevented).toBe(true);
       expect(hint?.text).toBe('Undo');
       flush();
     }));
@@ -194,11 +197,11 @@ describe('ShortcutDispatcherService', () => {
       field.value = 'account';
       field.focus();
       field.value = 'accountxyz';
-      expect(ctrl('z').defaultPrevented).toBeFalse();
+      expect(ctrl('z').defaultPrevented).toBe(false);
 
       field.value = 'account';
 
-      expect(ctrl('z').defaultPrevented).toBeTrue();
+      expect(ctrl('z').defaultPrevented).toBe(true);
       flush();
     }));
 
@@ -209,7 +212,7 @@ describe('ShortcutDispatcherService', () => {
       panel.appendChild(inPanel);
       const requests: unknown[] = [];
       TestBed.inject(BuilderUiEventsService).formFocus$.subscribe(target => requests.push(target));
-      const focusTree = jasmine.createSpy('focusTree');
+      const focusTree = vi.fn().mockName('focusTree');
       TestBed.inject(UnparsedEditsService).focusTree$.subscribe(focusTree);
       tree.addNode(QueryNodeData.Attribute.NodeName, entity());
       flushMicrotasks();
@@ -236,7 +239,7 @@ describe('ShortcutDispatcherService', () => {
       field.focus();
       field.value = 'x';
 
-      expect(ctrl('y').defaultPrevented).toBeFalse();
+      expect(ctrl('y').defaultPrevented).toBe(false);
       flush();
     }));
   });
@@ -247,7 +250,7 @@ describe('ShortcutDispatcherService', () => {
     builder.focus();
 
     ctrl('/');
-    expect(attribute.disabled).toBeTrue();
+    expect(attribute.disabled).toBe(true);
     expect(hint?.text).toBe('Turn off');
 
     ctrl('/');
@@ -264,16 +267,16 @@ describe('ShortcutDispatcherService', () => {
 
     expect(entity().disabled).toBeFalsy();
     expect(hint?.text).toBe("Can't turn off entity");
-    expect(hint?.muted).toBeTrue();
+    expect(hint?.muted).toBe(true);
   });
 
   it('opens Settings from any pane, with no hint', () => {
-    const open = jasmine.createSpy('open');
+    const open = vi.fn().mockName('open');
     TestBed.inject(SettingsLauncherService).register(open);
 
     [builder, editor, outside].forEach(element => {
       element.focus();
-      expect(ctrl(',').defaultPrevented).toBeTrue();
+      expect(ctrl(',').defaultPrevented).toBe(true);
     });
 
     expect(open).toHaveBeenCalledTimes(3);
@@ -350,11 +353,11 @@ describe('ShortcutDispatcherService', () => {
       tree.selectedNode$ = entity();
 
       builder.focus();
-      expect(press({ key: 'ArrowDown' }).defaultPrevented).toBeFalse();
+      expect(press({ key: 'ArrowDown' }).defaultPrevented).toBe(false);
       expect(tree.selectedNode).toBe(entity());
 
       treeElement.focus();
-      expect(press({ key: 'ArrowDown' }).defaultPrevented).toBeTrue();
+      expect(press({ key: 'ArrowDown' }).defaultPrevented).toBe(true);
       expect(tree.selectedNode).toBe(a);
     });
 
@@ -377,7 +380,7 @@ describe('ShortcutDispatcherService', () => {
       press({ key: 'Delete' });
 
       expect(hint?.text).toBe("Can't delete fetch");
-      expect(hint?.muted).toBeTrue();
+      expect(hint?.muted).toBe(true);
     });
 
     it('duplicate with Ctrl+D and move with Alt+Up', fakeAsync(() => {
@@ -402,8 +405,8 @@ describe('ShortcutDispatcherService', () => {
 
     it('send Enter to the form and Shift+F10 to the row menu', () => {
       const events = TestBed.inject(BuilderUiEventsService);
-      const formFocus = jasmine.createSpy('formFocus');
-      const rowMenu = jasmine.createSpy('rowMenu');
+      const formFocus = vi.fn().mockName('formFocus');
+      const rowMenu = vi.fn().mockName('rowMenu');
       events.formFocus$.subscribe(formFocus);
       events.rowMenu$.subscribe(rowMenu);
       treeElement.focus();
@@ -417,7 +420,7 @@ describe('ShortcutDispatcherService', () => {
     });
 
     it('send Esc from the form back to the tree, but not when a list is open', () => {
-      const focusTree = jasmine.createSpy('focusTree');
+      const focusTree = vi.fn().mockName('focusTree');
       TestBed.inject(UnparsedEditsService).focusTree$.subscribe(focusTree);
       builder.focus();
 
@@ -435,7 +438,7 @@ describe('ShortcutDispatcherService', () => {
     it('leave Esc alone when the tree has the focus', () => {
       treeElement.focus();
 
-      expect(press({ key: 'Escape' }).defaultPrevented).toBeFalse();
+      expect(press({ key: 'Escape' }).defaultPrevented).toBe(false);
     });
   });
 });

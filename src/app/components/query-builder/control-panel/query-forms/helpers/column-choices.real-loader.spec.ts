@@ -42,7 +42,7 @@ describe('columnChoices$ with the real metadata loader (PER-173)', () => {
         extensions: [xml()]
       })
     });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
 
     const condition: QueryNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'condition');
     const attributes = TestBed.inject(AttributeEntityService);

@@ -39,7 +39,7 @@ describe('result columns', () => {
   function plan(text: string): ColumnPlan {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     const columnPlan = nodeTreeService.getColumnPlan();
     flush();
     return columnPlan;
@@ -90,7 +90,7 @@ describe('result columns', () => {
     it('records aggregate and groupby', fakeAsync(() => {
       const columnPlan = plan(aggregate.xml);
 
-      expect(columnPlan.aggregate).toBeTrue();
+      expect(columnPlan.aggregate).toBe(true);
       expect(columnPlan.entities[0].attributes.map(a => `${a.alias}:${a.aggregate}:${a.groupBy}`))
         .toEqual(['AccountCount:count:false', 'Employees:sum:false', 'Owner:null:true', 'Industry:null:true']);
     }));

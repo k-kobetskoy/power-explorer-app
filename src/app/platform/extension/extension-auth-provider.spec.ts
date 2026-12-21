@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { AccountInfo } from '../../models/account-info';
 import { EnvironmentModel } from '../../models/environment-model';
@@ -23,7 +24,7 @@ describe('ExtensionAuthProvider', () => {
 
   let chrome: FakeChrome;
   let provider: ExtensionAuthProvider;
-  let fetchSpy: jasmine.Spy;
+  let fetchSpy: Mock;
   let tokenRequests: URLSearchParams[];
   let tokenAnswers: object[];
 
@@ -31,7 +32,7 @@ describe('ExtensionAuthProvider', () => {
     chrome = new FakeChrome();
     tokenRequests = [];
     tokenAnswers = [];
-    fetchSpy = spyOn(window, 'fetch').and.callFake(async (_url, init) => {
+    fetchSpy = vi.spyOn(window, 'fetch').mockImplementation(async (_url, init) => {
       tokenRequests.push(init!.body as URLSearchParams);
       return new Response(JSON.stringify(tokenAnswers.shift() ?? {}));
     });
@@ -64,7 +65,7 @@ describe('ExtensionAuthProvider', () => {
       redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
       tokenAnswers.push(tokens('1'));
 
-      expect((await provider.signIn()).success).toBeTrue();
+      expect((await provider.signIn()).success).toBe(true);
 
       expect(new URL(chrome.createdWindows[0]).searchParams.get('scope'))
         .toBe('https://globaldisco.crm.dynamics.com/user_impersonation offline_access openid profile');
@@ -179,7 +180,7 @@ describe('ExtensionAuthProvider', () => {
 
       const result = await provider.login(environment);
 
-      expect(result.success).toBeFalse();
+      expect(result.success).toBe(false);
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(chrome.sessionData).toEqual({});
     });
@@ -238,7 +239,7 @@ describe('ExtensionAuthProvider', () => {
       const second = provider.login(otherEnvironment);
 
       expect(await first).toEqual({ success: false, error: 'Sign-in was cancelled' });
-      expect((await second).success).toBeTrue();
+      expect((await second).success).toBe(true);
       expect(tokenRequests.length).toBe(1);
     });
   });
@@ -254,7 +255,7 @@ describe('ExtensionAuthProvider', () => {
 
       const result = await provider.getToken({ ...environment, apiUrl: 'https://example.com' });
 
-      expect(result.success).toBeFalse();
+      expect(result.success).toBe(false);
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
@@ -305,18 +306,18 @@ describe('ExtensionAuthProvider', () => {
 
       const result = await provider.getToken(environment);
 
-      expect(result.refused).toBeTrue();
+      expect(result.refused).toBe(true);
       expect(result.loginRequired).toBeUndefined();
     });
 
     it('reports a network failure as a plain error and tries again later', async () => {
       signedIn();
-      fetchSpy.and.rejectWith(new TypeError('Failed to fetch'));
+      fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'));
 
       const result = await provider.getToken(environment);
       await provider.getToken(environment);
 
-      expect(result.success).toBeFalse();
+      expect(result.success).toBe(false);
       expect(result.loginRequired).toBeUndefined();
       expect(result.refused).toBeUndefined();
       expect(fetchSpy).toHaveBeenCalledTimes(2);
@@ -325,7 +326,7 @@ describe('ExtensionAuthProvider', () => {
     it('does not bring a session back when the refresh answers after logout', async () => {
       signedIn();
       let answer!: (response: Response) => void;
-      const requested = new Promise<void>(started => fetchSpy.and.callFake(() => {
+      const requested = new Promise<void>(started => fetchSpy.mockImplementation(() => {
         started();
         return new Promise<Response>(resolve => answer = resolve);
       }));
@@ -335,7 +336,7 @@ describe('ExtensionAuthProvider', () => {
       await provider.logout();
       answer(new Response(JSON.stringify(tokens('1'))));
 
-      expect((await pending).success).toBeFalse();
+      expect((await pending).success).toBe(false);
       expect(chrome.sessionData).toEqual({});
     });
   });

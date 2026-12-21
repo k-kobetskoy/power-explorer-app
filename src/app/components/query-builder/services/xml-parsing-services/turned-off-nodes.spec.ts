@@ -55,7 +55,7 @@ describe('Turned-off nodes (PER-177)', () => {
 
       expect(diagnostics).toEqual([]);
       const [revenue, name] = elementAt(root, 'entity').children;
-      expect(revenue.disabled).toBeTrue();
+      expect(revenue.disabled).toBe(true);
       expect(revenue.attributes).toEqual([{ name: 'name', value: 'revenue' }]);
       expect(name.disabled).toBeUndefined();
     });
@@ -64,7 +64,7 @@ describe('Turned-off nodes (PER-177)', () => {
       const { root } = read('<fetch>\n  <entity name="account">\n    <!--off:\n      <filter type="or">\n        <condition attribute="a" operator="eq" value="1" />\n      </filter>\n    -->\n  </entity>\n</fetch>');
       const filter = elementAt(root, 'entity/filter');
 
-      expect(filter.disabled).toBeTrue();
+      expect(filter.disabled).toBe(true);
       expect(filter.children.length).toBe(1);
       expect(filter.children[0].disabled).toBeUndefined();
     });
@@ -81,8 +81,8 @@ describe('Turned-off nodes (PER-177)', () => {
 
       expect(diagnostics).toEqual([]);
       const filter = elementAt(root, 'entity/filter');
-      expect(filter.disabled).toBeTrue();
-      expect(filter.children[0].disabled).toBeTrue();
+      expect(filter.disabled).toBe(true);
+      expect(filter.children[0].disabled).toBe(true);
       expect(filter.children[0].attributes.find(attribute => attribute.name === 'value').value).toBe('1--2');
     });
 
@@ -162,7 +162,12 @@ describe('Turned-off nodes (PER-177)', () => {
     }
 
     beforeEach(() => {
-      const notifications = jasmine.createSpyObj('NotificationService', ['showError', 'showSuccess', 'showInfo', 'showWarning']);
+      const notifications = {
+        showError: vi.fn().mockName('NotificationService.showError'),
+        showSuccess: vi.fn().mockName('NotificationService.showSuccess'),
+        showInfo: vi.fn().mockName('NotificationService.showInfo'),
+        showWarning: vi.fn().mockName('NotificationService.showWarning')
+      };
       TestBed.configureTestingModule({
         providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }, { provide: HISTORY_SETTLE_MS, useValue: 0 }]
       });
@@ -195,15 +200,15 @@ describe('Turned-off nodes (PER-177)', () => {
     ].join('\n');
 
     it('turns the elements off in the tree', fakeAsync(() => {
-      expect(parse(query).success).toBeTrue();
+      expect(parse(query).success).toBe(true);
 
       expect(nodeAt('entity', 'attribute').disabled).toBeUndefined();
-      expect(nodeAt('entity', 'attribute').next.disabled).toBeTrue();
+      expect(nodeAt('entity', 'attribute').next.disabled).toBe(true);
       const link = nodeAt('entity', 'link-entity');
-      expect(link.disabled).toBeTrue();
+      expect(link.disabled).toBe(true);
       expect(link.next.disabled).toBeUndefined();
-      expect(link.next.next.disabled).toBeTrue();
-      expect(nodeAt('entity', 'filter').next.disabled).toBeTrue();
+      expect(link.next.next.disabled).toBe(true);
+      expect(nodeAt('entity', 'filter').next.disabled).toBe(true);
       flush();
     }));
 
@@ -305,19 +310,19 @@ describe('Turned-off nodes (PER-177)', () => {
         let valid: boolean;
         tree.validationResult$.subscribe(result => valid = result.isValid);
         tick(50);
-        expect(valid).toBeTrue();
+        expect(valid).toBe(true);
         tree.addNode(QueryNodeData.Attribute.NodeName, entity);
         flushMicrotasks();
         tick(50);
-        expect(valid).toBeFalse();
+        expect(valid).toBe(false);
 
         tree.setDisabled(entity.next, true);
         tick(50);
 
-        expect(valid).toBeTrue();
+        expect(valid).toBe(true);
         tree.setDisabled(entity.next, false);
         tick(50);
-        expect(valid).toBeFalse();
+        expect(valid).toBe(false);
         flush();
       }));
 
@@ -363,7 +368,7 @@ describe('Turned-off nodes (PER-177)', () => {
         expect(nodeAt('entity', 'attribute').id).toBe(id);
 
         history.redo();
-        expect(nodeAt('entity', 'attribute').disabled).toBeTrue();
+        expect(nodeAt('entity', 'attribute').disabled).toBe(true);
         expect(rendered()).toContain('<!-- off:');
         flush();
       }));

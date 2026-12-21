@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -10,6 +11,8 @@ import { provideQueryBuilderTesting } from '../../../query-builder-test-provider
 import { SkipValidationService } from '../../../skip-validation.service';
 import { ValidationResult } from '../../../validation.service';
 import { XmlParseService } from '../../../xml-parsing-services/xml-parse.service';
+import { QueryRenderService } from '../../../query-render.service';
+import { XmlExecutorService } from '../../../xml-executor.service';
 import { findAliasCollisions } from '../../../query-warnings';
 import { EntityEntityService } from '../../../entity-services/entity-entity.service';
 import { NEVER, of, throwError } from 'rxjs';
@@ -41,7 +44,7 @@ describe('AliasCollisionNodeValidatorService (PER-167)', () => {
   function parse(text: string): QueryNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xmlLanguage()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     return root();
   }
 
@@ -242,7 +245,7 @@ describe('AliasCollisionNodeValidatorService (PER-167)', () => {
       nodes('link-entity')[0].setAttribute(AttributeData.Link.Type, 'matchfirstrowusingcrossapply');
       tick(50);
       expect(results.map(result => result().errors)).toEqual([[bareMessage('name')], [bareMessage('name')], [aliasOnColumnMessage]]);
-      expect(treeResult.isValid).toBeFalse();
+      expect(treeResult.isValid).toBe(false);
 
       nodes('link-entity')[0].setAttribute(AttributeData.Link.Type, 'inner');
       tick(50);
@@ -270,7 +273,7 @@ describe('AliasCollisionNodeValidatorService (PER-167)', () => {
 
       expect(firstResult().errors).toEqual([collisionMessage('x')]);
       expect(secondResult().errors).toEqual([collisionMessage('x')]);
-      expect(treeResult.isValid).toBeFalse();
+      expect(treeResult.isValid).toBe(false);
       flush();
     }));
 
@@ -351,9 +354,14 @@ describe('AliasCollisionNodeValidatorService (PER-167)', () => {
 
   describe('Execute', () => {
     it('is closed by a collision, opened by "Skip validation", closed again when it is turned off', fakeAsync(() => {
-      const executor = jasmine.createSpyObj('XmlExecutorService', ['execute', 'executeText']);
-      const render = jasmine.createSpyObj('QueryRenderService', ['renderXmlRequest']);
-      render.renderXmlRequest.and.returnValue('<fetch />');
+      const executor = {
+        execute: vi.fn().mockName('XmlExecutorService.execute'),
+        executeText: vi.fn().mockName('XmlExecutorService.executeText')
+      } as unknown as MockedObject<XmlExecutorService>;
+      const render = {
+        renderXmlRequest: vi.fn().mockName('QueryRenderService.renderXmlRequest')
+      } as unknown as MockedObject<QueryRenderService>;
+      render.renderXmlRequest.mockReturnValue('<fetch />');
       const component = TestBed.runInInjectionContext(
         () => new QueryTreeButtonBlockComponent(nodeTree, executor, render, TestBed.inject(SkipValidationService)));
       component.ngOnInit();
@@ -363,15 +371,15 @@ describe('AliasCollisionNodeValidatorService (PER-167)', () => {
 
       parse(query('<attribute name="name" alias="x" /><attribute name="city" alias="x" />'));
       tick(50);
-      expect(last()).toBeFalse();
+      expect(last()).toBe(false);
 
       component.skipValidationControl.setValue(true);
-      expect(last()).toBeTrue();
+      expect(last()).toBe(true);
       component.execute();
       expect(executor.execute).toHaveBeenCalledTimes(1);
 
       component.skipValidationControl.setValue(false);
-      expect(last()).toBeFalse();
+      expect(last()).toBe(false);
 
       const second = nodes('attribute')[1];
       second.setAttribute(AttributeData.Attribute.Alias, 'y');
@@ -403,7 +411,7 @@ describe('AliasCollisionNodeValidatorService with the entity metadata (PER-190)'
   function errorsOfColumn(text: string): string[] {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xmlLanguage()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     const column = nodeTree.getNodeTree().value.root.next.next.next.next;
     expect(column.tagName).toBe('attribute');
     let result: ValidationResult;

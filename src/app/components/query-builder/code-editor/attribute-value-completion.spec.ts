@@ -182,13 +182,13 @@ describe('attribute value completion', () => {
         ['order', 'descending']
       ];
       for (const [tag, attribute] of flags) {
-        expect(attributeValues(tag, attribute)).withContext(`${tag} ${attribute}`).toEqual(['true', 'false']);
+        expect(attributeValues(tag, attribute), `${tag} ${attribute}`).toEqual(['true', 'false']);
       }
     });
 
     it('boolean flags of fetch that have no boolean validator', () => {
       for (const attribute of ['returntotalrecordcount', 'aggregate', 'distinct', 'latematerialize', 'useraworderby']) {
-        expect(attributeValues('fetch', attribute)).withContext(attribute).toEqual(['true', 'false']);
+        expect(attributeValues('fetch', attribute), attribute).toEqual(['true', 'false']);
       }
     });
 
@@ -245,7 +245,7 @@ describe('attribute value completion from the metadata of the environment', () =
   async function pickWith(textWithCursor: string, label: string): Promise<string> {
     const { state, result } = await completeWith(textWithCursor);
     const option = result.options.find(candidate => candidate.label === label) as Completion;
-    expect(option).withContext(label).toBeDefined();
+    expect(option, label).toBeDefined();
     return state.sliceDoc(0, result.from) + option.apply + state.sliceDoc(result.to ?? result.from);
   }
 
@@ -428,7 +428,7 @@ describe('attribute value completion from the metadata of the environment', () =
     });
 
     it('is lost in an unclosed quote, without an error', async () => {
-      await expectAsync(completeWith(`${head}<filter><condition entityname="c attribute="|"`)).toBeResolved();
+      await expect(completeWith(`${head}<filter><condition entityname="c attribute="|"`)).resolves.not.toThrow();
     });
   });
 

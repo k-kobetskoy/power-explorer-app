@@ -53,14 +53,14 @@ describe('metadata cache', () => {
   describe('settings', () => {
     it('is on by default', () => {
       setUp();
-      expect(TestBed.inject(MetadataCacheSettingsService).enabled).toBeTrue();
+      expect(TestBed.inject(MetadataCacheSettingsService).enabled).toBe(true);
     });
 
     it('reads the stored choice and stores a new one', () => {
       localStorage.setItem(METADATA_CACHE_STORAGE_KEY, 'false');
       setUp();
       const settings = TestBed.inject(MetadataCacheSettingsService);
-      expect(settings.enabled).toBeFalse();
+      expect(settings.enabled).toBe(false);
 
       settings.setEnabled(true);
       expect(localStorage.getItem(METADATA_CACHE_STORAGE_KEY)).toBe('true');
@@ -166,7 +166,9 @@ describe('metadata cache', () => {
       setUp([
         { provide: AuthProvider, useValue: { activeAccountChanged$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$ } },
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showInfo']) }
+        { provide: NotificationService, useValue: {
+            showInfo: vi.fn().mockName('NotificationService.showInfo')
+          } }
       ]);
       TestBed.inject(SessionService);
       const cache = TestBed.inject(CacheStorageService);

@@ -50,18 +50,18 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
       imports: [ControlPanelComponent, TreePanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(
       ['account', 'contact', 'large', 'broken', ...many(SUGGESTION_LIMIT * 3).map(item => item.logicalName)]
         .map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({
       OneToManyRelationships: relations(RelationshipType.OneToMany, SUGGESTION_LIMIT * 2),
       ManyToOneRelationships: relations(RelationshipType.ManyToOne, 3),
     }));
     const attributeService = TestBed.inject(AttributeEntityService);
     const load = (name: string): Observable<AttributeModel[]> =>
       name === 'broken' ? throwError(() => new Error('no metadata')) : of(columns[name] ?? []);
-    spyOn(attributeService, 'getAttributes').and.callFake(load);
-    spyOn(attributeService, 'getJoinAttributes').and.callFake(load);
+    vi.spyOn(attributeService, 'getAttributes').mockImplementation(load);
+    vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation(load);
 
     nodeTree = TestBed.inject(NodeTreeService);
     entity = nodeTree.getNodeTree().value.root.next;
@@ -139,7 +139,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
       }));
 
       it('still follow it after a failed load', fakeAsync(() => {
-        spyOn(console, 'error');
+        vi.spyOn(console, 'error').mockReturnValue(undefined);
         nameEntity('broken');
         select(list.create());
         const shown = watch(list.suggestions());
@@ -293,7 +293,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
       select(nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity));
       expect(toolbar()).toBeTruthy();
       expect(addButtons()).toEqual([]);
-      expect(hasNodeActions()).toBeTrue();
+      expect(hasNodeActions()).toBe(true);
       expect(fixture.nativeElement.querySelector('.form-header')).toBeNull();
       finish();
     }));
@@ -313,7 +313,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
       select(value);
       expect(toolbar()).toBeTruthy();
       expect(addButtons()).toEqual([]);
-      expect(hasNodeActions()).toBeTrue();
+      expect(hasNodeActions()).toBe(true);
       finish();
     }));
 
@@ -325,7 +325,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
       nodeTree.removeNode(entity);
       settle();
       expect(addButtons()).toEqual([QueryNodeData.Entity.NodeName]);
-      expect(hasNodeActions()).toBeFalse();
+      expect(hasNodeActions()).toBe(false);
       finish();
     }));
   });

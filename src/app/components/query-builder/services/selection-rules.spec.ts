@@ -30,7 +30,7 @@ describe('Where the selection goes (PER-151)', () => {
   function parse(text: string): void {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBeTrue();
+    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
     tick(50);
   }
 
@@ -220,7 +220,7 @@ describe('Where the selection goes (PER-151)', () => {
 
       parse(query);
 
-      expect(disposed).toBeTrue();
+      expect(disposed).toBe(true);
       expect([...nodeTreeService.getNodeTree().value]).toContain(selected);
       flush();
     }));
@@ -240,7 +240,7 @@ describe('Where the selection goes (PER-151)', () => {
 
       nodeTreeService.toggleNode(link);
 
-      expect(inner.visible).toBeFalse();
+      expect(inner.visible).toBe(false);
       expect(selected).toBe(link);
       flush();
     }));

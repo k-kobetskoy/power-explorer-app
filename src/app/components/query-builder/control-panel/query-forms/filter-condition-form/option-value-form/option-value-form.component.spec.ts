@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, ReplaySubject, of, throwError } from 'rxjs';
@@ -15,7 +16,7 @@ import { OptionValueFormComponent } from './option-value-form.component';
 
 describe('Option value form: empty and failed lists', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let getOptions: jasmine.Spy;
+  let getOptions: Mock;
 
   const priority: AttributeModel = { logicalName: 'pet_priority', displayName: 'Priority', attributeType: 'Picklist' };
 
@@ -29,11 +30,11 @@ describe('Option value form: empty and failed lists', () => {
     if (withEnvironment) {
       TestBed.inject(SessionStore).setEnvironment(environment);
     }
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'pet_task', displayName: 'Task', entitySetName: 'pet_tasks' }
     ]));
-    spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').and.returnValue(of([priority]));
-    getOptions = spyOn(TestBed.inject(PicklistEntityService), 'getOptions').and.returnValue(options);
+    vi.spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').mockReturnValue(of([priority]));
+    getOptions = vi.spyOn(TestBed.inject(PicklistEntityService), 'getOptions').mockReturnValue(options);
 
     const nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
@@ -71,16 +72,16 @@ describe('Option value form: empty and failed lists', () => {
     const form = setUp(of([]));
 
     expect(getOptions).toHaveBeenCalled();
-    expect(form.loadFailed$.value).toBeFalse();
+    expect(form.loadFailed$.value).toBe(false);
     expect(openedText()).toBe('This choice has no options.');
     finish();
   }));
 
   it('says the options could not be loaded when the load failed', fakeAsync(() => {
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
     const form = setUp(throwError(() => new Error('boom')));
 
-    expect(form.loadFailed$.value).toBeTrue();
+    expect(form.loadFailed$.value).toBe(true);
     expect(openedText()).toBe('Could not load the options. Reload to try again.');
     finish();
   }));
@@ -88,7 +89,7 @@ describe('Option value form: empty and failed lists', () => {
   it('does not flag a list that loaded', fakeAsync(() => {
     const form = setUp(of([{ value: 1, label: 'High' }]));
 
-    expect(form.loadFailed$.value).toBeFalse();
+    expect(form.loadFailed$.value).toBe(false);
     expect(openedText()).toBe('');
     finish();
   }));
@@ -101,9 +102,9 @@ describe('Option value form: empty and failed lists', () => {
   }));
 
   it('asks to connect when the environment is disconnected after a failed load', fakeAsync(() => {
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
     const form = setUp(throwError(() => new Error('boom')));
-    expect(form.loadFailed$.value).toBeTrue();
+    expect(form.loadFailed$.value).toBe(true);
 
     TestBed.inject(SessionStore).setEnvironment(null);
     fixture.detectChanges();
@@ -124,9 +125,9 @@ describe('Option value form: empty and failed lists', () => {
   }));
 
   it('prefers the invalid entity over an earlier failed load', fakeAsync(() => {
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
     const form = setUp(throwError(() => new Error('boom')));
-    expect(form.loadFailed$.value).toBeTrue();
+    expect(form.loadFailed$.value).toBe(true);
 
     TestBed.inject(NodeTreeService).getNodeTree().value.root.next.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
     fixture.detectChanges();
@@ -235,7 +236,7 @@ describe('Option value form: empty and failed lists', () => {
       ['could not load them', 'load-failed', 'Could not load the options. Reload to try again, or enter the codes.']
     ]) {
       it(`types the codes with the reason when the list ${name}`, fakeAsync(() => {
-        spyOn(console, 'error');
+        vi.spyOn(console, 'error').mockReturnValue(undefined);
         setUp(reason === 'load-failed' ? throwError(() => new Error('boom')) : of([]), true, 'in', ['1']);
 
         expect(list()).toBeNull();

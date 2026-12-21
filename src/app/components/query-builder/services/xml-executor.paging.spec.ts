@@ -1,3 +1,4 @@
+import type { Mock, MockedObject } from 'vitest';
 import { SessionStore } from 'src/app/services/session-store';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
@@ -30,9 +31,9 @@ describe('XmlExecutorService paging and request limits', () => {
   let service: XmlExecutorService;
   let http: HttpTestingController;
   let session: SessionStore;
-  let dialog: jasmine.SpyObj<HlmDialogService>;
+  let dialog: MockedObject<HlmDialogService>;
   let states: ExecutionState[];
-  let columnPlan: jasmine.Spy<() => ColumnPlan>;
+  let columnPlan: Mock<() => ColumnPlan>;
 
   const environment = (host: string) => ({ url: `https://${host}.example.com` }) as EnvironmentModel;
   const isExecute = (url: string) => url.includes('?fetchXml=');
@@ -58,13 +59,15 @@ describe('XmlExecutorService paging and request limits', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
-    dialog = jasmine.createSpyObj<HlmDialogService>('HlmDialogService', ['open']);
+    dialog = {
+      open: vi.fn().mockName('HlmDialogService.open')
+    } as unknown as MockedObject<HlmDialogService>;
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
 
     const nodeTree = TestBed.inject(NodeTreeService);
-    columnPlan = spyOn(nodeTree, 'getColumnPlan').and.returnValue(
+    columnPlan = vi.spyOn(nodeTree, 'getColumnPlan').mockReturnValue(
       { aggregate: false, entities: [{ entityName: 'account', alias: null, attributes: [], allAttributes: true }] });
 
     session = TestBed.inject(SessionStore);
@@ -74,7 +77,7 @@ describe('XmlExecutorService paging and request limits', () => {
 
     states = [];
     service.state$.subscribe(state => states.push(state));
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
   });
 
   it('asks for the first page explicitly', () => {
@@ -87,7 +90,7 @@ describe('XmlExecutorService paging and request limits', () => {
     it(`sends a query with ${attribute} without a page`, () => {
       service.execute(`<fetch ${attribute}><entity name="account" /></fetch>`, entityNode);
 
-      expect(sentFetch(executeRequest()).hasAttribute('page')).toBeFalse();
+      expect(sentFetch(executeRequest()).hasAttribute('page')).toBe(false);
     });
   }
 
@@ -110,14 +113,14 @@ describe('XmlExecutorService paging and request limits', () => {
     service.loadMore();
     executeRequest().flush(null, { status: 500, statusText: 'Server Error' });
 
-    expect(console.error).toHaveBeenCalledOnceWith('Error executing XML request:', 'GET accounts failed with status 500');
+    expect(console.error).toHaveBeenCalledExactlyOnceWith('Error executing XML request:', 'GET accounts failed with status 500');
   });
 
   it('marks a response with more records as incomplete', async () => {
     await executeWith(moreRows('A'));
 
     expect(rowsState().status).toBe('rows');
-    expect(rowsState().continuation).toEqual(jasmine.objectContaining({ nextPage: 2, pagingCookie: cookie }));
+    expect(rowsState().continuation).toEqual(expect.objectContaining({ nextPage: 2, pagingCookie: cookie }));
   });
 
   describe('total record count', () => {
@@ -188,7 +191,7 @@ describe('XmlExecutorService paging and request limits', () => {
     const executionId = rowsState().executionId;
 
     service.loadMore();
-    expect(rowsState().isLoadingMore).toBeTrue();
+    expect(rowsState().isLoadingMore).toBe(true);
     expect(names()).toEqual(['A', 'B']);
 
     const second = executeRequest();
@@ -201,7 +204,7 @@ describe('XmlExecutorService paging and request limits', () => {
 
     expect(names()).toEqual(['A', 'B', 'C']);
     expect(rowsState().executionId).toBe(executionId);
-    expect(rowsState().isLoadingMore).toBeFalse();
+    expect(rowsState().isLoadingMore).toBe(false);
     expect(service.getRawDataverseRawResult().value.value).toEqual([{ name: 'A' }, { name: 'B' }, { name: 'C' }]);
 
     service.loadMore();
@@ -216,7 +219,7 @@ describe('XmlExecutorService paging and request limits', () => {
 
   it('shapes the next page with the column plan of the first one and finds columns that only it has', async () => {
     const attribute = { name: 'fullname', alias: null, aggregate: null, groupBy: false };
-    columnPlan.and.returnValue({
+    columnPlan.mockReturnValue({
       aggregate: false,
       entities: [
         { entityName: 'account', alias: null, attributes: [{ ...attribute, name: 'name' }], allAttributes: false },
@@ -225,7 +228,9 @@ describe('XmlExecutorService paging and request limits', () => {
     });
     await executeWith(moreRows('A'));
     expect(Object.keys(rowsState().result.header)).toEqual(['name', 'contact#1.fullname']);
-    columnPlan.and.throwError('the tree must not be read again');
+    columnPlan.mockImplementation(() => {
+      throw new Error('the tree must not be read again');
+    });
 
     service.loadMore();
     executeRequest().flush({ value: [{ 'name': 'B', 'contact1.fullname': 'Contact' }] });
@@ -242,7 +247,7 @@ describe('XmlExecutorService paging and request limits', () => {
     const second = executeRequest();
 
     expect(sentFetch(second).getAttribute('page')).toBe('2');
-    expect(sentFetch(second).hasAttribute('paging-cookie')).toBeFalse();
+    expect(sentFetch(second).hasAttribute('paging-cookie')).toBe(false);
   });
 
   it('sends one request when load more is called twice', async () => {
@@ -261,7 +266,7 @@ describe('XmlExecutorService paging and request limits', () => {
 
     await executeWith({ value: [{ name: 'Z' }] });
 
-    expect(nextPage.cancelled).toBeTrue();
+    expect(nextPage.cancelled).toBe(true);
     expect(names()).toEqual(['Z']);
   });
 
@@ -272,8 +277,8 @@ describe('XmlExecutorService paging and request limits', () => {
 
     session.setEnvironment(environment('second'));
 
-    expect(nextPage.cancelled).toBeTrue();
-    expect(rowsState().isLoadingMore).toBeFalse();
+    expect(nextPage.cancelled).toBe(true);
+    expect(rowsState().isLoadingMore).toBe(false);
     expect(names()).toEqual(['A']);
 
     service.loadMore();
@@ -304,14 +309,14 @@ describe('XmlExecutorService paging and request limits', () => {
   it('opens no second dialog and keeps the rows when loading more needs a sign-in', async () => {
     await executeWith(moreRows('A'));
     // what the interceptor does after it has put the sign-in prompt on screen
-    spyOn(TestBed.inject(HttpClient), 'get').and.returnValue(
+    vi.spyOn(TestBed.inject(HttpClient), 'get').mockReturnValue(
       throwError(() => new RequestNotSentError('Sign in is required to access this environment', true)));
 
     service.loadMore();
 
     expect(dialog.open).not.toHaveBeenCalled();
     expect(names()).toEqual(['A']);
-    expect(rowsState().isLoadingMore).toBeFalse();
+    expect(rowsState().isLoadingMore).toBe(false);
     expect(rowsState().continuation).toBeDefined();
     expect(rowsState().loadMoreError.message).toBe('Sign in is required to access this environment');
   });
@@ -321,7 +326,7 @@ describe('XmlExecutorService paging and request limits', () => {
     service.execute(`<fetch><entity name="account"><filter><condition attribute="accountid" operator="in">${values}</condition></filter></entity></fetch>`, entityNode);
 
     http.expectNone(() => true);
-    expect(lastState()).toEqual(jasmine.objectContaining({ status: 'requestError', message: jasmine.stringContaining('too long') }));
+    expect(lastState()).toEqual(expect.objectContaining({ status: 'requestError', message: expect.stringContaining('too long') }));
     expect(dialog.open).toHaveBeenCalledTimes(1);
   });
 

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EditorState } from '@codemirror/state';
@@ -30,7 +31,7 @@ describe('Link entity form', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
   let nodeTree: NodeTreeService;
   let entity: QueryNode;
-  let getJoinAttributes: jasmine.Spy;
+  let getJoinAttributes: Mock;
 
   const column = (logicalName: string): AttributeModel => ({ logicalName, displayName: '', attributeType: 'String' });
   const columns: { [entity: string]: AttributeModel[] } = {
@@ -61,17 +62,17 @@ describe('Link entity form', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
       { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' },
       { logicalName: 'systemuser', displayName: 'User', entitySetName: 'systemusers' },
     ]));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.callFake((name: string) => of(columns[name] ?? []));
-    getJoinAttributes = spyOn(attributeService, 'getJoinAttributes').and.callFake((name: string) => of(columns[name] ?? []));
-    spyOn(attributeService, 'getJoinColumns').and.callFake((name: string, loading?: Subject<boolean>) =>
+    vi.spyOn(attributeService, 'getAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
+    getJoinAttributes = vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
+    vi.spyOn(attributeService, 'getJoinColumns').mockImplementation((name: string, loading?: Subject<boolean>) =>
       attributeService.getJoinAttributes(name, loading).pipe(map(usable => ({ usable, unsupported: [] }))));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of(linkEntities));
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of(linkEntities));
 
     nodeTree = TestBed.inject(NodeTreeService);
     entity = nodeTree.getNodeTree().value.root.next;
@@ -170,7 +171,7 @@ describe('Link entity form', () => {
     it('clears from and to when another name is committed, and not while it is typed', fakeAsync(() => {
       const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' });
       const linkForm = select(link);
-      getJoinAttributes.calls.reset();
+      getJoinAttributes.mockClear();
 
       for (const text of ['s', 'sy', 'sys', 'syst']) {
         linkForm.entityNameFormControl.setValue(text);
@@ -188,7 +189,7 @@ describe('Link entity form', () => {
       expect(value(link, 'name')).toBe('systemuser');
       expect(value(link, 'from')).toBe('');
       expect(value(link, 'to')).toBe('');
-      const looked = getJoinAttributes.calls.allArgs().map(args => args[0]);
+      const looked = vi.mocked(getJoinAttributes).mock.calls.map(args => args[0]);
       expect(looked).toContain('systemuser');
       expect(looked).not.toContain('syst');
       expect(card(linkForm).text).toBe('Entity changed, so From and To were cleared.');
@@ -209,7 +210,7 @@ describe('Link entity form', () => {
     it('does not look up the columns of a name that is not valid', fakeAsync(() => {
       const link = addLink();
       const linkForm = select(link);
-      getJoinAttributes.calls.reset();
+      getJoinAttributes.mockClear();
       // Empty name: nothing to load
       linkForm.filteredFromAttributes$.subscribe();
       settle();
@@ -250,8 +251,8 @@ describe('Link entity form', () => {
       const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' });
       const linkForm = select(link);
 
-      expect(linkForm.isChosen(options.oneToMany[0])).toBeTrue();
-      expect(linkForm.isChosen(options.manyToOne[0])).toBeFalse();
+      expect(linkForm.isChosen(options.oneToMany[0])).toBe(true);
+      expect(linkForm.isChosen(options.manyToOne[0])).toBe(false);
       finish();
     }));
   });
@@ -351,21 +352,21 @@ describe('Link entity form', () => {
       TestBed.inject(SessionStore).setEnvironment({ url: 'https://card.example.test', apiUrl: 'https://card.example.test', friendlyName: 'Test', urlName: 'card' });
       const linkService = TestBed.inject(LinkEntityService);
       // The request of the form is on its way: the spinner of the call is on and no answer arrives
-      (linkService.getLinkEntities as jasmine.Spy).and.callFake((_entityName: string, loading: Subject<boolean>) => {
+      (linkService.getLinkEntities as Mock).mockImplementation((_entityName: string, loading: Subject<boolean>) => {
         loading?.next(true);
         return new Subject();
       });
       const linkForm = select(addLink());
 
       expect(card(linkForm).text).toBe('Loading relationships of account…');
-      expect(card(linkForm).spinner).toBeTrue();
+      expect(card(linkForm).spinner).toBe(true);
       expect(element('#link-join-status').textContent).toContain('Loading relationships of account…');
       finish();
     }));
 
     it('gives From and To a spinner of their own while their columns load', fakeAsync(() => {
       // The columns of the linked entity are on their way; those of the parent are answered at once
-      getJoinAttributes.and.callFake((name: string, loading?: Subject<boolean>) => {
+      getJoinAttributes.mockImplementation((name: string, loading?: Subject<boolean>) => {
         if (name === 'contact') {
           loading?.next(true);
           return new Subject();
@@ -375,8 +376,8 @@ describe('Link entity form', () => {
       });
       const linkForm = select(addLink({ name: 'contact' }));
 
-      expect(linkForm.isLoadingFromAttributes$.value).toBeTrue();
-      expect(linkForm.isLoadingToAttributes$.value).toBeFalse();
+      expect(linkForm.isLoadingFromAttributes$.value).toBe(true);
+      expect(linkForm.isLoadingToAttributes$.value).toBe(false);
       expect(element('#link-from-attribute').closest('hlm-autocomplete-search').querySelector('hlm-spinner')).not.toBeNull();
       expect(element('#link-to-attribute').closest('hlm-autocomplete-search').querySelector('hlm-spinner')).toBeNull();
       finish();
@@ -413,7 +414,7 @@ describe('Link entity form', () => {
         }
         element(`button[aria-label="${label}"]`).click();
         settle();
-        expect(document.activeElement?.id).withContext(label).toBe(id);
+        expect(document.activeElement?.id, label).toBe(id);
       }
       element('button[aria-label="Clear entity"]').click();
       settle();
@@ -436,20 +437,20 @@ describe('Link entity form', () => {
     }));
 
     it('clears the "Entity not found" error once the case is fixed', fakeAsync(() => {
-      spyOnProperty(TestBed.inject(EntityEntityService), 'hasActiveEnvironment').and.returnValue(true);
+      vi.spyOn(TestBed.inject(EntityEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
       const link = addLink({ name: 'Contact', from: 'parentcustomerid', to: 'accountid' });
       const linkForm = select(link);
       let result: { isValid: boolean; errors?: string[] };
       link.findAttribute('name').validationResult$.subscribe(r => result = r);
       settle();
-      expect(result.isValid).toBeFalse();
+      expect(result.isValid).toBe(false);
       expect(result.errors[0]).toContain('not found');
 
       linkForm.entityNameFormControl.setValue('CONTACT');
       linkForm.onEntityBlur();
       settle();
 
-      expect(result.isValid).toBeTrue();
+      expect(result.isValid).toBe(true);
       expect(value(link, 'from')).toBe('parentcustomerid');
       finish();
     }));
@@ -574,7 +575,7 @@ describe('Link entity form', () => {
       // The join line names the parent as the label of To does
       expect(describeJoin({ ...base, parentIsValid: false, parentName: 'nosuchentity', name: 'contact' }).join.right.entity).toBe('nosuchentity');
       expect(describeJoin({ ...base, parentIsValid: false, parentName: '', name: 'contact' }).join.right.entity).toBe('parent');
-      expect(describeJoin({ ...base, loading: true }).spinner).toBeTrue();
+      expect(describeJoin({ ...base, loading: true }).spinner).toBe(true);
     });
 
     it('turns into a warning with Restore when the columns left the relationship the node was on', () => {
@@ -724,7 +725,7 @@ describe('Link entity form', () => {
       const regarding = (schema: string, entityName: string) => ({
         ...relation(RelationshipType.OneToMany, schema, entityName, 'regardingobjectid', 'account', 'accountid') });
       const activities = { OneToManyRelationships: [regarding('task_account', 'task'), regarding('phonecall_account', 'phonecall')], ManyToOneRelationships: [] };
-      (TestBed.inject(LinkEntityService).getLinkEntities as jasmine.Spy).and.returnValue(of(activities));
+      (TestBed.inject(LinkEntityService).getLinkEntities as Mock).mockReturnValue(of(activities));
       const [task] = relationOptions(activities).oneToMany;
       const link = addLink();
       const linkForm = select(link);
@@ -929,8 +930,8 @@ describe('Link entity form', () => {
 
     it('writes the text when the list failed to load', fakeAsync(() => {
       TestBed.inject(SessionStore).setEnvironment(environment);
-      (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(throwError(() => new Error('boom')));
-      spyOn(console, 'error');
+      (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(throwError(() => new Error('boom')));
+      vi.spyOn(console, 'error').mockReturnValue(undefined);
       const link = addLink(contactLink);
       select(link);
 
@@ -959,11 +960,11 @@ describe('Link entity form', () => {
     const input = () => element('#link-entity-name') as HTMLInputElement;
     const empty = () => document.querySelector('[data-testid="link-entity-empty"]')?.textContent?.replace(/\s+/g, ' ').trim();
     const cardText = () => element('#link-join-status')?.textContent?.replace(/\s+/g, ' ').trim();
-    const getLinkEntities = () => TestBed.inject(LinkEntityService).getLinkEntities as jasmine.Spy;
+    const getLinkEntities = () => TestBed.inject(LinkEntityService).getLinkEntities as Mock;
 
     beforeEach(() => {
       TestBed.inject(SessionStore).setEnvironment(environment);
-      spyOn(console, 'error');
+      vi.spyOn(console, 'error').mockReturnValue(undefined);
     });
 
     function show(text: string, values: { [name: string]: string } = {}): LinkEntityFormComponent {
@@ -980,7 +981,7 @@ describe('Link entity form', () => {
     it('keeps the empty list on the screen: the panel says why it is empty', fakeAsync(() => {
       show('zzz');
 
-      expect(document.querySelector('hlm-autocomplete-content')?.hasAttribute('data-shows-empty')).toBeTrue();
+      expect(document.querySelector('hlm-autocomplete-content')?.hasAttribute('data-shows-empty')).toBe(true);
       finish();
     }));
 
@@ -993,7 +994,7 @@ describe('Link entity form', () => {
 
     it('says that there is no environment, in the list and on the card', fakeAsync(() => {
       TestBed.inject(SessionStore).setEnvironment(null);
-      getLinkEntities().and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [], ManyToManyRelationships: [] }));
+      getLinkEntities().mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [], ManyToManyRelationships: [] }));
       show('zzz');
 
       expect(empty()).toBe('Connect to an environment to load the relationships.');
@@ -1002,7 +1003,7 @@ describe('Link entity form', () => {
     }));
 
     it('says that the relationships are loading, in the list', fakeAsync(() => {
-      getLinkEntities().and.callFake((_entityName: string, loading: Subject<boolean>) => {
+      getLinkEntities().mockImplementation((_entityName: string, loading: Subject<boolean>) => {
         loading?.next(true);
         return new Subject();
       });
@@ -1013,7 +1014,7 @@ describe('Link entity form', () => {
     }));
 
     it('says that the relationships did not load, in the list and on the card, and not that none match', fakeAsync(() => {
-      getLinkEntities().and.returnValue(throwError(() => new Error('offline')));
+      getLinkEntities().mockReturnValue(throwError(() => new Error('offline')));
       show('zzz', { name: 'contact' });
 
       const text = 'Could not load the relationships of account. Use Reload metadata at the top of the panel to try again.';
@@ -1023,7 +1024,7 @@ describe('Link entity form', () => {
     }));
 
     it('says that the parent could not be checked when the entity list does not load', fakeAsync(() => {
-      (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(throwError(() => new Error('offline')));
+      (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(throwError(() => new Error('offline')));
       show('zzz');
 
       expect(empty()).toBe('The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata at the top of the panel to try again, or switch to All entities.');
@@ -1055,7 +1056,7 @@ describe('Link entity form', () => {
       }));
 
       it('says that the entities are loading', fakeAsync(() => {
-        (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.callFake((loading: Subject<boolean>) => {
+        (TestBed.inject(EntityEntityService).getEntities as Mock).mockImplementation((loading: Subject<boolean>) => {
           loading?.next(true);
           return new Subject();
         });
@@ -1066,7 +1067,7 @@ describe('Link entity form', () => {
       }));
 
       it('says that the entities did not load', fakeAsync(() => {
-        (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(throwError(() => new Error('offline')));
+        (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(throwError(() => new Error('offline')));
         showAll('zzz');
 
         expect(empty()).toBe('Could not load the entities. Use Reload metadata at the top of the panel to try again.');
@@ -1076,7 +1077,7 @@ describe('Link entity form', () => {
   });
 
   describe('the types of From and To (PER-96)', () => {
-    const typed = (type: { [column: string]: string }) => getJoinAttributes.and.callFake((name: string) =>
+    const typed = (type: { [column: string]: string }) => getJoinAttributes.mockImplementation((name: string) =>
       of((columns[name] ?? []).map(candidate => ({ ...candidate, attributeType: type[candidate.logicalName] ?? 'String' }))));
     const warnings = (linkForm: LinkEntityFormComponent) => {
       let latest: string[];
@@ -1106,10 +1107,10 @@ describe('Link entity form', () => {
     it('describes To by its error, and by nothing when there is neither', fakeAsync(() => {
       typed({ contactid: 'Uniqueidentifier', accountid: 'Uniqueidentifier' });
       // With an environment the validators check the column against the list
-      spyOnProperty(TestBed.inject(AttributeEntityService), 'hasActiveEnvironment').and.returnValue(true);
+      vi.spyOn(TestBed.inject(AttributeEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
       const linkForm = select(addLink({ name: 'contact', from: 'contactid', to: 'accountid' }));
       const to = () => fixture.nativeElement.querySelector('#link-to-attribute') as HTMLInputElement;
-      expect(to().hasAttribute('aria-describedby')).toBeFalse();
+      expect(to().hasAttribute('aria-describedby')).toBe(false);
 
       linkForm.toAttributeFormControl.setValue('nosuchcolumn');
       settle();
@@ -1120,7 +1121,7 @@ describe('Link entity form', () => {
 
       linkForm.toAttributeFormControl.setValue('accountid');
       settle();
-      expect(to().hasAttribute('aria-describedby')).toBeFalse();
+      expect(to().hasAttribute('aria-describedby')).toBe(false);
       finish();
     }));
 
@@ -1151,7 +1152,7 @@ describe('Link entity form', () => {
         select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': type }));
 
         expect(note()).toBeNull();
-        expect(button().hasAttribute('aria-describedby')).toBeFalse();
+        expect(button().hasAttribute('aria-describedby')).toBe(false);
         finish();
       }));
     }
@@ -1198,7 +1199,7 @@ describe('Link entity form', () => {
       expect(fixture.nativeElement.querySelector('#error-link-type')).toBeNull();
       expect(note()).not.toBeNull();
       expect(button().getAttribute('aria-describedby')).toBe('link-type-note');
-      expect(button().hasAttribute('aria-invalid')).toBeFalse();
+      expect(button().hasAttribute('aria-invalid')).toBe(false);
       finish();
     }));
 
@@ -1220,7 +1221,7 @@ describe('Link entity form', () => {
       link.setAttribute(AttributeData.Link.Type, 'inner');
       settle();
       expect(note()).toBeNull();
-      expect(button().hasAttribute('aria-describedby')).toBeFalse();
+      expect(button().hasAttribute('aria-describedby')).toBe(false);
       finish();
     }));
 
@@ -1384,9 +1385,9 @@ describe('Link entity form', () => {
       columns['lead'] = [column('leadid'), column('subject')];
       columns['accountleads'] = [column('accountid'), column('leadid')];
       columns['accountcontacts'] = [column('accountid'), column('contactid')];
-      (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(of(
+      (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(of(
         Object.keys(keys).map(logicalName => ({ logicalName, displayName: logicalName, entitySetName: logicalName + 's', primaryIdAttribute: keys[logicalName] }))));
-      (TestBed.inject(LinkEntityService).getLinkEntities as jasmine.Spy).and.callFake((name: string) => of(name === 'account'
+      (TestBed.inject(LinkEntityService).getLinkEntities as Mock).mockImplementation((name: string) => of(name === 'account'
         ? { LogicalName: 'account', ...linkEntities, ManyToManyRelationships: [accountLead, accountContact] }
         : { LogicalName: name, OneToManyRelationships: [], ManyToOneRelationships: [], ManyToManyRelationships: [accountLead, accountContact] }));
 
@@ -1635,9 +1636,9 @@ describe('Link entity form', () => {
 
         expect(outerForm.entityNameFormControl.value).toBe('accountleads');
         expect(outerForm.itemToString(toContact)).toBe('accountcontacts');
-        expect(outerForm.isChosen(toLead)).toBeTrue();
-        expect(outerForm.isChosen(toContact)).toBeFalse();
-        expect(outerForm.intersectFormControl.value).toBeTrue();
+        expect(outerForm.isChosen(toLead)).toBe(true);
+        expect(outerForm.isChosen(toContact)).toBe(false);
+        expect(outerForm.intersectFormControl.value).toBe(true);
         finish();
       }));
     });
@@ -1851,7 +1852,7 @@ describe('Link entity form', () => {
       expect(element('#link-join-status')).not.toBeNull();
       expect(describedBy()).toEqual(['entity-columns-note', 'link-join-status']);
       expect(element('#entity-columns-note').compareDocumentPosition(element('#link-join-status')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(element('#link-entity-name').hasAttribute('aria-invalid')).toBeFalse();
+      expect(element('#link-entity-name').hasAttribute('aria-invalid')).toBe(false);
       finish();
     }));
 
