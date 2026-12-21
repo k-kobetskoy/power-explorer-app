@@ -178,6 +178,18 @@ describe('CodeEditorComponent', () => {
     });
   });
 
+  it('keeps the comments of the text through Parse, and the editor is not marked afterwards (PER-123)', () => {
+    const commented = '<!-- top -->\n<fetch>\n  <entity name="account">\n    <attribute name="name" /> <!-- name -->\n    <!-- last -->\n  </entity>\n</fetch>\n<!-- end -->';
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: commented } });
+    expect(unparsedEdits.hasEdits).toBeTrue();
+
+    const result = handle().parse({ queryNotRun: false });
+
+    expect(result.success).toBeTrue();
+    expect(view.state.doc.toString()).toBe(commented);
+    expect(unparsedEdits.hasEdits).toBeFalse();
+  });
+
   it('shows an unknown attribute as an error, and as a warning once Skip validation is on, without typing', fakeAsync(() => {
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '<fetch><entity name="account" foo="1" /></fetch>' } });
     forceLinting(view);

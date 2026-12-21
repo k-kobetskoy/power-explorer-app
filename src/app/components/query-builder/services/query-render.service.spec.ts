@@ -3,6 +3,7 @@ import { QueryRenderService } from './query-render.service';
 import { NodeTreeService } from './node-tree.service';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
+import { QueryNode } from '../models/query-node';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 
 describe('QueryRenderService', () => {
@@ -143,6 +144,116 @@ describe('QueryRenderService', () => {
     expect(xml).toContain('<value>a &amp; "b" &lt;c&gt;</value>');
     flush();
   }));
+
+  describe('comments (PER-123)', () => {
+    function addAttribute(entity: QueryNode, name: string): QueryNode {
+      const node = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+      node.setAttribute(AttributeData.Attribute.Name, name);
+      return node;
+    }
+
+    function entityNode(): QueryNode {
+      const entity = nodeTreeService.getNodeTree().value.root.next;
+      entity.setAttribute(AttributeData.Entity.Name, 'account');
+      return entity;
+    }
+
+    it('writes comments before an element on lines of their own, and after it on its last line', fakeAsync(() => {
+      const entity = entityNode();
+      const attribute = addAttribute(entity, 'name');
+      entity.comments = { before: [' before entity '], after: [' after entity '], inside: [] };
+      attribute.comments = { before: [' one ', ' two '], after: [' x ', ' y '], inside: [] };
+
+      expect(render()).toBe([
+        '<fetch top="10">',
+        '  <!-- before entity -->',
+        '  <entity name="account">',
+        '    <!-- one -->',
+        '    <!-- two -->',
+        '    <attribute name="name" /> <!-- x --> <!-- y -->',
+        '  </entity> <!-- after entity -->',
+        '</fetch>'
+      ].join('\n'));
+      flush();
+    }));
+
+    it('writes the comments around the root on lines of their own', fakeAsync(() => {
+      const root = nodeTreeService.getNodeTree().value.root;
+      root.comments = { before: [' top '], after: [' one ', ' two '], inside: [] };
+
+      expect(render()).toBe([
+        '<!-- top -->',
+        '<fetch top="10">',
+        '  <entity />',
+        '</fetch>',
+        '<!-- one -->',
+        '<!-- two -->'
+      ].join('\n'));
+      flush();
+    }));
+
+    it('opens and closes an element that has comments inside and no children', fakeAsync(() => {
+      const entity = entityNode();
+      const attribute = addAttribute(entity, 'name');
+      attribute.comments = { before: [], after: [], inside: [' a ', ' b '] };
+
+      expect(render()).toBe([
+        '<fetch top="10">',
+        '  <entity name="account">',
+        '    <attribute name="name">',
+        '      <!-- a -->',
+        '      <!-- b -->',
+        '    </attribute>',
+        '  </entity>',
+        '</fetch>'
+      ].join('\n'));
+      flush();
+    }));
+
+    it('puts the comments inside an element after its last child', fakeAsync(() => {
+      const entity = entityNode();
+      addAttribute(entity, 'name');
+      entity.comments = { before: [], after: [], inside: [' last '] };
+
+      expect(render()).toContain('    <attribute name="name" />\n    <!-- last -->\n  </entity>');
+      flush();
+    }));
+
+    it('is self-closing again when the comments inside are gone', fakeAsync(() => {
+      const entity = entityNode();
+      entity.comments = { before: [], after: [], inside: [' x '] };
+      expect(render()).toContain('  <entity name="account">\n    <!-- x -->\n  </entity>');
+
+      entity.comments = undefined;
+      expect(render()).toContain('  <entity name="account" />');
+      flush();
+    }));
+
+    it('writes the comments inside a value on its line, with its text', fakeAsync(() => {
+      const entity = entityNode();
+      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+      const condition = filter.next;
+      condition.setAttribute(AttributeData.Condition.Attribute, 'a');
+      condition.setAttribute(AttributeData.Condition.Operator, 'in');
+      const withText = nodeTreeService.addValueNode(condition, '1');
+      const empty = nodeTreeService.addValueNode(condition);
+      withText.comments = { before: [], after: [' after '], inside: [' in '] };
+      empty.comments = { before: [], after: [], inside: [' only '] };
+
+      const xml = render();
+      expect(xml).toContain('        <value>1<!-- in --></value> <!-- after -->');
+      expect(xml).toContain('        <value><!-- only --></value>');
+      flush();
+    }));
+
+    it('does not indent the lines of a comment again', fakeAsync(() => {
+      const entity = entityNode();
+      entity.comments = { before: [' one\n  two\n\t three '], after: [], inside: [] };
+
+      expect(render()).toContain('  <!-- one\n  two\n\t three -->\n  <entity name="account" />');
+      flush();
+    }));
+  });
 
   it('renders synchronously from renderXmlRequest()', fakeAsync(() => {
     const entity = nodeTreeService.getNodeTree().value.root.next;
