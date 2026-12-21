@@ -13,7 +13,7 @@ import { ShortcutHintService } from '../services/shortcuts/shortcut-hint.service
     app-pane-indicator { display: inline-flex; align-items: center; gap: 8px; pointer-events: none; }
     app-pane-indicator .pane-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--muted-foreground); }
     app-pane-indicator .pane-dot.active { background: var(--active-pane); }
-    app-pane-indicator .pane-hint { font-size: 12px; line-height: 16px; white-space: nowrap; color: var(--foreground); background: var(--background); border-radius: 4px; padding: 0 4px; }
+    app-pane-indicator .pane-hint { font-size: 12px; line-height: 20px; white-space: nowrap; color: var(--foreground); background: var(--background); border-radius: 4px; padding: 0 4px; }
     app-pane-indicator .pane-hint.muted { color: var(--muted-foreground); }
     app-pane-indicator .pane-hint-keys { color: var(--muted-foreground); margin-right: 6px; }
   `,

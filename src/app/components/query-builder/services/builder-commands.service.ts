@@ -53,22 +53,22 @@ export class BuilderCommandsService {
   }
 
   /**
-   * Adds an empty node under the parent (the selected node when there is none) and puts the focus on the first field
+   * Adds an empty node under the parent (the selected node when there is none) and puts the focus on the first empty field
    * of its form. Every button that adds a node goes through here.
    */
   addNode(nodeName: string, parent: QueryNode = null): void {
     this.unparsedEdits.run(() => {
       this.nodeTree.addNode(nodeName, parent);
-      this.uiEvents.requestFormFocus();
+      this.uiEvents.requestFormFocus('first-empty');
     });
   }
 
-  /** Puts a copy of the node and its subtree right under it, and selects the copy. False when the node cannot be copied. */
+  /** Puts a copy of the node and its subtree right under it, selects the copy and puts the focus on the tree. False when the node cannot be copied. */
   duplicate(node: QueryNode): boolean {
     if (!this.nodeTree.canDuplicate(node)) return false;
     this.unparsedEdits.run(() => {
       this.nodeTree.duplicateNode(node);
-      this.uiEvents.requestFormFocus();
+      this.unparsedEdits.focusTree$.next();
     });
     return true;
   }

@@ -13,7 +13,7 @@ import { STATUS_ICONS } from '../../shared/status-icons';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { canAddSiblingNode } from '../control-panel/query-forms/helpers/condition-operator';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
-import { lucideArrowDown, lucideArrowUp, lucideCopyPlus, lucideEye, lucideEyeOff, lucideListPlus, lucideX } from '@ng-icons/lucide';
+import { lucideArrowDown, lucideArrowUp, lucideCopyPlus, lucideEllipsis, lucideEye, lucideEyeOff, lucideListPlus, lucideX } from '@ng-icons/lucide';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { BuilderUiEventsService } from '../services/builder-ui-events.service';
@@ -39,7 +39,7 @@ const NODE_ICONS: Record<string, string> = {
     styleUrls: ['./tree-panel.component.css'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    providers: [provideIcons(STATUS_ICONS), provideIcons({ lucideArrowDown, lucideArrowUp, lucideCopyPlus, lucideEye, lucideEyeOff, lucideListPlus, lucideX })],
+    providers: [provideIcons(STATUS_ICONS), provideIcons({ lucideArrowDown, lucideArrowUp, lucideCopyPlus, lucideEllipsis, lucideEye, lucideEyeOff, lucideListPlus, lucideX })],
     imports: [
     HlmTooltip,
         BuilderStripComponent,
@@ -61,6 +61,9 @@ private readonly destroyRef = inject(DestroyRef)
 private readonly treeElement = viewChild<ElementRef<HTMLElement>>('tree')
 private readonly uiEvents = inject(BuilderUiEventsService)
 private readonly injector = inject(Injector)
+
+/** The node whose row menu is open: its row keeps the action buttons. */
+menuNode: QueryNode | null = null
 
 readonly keyHint = (id: string) => keysLabel(shortcutById(id).keys[0], isMacPlatform())
 readonly deleteTooltip = tooltipWithKeys('delete-node', 'Delete node')
@@ -123,8 +126,17 @@ onContextMenu(node: QueryNode) {
   this.selectNode(node)
 }
 
+// The ⋯ button opens the menu that the right click opens, below the button
+openRowMenu(node: QueryNode, event: MouseEvent) {
+  this.selectNode(node)
+  const button = event.currentTarget as HTMLElement
+  const box = button.getBoundingClientRect()
+  button.closest('.tree-row')?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom }))
+}
+
 // Back to the tree: the menu returns the focus to the row, which cannot take it
 onMenuClosed() {
+  this.menuNode = null
   this.treeElement()?.nativeElement.focus()
 }
 

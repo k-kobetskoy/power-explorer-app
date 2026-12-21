@@ -3,7 +3,8 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ActivePane, ActivePaneService } from '../active-pane.service';
 import { ShortcutHintService } from './shortcut-hint.service';
 import { ShortcutOutcome, ShortcutRegistryService } from './shortcut-registry.service';
-import { SHORTCUT_TABLE, ShortcutDefinition, isMacPlatform, isReservedKey, keysLabel, matchesShortcut } from './shortcut-table';
+import { UnappliedTextService } from './unapplied-text.service';
+import { SHORTCUT_TABLE, ShortcutDefinition, isMacPlatform, isReservedKey, keysLabel, matchesKeys } from './shortcut-table';
 
 /** The one document-level key handler. It finds the row of SHORTCUT_TABLE for the key and the focused pane, and runs it. */
 @Injectable({ providedIn: 'root' })
@@ -12,6 +13,7 @@ export class ShortcutDispatcherService implements OnDestroy {
   private readonly activePane = inject(ActivePaneService);
   private readonly hints = inject(ShortcutHintService);
   private readonly announcer = inject(LiveAnnouncer);
+  private readonly unappliedText = inject(UnappliedTextService);
   private readonly isMac = isMacPlatform();
   private readonly listener = (event: KeyboardEvent) => this.handle(event);
 
@@ -31,12 +33,14 @@ export class ShortcutDispatcherService implements OnDestroy {
     const pane = this.activePane.pane;
     for (const shortcut of SHORTCUT_TABLE) {
       if (!this.appliesHere(shortcut, pane)) continue;
-      if (!matchesShortcut(shortcut, event, this.isMac)) continue;
+      const pressed = shortcut.keys.find(keys => matchesKeys(keys, event, this.isMac));
+      if (!pressed) continue;
+      if (shortcut.yieldsToTypedText && this.unappliedText.pending) continue;
       const handler = this.registry.handlerFor(shortcut.id);
       if (!handler || handler.canRun?.() === false) continue;
 
       event.preventDefault();
-      this.report(shortcut, handler.run(), pane);
+      this.report(shortcut, pressed, handler.run(), pane);
       return shortcut;
     }
     return undefined;
@@ -52,21 +56,21 @@ export class ShortcutDispatcherService implements OnDestroy {
   }
 
   /** The CodeMirror keymap calls this for the rows that are in the editor. */
-  runFromEditor(id: string): boolean {
+  runFromEditor(id: string, pressed: string): boolean {
     const shortcut = SHORTCUT_TABLE.find(row => row.id === id);
     const handler = shortcut && this.registry.handlerFor(id);
     if (!handler || handler.canRun?.() === false) return false;
-    this.report(shortcut, handler.run(), 'editor');
+    this.report(shortcut, pressed, handler.run(), 'editor');
     return true;
   }
 
-  private report(shortcut: ShortcutDefinition, outcome: ShortcutOutcome | void, pane: 'builder' | 'editor' | null): void {
+  private report(shortcut: ShortcutDefinition, pressed: string, outcome: ShortcutOutcome | void, pane: 'builder' | 'editor' | null): void {
     if (!outcome) return;
     this.announcer.announce(outcome.text);
     if (shortcut.silent) return;
     this.hints.show({
       id: shortcut.id,
-      keys: keysLabel(shortcut.keys[0], this.isMac),
+      keys: keysLabel(pressed, this.isMac),
       text: outcome.text,
       muted: !!outcome.muted,
       pane

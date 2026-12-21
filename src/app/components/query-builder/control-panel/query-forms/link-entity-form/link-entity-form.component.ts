@@ -805,7 +805,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
         targetLink.setAttribute(AttributeData.Link.Type, 'outer');
       }
       this.relationMemory.remember(targetLink, { ...option, kind: 'N:N half' });
-      this.uiEvents.requestFormFocus();
+      this.uiEvents.requestFormFocus('first-empty');
     });
   }
 

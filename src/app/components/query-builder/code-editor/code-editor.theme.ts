@@ -158,10 +158,19 @@ const chromeTheme = {
 };
 
 /**
+ * A comment (also a turned-off node) is muted in both themes. The rule is aimed at the class that the highlight style gives
+ * to comments, because the style colours them brown or orange, and a token class alone would not win.
+ */
+const mutedComments = (style: HighlightStyle) => ({
+  [`.cm-line .${style.style([tags.comment])}`]: { color: 'var(--editor-muted-foreground)' }
+});
+
+/**
  * Dark theme for the CodeMirror editor
  */
 export const powerExplorerDarkTheme = EditorView.theme({
   ...chromeTheme,
+  ...mutedComments(defaultHighlightStyle),
   '.cm-line': {
     color: '#A8A8A8',
   },
@@ -190,7 +199,8 @@ const lightHighlightStyle = HighlightStyle.define([...defaultHighlightStyle.spec
  */
 export const powerExplorerLightTheme: Extension = [
   EditorView.theme({
-    ...chromeTheme
+    ...chromeTheme,
+    ...mutedComments(lightHighlightStyle)
   }, { dark: false }),
   syntaxHighlighting(lightHighlightStyle)
 ];

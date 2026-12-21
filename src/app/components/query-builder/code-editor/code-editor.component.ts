@@ -228,13 +228,18 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
    * The keys come from the shortcut table.
    */
   private builderHistoryKeymap(): KeyBinding[] {
-    const own = { 'undo-in-editor': { command: undo, depth: undoDepth }, 'redo-in-editor': { command: redo, depth: redoDepth } };
+    // `other` is the history on the opposite side: text that was undone keeps its redo, so the builder gets the key only when that is empty
+    const own = {
+      'undo-in-editor': { command: undo, depth: undoDepth, other: redoDepth },
+      'redo-in-editor': { command: redo, depth: redoDepth, other: undoDepth }
+    };
     return SHORTCUT_TABLE.filter(row => row.pane === 'editor').flatMap(row => row.keys.map((keys): KeyBinding => ({
       key: codeMirrorKey(keys),
       preventDefault: true,
       run: view => {
-        const { command, depth } = own[row.id];
-        return depth(view.state) > 0 ? command(view) : this.shortcuts.runFromEditor(row.id);
+        const { command, depth, other } = own[row.id];
+        if (depth(view.state) > 0) return command(view);
+        return other(view.state) === 0 && this.shortcuts.runFromEditor(row.id, keys);
       }
     })));
   }

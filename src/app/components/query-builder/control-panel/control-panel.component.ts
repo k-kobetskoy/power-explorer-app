@@ -15,11 +15,16 @@ import { AttributeFormComponent } from './query-forms/attribute-form/attribute-f
 import { ValueFormComponent } from './query-forms/value-form/value-form.component';
 import { AllAttributesFormComponent } from './query-forms/all-attributes-form/all-attributes-form.component';
 import { RootFormComponent } from './query-forms/root-form/root-form.component';
-import { BuilderUiEventsService } from '../services/builder-ui-events.service';
+import { BuilderUiEventsService, FormFocusTarget } from '../services/builder-ui-events.service';
+import { UnparsedEditsService } from '../services/unparsed-edits.service';
 
 /** The fields a person types in or picks from; the first one in the form body is where the focus goes. */
 const FIELD_SELECTOR = '.form-body input:not([type=hidden]):not([disabled]):not([readonly]), .form-body textarea:not([disabled]):not([readonly]), .form-body select:not([disabled]), .form-body [role=combobox]:not([disabled])';
 
+
+function isEmptyTextField(field: HTMLElement): boolean {
+  return (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.value === '';
+}
 
 @Component({
     imports: [
@@ -48,23 +53,37 @@ export class ControlPanelComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly unparsedEdits = inject(UnparsedEditsService);
 
   constructor() {
     this.selectedNode$ = this.nodeTreeProcessorService.selectedNode$
 
-    inject(BuilderUiEventsService).formFocus$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => this.focusFirstField());
+    inject(BuilderUiEventsService).formFocus$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(target => this.focusField(target));
   }
 
-  // The form of the new node is drawn after the selection changes, and some of its fields a moment later: try again once
-  private focusFirstField() {
+  // The form of the new node is drawn after the selection changes, and some of its fields a moment later: try again once.
+  // A field that is gone (the form was rebuilt without it) leaves the focus on the tree, never on the page.
+  private focusField(target: FormFocusTarget) {
     const focus = () => {
-      const field = this.host.nativeElement.querySelector<HTMLElement>(FIELD_SELECTOR);
+      const field = this.findField(target);
       field?.focus();
       return !!field;
     };
     afterNextRender(() => {
-      if (!focus()) setTimeout(focus, 50);
+      if (focus()) return;
+      setTimeout(() => {
+        if (!focus() && typeof target === 'object') this.unparsedEdits.focusTree$.next();
+      }, 50);
     }, { injector: this.injector });
+  }
+
+  private findField(target: FormFocusTarget): HTMLElement | null {
+    const root = this.host.nativeElement;
+    if (typeof target === 'object') return root.querySelector<HTMLElement>(`[id="${CSS.escape(target.id)}"]`);
+
+    const fields = Array.from(root.querySelectorAll<HTMLElement>(FIELD_SELECTOR));
+    if (target === 'first') return fields[0] ?? null;
+    return fields.find(isEmptyTextField) ?? fields[0] ?? null;
   }
 
 }

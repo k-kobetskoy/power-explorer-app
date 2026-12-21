@@ -6,10 +6,10 @@
       @if (node && node.visible) {
         <!-- The whole row, indent included, selects the node -->
         @let pos = position(node);
-        <div class="tree-row" role="treeitem" [id]="'tree-node-' + node.id" data-testid="tree-row" [class.selected]="(selectedNode$ | async) === node" [class.off]="isOff(node)"
+        <div class="tree-row" role="treeitem" [id]="'tree-node-' + node.id" data-testid="tree-row" [class.selected]="(selectedNode$ | async) === node" [class.off]="isOff(node)" [class.menu-open]="menuNode === node"
           [attr.aria-level]="ariaLevel(node)" [attr.aria-selected]="(selectedNode$ | async) === node"
           [attr.aria-expanded]="node.expandable ? !!node.isExpanded : null" [attr.aria-setsize]="pos.size" [attr.aria-posinset]="pos.index"
-          [cdkContextMenuTriggerFor]="rowMenu" [cdkContextMenuTriggerData]="{ node }" (cdkContextMenuClosed)="onMenuClosed()"
+          [cdkContextMenuTriggerFor]="rowMenu" [cdkContextMenuTriggerData]="{ node }" (cdkContextMenuOpened)="menuNode = node" (cdkContextMenuClosed)="onMenuClosed()"
           (contextmenu)="onContextMenu(node)" (click)="selectNode(node)">
           <!-- Indent guides: one line per ancestor column, the root column excluded -->
           @if (node.level > 0) {
@@ -50,7 +50,7 @@
 </div>
 
 <!-- Right after the name: the error icon, then the actions pushed to the right edge, the delete button last.
-     The hidden actions keep their space (opacity), so nothing moves when the row is hovered -->
+     The actions take room only while the row is hovered, selected or has its menu open, so a long name is cut only then -->
 <ng-template #nodeIcons let-node>
   @let item = asNode(node);
   @let warnings = (warnings$|async)?.get(item);
@@ -88,6 +88,10 @@
           <ng-icon name="lucideListPlus" size="14" [strokeWidth]="2.25" />
         </button>
       }
+      <button type="button" tabindex="-1" class="node-action more-button" (click)="$event.stopPropagation(); openRowMenu(item, $event)"
+        aria-label="More actions" aria-haspopup="menu" data-testid="row-more" hlmTooltip="More actions" [showDelay]="300">
+        <ng-icon name="lucideEllipsis" size="14" [strokeWidth]="2.25" />
+      </button>
       <button type="button" tabindex="-1" class="node-action remove-button" (click)="$event.stopPropagation(); removeNode(item)"
         aria-label="Delete node" [hlmTooltip]="deleteTooltip" [showDelay]="300">
         <ng-icon name="lucideX" size="16" [strokeWidth]="2" />

@@ -1,5 +1,5 @@
 import { ElectronApplication, Locator, Page } from '@playwright/test';
-import { loadQuery, nodeRow, openSettings, treeRow } from '../support/builder';
+import { field, loadQuery, nodeRow, openSettings, treeRow } from '../support/builder';
 import { editorText, withoutWhitespace } from '../support/editor';
 import { expect, test } from '../support/fixtures';
 
@@ -21,6 +21,7 @@ const inOrder = async (window: Page, first: string, second: string): Promise<boo
   const text = await xml(window);
   return text.indexOf(first) >= 0 && text.indexOf(first) < text.indexOf(second);
 };
+const focusedId = (window: Page): Promise<string> => window.evaluate(() => document.activeElement?.id ?? '');
 const focusInForm = (window: Page): Promise<boolean> => window.evaluate(() => !!document.activeElement?.closest('.form-body'));
 
 async function start(app: ElectronApplication, window: Page, query = baseQuery): Promise<void> {
@@ -265,34 +266,185 @@ test.describe('PER-177 tree keyboard', () => {
 });
 
 test.describe('PER-186 focus goes to the new node', () => {
-  test('after Add Link, Add another, Duplicate and a Link in the N:N card, but not after a click on a row', async ({ app, window }) => {
-    await start(app, window);
+  test('after Add Link, Add another and a Link in the N:N card the focus is on the first empty field; after Duplicate it is on the tree; a click on a row moves nothing', async ({ app, window }) => {
+    await start(app, window, filteredQuery);
 
     await treeRow(window, 'systemuser').first().click();
     await expect(tree(window)).toBeFocused();
     expect(await focusInForm(window)).toBe(false);
 
     await window.getByRole('button', { name: 'Add link' }).click();
-    await expect.poll(() => focusInForm(window)).toBe(true);
+    await expect.poll(() => focusedId(window)).toBe('link-entity-name');
     await expect(nodeRow(window, 'link entity')).toBeVisible();
 
-    await treeRow(window, 'domainname').click();
+    await treeRow(window, 'fullname').first().click();
     await expect(tree(window)).toBeFocused();
-    await treeRow(window, 'domainname').getByRole('button', { name: 'Add another attribute' }).click();
-    await expect.poll(() => focusInForm(window)).toBe(true);
+    await treeRow(window, 'fullname').first().getByRole('button', { name: 'Add another attribute' }).click();
+    await expect.poll(() => focusedId(window)).toBe('attribute-name');
+
+    // The Entity of a condition is a list that always has a value: the Attribute is the first field that is empty
+    await nodeRow(window, 'condition').click();
+    await expect(tree(window)).toBeFocused();
+    await nodeRow(window, 'condition').getByRole('button', { name: 'Add another condition' }).click();
+    await expect.poll(() => focusedId(window)).toBe('condition-attribute');
+    await expect(field(window, 'condition-attribute')).toHaveValue('');
+  });
+
+  test('Duplicate puts the focus on the tree and selects the copy, from the keyboard and from the row menu', async ({ app, window }) => {
+    await start(app, window);
 
     await focusTree(window, 'fullname');
     await window.keyboard.press('Control+D');
-    await expect.poll(() => focusInForm(window)).toBe(true);
+    await expect(treeRow(window, 'fullname')).toHaveCount(2);
+    await expect(tree(window)).toBeFocused();
+    await expect(selectedRow(window)).toContainText('fullname');
+
+    await treeRow(window, 'domainname').click({ button: 'right' });
+    await window.getByTestId('menu-duplicate').click();
+    await expect(treeRow(window, 'domainname')).toHaveCount(2);
+    await expect(tree(window)).toBeFocused();
+    expect(await focusInForm(window)).toBe(false);
   });
 
-  test('the Add another button of the form puts the focus on the first field of the new node', async ({ app, window }) => {
+  test('the Add another button of the form puts the focus on the first empty field of the new node', async ({ app, window }) => {
     await start(app, window);
     await treeRow(window, 'fullname').click();
 
     await window.locator('app-node-actions').getByRole('button', { name: 'Add another attribute' }).click();
 
-    await expect.poll(() => focusInForm(window)).toBe(true);
+    await expect.poll(() => focusedId(window)).toBe('attribute-name');
+  });
+});
+
+test.describe('PER-177 Ctrl+Z in a field of the form', () => {
+  test('text that is not applied yet is erased by the browser: the node stays and the focus stays in the field', async ({ app, window }) => {
+    await start(app, window);
+    await treeRow(window, 'systemuser').first().click();
+    const name = field(window, 'entity-name');
+
+    await name.click();
+    await window.keyboard.press('End');
+    await window.keyboard.type('xyz');
+    await expect(name).toHaveValue('systemuserxyz');
+
+    // The browser may take the text back in more than one step
+    await expect(async () => {
+      await window.keyboard.press('Control+Z');
+      await expect(name).toHaveValue('systemuser', { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+    await expect(name).toBeFocused();
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+    await expect(treeRow(window, 'systemuser').first()).toBeVisible();
+    await expect(window.getByTestId('shortcut-hint')).toHaveCount(0);
+  });
+
+  test('an applied value is a step of the builder, and the focus returns to the field with the same id', async ({ app, window }) => {
+    await start(app, window, filteredQuery);
+    await nodeRow(window, 'condition').click();
+    const attribute = field(window, 'condition-attribute');
+
+    await attribute.fill('domainname');
+    await expect(window.locator('hlm-autocomplete-item').first()).toBeVisible({ timeout: WAIT });
+    await attribute.press('Enter');
+    // The pick clears the value of the old column: that is the last step
+    await expect.poll(() => xml(window)).toContain('attribute="domainname"operator="eq"/>');
+
+    await window.keyboard.press('Control+Z');
+
+    await expect.poll(() => xml(window)).toContain('attribute="domainname"operator="eq"value="no-such-user-for-per-177"');
+    await expect.poll(() => focusedId(window)).toBe('condition-attribute');
+    await expect(window.getByTestId('shortcut-hint')).toHaveText(/Undo/);
+  });
+
+  test('when the field is gone after Undo the focus goes to the tree, not to the page', async ({ app, window }) => {
+    await start(app, window);
+    await treeRow(window, 'systemuser').first().click();
+    await window.getByRole('button', { name: 'Add link' }).click();
+    await expect.poll(() => focusedId(window)).toBe('link-entity-name');
+
+    await window.keyboard.press('Control+Z');
+
+    await expect(nodeRow(window, 'link entity')).toHaveCount(0);
+    await expect(tree(window)).toBeFocused();
+  });
+});
+
+test.describe('PER-177 tree row buttons and editor details', () => {
+  test('the ⋯ button opens the row menu, and the buttons take no room while the row is at rest', async ({ app, window }) => {
+    await start(app, window);
+    const row = treeRow(window, 'domainname');
+    const actions = row.locator('.node-actions');
+
+    await treeRow(window, 'fullname').click();
+    await window.mouse.move(0, 0);
+    await expect(actions).toBeHidden();
+
+    await row.hover();
+    await expect(actions).toBeVisible();
+    await row.getByTestId('row-more').click();
+    await expect(window.getByTestId('row-menu')).toBeVisible();
+    await expect(window.getByTestId('menu-duplicate')).toBeEnabled();
+    await expect(window.getByTestId('menu-move-up')).toBeEnabled();
+    await window.mouse.move(0, 0);
+    await expect(actions).toBeVisible();
+
+    await window.getByTestId('menu-move-up').click();
+    await expect.poll(() => inOrder(window, 'domainname', 'fullname')).toBe(true);
+  });
+
+  test('a comment is muted in the editor, and the hint is not lower than a line of code', async ({ app, window }) => {
+    await start(app, window);
+    await focusTree(window, 'domainname');
+    await window.keyboard.press('Control+/');
+    await expect.poll(() => xml(window)).toContain('<!--off:');
+
+    const colors = await window.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--editor-muted-foreground)';
+      document.body.appendChild(probe);
+      const muted = getComputedStyle(probe).color;
+      probe.remove();
+      const lines = Array.from(document.querySelectorAll('.cm-line')).filter(line => line.textContent?.includes('off:'));
+      const spans = lines.flatMap(line => Array.from(line.querySelectorAll('span')));
+      return { muted, comment: spans.map(span => getComputedStyle(span).color) };
+    });
+    expect(colors.comment.length).toBeGreaterThan(0);
+    expect(colors.comment.every(color => color === colors.muted)).toBe(true);
+
+    await window.keyboard.press('Control+Y');
+    const hint = window.getByTestId('shortcut-hint');
+    await expect(hint).toBeVisible();
+    expect(await hint.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(20);
+  });
+
+  test('the hint shows the keys that were pressed', async ({ app, window }) => {
+    await start(app, window);
+    await focusTree(window, 'domainname');
+    await window.keyboard.press('Control+/');
+    await window.keyboard.press('Control+Z');
+
+    await window.keyboard.press('Control+Shift+Z');
+
+    await expect(window.getByTestId('shortcut-hint')).toContainText('Ctrl+Shift+Z');
+    await expect(window.getByTestId('shortcut-hint')).toContainText('Redo');
+  });
+
+  test('Ctrl+Z in the editor keeps the redo of the typed text instead of going to the builder', async ({ app, window }) => {
+    await start(app, window);
+    await focusTree(window, 'domainname');
+    await window.keyboard.press('Control+/');
+    await expect.poll(() => xml(window)).toContain('<!--off:');
+
+    await window.locator('.cm-content').click();
+    await window.keyboard.press('Control+End');
+    await window.keyboard.type(' ');
+    await window.keyboard.press('Control+Z');
+    await window.keyboard.press('Control+Z');
+
+    // The second key finds no text to undo, but there is one to redo: it does nothing
+    await expect.poll(() => xml(window)).toContain('<!--off:');
+    await window.keyboard.press('Control+Y');
+    await expect.poll(() => xml(window)).toContain('<!--off:');
   });
 });
 

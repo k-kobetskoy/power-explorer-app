@@ -146,6 +146,101 @@ describe('ShortcutDispatcherService', () => {
     flush();
   }));
 
+  it('shows the keys that were pressed, not the first keys of the row', fakeAsync(() => {
+    tree.addNode(QueryNodeData.Attribute.NodeName, entity());
+    flushMicrotasks();
+    builder.focus();
+
+    ctrl('z');
+    ctrl('Z', { shiftKey: true });
+
+    expect(hint?.keys).toBe('Ctrl+Shift+Z');
+    flush();
+  }));
+
+  describe('Undo in a text field', () => {
+    let field: HTMLInputElement;
+
+    beforeEach(() => {
+      field = document.createElement('input');
+      builder.parentElement.appendChild(field);
+    });
+
+    it('is left to the browser while the text is not in the query, and goes to the builder after it is applied', fakeAsync(() => {
+      tree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      flushMicrotasks();
+      field.focus();
+      field.value = 'accountxyz';
+
+      const typed = ctrl('z');
+
+      expect(typed.defaultPrevented).toBeFalse();
+      expect(entity().next).not.toBeNull();
+      expect(hint).toBeNull();
+
+      // The field applies its text: the query changes
+      tree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      flushMicrotasks();
+      const applied = ctrl('z');
+
+      expect(applied.defaultPrevented).toBeTrue();
+      expect(hint?.text).toBe('Undo');
+      flush();
+    }));
+
+    it('goes to the builder again once the browser has taken back everything that was typed', fakeAsync(() => {
+      tree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      flushMicrotasks();
+      field.value = 'account';
+      field.focus();
+      field.value = 'accountxyz';
+      expect(ctrl('z').defaultPrevented).toBeFalse();
+
+      field.value = 'account';
+
+      expect(ctrl('z').defaultPrevented).toBeTrue();
+      flush();
+    }));
+
+    it('puts the focus back on the field with the same id after the builder took the step, or on the tree when it has no id', fakeAsync(() => {
+      const panel = document.createElement('app-control-panel');
+      builder.parentElement.appendChild(panel);
+      const inPanel = document.createElement('input');
+      panel.appendChild(inPanel);
+      const requests: unknown[] = [];
+      TestBed.inject(BuilderUiEventsService).formFocus$.subscribe(target => requests.push(target));
+      const focusTree = jasmine.createSpy('focusTree');
+      TestBed.inject(UnparsedEditsService).focusTree$.subscribe(focusTree);
+      tree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      flushMicrotasks();
+
+      inPanel.id = 'condition-attribute';
+      inPanel.focus();
+      ctrl('z');
+      expect(requests).toEqual([{ id: 'condition-attribute' }]);
+
+      inPanel.removeAttribute('id');
+      inPanel.focus();
+      ctrl('y');
+      expect(focusTree).toHaveBeenCalledTimes(1);
+
+      // A button of the strip is not in the form: it keeps the focus it has
+      builder.focus();
+      ctrl('z');
+      expect(requests.length).toBe(1);
+      expect(focusTree).toHaveBeenCalledTimes(1);
+      flush();
+    }));
+
+    it('is left to the browser for Redo as well', fakeAsync(() => {
+      field.focus();
+      field.value = 'x';
+
+      expect(ctrl('y').defaultPrevented).toBeFalse();
+      flush();
+    }));
+  });
+
   it('turns the selected node off and on with Ctrl+/', fakeAsync(() => {
     const attribute = tree.addNode(QueryNodeData.Attribute.NodeName, entity());
     tree.selectedNode$ = attribute;

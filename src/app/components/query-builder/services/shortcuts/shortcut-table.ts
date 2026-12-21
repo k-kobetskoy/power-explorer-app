@@ -9,6 +9,8 @@ export interface ShortcutDefinition {
   label: string;
   /** The shortcut shows no hint, because its effect is plain to see. */
   silent?: boolean;
+  /** In a text field with text the query does not have yet, the key is left to the browser (it erases that text). */
+  yieldsToTypedText?: boolean;
 }
 
 /**
@@ -16,8 +18,8 @@ export interface ShortcutDefinition {
  * hint text all read it. The code behind each id lives in ShortcutRegistryService.
  */
 export const SHORTCUT_TABLE: readonly ShortcutDefinition[] = [
-  { id: 'undo', keys: ['Mod+Z'], pane: 'builder', label: 'Undo' },
-  { id: 'redo', keys: ['Mod+Y', 'Mod+Shift+Z'], pane: 'builder', label: 'Redo' },
+  { id: 'undo', keys: ['Mod+Z'], pane: 'builder', label: 'Undo', yieldsToTypedText: true },
+  { id: 'redo', keys: ['Mod+Y', 'Mod+Shift+Z'], pane: 'builder', label: 'Redo', yieldsToTypedText: true },
   { id: 'undo-in-editor', keys: ['Mod+Z'], pane: 'editor', label: 'Undo in builder' },
   { id: 'redo-in-editor', keys: ['Mod+Y', 'Mod+Shift+Z'], pane: 'editor', label: 'Redo in builder' },
   { id: 'toggle-off', keys: ['Mod+/'], pane: 'builder', label: 'Turn off' },

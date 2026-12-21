@@ -238,7 +238,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     const labels = rows.map(row => Array.from(row.querySelectorAll('button'), button => button.getAttribute('aria-label')));
 
     // fetch, entity, attribute
-    expect(labels).toEqual([[], ['Delete node'], ['Turn off', 'Add another attribute', 'Delete node']]);
+    expect(labels).toEqual([[], ['More actions', 'Delete node'], ['Turn off', 'Add another attribute', 'More actions', 'Delete node']]);
     tree.destroy();
     finish();
   }));

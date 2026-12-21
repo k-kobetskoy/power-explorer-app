@@ -59,14 +59,25 @@ export class ShortcutRegistryService {
 
   private undo(text: string): ShortcutOutcome {
     if (!this.commands.canUndo) return { text: 'Nothing to undo', muted: true };
-    this.commands.undo();
+    this.keepFormFocus(() => this.commands.undo());
     return { text };
   }
 
   private redo(text: string): ShortcutOutcome {
     if (!this.commands.canRedo) return { text: 'Nothing to redo', muted: true };
-    this.commands.redo();
+    this.keepFormFocus(() => this.commands.redo());
     return { text };
+  }
+
+  // The form is built again for the restored node, so a field that had the focus loses it: put it back on the field with the
+  // same id, or on the tree when the form has no such field
+  private keepFormFocus(change: () => void): void {
+    const field = document.activeElement;
+    const inForm = !!field?.closest('app-control-panel');
+    change();
+    if (!inForm) return;
+    if (field.id) this.uiEvents.requestFormFocus({ id: field.id });
+    else this.unparsedEdits.focusTree$.next();
   }
 
   // Text that was typed and not parsed is not in the query, so the builder has nothing to undo for it
