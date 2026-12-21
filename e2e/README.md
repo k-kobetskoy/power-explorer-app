@@ -259,3 +259,9 @@ The scenarios for PER-175:
 | Spec | Task | Needs |
 |---|---|---|
 | `date-only-operators.spec.ts`: `birthdate` (behavior DateOnly) offers no Last X Hours, Next X Hours, Older Than X Hours or Older Than X Minutes, its Equal field is a day without a time, and the query runs; `createdon` keeps the four operators and a field with a time; `lastusedincampaign` (format DateOnly, behavior UserLocal) keeps them too and a query with Last X Hours runs; Last X Hours from the XML on `birthdate` stays in the select with its value and is not run; a time in the value of Equal on `birthdate` stays in the query while the field shows the day. Metadata check: the answer names the format and the behavior of these columns | PER-175 | metadata and rows of `contact` |
+
+The scenarios for PER-152:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `suggestion-order.spec.ts`: a filled attribute, order, condition and entity field open the full list with the current value first and other names after it; typing `name` in the attribute field and `contact` in the entity field puts the exact match first; after a pick the list is full again | PER-152 | metadata of `account` and `contact` |
