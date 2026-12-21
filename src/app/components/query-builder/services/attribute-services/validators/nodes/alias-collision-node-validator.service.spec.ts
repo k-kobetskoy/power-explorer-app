@@ -1,7 +1,7 @@
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { xml } from '@codemirror/lang-xml';
+import { xml as xmlLanguage } from '@codemirror/lang-xml';
 import { AttributeData } from 'src/app/components/query-builder/models/constants/attribute-data';
 import { QueryNode } from 'src/app/components/query-builder/models/query-node';
 import { QueryTreeButtonBlockComponent } from 'src/app/components/query-builder/query-tree-button-block/query-tree-button-block.component';
@@ -11,6 +11,8 @@ import { SkipValidationService } from '../../../skip-validation.service';
 import { ValidationResult } from '../../../validation.service';
 import { XmlParseService } from '../../../xml-parsing-services/xml-parse.service';
 import { findAliasCollisions } from '../../../query-warnings';
+import { EntityEntityService } from '../../../entity-services/entity-entity.service';
+import { NEVER, of, throwError } from 'rxjs';
 
 describe('AliasCollisionNodeValidatorService (PER-167)', () => {
   let nodeTree: NodeTreeService;
@@ -38,7 +40,7 @@ describe('AliasCollisionNodeValidatorService (PER-167)', () => {
 
   function parse(text: string): QueryNode {
     view?.destroy();
-    view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
+    view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xmlLanguage()] }) });
     expect(parseService.parseXmlManually(view).success).toBeTrue();
     return root();
   }
@@ -145,6 +147,115 @@ describe('AliasCollisionNodeValidatorService (PER-167)', () => {
         '<attribute name="statecode" alias="g" groupby="true" /><attribute name="accountid" alias="statecode" aggregate="count" />' +
         '<attribute name="name" alias="name" groupby="true" />', ' aggregate="true"'));
       expect(findAliasCollisions(root()).size).toBe(0);
+      flush();
+    }));
+  });
+
+  describe('a link-entity of type matchfirstrowusingcrossapply (PER-190)', () => {
+    const crossApply = (attributes: string, type = 'matchfirstrowusingcrossapply') =>
+      `<link-entity name="contact" from="parentcustomerid" to="accountid" link-type="${type}">${attributes}</link-entity>`;
+    const primaryKeyOf = (entityName: string) => entityName === 'account' ? 'accountid' : undefined;
+    const bareMessage = (name: string) => collisionMessage(name);
+    const keyMessage = (name: string) =>
+      `The column name '${name}' is the primary key of the main entity, which Dataverse returns on its own; column names must be unique in the query`;
+    const aliasOnColumnMessage =
+      "A link-entity of type 'matchfirstrowusingcrossapply' does not accept an alias on its columns: Dataverse rejects the query";
+    const messages = (key?: (entityName: string) => string | undefined) => {
+      const collisions = findAliasCollisions(root(), key);
+      return nodes('attribute').map(node => collisions.get(node) ?? null);
+    };
+
+    it('flags a column named like an attribute of the main entity, ignoring case', fakeAsync(() => {
+      parse(query('<attribute name="name" />' + crossApply('<attribute name="Name" />')));
+      expect(messages()).toEqual([bareMessage('name'), bareMessage('Name')]);
+      flush();
+    }));
+
+    it('flags a column named like the alias of a main entity attribute', fakeAsync(() => {
+      parse(query('<attribute name="city" alias="name" />' + crossApply('<attribute name="name" />')));
+      expect(messages()).toEqual([bareMessage('name'), bareMessage('name')]);
+      flush();
+    }));
+
+    it('flags the same column of two cross apply links', fakeAsync(() => {
+      parse(query(crossApply('<attribute name="fullname" />') + crossApply('<attribute name="fullname" />')));
+      expect(messages()).toEqual([bareMessage('fullname'), bareMessage('fullname')]);
+      flush();
+    }));
+
+    it('keeps the same field twice without an alias in one cross apply link a duplicate warning', fakeAsync(() => {
+      parse(query(crossApply('<attribute name="fullname" /><attribute name="fullname" />')));
+      expect(findAliasCollisions(root()).size).toBe(0);
+      flush();
+    }));
+
+    it('flags the primary key of the main entity although it is not selected', fakeAsync(() => {
+      parse(query('<attribute name="name" />' + crossApply('<attribute name="AccountId" />')));
+      expect(messages(primaryKeyOf)).toEqual([null, keyMessage('AccountId')]);
+      flush();
+    }));
+
+    it('says nothing about the primary key while the metadata is not there', fakeAsync(() => {
+      parse(query('<attribute name="name" />' + crossApply('<attribute name="accountid" />')));
+      expect(messages()).toEqual([null, null]);
+      expect(messages(() => undefined)).toEqual([null, null]);
+      flush();
+    }));
+
+    it('reports a selected primary key as an ordinary column collision', fakeAsync(() => {
+      parse(query('<attribute name="accountid" />' + crossApply('<attribute name="accountid" />')));
+      expect(messages(primaryKeyOf)).toEqual([bareMessage('accountid'), bareMessage('accountid')]);
+      flush();
+    }));
+
+    it('does not take a primary key of another table for the main one', fakeAsync(() => {
+      parse(query(crossApply('<attribute name="contactid" />')));
+      expect(messages(primaryKeyOf)).toEqual([null]);
+      flush();
+    }));
+
+    it('flags an alias on a column of the link, whatever the case of the type', fakeAsync(() => {
+      parse(query(crossApply('<attribute name="fullname" alias="x" />', 'MatchFirstRowUsingCrossApply')));
+      expect(messages()).toEqual([aliasOnColumnMessage]);
+      flush();
+    }));
+
+    it('does not flag a column of another link type, which is named by its prefix', fakeAsync(() => {
+      parse(query('<attribute name="name" />' + crossApply('<attribute name="name" />', 'inner') + crossApply('<attribute name="accountid" />', 'outer')));
+      expect(messages(primaryKeyOf)).toEqual([null, null, null]);
+      flush();
+    }));
+
+    it('does not flag an alias on a column of another link type', fakeAsync(() => {
+      parse(query(crossApply('<attribute name="fullname" alias="x" />', 'inner')));
+      expect(messages()).toEqual([null]);
+      flush();
+    }));
+
+    it('follows a change of the link type, in both directions', fakeAsync(() => {
+      parse(query('<attribute name="name" />' + crossApply('<attribute name="name" /><attribute name="city" alias="x" />', 'inner')));
+      const [main, same, aliased] = nodes('attribute');
+      const results = [main, same, aliased].map(resultOf);
+      tick(50);
+      expect(results.map(result => result().errors)).toEqual([[], [], []]);
+
+      nodes('link-entity')[0].setAttribute(AttributeData.Link.Type, 'matchfirstrowusingcrossapply');
+      tick(50);
+      expect(results.map(result => result().errors)).toEqual([[bareMessage('name')], [bareMessage('name')], [aliasOnColumnMessage]]);
+      expect(treeResult.isValid).toBeFalse();
+
+      nodes('link-entity')[0].setAttribute(AttributeData.Link.Type, 'inner');
+      tick(50);
+      expect(results.map(result => result().errors)).toEqual([[], [], []]);
+      flush();
+    }));
+
+    it('shows the error of a column with an alias on its alias, and of a column without one on its name', fakeAsync(() => {
+      parse(query('<attribute name="name" />' + crossApply('<attribute name="name" /><attribute name="city" alias="x" />')));
+      const results = nodes('attribute').map(resultOf);
+      tick(50);
+
+      expect(results.map(result => result().targets?.[0].field)).toEqual(['name', 'name', 'alias']);
       flush();
     }));
   });
@@ -270,4 +381,49 @@ describe('AliasCollisionNodeValidatorService (PER-167)', () => {
       TestBed.inject(SkipValidationService).set(false);
     }));
   });
+});
+
+describe('AliasCollisionNodeValidatorService with the entity metadata (PER-190)', () => {
+  let nodeTree: NodeTreeService;
+  let parseService: XmlParseService;
+  let view: EditorView;
+
+  const entities = [{ logicalName: 'account', displayName: 'Account', entitySetName: 'accounts', primaryIdAttribute: 'accountid' }];
+  const xml = (columns: string) => `<fetch><entity name="account"><attribute name="name" />` +
+    `<link-entity name="contact" from="parentcustomerid" to="accountid" link-type="matchfirstrowusingcrossapply">${columns}</link-entity></entity></fetch>`;
+
+  function setUp(getEntities: () => unknown) {
+    TestBed.configureTestingModule({
+      providers: [...provideQueryBuilderTesting(), { provide: EntityEntityService, useValue: { getEntities, changes$: NEVER } }]
+    });
+    nodeTree = TestBed.inject(NodeTreeService);
+    parseService = TestBed.inject(XmlParseService);
+  }
+
+  function errorsOfColumn(text: string): string[] {
+    view?.destroy();
+    view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xmlLanguage()] }) });
+    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    const column = nodeTree.getNodeTree().value.root.next.next.next.next;
+    expect(column.tagName).toBe('attribute');
+    let result: ValidationResult;
+    column.validationResult$.subscribe(value => result = value);
+    tick(50);
+    return result.errors;
+  }
+
+  afterEach(() => view?.destroy());
+
+  it('flags the primary key that the entity list names', fakeAsync(() => {
+    setUp(() => of(entities));
+    expect(errorsOfColumn(xml('<attribute name="accountid" />'))).toEqual([
+      "The column name 'accountid' is the primary key of the main entity, which Dataverse returns on its own; column names must be unique in the query"]);
+    flush();
+  }));
+
+  it('does not flag it when the entity list cannot be loaded', fakeAsync(() => {
+    setUp(() => throwError(() => new Error('offline')));
+    expect(errorsOfColumn(xml('<attribute name="accountid" />'))).toEqual([]);
+    flush();
+  }));
 });

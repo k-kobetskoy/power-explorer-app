@@ -131,6 +131,14 @@ The scenarios for the tasks of the integration branch (PER-160) are grouped by a
 | `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities, the row number column pinned after a horizontal scroll (position, opaque background, edge only after a scroll, selected cell keeps the edge) | PER-75, 77, 110, 112 | metadata of `account`, rows of `systemuser` |
 | `main-process-log.spec.ts`: `main.log` has the token line and no token, address or account name | PER-115 | any environment |
 
+The scenarios for PER-209 (PER-156, PER-190, PER-191). They add to specs listed above:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `metadata-validators.spec.ts`: an alias with a hyphen, a non-ASCII letter, `#` or `$` is an error with the rule in the message; `_x1` and a dot inside an alias are accepted | PER-156 | metadata of `account` |
+| `alias-collisions.spec.ts`: a column of a `matchfirstrowusingcrossapply` link named like a column of the main entity marks both (the same column of a plain link does not), a column named like the primary key of the main entity is marked although the key is not selected, the same column of two such links marks both, the same column twice in one such link stays a warning, an alias on a column of such a link is an error, changing the link type in the form takes the errors off and back on | PER-190 | metadata of `account`, `contact`, `businessunit` and `systemuser` |
+| `link-entity-types.spec.ts`: `<all-attributes/>` under a `matchfirstrowusingcrossapply` link gives columns under the label of the link, not among those of the main entity, and no raw `Name` column | PER-191 | metadata of `systemuser` and `businessunit`, rows of `systemuser` |
+
 The scenarios for the tasks of the integration branch (PER-165):
 
 | Spec | Tasks | Needs |
