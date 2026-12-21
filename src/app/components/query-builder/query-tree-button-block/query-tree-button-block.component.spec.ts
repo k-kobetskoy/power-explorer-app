@@ -7,7 +7,9 @@ import { SkipValidationService } from '../services/skip-validation.service';
 import { QueryNode } from '../models/query-node';
 import { EditorTextService } from '../services/editor-text.service';
 import { SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
-import { NAMES_CHECK_LIMIT_MS, QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-button-block.component';
+import { FORM_WRITES_SETTLE_MS, NAMES_CHECK_LIMIT_MS, QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-button-block.component';
+import { QueryActionsService } from '../services/shortcuts/query-actions.service';
+import { ATTRIBUTE_WRITE_DEBOUNCE_MS } from '../control-panel/query-forms/helpers/attribute-binding';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../services/unparsed-edits-testing';
 import { XmlExecutorService } from '../services/xml-executor.service';
@@ -192,6 +194,121 @@ describe('QueryTreeButtonBlockComponent', () => {
       expect(executor.execute).not.toHaveBeenCalled();
       expect(showHint).toHaveBeenCalledTimes(1);
       fixture.destroy();
+    });
+
+    describe('the Execute key (PER-126)', () => {
+      let form: HTMLElement;
+      let field: HTMLInputElement;
+
+      beforeEach(() => {
+        form = document.createElement('app-control-panel');
+        field = document.createElement('input');
+        form.appendChild(field);
+        document.body.appendChild(form);
+      });
+
+      afterEach(() => form.remove());
+
+      function pressExecute() {
+        return TestBed.inject(QueryActionsService).get('execute')!.run();
+      }
+
+      it('runs the same code as a click, and at once when no field of the form has the focus', () => {
+        const { fixture, executor, tree } = render();
+        vi.spyOn(TestBed.inject(QueryRenderService), 'renderXmlRequest').mockReturnValue('<fetch />');
+        TestBed.inject(SkipValidationService).set(true);
+        const onClick = vi.spyOn(fixture.componentInstance, 'onExecuteClick');
+
+        const outcome = pressExecute();
+
+        expect(outcome).toEqual({ text: 'Execute' });
+        expect(onClick).toHaveBeenCalledTimes(1);
+        expect(executor.execute).toHaveBeenCalledExactlyOnceWith('<fetch />', tree.getNodeTree().value.root.next);
+        fixture.destroy();
+      });
+
+      it('tells why Execute is off, without opening the tooltip that the key cannot close', () => {
+        const { fixture, executor } = render();
+        const showHint = vi.spyOn(fixture.componentInstance, 'showHint').mockReturnValue(undefined);
+
+        const outcome = pressExecute();
+
+        expect(outcome).toEqual({ text: 'Execute is off. Fix 1 error to run the query', muted: true });
+        expect(executor.execute).not.toHaveBeenCalled();
+        expect(showHint).not.toHaveBeenCalled();
+        fixture.destroy();
+      });
+
+      it('leaves the field first, as a click does, so the field applies its text, and runs after that', fakeAsync(() => {
+        const { fixture, executor } = render();
+        vi.spyOn(TestBed.inject(QueryRenderService), 'renderXmlRequest').mockReturnValue('<fetch />');
+        // The text of the field is what makes the query runnable, and it applies when the field is left
+        field.addEventListener('blur', () => TestBed.inject(SkipValidationService).set(true));
+        field.focus();
+
+        const outcome = pressExecute() as Promise<unknown>;
+
+        expect(document.activeElement).not.toBe(field);
+        expect(executor.execute).not.toHaveBeenCalled();
+
+        tick(FORM_WRITES_SETTLE_MS);
+        flushMicrotasks();
+        expect(executor.execute).toHaveBeenCalledTimes(1);
+        let result: unknown;
+        void outcome.then(value => result = value);
+        flushMicrotasks();
+        expect(result).toEqual({ text: 'Execute' });
+        fixture.destroy();
+      }));
+
+      it('waits for the fields that write to the query after a short delay', () => {
+        expect(FORM_WRITES_SETTLE_MS).toBeGreaterThan(ATTRIBUTE_WRITE_DEBOUNCE_MS);
+      });
+
+      it('puts the focus back on the field when the query is still not valid', fakeAsync(() => {
+        const { fixture, executor } = render();
+        field.focus();
+
+        const outcome = pressExecute() as Promise<unknown>;
+        tick(FORM_WRITES_SETTLE_MS);
+        flushMicrotasks();
+
+        expect(executor.execute).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(field);
+        let result: any;
+        void outcome.then(value => result = value);
+        flushMicrotasks();
+        expect(result.muted).toBe(true);
+        fixture.destroy();
+      }));
+
+      it('does not take the focus from a field outside the form', () => {
+        const { fixture } = render();
+        const outside = document.createElement('input');
+        document.body.appendChild(outside);
+        outside.focus();
+
+        pressExecute();
+
+        expect(document.activeElement).toBe(outside);
+        outside.remove();
+        fixture.destroy();
+      });
+
+      it('shows the keys in the tooltip of an open button', () => {
+        const { fixture } = render();
+
+        expect(fixture.componentInstance.executeKeysTip).toMatch(/^Execute \((Ctrl|Cmd)\+Enter\)$/);
+        fixture.destroy();
+      });
+
+      it('stops offering the key when the button is gone', () => {
+        const { fixture } = render();
+
+        fixture.destroy();
+
+        expect(TestBed.inject(QueryActionsService).get('execute')).toBeUndefined();
+      });
     });
 
     it('reads the state of the click, not what was last drawn', () => {

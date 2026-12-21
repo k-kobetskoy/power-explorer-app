@@ -18,6 +18,8 @@ import { QueryRenderService } from '../services/query-render.service';
 import { QueryNode } from '../models/query-node';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
+import { QueryActionsService } from '../services/shortcuts/query-actions.service';
+import { isMacPlatform } from '../services/shortcuts/shortcut-table';
 
 describe('CodeEditorComponent', () => {
   let fixture: ComponentFixture<CodeEditorComponent>;
@@ -71,6 +73,70 @@ describe('CodeEditorComponent', () => {
 
   it('tells how to leave the editor with the keyboard', () => {
     expect(view.contentDOM.getAttribute('aria-description')).toBe('Tab indents. To leave the editor, press Esc, then Tab.');
+  });
+
+  describe('the Execute and Parse keys (PER-126)', () => {
+    const mod = isMacPlatform() ? { metaKey: true } : { ctrlKey: true };
+    let actions: QueryActionsService;
+    const execute = vi.fn().mockName('execute');
+
+    function press(init: KeyboardEventInit): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true, ...init });
+      view.contentDOM.dispatchEvent(event);
+      return event;
+    }
+
+    beforeEach(() => {
+      execute.mockReset().mockReturnValue({ text: 'Execute' });
+      actions = TestBed.inject(QueryActionsService);
+      actions.register('execute', { run: execute });
+      render('<fetch />');
+    });
+
+    it('run Execute on Ctrl+Enter, and the editor gets no blank line', () => {
+      const event = press(mod);
+
+      expect(execute).toHaveBeenCalledOnce();
+      expect(event.defaultPrevented).toBe(true);
+      expect(view.state.doc.toString()).toBe('<fetch />');
+    });
+
+    it('run Parse on Ctrl+Shift+Enter through the button code', () => {
+      const parse = vi.spyOn(fixture.componentInstance, 'parseXml').mockReturnValue({ success: true, errors: [] });
+
+      const event = press({ ...mod, shiftKey: true });
+
+      expect(parse).toHaveBeenCalledOnce();
+      expect(execute).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('leave Enter and Shift+Enter to type a new line, as before', () => {
+      view.dispatch({ selection: { anchor: 3 } });
+
+      press({});
+      expect(view.state.doc.lines).toBe(2);
+
+      press({ shiftKey: true });
+      expect(view.state.doc.lines).toBe(3);
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it('offers Parse only while the Xml tab is on the screen', () => {
+      const parse = actions.get('parse')!;
+      fixture.nativeElement.style.height = '200px';
+      view.dom.style.height = '200px';
+      expect(parse.canRun!()).toBe(true);
+
+      fixture.nativeElement.style.display = 'none';
+      expect(parse.canRun!()).toBe(false);
+    });
+
+    it('stops offering Parse when the editor is gone', () => {
+      fixture.destroy();
+
+      expect(actions.get('parse')).toBeUndefined();
+    });
   });
 
   it('publishes its text for the code that runs the text, and clears it when destroyed', () => {

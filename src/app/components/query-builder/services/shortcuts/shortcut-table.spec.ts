@@ -34,6 +34,21 @@ describe('shortcut table', () => {
     expect(shortcutById('redo-in-editor').keys).toContain('Mod+Shift+Z');
   });
 
+  it('runs Execute with Ctrl+Enter and Parse with Ctrl+Shift+Enter, in the builder and in the editor (PER-126)', () => {
+    for (const id of ['execute', 'execute-in-editor']) expect(shortcutById(id).keys).toEqual(['Mod+Enter']);
+    for (const id of ['parse', 'parse-in-editor']) expect(shortcutById(id).keys).toEqual(['Mod+Shift+Enter']);
+    expect(codeMirrorKey('Mod+Enter')).toBe('Mod-Enter');
+    expect(codeMirrorKey('Mod+Shift+Enter')).toBe('Mod-Shift-Enter');
+    expect(tooltipWithKeys('execute')).toMatch(/^Execute \((Ctrl|Cmd)\+Enter\)$/);
+  });
+
+  it('matches Enter only with the modifiers of the row', () => {
+    expect(matchesKeys('Mod+Enter', key({ key: 'Enter', ctrlKey: true }), false)).toBe(true);
+    expect(matchesKeys('Mod+Enter', key({ key: 'Enter', ctrlKey: true, shiftKey: true }), false)).toBe(false);
+    expect(matchesKeys('Mod+Shift+Enter', key({ key: 'Enter', ctrlKey: true, shiftKey: true }), false)).toBe(true);
+    expect(matchesKeys('Mod+Enter', key({ key: 'Enter' }), false)).toBe(false);
+  });
+
   it('writes Ctrl or Cmd in the label and in a tooltip', () => {
     expect(keysLabel('Mod+Shift+Z', false)).toBe('Ctrl+Shift+Z');
     expect(keysLabel('Mod+Shift+Z', true)).toBe('Cmd+Shift+Z');

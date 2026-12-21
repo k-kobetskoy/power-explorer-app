@@ -18,6 +18,10 @@ export interface ShortcutDefinition {
  * hint text all read it. The code behind each id lives in ShortcutRegistryService.
  */
 export const SHORTCUT_TABLE: readonly ShortcutDefinition[] = [
+  { id: 'execute', keys: ['Mod+Enter'], pane: 'builder', label: 'Execute' },
+  { id: 'parse', keys: ['Mod+Shift+Enter'], pane: 'builder', label: 'Parse' },
+  { id: 'execute-in-editor', keys: ['Mod+Enter'], pane: 'editor', label: 'Execute' },
+  { id: 'parse-in-editor', keys: ['Mod+Shift+Enter'], pane: 'editor', label: 'Parse' },
   { id: 'undo', keys: ['Mod+Z'], pane: 'builder', label: 'Undo', yieldsToTypedText: true },
   { id: 'redo', keys: ['Mod+Y', 'Mod+Shift+Z'], pane: 'builder', label: 'Redo', yieldsToTypedText: true },
   { id: 'undo-in-editor', keys: ['Mod+Z'], pane: 'editor', label: 'Undo in builder' },

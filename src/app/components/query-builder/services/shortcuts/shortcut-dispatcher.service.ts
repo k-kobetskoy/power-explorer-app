@@ -2,7 +2,7 @@ import { Injectable, OnDestroy, inject } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ActivePane, ActivePaneService } from '../active-pane.service';
 import { ShortcutHintService } from './shortcut-hint.service';
-import { ShortcutOutcome, ShortcutRegistryService } from './shortcut-registry.service';
+import { ShortcutHandler, ShortcutOutcome, ShortcutRegistryService } from './shortcut-registry.service';
 import { UnappliedTextService } from './unapplied-text.service';
 import { SHORTCUT_TABLE, ShortcutDefinition, isMacPlatform, isReservedKey, keysLabel, matchesKeys } from './shortcut-table';
 
@@ -40,7 +40,7 @@ export class ShortcutDispatcherService implements OnDestroy {
       if (!handler || handler.canRun?.() === false) continue;
 
       event.preventDefault();
-      this.report(shortcut, pressed, handler.run(), pane);
+      this.runAndReport(shortcut, pressed, handler, pane);
       return shortcut;
     }
     return undefined;
@@ -60,8 +60,17 @@ export class ShortcutDispatcherService implements OnDestroy {
     const shortcut = SHORTCUT_TABLE.find(row => row.id === id);
     const handler = shortcut && this.registry.handlerFor(id);
     if (!handler || handler.canRun?.() === false) return false;
-    this.report(shortcut, pressed, handler.run(), 'editor');
+    this.runAndReport(shortcut, pressed, handler, 'editor');
     return true;
+  }
+
+  private runAndReport(shortcut: ShortcutDefinition, pressed: string, handler: ShortcutHandler, pane: 'builder' | 'editor' | null): void {
+    const result = handler.run();
+    if (result instanceof Promise) {
+      void result.then(outcome => this.report(shortcut, pressed, outcome, pane));
+    } else {
+      this.report(shortcut, pressed, result, pane);
+    }
   }
 
   private report(shortcut: ShortcutDefinition, pressed: string, outcome: ShortcutOutcome | void, pane: 'builder' | 'editor' | null): void {

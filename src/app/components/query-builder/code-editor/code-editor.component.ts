@@ -37,7 +37,8 @@ import { powerExplorerThemeFor, foldGutterStyle, customFoldGutter } from './code
 import { ThemeService } from 'src/app/services/theme.service';
 import { PaneIndicatorComponent } from '../pane-indicator/pane-indicator.component';
 import { ShortcutDispatcherService } from '../services/shortcuts/shortcut-dispatcher.service';
-import { SHORTCUT_TABLE, codeMirrorKey } from '../services/shortcuts/shortcut-table';
+import { SHORTCUT_TABLE, codeMirrorKey, tooltipWithKeys } from '../services/shortcuts/shortcut-table';
+import { QueryActionsService } from '../services/shortcuts/query-actions.service';
 
 /** The Parse button floats over the bottom of the editor: a line under it is as good as hidden. */
 const PARSE_BAR_HEIGHT = 44;
@@ -95,6 +96,10 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly shortcuts = inject(ShortcutDispatcherService);
   private unregisterEditor: () => void;
+  private unregisterParse: () => void;
+  private readonly queryActions = inject(QueryActionsService);
+  /** The Parse button says what the Parse key is. */
+  readonly parseTooltip = tooltipWithKeys('parse', 'Load the XML into the query tree');
   /** The text the tree rendered last. The editor text that differs from it holds edits the tree does not have. */
   private shownXml = '';
   /** Set while a Parse or a discard replaces the edits, which a render from the tree must not do otherwise. */
@@ -161,6 +166,8 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       highlightActiveLine(),
       highlightSelectionMatches(),
       keymap.of([
+        // Before the default keymap: Ctrl+Enter there inserts a blank line
+        ...this.queryKeymap(),
         ...this.builderHistoryKeymap(),
         ...defaultKeymap,
         ...searchKeymap,
@@ -215,11 +222,29 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.xmlRequestSubscription = this.xmlRequest$.subscribe(xml => this.renderFromTree(xml));
     this.watchSelectedNode();
 
+    this.unregisterParse = this.queryActions.register('parse', {
+      // The button is on the Xml tab only: a hidden tab has no size
+      canRun: () => this.editorView.scrollDOM.clientHeight > 0,
+      run: () => {
+        const result = this.parseXml();
+        return result?.success ? { text: 'Parse' } : { text: 'Parse cancelled', muted: true };
+      }
+    });
+
     this.unregisterEditor = this.unparsedEdits.registerEditor({
       parse: options => this.parse(options),
       showTree: () => this.runReplacingEdits(() => this.queryRendererService.renderXmlRequest()),
       reveal: position => this.reveal(position)
     });
+  }
+
+  /** Execute and Parse from the editor. The keys come from the shortcut table. */
+  private queryKeymap(): KeyBinding[] {
+    return SHORTCUT_TABLE.filter(row => row.id === 'execute-in-editor' || row.id === 'parse-in-editor').flatMap(row => row.keys.map((keys): KeyBinding => ({
+      key: codeMirrorKey(keys),
+      preventDefault: true,
+      run: () => this.shortcuts.runFromEditor(row.id, keys)
+    })));
   }
 
   /**
@@ -340,16 +365,15 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.skipValidationSubscription?.unsubscribe();
     this.xmlRequestSubscription?.unsubscribe();
     this.unregisterEditor?.();
+    this.unregisterParse?.();
     this.metadataNames.dispose();
     this.editorView?.destroy();
     this.editorText.publish('');
   }
 
-  // Method to handle the Parse XML button click
-  parseXml() {
-    if (this.editorView) {
-      this.parse({ queryNotRun: false });
-    }
+  /** The Parse button, and the Parse key. */
+  parseXml(): XmlParseResult | undefined {
+    return this.editorView ? this.parse({ queryNotRun: false }) : undefined;
   }
 
   private parse(options: { queryNotRun: boolean }): XmlParseResult {

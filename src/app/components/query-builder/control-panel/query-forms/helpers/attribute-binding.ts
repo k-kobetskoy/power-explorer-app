@@ -6,6 +6,9 @@ import { debounceTime, distinctUntilChanged, filter, map, switchMap } from 'rxjs
 import { IAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
 
+/** How long a form field waits before it writes a typed value to the node (the fields that write while typing). */
+export const ATTRIBUTE_WRITE_DEBOUNCE_MS = 50;
+
 export interface AttributeBindingOptions<T> {
   /** Attribute value to control value. Receives null when the node has no such attribute. */
   fromModel?: (value: string | null) => T;

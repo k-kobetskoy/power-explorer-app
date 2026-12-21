@@ -11,6 +11,7 @@ import { ActivePaneService } from '../active-pane.service';
 import { ShortcutDispatcherService } from './shortcut-dispatcher.service';
 import { HINT_VISIBLE_MS, ShortcutHint, ShortcutHintService } from './shortcut-hint.service';
 import { SettingsLauncherService } from './settings-launcher.service';
+import { QueryActionsService } from './query-actions.service';
 import { UnparsedEditsService } from '../unparsed-edits.service';
 import { BuilderUiEventsService } from '../builder-ui-events.service';
 import { AttributeAttriubuteData } from '../../models/constants/attribute-data';
@@ -281,6 +282,78 @@ describe('ShortcutDispatcherService', () => {
 
     expect(open).toHaveBeenCalledTimes(3);
     expect(hint).toBeNull();
+  });
+
+  describe('Execute and Parse (PER-126)', () => {
+    let actions: QueryActionsService;
+    const execute = vi.fn().mockName('execute');
+    const parse = vi.fn().mockName('parse');
+
+    beforeEach(() => {
+      execute.mockReset().mockReturnValue({ text: 'Execute' });
+      parse.mockReset().mockReturnValue({ text: 'Parse' });
+      actions = TestBed.inject(QueryActionsService);
+      actions.register('execute', { run: execute });
+      actions.register('parse', { run: parse });
+    });
+
+    it('run from the tree and the form with Ctrl+Enter and Ctrl+Shift+Enter, and take the key', () => {
+      builder.focus();
+
+      expect(ctrl('Enter').defaultPrevented).toBe(true);
+      expect(ctrl('Enter', { shiftKey: true }).defaultPrevented).toBe(true);
+
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(parse).toHaveBeenCalledTimes(1);
+    });
+
+    it('do not run on the Result tab or in a dialog, where no pane has the focus', () => {
+      outside.focus();
+
+      expect(ctrl('Enter').defaultPrevented).toBe(false);
+      expect(ctrl('Enter', { shiftKey: true }).defaultPrevented).toBe(false);
+      expect(execute).not.toHaveBeenCalled();
+      expect(parse).not.toHaveBeenCalled();
+    });
+
+    it('leave the key alone when the button is not there to run it', () => {
+      actions.register('parse', { canRun: () => false, run: parse });
+      builder.focus();
+
+      expect(ctrl('Enter', { shiftKey: true }).defaultPrevented).toBe(false);
+      expect(parse).not.toHaveBeenCalled();
+    });
+
+    it('are run from the editor by the keymap of CodeMirror', () => {
+      expect(TestBed.inject(ShortcutDispatcherService).runFromEditor('execute-in-editor', 'Mod+Enter')).toBe(true);
+      expect(TestBed.inject(ShortcutDispatcherService).runFromEditor('parse-in-editor', 'Mod+Shift+Enter')).toBe(true);
+
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(parse).toHaveBeenCalledTimes(1);
+      expect(hint?.text).toBe('Parse');
+    });
+
+    it('wait for an answer that comes later, and show it then', fakeAsync(() => {
+      execute.mockReturnValue(new Promise(resolve => setTimeout(() => resolve({ text: 'Execute' }), 100)));
+      builder.focus();
+
+      ctrl('Enter');
+      expect(hint).toBeNull();
+
+      tick(100);
+      expect(hint?.text).toBe('Execute');
+      expect(hint?.keys).toMatch(/^(Ctrl|Cmd)\+Enter$/);
+      flush();
+    }));
+
+    it('show a refusal as muted', () => {
+      execute.mockReturnValue({ text: 'Execute is off', muted: true });
+      builder.focus();
+
+      ctrl('Enter');
+
+      expect(hint?.muted).toBe(true);
+    });
   });
 
   describe('hint', () => {

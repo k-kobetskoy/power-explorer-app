@@ -5,7 +5,7 @@
          The tooltip does not set aria-describedby until it is open, so the reason is also a permanent description -->
     <button #executeButton hlmBtn type="button" class="execute-button"
       [attr.aria-disabled]="canRunNow ? null : 'true'" [attr.aria-description]="canRunNow ? null : hint?.description"
-      [hlmTooltip]="hintContent" position="top" [showDelay]="300" [tooltipDisabled]="canRunNow"
+      [hlmTooltip]="hintContent" position="top" [showDelay]="300"
       (click)="onExecuteClick()">
       @if (showSpinner$ | async) {
         <hlm-spinner aria-hidden="true" />
@@ -49,5 +49,7 @@
         <p>{{ current.note }}</p>
       }
     </div>
+  } @else {
+    <p data-testid="execute-keys-tip">{{ executeKeysTip }}</p>
   }
 </ng-template>
