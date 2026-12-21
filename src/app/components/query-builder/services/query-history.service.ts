@@ -1,4 +1,4 @@
-import { Inject, Injectable, InjectionToken, OnDestroy } from '@angular/core';
+import { Injectable, InjectionToken, OnDestroy, inject } from '@angular/core';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
 import { NodeTreeService } from './node-tree.service';
@@ -44,13 +44,13 @@ export class QueryHistoryService implements OnDestroy {
   readonly canUndo$: Observable<boolean> = this.availability$.pipe(map(state => state.canUndo), distinctUntilChanged());
   readonly canRedo$: Observable<boolean> = this.availability$.pipe(map(state => state.canRedo), distinctUntilChanged());
 
-  constructor(
-    private nodeTree: NodeTreeService,
-    private builder: QueryTreeBuilderService,
-    private render: QueryRenderService,
-    private defaultTop: DefaultTopService,
-    @Inject(HISTORY_SETTLE_MS) private settleMs: number
-  ) {
+  private readonly nodeTree = inject(NodeTreeService);
+  private readonly builder = inject(QueryTreeBuilderService);
+  private readonly render = inject(QueryRenderService);
+  private readonly defaultTop = inject(DefaultTopService);
+  private readonly settleMs = inject(HISTORY_SETTLE_MS);
+
+  constructor() {
     this.present = this.take();
 
     this.subscriptions.add(this.nodeTree.treeChanged$.subscribe(() => this.changed()));

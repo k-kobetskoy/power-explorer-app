@@ -27,13 +27,13 @@ import { tooltipWithKeys } from '../services/shortcuts/shortcut-table';
       <!-- aria-disabled and not disabled: a disabled button would drop the focus after the last step -->
       <button hlmBtn variant="ghost" size="icon-xs" type="button" data-testid="undo"
         aria-label="Undo" [hlmTooltip]="undoTooltip" [showDelay]="400"
-        [attr.aria-disabled]="(commands.canUndo$ | async) ? null : true" [class.strip-disabled]="!(commands.canUndo$ | async)"
+        [attr.aria-disabled]="(commands.canUndo$ | async) ? null : true" [class.strip-disabled]="(commands.canUndo$ | async) === false"
         (click)="commands.undo()">
         <ng-icon name="lucideUndo2" />
       </button>
       <button hlmBtn variant="ghost" size="icon-xs" type="button" data-testid="redo"
         aria-label="Redo" [hlmTooltip]="redoTooltip" [showDelay]="400"
-        [attr.aria-disabled]="(commands.canRedo$ | async) ? null : true" [class.strip-disabled]="!(commands.canRedo$ | async)"
+        [attr.aria-disabled]="(commands.canRedo$ | async) ? null : true" [class.strip-disabled]="(commands.canRedo$ | async) === false"
         (click)="commands.redo()">
         <ng-icon name="lucideRedo2" />
       </button>

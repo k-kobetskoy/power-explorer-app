@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { QueryNode } from '../models/query-node';
 import { QueryNodeTree } from '../models/query-node-tree';
 import { NodeSnapshot } from '../models/query-snapshot';
@@ -12,7 +12,7 @@ import { NodeFactoryService } from './attribute-services/node-factory.service';
  */
 @Injectable({ providedIn: 'root' })
 export class QueryTreeBuilderService {
-  constructor(private nodeFactory: NodeFactoryService) { }
+  private readonly nodeFactory = inject(NodeFactoryService);
 
   build(snapshot: NodeSnapshot): QueryNodeTree {
     const tree = new QueryNodeTree();

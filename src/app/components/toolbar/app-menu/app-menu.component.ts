@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideInfo, lucideSettings } from '@ng-icons/lucide';
@@ -24,9 +24,11 @@ export class AppMenuComponent implements OnDestroy {
 
   private readonly unregisterLauncher: () => void;
 
-  constructor(private dialog: HlmDialogService, launcher: SettingsLauncherService) {
+  private readonly dialog = inject(HlmDialogService);
+
+  constructor() {
     // Ctrl+, (Cmd+, on macOS) is a row of the shortcut table; it opens Settings through the launcher
-    this.unregisterLauncher = launcher.register(() => this.openSettings(false));
+    this.unregisterLauncher = inject(SettingsLauncherService).register(() => this.openSettings(false));
   }
 
   ngOnDestroy() {

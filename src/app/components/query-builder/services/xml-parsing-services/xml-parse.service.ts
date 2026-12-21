@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { NodeTreeService } from '../node-tree.service';
@@ -27,11 +27,11 @@ export interface XmlParseOptions {
 
 @Injectable({ providedIn: 'root' })
 export class XmlParseService {
+  private readonly treeBuilder = inject(QueryTreeBuilderService);
+  private readonly history = inject(QueryHistoryService);
 
   constructor(
     private nodeTreeService: NodeTreeService,
-    private treeBuilder: QueryTreeBuilderService,
-    private history: QueryHistoryService,
     private queryRenderService: QueryRenderService,
     private notificationService: NotificationService,
     private skipValidation: SkipValidationService
