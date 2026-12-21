@@ -57,6 +57,18 @@ test.describe('PER-128 the editor offers the values of an attribute', () => {
   });
 });
 
+test.describe('PER-208 the operator list leaves out an operator that Dataverse rejects', () => {
+  test('not-on is not offered, its neighbours are', async ({ app, window }) => {
+    await setEditorText(app, window, `${HEAD}""${TAIL}`);
+
+    await openOperatorList(window, 0);
+
+    await expect(option(window, 'not-null')).toBeVisible();
+    await expect(option(window, 'not-under')).toBeVisible();
+    await expect(option(window, 'not-on')).toHaveCount(0);
+  });
+});
+
 test.describe('PER-183 the editor offers the entity and column names of the environment', () => {
   const QUERY = '<fetch top="1"><entity name="systemus"><attribute name="fulln"/>' +
     '<link-entity name="businessun" from="businessunit" to="businessunit"><attribute name="nam"/></link-entity></entity></fetch>';

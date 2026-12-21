@@ -1,5 +1,5 @@
 import { AttributeType } from './dataverse/attribute-types';
-import { CONDITION_OPERATORS, allOperatorNames, findOperator, operatorsFor } from './condition-operators';
+import { CONDITION_OPERATORS, allOperatorNames, findOperator, isHierarchyOperator, operatorsFor } from './condition-operators';
 import { AttributeData } from './attribute-data';
 import { FilterStaticData } from './ui/filter-static-data';
 import { checkValueFormat, valueKindFor } from './value-format';
@@ -340,6 +340,17 @@ describe('The condition operator catalog', () => {
     expect(AttributeData.ConditionOperators).toContain('not-on');
   });
 
+  it('marks not-on as rejected and keeps it out of the editor completion only (PER-208)', () => {
+    expect(CONDITION_OPERATORS.filter(definition => definition.rejected).map(definition => definition.value)).toEqual(['not-on']);
+    expect(AttributeData.CompletionConditionOperators).not.toContain('not-on');
+    expect(AttributeData.CompletionConditionOperators).toEqual(OLD_ConditionOperators.filter(name => name !== 'not-on'));
+  });
+
+  it('tells the hierarchy operators from the rest (PER-208)', () => {
+    expect(CONDITION_OPERATORS.filter(isHierarchyOperator).map(definition => definition.value).sort())
+      .toEqual(['above', 'eq-or-above', 'eq-or-under', 'not-under', 'under']);
+  });
+
   it('offers eq-userlanguage for an integer column only, after the operators it had', () => {
     expect(listOf(AttributeType.INTEGER)).toEqual([...OLD_FilterNumberOperators, ['eq-userlanguage', 'Equal User Language']]);
     expect(listOf(AttributeType.DECIMAL).map(([value]) => value)).not.toContain('eq-userlanguage');
@@ -380,6 +391,39 @@ describe('The condition operator catalog', () => {
   it('offers an operator for a column type only when the table says so', () => {
     expect(operatorsFor(AttributeType.STRING).map(definition => definition.value)).toContain('like');
     expect(operatorsFor(AttributeType.INTEGER).map(definition => definition.value)).not.toContain('like');
+  });
+});
+
+describe('The operators of a multi-select choice column (PER-215)', () => {
+  const listOf = (type: string) => operatorsFor(type).map(definition => definition.value);
+
+  it('are the ones Dataverse accepted on a sandbox, with the two that take several values last', () => {
+    expect(listOf(AttributeType.MULTI_SELECT_PICKLIST)).toEqual([
+      'eq', 'ne', 'in', 'not-in', 'null', 'not-null', 'contain-values', 'not-contain-values'
+    ]);
+  });
+
+  it('are the only columns that get Contain Values and Does Not Contain Values', () => {
+    for (const type of Object.values(AttributeType).filter(type => type !== AttributeType.MULTI_SELECT_PICKLIST)) {
+      expect(listOf(type)).withContext(type).not.toContain('contain-values');
+      expect(listOf(type)).withContext(type).not.toContain('not-contain-values');
+    }
+  });
+
+  it('take several values, like In', () => {
+    expect(FilterStaticData.isMultiValueOperator('contain-values')).toBeTrue();
+    expect(FilterStaticData.isMultiValueOperator('not-contain-values')).toBeTrue();
+    expect(FilterStaticData.isTwoValueOperator('contain-values')).toBeFalse();
+  });
+
+  it('are not offered for a File, an Image or another Virtual column, which are not in the condition list', () => {
+    for (const type of [AttributeType.FILE, AttributeType.IMAGE, AttributeType.VIRTUAL]) {
+      expect(listOf(type)).withContext(type).toEqual([]);
+    }
+  });
+
+  it('do not change the list of a choice column', () => {
+    expect(pairs(FilterStaticData.operatorOptions(AttributeType.PICKLIST))).toEqual(OLD_FilterPickListOperators);
   });
 });
 

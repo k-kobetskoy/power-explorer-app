@@ -112,16 +112,39 @@ export function parentEntityMetadata$<T>(parentEntityNode: QueryNode, source: Me
   return validEntityMetadata$(parentEntityNode, source);
 }
 
+/** The `entityname` of a condition or an order, '' while it has none. Follows the attribute being added, changed or removed. */
+function columnOwnerEntityName$(node: QueryNode): Observable<string> {
+  return node.attributes$.pipe(
+    map(attributes => attributes.find(attribute => attribute.editorName === AttributeNames.conditionEntity)),
+    distinctUntilChanged(),
+    switchMap(attribute => attribute ? attribute.value$ : of('')),
+    distinctUntilChanged()
+  );
+}
+
+/**
+ * Whether the entity a condition or an order reads its column from has a valid name: the one `entityname` names,
+ * or the parent entity when the node has none. False when `entityname` names no entity.
+ */
+export function columnOwnerIsValid$(node: QueryNode): Observable<boolean> {
+  return columnOwnerEntityName$(node).pipe(
+    switchMap(entityName => {
+      if (!entityName) {
+        return entityNameIsValid$(node.getParentEntity());
+      }
+      const owner = findEntityNamedBy(node, entityName);
+      return owner ? entityNameIsValid$(owner) : of(false);
+    }),
+    distinctUntilChanged()
+  );
+}
+
 /**
  * Metadata of the entity a condition or an order reads its column from: the one `entityname` names, or the
  * parent entity when the node has none. Empty while that entity is missing or invalid.
  */
 export function columnOwnerMetadata$<T>(node: QueryNode, source: MetadataSource<T>): Observable<T> {
-  return node.attributes$.pipe(
-    map(attributes => attributes.find(attribute => attribute.editorName === AttributeNames.conditionEntity)),
-    distinctUntilChanged(),
-    switchMap(attribute => attribute ? attribute.value$ : of('')),
-    distinctUntilChanged(),
+  return columnOwnerEntityName$(node).pipe(
     switchMap(entityName => {
       if (!entityName) {
         return parentEntityMetadata$(node.getParentEntity(), source);

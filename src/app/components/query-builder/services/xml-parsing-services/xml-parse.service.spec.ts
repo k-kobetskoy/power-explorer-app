@@ -191,8 +191,16 @@ describe('XmlParseService', () => {
         flush();
       }));
 
-      it('accepts top, count and page in range', fakeAsync(() => {
-        expect(fetchValidity(fetchText('top="10" count="50" page="2"'))).toBeTrue();
+      it('accepts top, or count and page, in range', fakeAsync(() => {
+        expect(fetchValidity(fetchText('top="10"'))).toBeTrue();
+        expect(fetchValidity(fetchText('count="50" page="2"'))).toBeTrue();
+        flush();
+      }));
+
+      it('marks top together with count, page or returntotalrecordcount invalid (PER-65)', fakeAsync(() => {
+        for (const attributes of ['top="10" count="50"', 'top="10" page="2"', 'top="10" returntotalrecordcount="true"']) {
+          expect(fetchValidity(fetchText(attributes))).withContext(attributes).toBeFalse();
+        }
         flush();
       }));
     });
