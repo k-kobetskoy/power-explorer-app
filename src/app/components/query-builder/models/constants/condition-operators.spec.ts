@@ -1,5 +1,5 @@
 import { AttributeType } from './dataverse/attribute-types';
-import { CONDITION_OPERATORS, allOperatorNames, findOperator, operatorsFor } from './condition-operators';
+import { CONDITION_OPERATORS, allOperatorNames, findOperator, isHierarchyOperator, operatorsFor } from './condition-operators';
 import { AttributeData } from './attribute-data';
 import { FilterStaticData } from './ui/filter-static-data';
 import { checkValueFormat, valueKindFor } from './value-format';
@@ -338,6 +338,17 @@ describe('The condition operator catalog', () => {
     expect(listOf(AttributeType.DATE_TIME)).toEqual(without(OLD_FilterDateTimeOperators, 'not-on'));
     expect(findOperator('not-on')).toBeDefined();
     expect(AttributeData.ConditionOperators).toContain('not-on');
+  });
+
+  it('marks not-on as rejected and keeps it out of the editor completion only (PER-208)', () => {
+    expect(CONDITION_OPERATORS.filter(definition => definition.rejected).map(definition => definition.value)).toEqual(['not-on']);
+    expect(AttributeData.CompletionConditionOperators).not.toContain('not-on');
+    expect(AttributeData.CompletionConditionOperators).toEqual(OLD_ConditionOperators.filter(name => name !== 'not-on'));
+  });
+
+  it('tells the hierarchy operators from the rest (PER-208)', () => {
+    expect(CONDITION_OPERATORS.filter(isHierarchyOperator).map(definition => definition.value).sort())
+      .toEqual(['above', 'eq-or-above', 'eq-or-under', 'not-under', 'under']);
   });
 
   it('offers eq-userlanguage for an integer column only, after the operators it had', () => {

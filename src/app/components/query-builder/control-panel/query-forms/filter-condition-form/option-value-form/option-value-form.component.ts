@@ -13,7 +13,7 @@ import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.c
 import { MultiValueFormComponent } from '../multi-value-form/multi-value-form.component';
 import { OptionMultiSelectComponent } from './option-multi-select.component';
 import { clearAndFocus } from '../../helpers/clear-field';
-import { columnOwnerMetadata$, entityNameIsValid$ } from '../../helpers/entity-metadata';
+import { columnOwnerIsValid$, columnOwnerMetadata$ } from '../../helpers/entity-metadata';
 import { OptionLabelPipe, SelectOption, sameBooleanOptionValue, sameOptionValue } from '../../helpers/option-label.pipe';
 import { OperatorSelectComponent } from '../../shared/operator-select.component';
 import { FieldErrorComponent } from '../../shared/field-error.component';
@@ -101,7 +101,7 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   /** True when the last load of the options failed: an empty list then means "not loaded", not "no options". */
   readonly loadFailed$ = new BehaviorSubject<boolean>(false);
 
-  /** The reason shown when the list is empty and not loading. The first one that holds wins: no environment, no valid parent entity, a failed load. */
+  /** The reason shown when the list is empty and not loading. The first one that holds wins: no environment, no valid entity of the column, a failed load. */
   emptyReason$: Observable<EmptyOptionsReason>;
 
   protected override initializeForm() {
@@ -155,7 +155,7 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   private setupEmptyReason() {
     this.emptyReason$ = combineLatest([
       this.session.environment$.pipe(map(environment => !!environment)),
-      entityNameIsValid$(this.selectedNode().getParentEntity()),
+      columnOwnerIsValid$(this.selectedNode()),
       this.loadFailed$
     ]).pipe(
       map(([hasEnvironment, entityIsValid, loadFailed]): EmptyOptionsReason =>
