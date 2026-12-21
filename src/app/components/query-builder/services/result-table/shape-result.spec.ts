@@ -235,7 +235,7 @@ describe('result columns', () => {
   }));
 
   describe('an alias with a dot (PER-221)', () => {
-    const entityOf = (result: MatTableRawData, key: string) => result.rows[0].attributes.get(key).entityName;
+    const entityOf = (result: MatTableRawData, key: string) => result.rows[0].attributes.get(key)!.entityName;
 
     it('keeps the columns of a link whose alias starts like the alias of an earlier link with it', fakeAsync(() => {
       const result = shapeLinks(
