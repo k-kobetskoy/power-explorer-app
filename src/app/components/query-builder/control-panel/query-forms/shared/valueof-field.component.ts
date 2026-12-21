@@ -28,6 +28,8 @@ interface GroupView {
   group: ColumnGroup;
   columns: AttributeModel[];
   note: string;
+  /** The columns of this group are on the way: the note shows a spinner. */
+  loading: boolean;
 }
 
 interface ColumnListView {
@@ -51,7 +53,7 @@ interface ColumnListView {
     <div class="flex flex-col gap-1.5">
       <app-float-field label="Column" [sub]="attributeType()" for="condition-valueof" [appFieldErrors]="errors().field('valueof')">
         <hlm-autocomplete-search appAutocompleteField [formControl]="control">
-          <hlm-autocomplete-input inputId="condition-valueof" placeholder="" [showSearch]="false">
+          <hlm-autocomplete-input inputId="condition-valueof" placeholder="" [showSearch]="false" (change)="commit()" (keydown.enter)="commit()">
             @if (view?.empty === 'loading') {
               <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
             } @else if (control.value) {
@@ -64,30 +66,6 @@ interface ColumnListView {
           </hlm-autocomplete-input>
           <hlm-autocomplete-content *hlmAutocompletePortal data-shows-empty>
             <div hlmAutocompleteList>
-              @for (entry of view?.groups; track entry.group.prefix + entry.group.table; let first = $first) {
-                @if (!first) {
-                  <div hlmAutocompleteSeparator></div>
-                }
-                <div hlmAutocompleteGroup>
-                  <div hlmAutocompleteLabel>{{ entry.group.heading }}</div>
-                  @for (column of entry.columns; track column.logicalName) {
-                    <hlm-autocomplete-item [value]="entry.group.prefix + column.logicalName">
-                      <div class="option-content">
-                        <span class="logical-name">@if (entry.group.prefix) {<span class="text-muted-foreground">{{ entry.group.prefix }}</span>}{{ column.logicalName }}</span>
-                        <span class="display-name">{{ column.displayName }}</span>
-                      </div>
-                    </hlm-autocomplete-item>
-                  }
-                  @if (entry.note) {
-                    <div class="text-muted-foreground px-2 py-1.5 text-sm" data-testid="valueof-group-note">{{ entry.note }}</div>
-                  }
-                </div>
-              }
-              @for (table of view?.withoutAlias; track $index) {
-                <div class="text-muted-foreground px-2 py-1.5 text-xs" data-testid="valueof-no-alias">
-                  {{ table }} has no alias. Give the link-entity an alias to compare with its columns.
-                </div>
-              }
               <hlm-autocomplete-empty class="px-3" data-testid="valueof-empty">
                 @switch (view?.empty) {
                   @case ('no-environment') { Connect to an environment to load the columns. }
@@ -99,6 +77,41 @@ interface ColumnListView {
                   @default { No {{ attributeType() }} column matches "{{ control.value }}". Type alias.column for a column of a linked table. }
                 }
               </hlm-autocomplete-empty>
+              @for (entry of view?.groups; track entry.group.prefix + entry.group.table; let first = $first) {
+                @if (!first) {
+                  <div hlmAutocompleteSeparator></div>
+                }
+                <!-- A group without a column would be hidden by the list, with its note -->
+                @if (entry.columns.length) {
+                  <div hlmAutocompleteGroup>
+                    <div hlmAutocompleteLabel>{{ entry.group.heading }}</div>
+                    @for (column of entry.columns; track column.logicalName) {
+                      <hlm-autocomplete-item [value]="entry.group.prefix + column.logicalName">
+                        <div class="option-content">
+                          <span class="logical-name">@if (entry.group.prefix) {<span class="text-muted-foreground">{{ entry.group.prefix }}</span>}{{ column.logicalName }}</span>
+                          <span class="display-name">{{ column.displayName }}</span>
+                        </div>
+                      </hlm-autocomplete-item>
+                    }
+                  </div>
+                } @else {
+                  <div>
+                    <div hlmAutocompleteLabel>{{ entry.group.heading }}</div>
+                    <div class="text-muted-foreground flex items-center gap-2 px-2 py-1.5 text-sm" data-testid="valueof-group-note">
+                      @if (entry.loading) { <hlm-spinner class="size-3.5" /> }
+                      {{ entry.note }}
+                    </div>
+                  </div>
+                }
+              }
+              @for (table of view?.withoutAlias; track $index; let first = $first) {
+                @if (first) {
+                  <div hlmAutocompleteSeparator></div>
+                }
+                <div class="text-muted-foreground px-2 py-1.5 text-xs" data-testid="valueof-no-alias">
+                  {{ table }} has no alias. Give the link-entity an alias to compare with its columns.
+                </div>
+              }
             </div>
           </hlm-autocomplete-content>
         </hlm-autocomplete-search>
@@ -127,11 +140,17 @@ export class ValueOfFieldComponent implements OnInit {
 
   readonly control = new FormControl('');
   view$: Observable<ColumnListView>;
+  private choices: ColumnChoices;
 
   ngOnInit(): void {
     const node = this.node();
     this.unparsedEdits.guardControls(this.control);
-    bindControlToAttribute(this.control, node, AttributeData.Condition.ValueOf, this.destroyRef, { changeDetector: this.cdr });
+    // Typed text waits for change or Enter, as the Attribute field does: half a name is not a column to check
+    bindControlToAttribute(this.control, node, AttributeData.Condition.ValueOf, this.destroyRef, {
+      changeDetector: this.cdr,
+      toModel: value => value ?? '',
+      canWrite: value => !value || this.isListed(value)
+    });
 
     const choices$ = columnChoices$(
       node, this.attributeValue(), this.attributeType(),
@@ -140,9 +159,16 @@ export class ValueOfFieldComponent implements OnInit {
     );
 
     this.view$ = warm$(combineLatest([choices$, listSearch$(this.control)]).pipe(
-      map(([choices, search]) => this.viewOf(choices, search)),
+      map(([choices, search]) => {
+        this.choices = choices;
+        return this.viewOf(choices, search);
+      }),
       shareReplay({ bufferSize: 1, refCount: true })
     ), this.destroyRef);
+  }
+
+  commit(): void {
+    this.node().setAttribute(AttributeData.Condition.ValueOf, this.control.value ?? '');
   }
 
   clear(): void {
@@ -153,10 +179,17 @@ export class ValueOfFieldComponent implements OnInit {
     }
   }
 
+  private isListed(value: string): boolean {
+    return !!this.choices?.groups.some(group => group.columns.some(column => group.prefix + column.logicalName === value));
+  }
+
   private viewOf(choices: ColumnChoices, search: { text: string; typing: boolean }): ColumnListView {
     const groups: GroupView[] = choices.groups.map((group, index): GroupView => {
       const columns = visibleColumns(group, search);
-      return { group, columns, note: this.noteOf(group, columns, index === 0, !search.typing || !search.text.trim()) };
+      return {
+        group, columns, loading: index > 0 && group.state.status === 'loading',
+        note: this.noteOf(group, columns, index === 0, !search.typing || !search.text.trim())
+      };
     }).filter(entry => entry.columns.length > 0 || entry.note);
 
     const own = choices.groups[0];

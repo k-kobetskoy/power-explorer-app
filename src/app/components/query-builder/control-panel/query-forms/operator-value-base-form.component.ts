@@ -1,4 +1,4 @@
-import { OnInit, Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
+import { OnInit, Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, Injector, afterNextRender, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { BehaviorSubject, Observable, Subject, combineLatest } from 'rxjs';
@@ -13,6 +13,7 @@ import { FilterStaticData } from '../../models/constants/ui/filter-static-data';
 import { QueryNode } from '../../models/query-node';
 import { MultiValueNodesService } from '../../services/multi-value-nodes.service';
 import { bindControlToAttribute } from './helpers/attribute-binding';
+import { focusKeepingListClosed } from './helpers/clear-field';
 import { FormErrors } from './shared/form-errors';
 import { VALUES_FIELD } from '../../models/node-errors';
 import { UnparsedEditsService } from '../../services/unparsed-edits.service';
@@ -32,6 +33,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
     protected destroyRef = inject(DestroyRef);
     protected cdr = inject(ChangeDetectorRef);
     private unparsedEdits = inject(UnparsedEditsService);
+    private focusInjector = inject(Injector);
     private attributeService = inject(AttributeEntityService);
 
     operatorFormControl = new FormControl('');
@@ -157,6 +159,12 @@ export class OperatorValueBaseFormComponent implements OnInit {
                 this.errors().field(AttributeData.Condition.Value.EditorName).reset();
                 this.errors().field(VALUES_FIELD).reset();
             });
+    }
+
+    /** The clear button of the Column field, when the operator takes no column: Value comes back and takes the focus the button had. */
+    leaveColumnMode(valueInputId: string) {
+        this.compareControl.setValue('value');
+        afterNextRender(() => focusKeepingListClosed(document.getElementById(valueInputId)), { injector: this.focusInjector });
     }
 
     // The mode follows the node, which the XML editor changes too. Nothing is written back

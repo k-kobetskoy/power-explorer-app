@@ -79,6 +79,8 @@ test.describe('PER-173 a condition compares its column with another column (valu
     await expect(option(window, /^accountnumber/)).toHaveCount(0);
     await columnField(window).fill('pc.fullna');
     await expect(option(window, /^pc\.fullname/)).toBeVisible();
+    // Half a name is not written to the node: it waits for a pick, Enter or leaving the field
+    expect(await renderedXml(window)).not.toContain('pc.fullna');
 
     await option(window, /^pc\.fullname/).click();
     await expect.poll(() => renderedXml(window)).toContain('valueof="pc.fullname"');
@@ -106,6 +108,22 @@ test.describe('PER-173 a condition compares its column with another column (valu
     await expect(columnError(window)).toHaveCount(0);
   });
 
+  test('the answer to the typed text comes before the note about a link-entity without an alias', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="name" operator="eq" valueof=""/>',
+      '<link-entity name="contact" from="contactid" to="primarycontactid" link-type="inner"><attribute name="fullname"/></link-entity>');
+    await expect(columnField(window)).toBeVisible({ timeout: METADATA_WAIT });
+
+    await columnField(window).click();
+    await columnField(window).fill('xyzxyz');
+    const answer = window.getByTestId('valueof-empty');
+    const note = window.getByTestId('valueof-no-alias');
+    await expect(answer).toContainText('matches "xyzxyz"');
+    await expect(note).toContainText('contact has no alias');
+    const [answerBox, noteBox] = [await answer.boundingBox(), await note.boundingBox()];
+    expect(answerBox.y).toBeLessThan(noteBox.y);
+    await expect(window.locator('.cdk-overlay-container [role="separator"]')).toHaveCount(1);
+  });
+
   test('an empty Column asks for a column', async ({ app, window }) => {
     await openCondition(app, window, '<condition attribute="name" operator="eq" valueof=""/>');
     await expect(columnError(window)).toHaveText(`Operator 'eq' needs a column to compare with.`, { timeout: METADATA_WAIT });
@@ -121,6 +139,7 @@ test.describe('PER-173 a condition compares its column with another column (valu
 
     await window.getByRole('button', { name: 'Clear column' }).click();
     await expect(field(window, 'string-value')).toBeVisible();
+    await expect(field(window, 'string-value')).toBeFocused();
     await expect(columnField(window)).toHaveCount(0);
     await expect.poll(() => renderedXml(window)).not.toContain('valueof');
   });

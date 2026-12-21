@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
@@ -25,20 +25,28 @@ describe('Condition Column mode (PER-173)', () => {
   const count: AttributeModel = { logicalName: 'numberofemployees', displayName: 'Employees', attributeType: 'Integer' };
   const picklist: AttributeModel = { logicalName: 'statecode', displayName: 'Status', attributeType: 'Picklist' };
 
-  function setUp(attribute: AttributeModel, operator: string, attributes: { value?: string; columnName?: string } = {}): void {
+  /** `contactColumns`: the answer for the columns of a link-entity `pc` to contact, which the query then has. */
+  function setUp(attribute: AttributeModel, operator: string, attributes: { value?: string; columnName?: string } = {}, contactColumns?: Observable<AttributeModel[]>): void {
     TestBed.configureTestingModule({
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
     spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
-      { logicalName: 'pet_task', displayName: 'Task', entitySetName: 'pet_tasks' }
+      { logicalName: 'pet_task', displayName: 'Task', entitySetName: 'pet_tasks' },
+      { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' }
     ]));
-    spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').and.returnValue(of([attribute]));
+    spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').and.callFake(entityName =>
+      entityName === 'contact' && contactColumns ? contactColumns : of([attribute]));
     spyOn(TestBed.inject(PicklistEntityService), 'getOptions').and.returnValue(of([{ value: 0, label: 'Active' }]));
 
     const nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
     entity.setAttribute(AttributeData.Entity.Name, 'pet_task');
+    if (contactColumns) {
+      const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
+      link.setAttribute(AttributeData.Link.Entity, 'contact');
+      link.setAttribute(AttributeData.Link.Alias, 'pc');
+    }
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, attribute.logicalName);
@@ -88,6 +96,12 @@ describe('Condition Column mode (PER-173)', () => {
     settle();
   }
 
+  function typeAndLeave(input: HTMLInputElement, value: string): void {
+    type(input, value);
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    settle();
+  }
+
   for (const [kind, column, valueId] of [['string', text, '#string-value'], ['number', count, '#scalar-value'], ['picklist', picklist, '#picklist-value']] as const) {
     describe(`on a ${kind} column`, () => {
       it('offers the switch for Equal and starts in the Value mode', fakeAsync(() => {
@@ -108,7 +122,7 @@ describe('Condition Column mode (PER-173)', () => {
         expect(columnField()).not.toBeNull();
         expect(fixture.nativeElement.querySelector(valueId)).toBeNull();
 
-        type(columnField(), 'accountnumber');
+        typeAndLeave(columnField(), 'accountnumber');
         expect(attribute('valueof')).toBe('accountnumber');
         expect(condition.findAttribute('value')).toBeUndefined();
 
@@ -179,8 +193,9 @@ describe('Condition Column mode (PER-173)', () => {
     finish();
   }));
 
-  it('leaves the Column mode with the clear button of a column that the operator does not take', fakeAsync(() => {
+  it('leaves the Column mode with the clear button of a column that the operator does not take, and gives the focus to the value', fakeAsync(() => {
     setUp(text, 'like', { columnName: 'pc.fullname' });
+    document.body.appendChild(fixture.nativeElement);
 
     (fixture.nativeElement.querySelector('button[aria-label="Clear column"]') as HTMLButtonElement).click();
     settle();
@@ -188,6 +203,27 @@ describe('Condition Column mode (PER-173)', () => {
     expect(condition.findAttribute('valueof')).toBeUndefined();
     expect(attribute('value')).toBe('');
     expect(fixture.nativeElement.querySelector('#string-value')).not.toBeNull();
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#string-value'));
+    fixture.nativeElement.remove();
+    finish();
+  }));
+
+  it('writes typed text to the node only on change or Enter, and a column picked from the list at once', fakeAsync(() => {
+    setUp(text, 'eq', { columnName: '' });
+
+    type(columnField(), 'accountnum');
+    expect(attribute('valueof')).toBe('');
+
+    columnField().dispatchEvent(new Event('change', { bubbles: true }));
+    expect(attribute('valueof')).toBe('accountnum');
+
+    type(columnField(), 'accountnumber');
+    columnField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(attribute('valueof')).toBe('accountnumber');
+
+    // Clearing the text is not half a name
+    type(columnField(), '');
+    expect(attribute('valueof')).toBe('');
     finish();
   }));
 
@@ -201,4 +237,38 @@ describe('Condition Column mode (PER-173)', () => {
     expect(columnField()).not.toBeNull();
     finish();
   }));
+
+  describe('the group of a link-entity in the list', () => {
+    const open = (): void => {
+      columnField().click();
+      settle();
+    };
+    const notes = (): string[] => Array.from(document.querySelectorAll('[data-testid="valueof-group-note"]')).map(note => note.textContent.trim());
+    // The list hides a group that has no option, with its note
+    const hidden = (): number => document.querySelectorAll('[data-testid="valueof-group-note"]:is([data-hidden] *)').length;
+    const headings = (): string[] => Array.from(document.querySelectorAll('[data-slot="autocomplete-label"]')).map(label => label.textContent.trim());
+
+    it('shows its heading and a spinner with the note while its columns are on the way', fakeAsync(() => {
+      setUp(text, 'eq', { columnName: '' }, NEVER);
+      open();
+
+      expect(headings()).toContain('pc · contact');
+      expect(hidden()).toBe(0);
+      expect(notes()).toContain('Loading the columns of contact…');
+      expect(document.querySelector('[data-testid="valueof-group-note"] hlm-spinner')).not.toBeNull();
+      document.body.click();
+      finish();
+    }));
+
+    it('shows its heading and a note when its columns do not load', fakeAsync(() => {
+      setUp(text, 'eq', { columnName: '' }, throwError(() => new Error('offline')));
+      open();
+
+      expect(headings()).toContain('pc · contact');
+      expect(hidden()).toBe(0);
+      expect(notes()).toContain('Could not load the columns of contact.');
+      document.body.click();
+      finish();
+    }));
+  });
 });

@@ -6,7 +6,7 @@
       <app-compare-mode-toggle [control]="compareControl" [available]="(canCompare$ | async) === true" />
       @if (columnMode$ | async) {
         <app-valueof-field [node]="selectedNode()" [errors]="errors()" [attributeValue]="attributeValue()" [attributeType]="attributeType()"
-          [removable]="(operatorComparesColumns$ | async) !== true" (removed)="compareControl.setValue('value')" />
+          [removable]="(operatorComparesColumns$ | async) !== true" (removed)="leaveColumnMode('scalar-value')" />
       } @else {
       <app-float-field label="Value" for="scalar-value" [pin]="isDateInput" [appFieldErrors]="errors().field('value')">
         <hlm-input-group>
