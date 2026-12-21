@@ -16,7 +16,10 @@ const TYPE_GROUPS: readonly (readonly string[])[] = [
   [AttributeType.INTEGER, AttributeType.BIG_INT, AttributeType.DECIMAL, AttributeType.DOUBLE, AttributeType.MONEY,
     AttributeType.PICKLIST, AttributeType.STATE, AttributeType.STATUS],
   [AttributeType.BOOLEAN],
-  [AttributeType.DATE_TIME]
+  [AttributeType.DATE_TIME],
+  // Dataverse rejects a MultiSelect joined to a Uniqueidentifier (PER-153)
+  [AttributeType.MULTI_SELECT_PICKLIST],
+  [AttributeType.FILE]
 ];
 
 function groupOf(attributeType: string): number {

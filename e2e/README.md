@@ -200,6 +200,12 @@ The scenarios for PER-151:
 | `form-errors.spec.ts`: a new attribute is not red and shows its error after the empty field is left; a query from XML with a wrong column shows the error at the field at once; a disabled Execute lists the errors on hover, Tab and click and sends no request; a valid name typed in Entity runs with the new name on the first click of Execute, an invalid one runs nothing and opens the reason | PER-144 | metadata of `account` and `systemuser`, rows of `team` |
 | `selection-rules.spec.ts`: after a delete the selection goes to the previous sibling or the parent, Parse keeps the selected condition (and the form that opens does not change the query), collapsing a link-entity selects it only when the selected node was inside | PER-151 | nothing from the sandbox data |
 
+The scenarios for PER-65:
+
+| Spec | Tasks | Needs |
+|---|---|---|
+| `fetch-top-paging.spec.ts`: Page size, Page or Total record count next to Top mark Top and the Fetch node and disable Execute, clearing Top or the other field removes the error; FetchXML pasted into the editor with `top` and `count` or `returntotalrecordcount="true"` is marked at once; `returntotalrecordcount="false"` is valid | PER-65 | metadata of `systemuser` |
+
 The scenarios for PER-121:
 
 | Spec | Task | Needs |
@@ -289,3 +295,9 @@ The scenarios for PER-152:
 | Spec | Task | Needs |
 |---|---|---|
 | `suggestion-order.spec.ts`: a filled attribute, order, condition and entity field open the full list with the current value first and other names after it; typing `name` in the attribute field and `contact` in the entity field puts the exact match first; after a pick the list is full again | PER-152 | metadata of `account` and `contact` |
+
+The scenarios for PER-215 (they close PER-200 and PER-174):
+
+| Spec | Task | Needs |
+|---|---|---|
+| `multi-select-and-virtual-columns.spec.ts`: a multi-select choice column in a condition (the operator list is Equal, Not Equal, In, Not In, Null, Not Null, Contain Values and Does Not Contain Values; Null has no value field; Contain Values picks its values from the options of the column, writes one value node for each and runs; Does Not Contain Values from the XML shows its values as checked options; a value that is not a number is an error; the column list offers the column and not the File, the Image or the companion column; the column is picked with its operators; the column as an attribute runs), an order or a Group by on it is an error and the Order list does not offer it, and MultiSelect, File and EntityName columns in From and To are accepted, the Image column and the companion column keep their message, the lists offer them, a join on a multi-select column runs and joining it to an id gets the type warning | PER-215 | the test table `pet_project` with `pet_channels`, `pet_contract`, `pet_logo` and `owneridtype` (`scripts/test-schema/`) |

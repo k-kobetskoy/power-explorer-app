@@ -2,6 +2,7 @@ import { Injectable, Injector, inject } from '@angular/core';
 import { Observable, catchError, combineLatest, concat, distinctUntilChanged, map, of, switchMap, take, takeUntil } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeNames } from '../../../../models/constants/attribute-names';
+import { AttributeType } from '../../../../models/constants/dataverse/attribute-types';
 import { DATE_GROUPING_REQUIRED, DATE_TYPE, aggregateTypeProblem } from '../../../../models/constants/aggregate-column-types';
 import { isFetchXmlTrue } from '../../../../models/fetch-xml-boolean';
 import { QueryNode } from '../../../../models/query-node';
@@ -64,6 +65,9 @@ export class AttributeNodeAggregateColumnTypeValidatorService implements INodeVa
     const problem = aggregateTypeProblem(aggregate, type, column);
     if (problem) {
       return invalidAt(problem, AttributeNames.attributeAggregate);
+    }
+    if (grouped && type === AttributeType.MULTI_SELECT_PICKLIST) {
+      return invalidAt(`Dataverse cannot group by the multi-select choice column '${column}'.`, AttributeNames.attributeGroupBy);
     }
     if (grouped && !dateGrouping && type === DATE_TYPE) {
       return invalidAt(DATE_GROUPING_REQUIRED, AttributeNames.attributeDateGrouping, { afterLeave: true });
