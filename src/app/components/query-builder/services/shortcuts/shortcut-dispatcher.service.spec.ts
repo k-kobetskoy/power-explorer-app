@@ -63,7 +63,7 @@ describe('ShortcutDispatcherService', () => {
   });
 
   afterEach(() => {
-    [builder, editor, outside].forEach(element => element.parentElement.remove());
+    [builder, editor, outside].forEach(element => element.parentElement!.remove());
   });
 
   it('runs a builder shortcut when the focus is in the builder, and takes the key', fakeAsync(() => {
@@ -74,7 +74,7 @@ describe('ShortcutDispatcherService', () => {
     const event = ctrl('z');
 
     expect(event.defaultPrevented).toBe(true);
-    expect(entity().next).toBeNull();
+    expect(entity()!.next).toBeNull();
     expect(hint?.text).toBe('Undo');
     flush();
   }));
@@ -89,7 +89,7 @@ describe('ShortcutDispatcherService', () => {
     outside.focus();
     expect(ctrl('z').defaultPrevented).toBe(false);
 
-    expect(entity().next).not.toBeNull();
+    expect(entity()!.next).not.toBeNull();
     flush();
   }));
 
@@ -101,7 +101,7 @@ describe('ShortcutDispatcherService', () => {
     event.preventDefault();
 
     expect(dispatcher.handle(event)).toBeUndefined();
-    expect(entity().next).not.toBeNull();
+    expect(entity()!.next).not.toBeNull();
     flush();
   }));
 
@@ -112,7 +112,7 @@ describe('ShortcutDispatcherService', () => {
 
     ctrl('я', { code: 'KeyZ' });
 
-    expect(entity().next).toBeNull();
+    expect(entity()!.next).toBeNull();
     flush();
   }));
 
@@ -141,11 +141,11 @@ describe('ShortcutDispatcherService', () => {
 
     ctrl('z');
     ctrl('y');
-    expect(entity().next).not.toBeNull();
+    expect(entity()!.next).not.toBeNull();
 
     ctrl('z');
     ctrl('Z', { shiftKey: true });
-    expect(entity().next.id).toBe(attribute.id);
+    expect(entity()!.next!.id).toBe(attribute.id);
     flush();
   }));
 
@@ -166,7 +166,7 @@ describe('ShortcutDispatcherService', () => {
 
     beforeEach(() => {
       field = document.createElement('input');
-      builder.parentElement.appendChild(field);
+      builder.parentElement!.appendChild(field);
     });
 
     it('is left to the browser while the text is not in the query, and goes to the builder after it is applied', fakeAsync(() => {
@@ -178,7 +178,7 @@ describe('ShortcutDispatcherService', () => {
       const typed = ctrl('z');
 
       expect(typed.defaultPrevented).toBe(false);
-      expect(entity().next).not.toBeNull();
+      expect(entity()!.next).not.toBeNull();
       expect(hint).toBeNull();
 
       // The field applies its text: the query changes
@@ -207,7 +207,7 @@ describe('ShortcutDispatcherService', () => {
 
     it('puts the focus back on the field with the same id after the builder took the step, or on the tree when it has no id', fakeAsync(() => {
       const panel = document.createElement('app-control-panel');
-      builder.parentElement.appendChild(panel);
+      builder.parentElement!.appendChild(panel);
       const inPanel = document.createElement('input');
       panel.appendChild(inPanel);
       const requests: unknown[] = [];
@@ -260,12 +260,12 @@ describe('ShortcutDispatcherService', () => {
   }));
 
   it('does not turn off the entity and says why', () => {
-    tree.selectedNode$ = entity();
+    tree.selectedNode$ = entity()!;
     builder.focus();
 
     ctrl('/');
 
-    expect(entity().disabled).toBeFalsy();
+    expect(entity()!.disabled).toBeFalsy();
     expect(hint?.text).toBe("Can't turn off entity");
     expect(hint?.muted).toBe(true);
   });
@@ -340,7 +340,7 @@ describe('ShortcutDispatcherService', () => {
       document.body.appendChild(host);
     });
 
-    afterEach(() => treeElement.parentElement.remove());
+    afterEach(() => treeElement.parentElement!.remove());
 
     function attribute(name: string) {
       const node = tree.addNode(QueryNodeData.Attribute.NodeName, entity());
@@ -350,7 +350,7 @@ describe('ShortcutDispatcherService', () => {
 
     it('act only when the tree itself has the focus', () => {
       const a = attribute('a');
-      tree.selectedNode$ = entity();
+      tree.selectedNode$ = entity()!;
 
       builder.focus();
       expect(press({ key: 'ArrowDown' }).defaultPrevented).toBe(false);
@@ -368,7 +368,7 @@ describe('ShortcutDispatcherService', () => {
 
       press({ key: 'Delete' });
 
-      expect(entity().next).toBeNull();
+      expect(entity()!.next).toBeNull();
       expect(hint?.text).toBe('Delete');
       flush();
     }));
@@ -395,7 +395,7 @@ describe('ShortcutDispatcherService', () => {
 
       tree.selectedNode$ = b;
       press({ key: 'ArrowUp', altKey: true });
-      expect(entity().next).toBe(b);
+      expect(entity()!.next).toBe(b);
       expect(hint?.text).toBe('Move up');
 
       press({ key: 'ArrowUp', altKey: true });

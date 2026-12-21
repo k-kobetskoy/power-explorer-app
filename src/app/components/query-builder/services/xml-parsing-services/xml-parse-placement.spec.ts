@@ -99,7 +99,7 @@ describe('Parse: where an element may stand', () => {
     it('stays an error with "Skip validation" on', fakeAsync(() => {
       skipValidation.set(true);
 
-      const { text, line, message } = misplaced.find(m => m.name === '<condition> directly under <entity>');
+      const { text, line, message } = misplaced.find(m => m.name === '<condition> directly under <entity>')!;
 
       const result = parse(text);
 

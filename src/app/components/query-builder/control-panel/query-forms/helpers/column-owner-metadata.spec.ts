@@ -17,7 +17,7 @@ describe('columnOwnerMetadata$', () => {
     ]));
     const nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'account');
+    entity!.setAttribute(AttributeData.Entity.Name, 'account');
     const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
     link.setAttribute(AttributeData.Link.Entity, 'contact');
     link.setAttribute(AttributeData.Link.Alias, 'c');
@@ -51,7 +51,7 @@ describe('columnOwnerMetadata$', () => {
 
   it('loads the link-entity found by name when it has no alias', fakeAsync(() => {
     const condition = setUp();
-    condition.getRootNode().next.next.setAttribute(AttributeData.Link.Alias, '');
+    condition.getRootNode().next!.next!.setAttribute(AttributeData.Link.Alias, '');
     condition.setAttribute(AttributeData.Condition.Entity, 'contact');
     expect(loadedFor(condition)).toEqual(['contact']);
   }));
@@ -75,7 +75,7 @@ describe('columnOwnerIsValid$ (PER-208, PER-161)', () => {
     ]));
     const nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'account');
+    entity!.setAttribute(AttributeData.Entity.Name, 'account');
     const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
     link.setAttribute(AttributeData.Link.Entity, 'contact');
     link.setAttribute(AttributeData.Link.Alias, 'c');
@@ -97,7 +97,7 @@ describe('columnOwnerIsValid$ (PER-208, PER-161)', () => {
     const isValid = validity(condition);
     expect(isValid()).toBe(true);
 
-    entity.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
+    entity!.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
     tick(100);
     expect(isValid()).toBe(false);
   }));
@@ -113,7 +113,7 @@ describe('columnOwnerIsValid$ (PER-208, PER-161)', () => {
     expect(isValid()).toBe(false);
 
     link.setAttribute(AttributeData.Link.Entity, 'contact');
-    entity.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
+    entity!.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
     tick(100);
     expect(isValid()).toBe(true);
   }));

@@ -89,7 +89,7 @@ describe('query warnings', () => {
     const warnings = findQueryWarnings(parse(`
       <fetch><entity name="account"><order attribute="name" /><order attribute="name" descending="true" /><order attribute="city" /></entity></fetch>`));
     expect(warned(warnings, 'order')).toEqual([true, true, false]);
-    expect(warnings.get(nodes('order')[0])[0]).toContain('already used in another order');
+    expect(warnings.get(nodes('order')[0])![0]).toContain('already used in another order');
     flush();
   }));
 
@@ -192,7 +192,7 @@ describe('query warnings', () => {
     }));
 
     it('does not touch validation: a duplicate keeps the query valid', fakeAsync(() => {
-      let valid: boolean;
+      let valid!: boolean;
       nodeTreeService.validationResult$.subscribe(r => valid = r.isValid);
       parse('<fetch><entity name="account"><attribute name="a" /><attribute name="a" /></entity></fetch>');
       tick(50);
@@ -214,16 +214,16 @@ describe('query warnings', () => {
       nodeTreeService.warnings$.subscribe(w => latest = w);
     });
 
-    const link = () => root().next.next;
+    const link = () => root().next!.next;
 
     it('marks a link-entity whose From and To are of different types, and follows edits', fakeAsync(() => {
       parse(xml);
       tick(50);
-      expect(latest.get(link())?.length).toBe(1);
-      expect(latest.get(link())[0]).toContain("'parentcustomerid' (Lookup) and 'name' (String) have different types");
+      expect(latest.get(link()!)?.length).toBe(1);
+      expect(latest.get(link()!)![0]).toContain("'parentcustomerid' (Lookup) and 'name' (String) have different types");
 
-      link().setAttribute(AttributeData.Link.To, 'accountid');
-      expect(latest.has(link())).toBe(false);
+      link()!.setAttribute(AttributeData.Link.To, 'accountid');
+      expect(latest.has(link()!)).toBe(false);
       flush();
     }));
 
@@ -301,7 +301,7 @@ describe('query warnings', () => {
       }));
 
       it('does not block Execute: the tree stays valid', fakeAsync(() => {
-        let valid: boolean;
+        let valid!: boolean;
         nodeTreeService.validationResult$.subscribe(result => valid = result.isValid);
         parse(typed('exists', '<attribute name="fullname" />'));
         tick(50);
@@ -349,7 +349,7 @@ describe('query warnings', () => {
       }));
 
       it('follows the edit of From and the clearing of the entity', fakeAsync(() => {
-        let latest: QueryWarnings;
+        let latest!: QueryWarnings;
         nodeTreeService.warnings$.subscribe(w => latest = w);
         parse(pair(''));
         const node = nodes('link-entity')[0];
@@ -416,7 +416,7 @@ describe('query warnings', () => {
       }));
 
       it('goes away after a link is deleted, and comes back with the next one', fakeAsync(() => {
-        let latest: QueryWarnings;
+        let latest!: QueryWarnings;
         nodeTreeService.warnings$.subscribe(w => latest = w);
         parse(entity(links(16)));
         const all = nodes('link-entity');
@@ -483,8 +483,8 @@ describe('query warnings', () => {
     }));
 
     it('follows the tree and does not block Execute', fakeAsync(() => {
-      let latest: QueryWarnings;
-      let valid: boolean;
+      let latest!: QueryWarnings;
+      let valid!: boolean;
       nodeTreeService.warnings$.subscribe(w => latest = w);
       nodeTreeService.validationResult$.subscribe(r => valid = r.isValid);
       parse(query('distinct="true"', ''));

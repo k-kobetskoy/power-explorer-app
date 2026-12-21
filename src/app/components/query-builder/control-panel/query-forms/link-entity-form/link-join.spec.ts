@@ -54,7 +54,7 @@ describe('link-join, N:N (PER-88)', () => {
 
       expect(option.entity).toBe('team');
       expect(option.from).toBe('teamid');
-      expect(option.junction.to).toBe('systemuserid');
+      expect(option.junction!.to).toBe('systemuserid');
     });
 
     it('gives two options for a relationship of an entity with itself, one for each direction', () => {
@@ -62,16 +62,16 @@ describe('link-join, N:N (PER-88)', () => {
 
       expect(manyToMany.length).toBe(2);
       expect(manyToMany.map(option => option.entity)).toEqual(['account', 'account']);
-      expect(manyToMany.map(option => option.junction.from)).toEqual(['accountidone', 'accountidtwo']);
+      expect(manyToMany.map(option => option.junction!.from)).toEqual(['accountidone', 'accountidtwo']);
       expect(manyToMany.map(option => option.to)).toEqual(['accountidtwo', 'accountidone']);
-      expect(manyToMany.every(option => option.junction.to === 'accountid' && option.from === 'accountid')).toBe(true);
+      expect(manyToMany.every(option => option.junction!.to === 'accountid' && option.from === 'accountid')).toBe(true);
     });
 
     it('offers nothing while a primary key is unknown, and nothing for a response without N:N', () => {
       expect(relationOptions(model('account', accountLead), () => undefined).manyToMany).toEqual([]);
       expect(relationOptions(model('account', accountLead), entity => entity === 'account' ? 'accountid' : undefined).manyToMany).toEqual([]);
       expect(relationOptions({ LogicalName: 'account', OneToManyRelationships: [], ManyToOneRelationships: [] }, keyOf).manyToMany).toEqual([]);
-      expect(relationOptions(undefined, keyOf).manyToMany).toEqual([]);
+      expect(relationOptions(undefined!, keyOf).manyToMany).toEqual([]);
     });
 
     it('leaves out a relationship the entity is not a side of', () => {
@@ -131,7 +131,7 @@ describe('link-join, N:N (PER-88)', () => {
 
       expect(card.text).toBe('accountleads_association · N:N · intersect table of account and lead');
       expect(card.add).toBeNull();
-      expect(card.join.left).toEqual({ entity: 'accountleads', column: 'accountid' });
+      expect(card.join!.left).toEqual({ entity: 'accountleads', column: 'accountid' });
     });
 
     it('offers to add the missing link to the target, calm and not as a warning', () => {
@@ -139,9 +139,9 @@ describe('link-join, N:N (PER-88)', () => {
 
       expect(card.text).toBe('accountleads_association · N:N · no link to lead under this table');
       expect(card.tone).toBe('muted');
-      expect(card.add.option).toBe(option);
-      expect(card.add.ariaLabel).toBe('Add link to lead under accountleads');
-      expect(card.add.tooltip).toBe('Adds lead.leadid = accountleads.leadid');
+      expect(card.add!.option).toBe(option);
+      expect(card.add!.ariaLabel).toBe('Add link to lead under accountleads');
+      expect(card.add!.tooltip).toBe('Adds lead.leadid = accountleads.leadid');
     });
 
     it('says which intersect table the link under it goes through, and that both links were filled', () => {
@@ -157,10 +157,10 @@ describe('link-join, N:N (PER-88)', () => {
       const inner = describeJoin({ ...base, parentName: 'accountleads', name: 'lead', from: 'x', to: 'leadid', options: [half], remembered: half });
 
       expect(outer.tone).toBe('warning');
-      expect(outer.restore.option).toBe(option);
-      expect(outer.restore.tooltip).toBe('Back to accountleads.accountid = account.accountid');
-      expect(inner.restore.option).toBe(half);
-      expect(inner.restore.tooltip).toBe('Back to lead.leadid = accountleads.leadid');
+      expect(outer.restore!.option).toBe(option);
+      expect(outer.restore!.tooltip).toBe('Back to accountleads.accountid = account.accountid');
+      expect(inner.restore!.option).toBe(half);
+      expect(inner.restore!.tooltip).toBe('Back to lead.leadid = accountleads.leadid');
     });
 
     it('adds what leaving the pair did to the note', () => {

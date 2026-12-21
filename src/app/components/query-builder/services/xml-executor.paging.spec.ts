@@ -48,7 +48,7 @@ describe('XmlExecutorService paging and request limits', () => {
   };
   const lastState = () => states[states.length - 1];
   const rowsState = () => lastState() as RowsState;
-  const names = () => rowsState().result.rows.map(row => row.attributes.get('name').attributeRawValue);
+  const names = () => rowsState().result.rows.map(row => row.attributes.get('name')!.attributeRawValue);
 
   const executeWith = async (response: object, xml = XML) => {
     service.execute(xml, entityNode);
@@ -205,7 +205,7 @@ describe('XmlExecutorService paging and request limits', () => {
     expect(names()).toEqual(['A', 'B', 'C']);
     expect(rowsState().executionId).toBe(executionId);
     expect(rowsState().isLoadingMore).toBe(false);
-    expect(service.getRawDataverseRawResult().value.value).toEqual([{ name: 'A' }, { name: 'B' }, { name: 'C' }]);
+    expect(service.getRawDataverseRawResult().value!.value).toEqual([{ name: 'A' }, { name: 'B' }, { name: 'C' }]);
 
     service.loadMore();
     const third = executeRequest();
@@ -237,7 +237,7 @@ describe('XmlExecutorService paging and request limits', () => {
     await settle();
 
     expect(Object.keys(rowsState().result.header)).toEqual(['name', 'contact1.fullname']);
-    expect(rowsState().result.rows[1].attributes.get('contact1.fullname').attributeRawValue).toBe('Contact');
+    expect(rowsState().result.rows[1].attributes.get('contact1.fullname')!.attributeRawValue).toBe('Contact');
   });
 
   it('pages without a cookie when Dataverse returns none', async () => {
@@ -318,7 +318,7 @@ describe('XmlExecutorService paging and request limits', () => {
     expect(names()).toEqual(['A']);
     expect(rowsState().isLoadingMore).toBe(false);
     expect(rowsState().continuation).toBeDefined();
-    expect(rowsState().loadMoreError.message).toBe('Sign in is required to access this environment');
+    expect(rowsState().loadMoreError!.message).toBe('Sign in is required to access this environment');
   });
 
   it('does not send a query that is too long', () => {

@@ -123,7 +123,7 @@ function mapColumns(dataKeys: string[], plan: ColumnPlan, metadata: EntityMetada
     if (entity.allAttributes) {
       const block = index === 0
         ? primaryBlock(entity, metadata, namedKeys, unclaimed, claim)
-        : crossApplyBlocks[index] ?? linkBlock(entity, prefixes[index], labels[index], unclaimed, claim);
+        : crossApplyBlocks[index] ?? linkBlock(entity, prefixes[index], labels[index], prefixes, unclaimed, claim);
       block.forEach(([key, column]) => add(key, column));
     }
   });
@@ -243,6 +243,7 @@ function linkBlock(
   entity: PlannedEntity,
   prefix: string | null,
   linkName: string,
+  allPrefixes: (string | null)[],
   unclaimed: Set<string>,
   claim: (...candidates: string[]) => string | null
 ): [string, Column][] {
@@ -251,7 +252,7 @@ function linkBlock(
   }
 
   return [...unclaimed]
-    .filter(key => key.startsWith(`${prefix}.`))
+    .filter(key => owningPrefix(key, allPrefixes) === prefix)
     .sort((a, b) => a.localeCompare(b))
     .map(key => {
       const property = key.substring(prefix.length + 1);
@@ -305,12 +306,14 @@ function crossApplyBlock(
 function resolveLinkPrefixes(dataKeys: string[], plan: ColumnPlan): (string | null)[] {
   const prefixes = plan.entities.map((entity, index) => index === 0 ? null : entity.alias);
   const aliases = new Set(prefixes);
+  const attributeAliases = new Set(plan.entities.flatMap(entity => entity.attributes.map(attribute => attribute.alias)));
 
   const properties = new Map<string, string[]>();
   for (const key of dataKeys) {
     const dot = key.indexOf('.');
 
-    if (dot > 0) {
+    // an alias may contain dots, so the first dot of such a key does not end a generated prefix
+    if (dot > 0 && !attributeAliases.has(key) && !owningPrefix(key, prefixes)) {
       const prefix = key.substring(0, dot);
       properties.set(prefix, [...properties.get(prefix) ?? [], key.substring(dot + 1)]);
     }
@@ -354,6 +357,19 @@ function resolveLinkPrefixes(dataKeys: string[], plan: ColumnPlan): (string | nu
   }
 
   return prefixes;
+}
+
+/** The longest prefix the key starts with, so that "a.b.x" belongs to the link "a.b" and not to the link "a". */
+function owningPrefix(key: string, prefixes: (string | null)[]): string | null {
+  let owner: string | null = null;
+
+  for (const prefix of prefixes) {
+    if (prefix && key.startsWith(`${prefix}.`) && (owner === null || prefix.length > owner.length)) {
+      owner = prefix;
+    }
+  }
+
+  return owner;
 }
 
 /** How many of the properties found under a prefix belong to attributes the link names. */

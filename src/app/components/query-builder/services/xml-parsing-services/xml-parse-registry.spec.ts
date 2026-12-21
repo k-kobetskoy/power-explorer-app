@@ -51,7 +51,7 @@ describe('Parse and the registry of node types', () => {
   }
 
   function nodeOf(tag: NodeTag): QueryNode {
-    return nodes().find(node => node.tagName === tag);
+    return nodes().find(node => node.tagName === tag)!;
   }
 
   function rendered(): string {
@@ -249,7 +249,7 @@ describe('Parse and the registry of node types', () => {
       const { root, diagnostics } = readFetchXml(state, { unknownAttributes: 'warning' });
 
       expect(diagnostics.map(d => d.severity)).toEqual(['warning']);
-      expect(root.children[0].attributes).toEqual([{ name: 'name', value: 'account' }, { name: 'foo', value: '1' }]);
+      expect(root!.children[0].attributes).toEqual([{ name: 'name', value: 'account' }, { name: 'foo', value: '1' }]);
     });
   });
 
@@ -303,12 +303,12 @@ describe('Parse and the registry of node types', () => {
       const text = '<fetch>\n  <entity name="account">\n    <filter>\n      <condition attribute="a" operator="eq" value="x&#10;y&#9;z&#13;" />\n    </filter>\n  </entity>\n</fetch>';
 
       expect(parse(text).errors).toEqual([]);
-      expect(nodeOf('condition').findAttribute('value').value$.value).toBe('x\ny\tz\r');
+      expect(nodeOf('condition').findAttribute('value')!.value$.value).toBe('x\ny\tz\r');
       const first = rendered();
 
       expect(first).toContain('value="x&#10;y&#9;z&#13;"');
       expect(parse(first).errors).toEqual([]);
-      expect(nodeOf('condition').findAttribute('value').value$.value).toBe('x\ny\tz\r');
+      expect(nodeOf('condition').findAttribute('value')!.value$.value).toBe('x\ny\tz\r');
       expect(rendered()).toBe(first);
       flush();
     }));

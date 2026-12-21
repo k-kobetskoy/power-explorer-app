@@ -12,6 +12,6 @@ describe('fitPageSize', () => {
   it('is 25 when a height cannot be measured', () => {
     expect(fitPageSize(0, 25)).toBe(25);
     expect(fitPageSize(600, 0)).toBe(25);
-    expect(fitPageSize(undefined, 25)).toBe(25);
+    expect(fitPageSize(undefined!, 25)).toBe(25);
   });
 });

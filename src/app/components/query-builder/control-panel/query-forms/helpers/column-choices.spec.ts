@@ -41,7 +41,7 @@ describe('columnChoices$ (PER-173)', () => {
     expect(parseService.parseXmlManually(view).success).toBe(true);
   }
 
-  const condition = (): QueryNode => [...nodeTree.getNodeTree().value].find(node => node.tagName === 'condition');
+  const condition = (): QueryNode => [...nodeTree.getNodeTree().value].find(node => node.tagName === 'condition')!;
 
   function choicesOf(type = 'String', column = 'name'): () => ColumnChoices {
     let choices: ColumnChoices;
@@ -153,7 +153,7 @@ describe('columnChoices$ (PER-173)', () => {
     flush();
     expect(choices().groups.length).toBe(1);
 
-    [...nodeTree.getNodeTree().value].find(node => node.tagName === 'link-entity').setAttribute(AttributeData.Link.Alias, 'pc');
+    [...nodeTree.getNodeTree().value].find(node => node.tagName === 'link-entity')!.setAttribute(AttributeData.Link.Alias, 'pc');
     flush();
 
     expect(choices().groups.length).toBe(2);

@@ -40,11 +40,11 @@ describe('Duplicate and Move', () => {
 
       const copy = tree.duplicateNode(first);
 
-      expect(names(entity())).toEqual(['name', 'name', 'city']);
-      expect(entity().next).toBe(first);
+      expect(names(entity()!)).toEqual(['name', 'name', 'city']);
+      expect(entity()!.next).toBe(first);
       expect(first.next).toBe(copy);
-      expect(copy.id).not.toBe(first.id);
-      expect(copy.attributes$.value.find(a => a.editorName === AttributeAttriubuteData.Alias.EditorName)?.value$.value).toBe('n');
+      expect(copy!.id).not.toBe(first.id);
+      expect(copy!.attributes$.value.find(a => a.editorName === AttributeAttriubuteData.Alias.EditorName)?.value$.value).toBe('n');
       expect(tree.selectedNode).toBe(copy);
     });
 
@@ -58,11 +58,11 @@ describe('Duplicate and Move', () => {
 
       const copy = tree.duplicateNode(link);
 
-      expect(childrenOf(entity()).filter(node => node.tagName === 'link-entity').length).toBe(2);
-      const copiedFilter = childrenOf(copy)[0];
+      expect(childrenOf(entity()!).filter(node => node.tagName === 'link-entity').length).toBe(2);
+      const copiedFilter = childrenOf(copy!)[0];
       expect(copiedFilter).not.toBe(filter);
       expect(childrenOf(copiedFilter).length).toBe(1);
-      expect(copy.level).toBe(link.level);
+      expect(copy!.level).toBe(link.level);
       expect(copiedFilter.level).toBe(filter.level);
       expect(copiedFilter.parent).toBe(copy);
     });
@@ -74,15 +74,15 @@ describe('Duplicate and Move', () => {
 
       const copy = tree.duplicateNode(original);
 
-      expect(copy.comments.before).toEqual(['kept']);
-      expect(copy.comments).not.toBe(original.comments);
-      expect(copy.disabled).toBe(true);
+      expect(copy!.comments!.before).toEqual(['kept']);
+      expect(copy!.comments).not.toBe(original.comments);
+      expect(copy!.disabled).toBe(true);
     });
 
     it('does not copy the fetch, the entity or a value', () => {
       expect(tree.canDuplicate(root())).toBe(false);
-      expect(tree.canDuplicate(entity())).toBe(false);
-      expect(commands.duplicate(entity())).toBe(false);
+      expect(tree.canDuplicate(entity()!)).toBe(false);
+      expect(commands.duplicate(entity()!)).toBe(false);
     });
 
     it('is one step of the history', fakeAsync(() => {
@@ -109,7 +109,7 @@ describe('Duplicate and Move', () => {
 
       expect(tree.moveNode(third, -1)).toBe(true);
 
-      expect(names(entity())).toEqual(['a', 'c', 'b']);
+      expect(names(entity()!)).toEqual(['a', 'c', 'b']);
       expect(xml().indexOf('name="c"')).toBeLessThan(xml().indexOf('name="b"'));
     });
 
@@ -119,7 +119,7 @@ describe('Duplicate and Move', () => {
 
       expect(tree.moveNode(first, 1)).toBe(true);
 
-      expect(names(entity())).toEqual(['b', 'a']);
+      expect(names(entity()!)).toEqual(['b', 'a']);
     });
 
     it('does nothing at the end of the list', () => {
@@ -129,7 +129,7 @@ describe('Duplicate and Move', () => {
       expect(tree.moveNode(first, -1)).toBe(false);
       expect(tree.moveNode(last, 1)).toBe(false);
       expect(commands.move(first, -1)).toBe(false);
-      expect(names(entity())).toEqual(['a', 'b']);
+      expect(names(entity()!)).toEqual(['a', 'b']);
     });
 
     it('takes the subtree of a link with it', () => {
@@ -142,7 +142,7 @@ describe('Duplicate and Move', () => {
 
       tree.moveNode(second, -1);
 
-      const links = childrenOf(entity()).filter(node => node.tagName === 'link-entity');
+      const links = childrenOf(entity()!).filter(node => node.tagName === 'link-entity');
       expect(links).toEqual([second, first]);
       expect(childrenOf(first)).toEqual([inner]);
       expect(inner.level).toBe(first.level + 1);
@@ -187,7 +187,7 @@ describe('Duplicate and Move', () => {
       expect(tree.selectedNode).toBe(last);
 
       commands.remove(last);
-      expect(names(entity())).toEqual(['a']);
+      expect(names(entity()!)).toEqual(['a']);
       expect(tree.selectedNode.attributes$.value[0].value$.value).toBe('a');
 
       commands.remove(tree.selectedNode);
@@ -199,7 +199,7 @@ describe('Duplicate and Move', () => {
     it('move the selection through what is shown', () => {
       const a = attribute('a');
       const b = attribute('b');
-      tree.selectedNode$ = entity();
+      tree.selectedNode$ = entity()!;
 
       commands.navigate('next');
       expect(tree.selectedNode).toBe(a);
@@ -215,14 +215,14 @@ describe('Duplicate and Move', () => {
 
     it('collapse and expand with the left and right arrows, then step to the parent or the first child', () => {
       const a = attribute('a');
-      tree.selectedNode$ = entity();
+      tree.selectedNode$ = entity()!;
 
       commands.navigate('left');
-      expect(entity().isExpanded).toBe(false);
+      expect(entity()!.isExpanded).toBe(false);
       expect(a.visible).toBe(false);
 
       commands.navigate('right');
-      expect(entity().isExpanded).toBe(true);
+      expect(entity()!.isExpanded).toBe(true);
       expect(tree.selectedNode).toBe(entity());
 
       commands.navigate('right');
@@ -248,7 +248,7 @@ describe('Duplicate and Move', () => {
       tree.collapseAll();
 
       expect(root().isExpanded).toBe(true);
-      expect(entity().isExpanded).toBe(true);
+      expect(entity()!.isExpanded).toBe(true);
       expect(link.isExpanded).toBe(false);
       expect(filter.visible).toBe(false);
       expect(condition.visible).toBe(false);

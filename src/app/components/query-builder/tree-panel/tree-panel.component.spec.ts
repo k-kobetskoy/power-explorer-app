@@ -47,7 +47,7 @@ describe('Tree panel: the marks of a node', () => {
     const nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
     const checks = new Subject<ValidationResult>();
-    entity.validationResult$ = checks;
+    entity!.validationResult$ = checks;
     const fixture = TestBed.createComponent(TreePanelComponent);
     const render = () => { fixture.detectChanges(); tick(100); fixture.detectChanges(); };
     return { nodeTree, entity, checks, fixture, render };

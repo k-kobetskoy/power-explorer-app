@@ -52,7 +52,7 @@ describe('result columns', () => {
   const keys = (result: MatTableRawData) => Object.keys(result.header);
   const labels = (result: MatTableRawData) => Object.values(result.header).map(column => column.displayName);
   const values = (result: MatTableRawData, row = 0): unknown[] =>
-    keys(result).map(key => result.rows[row].attributes.get(key).attributeRawValue);
+    keys(result).map(key => result.rows[row].attributes.get(key)!.attributeRawValue);
 
   const query = (body: string) => `<fetch><entity name="account">${body}</entity></fetch>`;
   const link = (table: string, attributes: string[], alias = '', nested = '') =>
@@ -66,7 +66,7 @@ describe('result columns', () => {
         link('account', ['name'], 'parent', link('contact', ['fullname'])) +
         link('account', [])));
 
-      const attribute = (name: string, alias: string = null) => ({ name, alias, aggregate: null, groupBy: false });
+      const attribute = (name: string, alias: string | null = null) => ({ name, alias, aggregate: null, groupBy: false });
       expect(columnPlan).toEqual({
         aggregate: false,
         entities: [
@@ -146,8 +146,8 @@ describe('result columns', () => {
       expect(labels(result)).toEqual(['pc.parentcustomerid']);
       expect(result.header[key].type).toBe('Customer');
       const cell = result.rows[0].attributes.get(key);
-      expect(cell.attributeFormattedValue).toBe('Sample Parent');
-      expect(cell.link).toContain('etn=contact&id=id-1');
+      expect(cell!.attributeFormattedValue).toBe('Sample Parent');
+      expect(cell!.link).toContain('etn=contact&id=id-1');
     }));
   }
 
@@ -233,6 +233,67 @@ describe('result columns', () => {
     expect(keys(result)).toEqual(['contact#1.fullname', 'contact2.fullname', 'contact2.jobtitle']);
     expect(values(result)).toEqual(['', 'Name', 'Title']);
   }));
+
+  describe('an alias with a dot (PER-221)', () => {
+    const entityOf = (result: MatTableRawData, key: string) => result.rows[0].attributes.get(key)!.entityName;
+
+    it('keeps the columns of a link whose alias starts like the alias of an earlier link with it', fakeAsync(() => {
+      const result = shapeLinks(
+        link('contact', [], 'a') + link('systemuser', [], 'a.b'),
+        [{ 'a.name': 'first', 'a.b.name': 'second' }]);
+
+      expect(keys(result)).toEqual(['a.name', 'a.b.name']);
+      expect(labels(result)).toEqual(['a.name', 'a.b.name']);
+      expect(values(result)).toEqual(['first', 'second']);
+      expect(entityOf(result, 'a.name')).toBe('contact');
+      expect(entityOf(result, 'a.b.name')).toBe('systemuser');
+    }));
+
+    it('shows all columns of a link with such an alias under it', fakeAsync(() => {
+      const result = shapeLinks(
+        link('contact', [], 'a.b'),
+        [{ 'a.b.fullname': 'Name', 'a.b._parentcustomerid_value': 'c-1' }]);
+
+      expect(keys(result)).toEqual(['a.b._parentcustomerid_value', 'a.b.fullname']);
+      expect(labels(result)).toEqual(['a.b.parentcustomerid', 'a.b.fullname']);
+      expect(values(result)).toEqual(['c-1', 'Name']);
+    }));
+
+    it('fills a named attribute of a link with such an alias', fakeAsync(() => {
+      const result = shapeLinks(link('contact', ['fullname'], 'a.b'), [{ 'a.b.fullname': 'Name' }]);
+
+      expect(keys(result)).toEqual(['a.b.fullname']);
+      expect(labels(result)).toEqual(['a.b.fullname']);
+      expect(values(result)).toEqual(['Name']);
+    }));
+
+    it('does not read it as the generated prefix of an unaliased link', fakeAsync(() => {
+      const result = shapeLinks(
+        link('contact', ['fullname'], 'contact1.x') + link('contact', ['fullname']),
+        [{ 'contact1.x.fullname': 'aliased', 'contact2.fullname': 'unaliased' }]);
+
+      expect(keys(result)).toEqual(['contact1.x.fullname', 'contact2.fullname']);
+      expect(values(result)).toEqual(['aliased', 'unaliased']);
+    }));
+
+    it('leaves an unaliased link empty when only the aliased one returned columns', fakeAsync(() => {
+      const result = shapeLinks(
+        link('contact', ['fullname'], 'contact1.x') + link('contact', ['fullname']),
+        [{ 'contact1.x.fullname': 'aliased' }]);
+
+      expect(keys(result)).toEqual(['contact1.x.fullname', 'contact#2.fullname']);
+      expect(values(result)).toEqual(['aliased', '']);
+    }));
+
+    it('does not read the alias of an attribute as the generated prefix of an unaliased link', fakeAsync(() => {
+      const result = shapeLinks(
+        '<attribute name="name" alias="contact1.x" />' + link('contact', ['fullname']),
+        [{ 'contact1.x': 'Account', 'contact2.fullname': 'Name' }]);
+
+      expect(keys(result).slice(-2)).toEqual(['contact1.x', 'contact2.fullname']);
+      expect(values(result).slice(-2)).toEqual(['Account', 'Name']);
+    }));
+  });
 
   for (const key of ['who', 'pc.who']) {
     it(`maps an aliased attribute of a link returned as ${key}`, fakeAsync(() => {
@@ -342,7 +403,7 @@ describe('result columns', () => {
     expect(keys(result)).toEqual(['name', 'AccountId', 'other.thing']);
     expect(labels(result)).toEqual(['Account Name', 'AccountId', 'other.thing']);
     expect(values(result, 1)).toEqual(['B', 'x', 1]);
-    expect(result.rows[1].attributes.get('other.thing').attributeFormattedValue).toBe('1.00');
+    expect(result.rows[1].attributes.get('other.thing')!.attributeFormattedValue).toBe('1.00');
   }));
 
   it('shows aggregate columns in query order without record links', fakeAsync(() => {
@@ -352,7 +413,7 @@ describe('result columns', () => {
     expect(labels(result)).toEqual(['AccountCount', 'Employees', 'Owner', 'Industry']);
     expect(values(result, 1)).toEqual([1, 0, '00000000-0000-0000-0000-0000000000b1', '']);
     expect(result.rows.map(row => row.dataverseRowLink)).toEqual(['', '']);
-    expect(result.rows[0].attributes.get('Owner').link).toContain('etn=systemuser');
+    expect(result.rows[0].attributes.get('Owner')!.link).toContain('etn=systemuser');
   }));
 
   it('has no record link when an aggregate alias is the name of the primary id', fakeAsync(() => {
@@ -421,9 +482,9 @@ describe('result columns', () => {
       }]);
 
       const cell = result.rows[0].attributes.get('ParentCustomerId');
-      expect(cell.attributeRawValue).toBe('id-1');
-      expect(cell.attributeFormattedValue).toBe('Sample Parent');
-      expect(cell.link).toContain('etn=account&id=id-1');
+      expect(cell!.attributeRawValue).toBe('id-1');
+      expect(cell!.attributeFormattedValue).toBe('Sample Parent');
+      expect(cell!.link).toContain('etn=account&id=id-1');
     }));
 
     it('leaves the column empty, under its own title, when no row has the property', fakeAsync(() => {
@@ -455,7 +516,7 @@ describe('result columns', () => {
         expect(keys(result)).toEqual(['name', 'FullName', 'Name', 'ParentCustomerId']);
         expect(labels(result)).toEqual(['Account Name', 'contact.fullname', 'contact.name', 'contact.parentcustomerid']);
         expect(values(result)).toEqual(['Sample Account', 'Sample Contact', 'Sample Name', 'id-1']);
-        expect(result.rows[0].attributes.get('ParentCustomerId').link).toContain('etn=account&id=id-1');
+        expect(result.rows[0].attributes.get('ParentCustomerId')!.link).toContain('etn=account&id=id-1');
       }));
 
       it('takes the keys before the all-attributes block of the main entity', fakeAsync(() => {

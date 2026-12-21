@@ -94,7 +94,7 @@ describe('XmlParseService', () => {
     const values = nodes().filter(n => n.tagName === 'value');
     expect(values.length).toBe(2);
     expect(values.map(v => attributesOf(v)['valuenodeinnertext'])).toEqual(['1', '2']);
-    expect(values.every(v => v.parent.tagName === 'condition')).toBe(true);
+    expect(values.every(v => v.parent!.tagName === 'condition')).toBe(true);
     flush();
   }));
 
@@ -174,7 +174,7 @@ describe('XmlParseService', () => {
       function fetchValidity(text: string): boolean {
         parse(text);
         tick(50);
-        let isValid: boolean;
+        let isValid!: boolean;
         nodeTreeService.getNodeTree().value.root.validationResult$.subscribe(result => isValid = result.isValid).unsubscribe();
         return isValid;
       }
@@ -207,18 +207,18 @@ describe('XmlParseService', () => {
 
     it('keeps a query built in the tree with two levels of nested filters unchanged (PER-140)', fakeAsync(() => {
       const entity = nodeTreeService.getNodeTree().value.root.next;
-      entity.setAttribute(AttributeData.Entity.Name, 'account');
+      entity!.setAttribute(AttributeData.Entity.Name, 'account');
       const outer = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
       outer.setAttribute(AttributeData.Filter.Type, 'or');
-      outer.next.setAttribute(AttributeData.Condition.Attribute, 'name');
-      outer.next.setAttribute(AttributeData.Condition.Value, 'a');
+      outer.next!.setAttribute(AttributeData.Condition.Attribute, 'name');
+      outer.next!.setAttribute(AttributeData.Condition.Value, 'a');
       const middle = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, outer);
-      middle.next.setAttribute(AttributeData.Condition.Attribute, 'statecode');
-      middle.next.setAttribute(AttributeData.Condition.Value, '0');
+      middle.next!.setAttribute(AttributeData.Condition.Attribute, 'statecode');
+      middle.next!.setAttribute(AttributeData.Condition.Value, '0');
       const inner = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, middle);
       inner.setAttribute(AttributeData.Filter.Type, 'or');
-      inner.next.setAttribute(AttributeData.Condition.Attribute, 'accountnumber');
-      inner.next.setAttribute(AttributeData.Condition.Value, 'b');
+      inner.next!.setAttribute(AttributeData.Condition.Attribute, 'accountnumber');
+      inner.next!.setAttribute(AttributeData.Condition.Value, 'b');
       renderService.renderXmlRequest();
       tick(50);
       const built = nodeTreeService.xmlRequest$.value;

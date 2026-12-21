@@ -49,7 +49,7 @@ describe('Date operators and the value field follow what a date column holds', (
 
     nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'pet_task');
+    entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, attribute.logicalName);
@@ -189,14 +189,14 @@ describe('Date operators and the value field follow what a date column holds', (
       const treeBefore = xml();
 
       expect(valueInput().value).toBe('1990-01-01');
-      expect(condition.findAttribute('value').value$.value).toBe('1990-01-01T10:30:00');
+      expect(condition.findAttribute('value')!.value$.value).toBe('1990-01-01T10:30:00');
       expect(xml()).toBe(treeBefore);
 
       valueInput().value = '1991-02-03';
       valueInput().dispatchEvent(new Event('input'));
       settle();
 
-      expect(condition.findAttribute('value').value$.value).toBe('1991-02-03');
+      expect(condition.findAttribute('value')!.value$.value).toBe('1991-02-03');
       finish();
     }));
   });
@@ -212,8 +212,8 @@ describe('Date operators and the value field follow what a date column holds', (
     expect(offered()).not.toContain('last-x-hours');
     expect(form().operatorFormControl.value).toBe('last-x-hours');
     expect(form().valueFormControl.value).toBe('5');
-    expect(condition.findAttribute('operator').value$.value).toBe('last-x-hours');
-    expect(condition.findAttribute('value').value$.value).toBe('5');
+    expect(condition.findAttribute('operator')!.value$.value).toBe('last-x-hours');
+    expect(condition.findAttribute('value')!.value$.value).toBe('5');
     expect(xml()).toBe(treeBefore);
     finish();
   }));
@@ -235,7 +235,7 @@ describe('Date operators and the value field follow what a date column holds', (
       expect(offered()).not.toContain('last-x-hours');
       expect(dialog.questions).toEqual([]);
       expect(xml()).toBe(treeBefore);
-      expect(condition.findAttribute('operator').value$.value).toBe('last-x-hours');
+      expect(condition.findAttribute('operator')!.value$.value).toBe('last-x-hours');
       expect(editorText.text).toBe('<fetch top="99" />');
       finish();
     }));

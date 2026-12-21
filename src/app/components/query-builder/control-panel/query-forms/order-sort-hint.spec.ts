@@ -99,9 +99,9 @@ describe('the sort hint of the Order form (PER-179)', () => {
     expect(parseService.parseXmlManually(view).success).toBe(true);
     tick(50);
     const orderNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'order');
-    nodeTree.selectedNode$ = orderNode;
+    nodeTree.selectedNode$ = orderNode!;
     settle();
-    return orderNode;
+    return orderNode!;
   }
 
   const element = () => fixture.nativeElement as HTMLElement;

@@ -142,12 +142,12 @@ describe('suggestions$', () => {
     const suggestions = suggestions$(control, new BehaviorSubject(items));
 
     control.setValue('cit');
-    let late: string[];
+    let late!: string[];
     suggestions.subscribe(found => late = logicalNames(found));
     expect(late).toEqual(['city', 'name']);
 
     setTyping(control, true);
-    let typed: string[];
+    let typed!: string[];
     suggestions.subscribe(found => typed = logicalNames(found));
     expect(typed).toEqual(['city']);
   });
@@ -159,7 +159,7 @@ describe('suggestions$', () => {
 
     setTyping(control, true);
     control.setValue('c');
-    let opened: string[];
+    let opened!: string[];
     suggestions.subscribe(found => opened = logicalNames(found));
 
     expect(opened).toEqual(['city']);

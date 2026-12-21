@@ -16,13 +16,13 @@ const stateOf = (text: string) => EditorState.create({ doc: text, extensions: [x
 
 /** The element at the end of a path of tag names, for example `entity/filter`: the first child with that tag at each step. */
 function elementAt(root: ParsedElement, path = ''): ParsedElement {
-  return path.split('/').filter(Boolean).reduce((element, tag) => element.children.find(child => child.tagName === tag), root);
+  return path.split('/').filter(Boolean).reduce((element, tag) => element.children.find(child => child.tagName === tag), root)!;
 }
 
 function read(text: string): ParsedElement {
   const { root, diagnostics } = readFetchXml(stateOf(text));
   expect(diagnostics.filter(d => d.severity === 'error')).toEqual([]);
-  return root;
+  return root!;
 }
 
 describe('Comments in the query (PER-123)', () => {
@@ -67,7 +67,7 @@ describe('Comments in the query (PER-123)', () => {
       const values = elementAt(root, 'entity/filter/condition').children;
 
       expect(values.map(value => value.text)).toEqual(['x', 'y', '']);
-      expect(values.map(value => value.comments.inside)).toEqual([[' one '], [' two '], [' three ']]);
+      expect(values.map(value => value.comments!.inside)).toEqual([[' one '], [' two '], [' three ']]);
     });
 
     it('does not let a comment between two texts change the text', () => {
@@ -80,12 +80,12 @@ describe('Comments in the query (PER-123)', () => {
       const text = ' <entity name="x" />\n      and "quotes" & &amp; <![CDATA[ ]]>\n   ';
       const root = read(`<fetch>\n  <entity name="account">\n    <!--${text}-->\n    <attribute name="a" />\n  </entity>\n</fetch>`);
 
-      expect(elementAt(root, 'entity/attribute').comments.before).toEqual([text]);
+      expect(elementAt(root, 'entity/attribute').comments!.before).toEqual([text]);
       expect(elementAt(root, 'entity').children.length).toBe(1);
     });
 
     it('keeps an empty comment', () => {
-      expect(read('<fetch><!----><entity name="account" /></fetch>').children[0].comments.before).toEqual(['']);
+      expect(read('<fetch><!----><entity name="account" /></fetch>').children[0].comments!.before).toEqual(['']);
     });
 
     it('has no comments on elements without any', () => {
@@ -179,7 +179,7 @@ describe('Comments in the query (PER-123)', () => {
             return node;
           }
         }
-        return undefined;
+        throw new Error(`Node <${tag}> not found`);
       }, nodeTreeService.getNodeTree().value.root);
     }
 
@@ -300,7 +300,7 @@ describe('Comments in the query (PER-123)', () => {
       parse(everywhere);
 
       expect(nodeAt('entity').comments).toEqual({ before: [' about the entity '], after: [], inside: [' last in the entity '] });
-      expect(nodeAt('entity', 'attribute').comments.after).toEqual([' same line ']);
+      expect(nodeAt('entity', 'attribute').comments!.after).toEqual([' same line ']);
       expect(nodeTreeService.getNodeTree().value.root.comments).toEqual({ before: [' top '], after: [' after fetch ', ' the end '], inside: [] });
       flush();
     }));

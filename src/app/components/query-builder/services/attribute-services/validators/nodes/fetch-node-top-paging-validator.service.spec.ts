@@ -18,7 +18,7 @@ describe('FetchNodeTopPagingValidatorService', () => {
     nodeTree.validationResult$.subscribe(value => treeResult = value);
     fetch = nodeTree.getNodeTree().value.root;
     fetch.validationResult$.subscribe(value => result = value);
-    fetch.next.setAttribute(AttributeData.Entity.Name, 'account');
+    fetch.next!.setAttribute(AttributeData.Entity.Name, 'account');
     fetch.setAttribute(AttributeData.Root.Top, '');
   });
 
@@ -132,7 +132,7 @@ describe('FetchNodeTopPagingValidatorService', () => {
 
     expectErrorOnTop();
 
-    set(AttributeData.Root.Top, null);
+    set(AttributeData.Root.Top, null!);
     expect(result.isValid).toBe(true);
     flush();
   }));
@@ -141,8 +141,8 @@ describe('FetchNodeTopPagingValidatorService', () => {
     set(AttributeData.Root.Top, '10');
     set(AttributeData.Root.RecordsPerPage, '50');
 
-    expect(fetch.findAttribute('top').value$.value).toBe('10');
-    expect(fetch.findAttribute('count').value$.value).toBe('50');
+    expect(fetch.findAttribute('top')!.value$.value).toBe('10');
+    expect(fetch.findAttribute('count')!.value$.value).toBe('50');
     flush();
   }));
 });

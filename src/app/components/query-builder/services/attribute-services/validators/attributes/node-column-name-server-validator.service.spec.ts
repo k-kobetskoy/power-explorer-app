@@ -33,13 +33,13 @@ describe('NodeColumnNameServerValidatorService', () => {
   }
 
   function first(tagName: string): QueryNode {
-    return [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName);
+    return [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName)!;
   }
 
   /** The last validation result of the `attribute` (or another attribute) of the first condition or order. */
   function columnResult(tagName: 'condition' | 'order', attributeName = 'attribute'): () => ValidationResult {
     let result: ValidationResult;
-    const column: Observable<ValidationResult> = first(tagName).findAttribute(attributeName).validationResult$;
+    const column: Observable<ValidationResult> = first(tagName).findAttribute(attributeName)!.validationResult$;
     subscriptions.push(column.subscribe(value => result = value));
     return () => result;
   }

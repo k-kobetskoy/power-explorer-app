@@ -34,12 +34,12 @@ describe('NodeEntityNameValidatorService', () => {
 
   /** The error of the entityname of the first node with the tag, or '' when there is none. */
   function errorOf(tag: 'condition' | 'order'): string {
-    let node: QueryNode;
+    let node!: QueryNode;
     for (let candidate = nodeTree.getNodeTree().value.root.next; candidate && !node; candidate = candidate.next) {
       if (candidate.tagName === tag) node = candidate;
     }
     let message = '';
-    node.findAttribute('entityname').validationResult$.subscribe(result => message = result.errors.join(' | '));
+    node.findAttribute('entityname')!.validationResult$.subscribe(result => message = result.errors.join(' | '));
     tick(50);
     return message;
   }

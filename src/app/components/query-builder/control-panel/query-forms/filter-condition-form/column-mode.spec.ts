@@ -41,7 +41,7 @@ describe('Condition Column mode (PER-173)', () => {
 
     const nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'pet_task');
+    entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     if (contactColumns) {
       const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
       link.setAttribute(AttributeData.Link.Entity, 'contact');
@@ -122,7 +122,7 @@ describe('Condition Column mode (PER-173)', () => {
         expect(columnField()).not.toBeNull();
         expect(fixture.nativeElement.querySelector(valueId)).toBeNull();
 
-        typeAndLeave(columnField(), 'accountnumber');
+        typeAndLeave(columnField()!, 'accountnumber');
         expect(attribute('valueof')).toBe('accountnumber');
         expect(condition.findAttribute('value')).toBeUndefined();
 
@@ -137,7 +137,7 @@ describe('Condition Column mode (PER-173)', () => {
         setUp(column, 'eq', { columnName: 'pc.fullname' });
 
         expect(form().compareControl.value).toBe('column');
-        expect(columnField().value).toBe('pc.fullname');
+        expect(columnField()!.value).toBe('pc.fullname');
         expect(fixture.nativeElement.querySelector(valueId)).toBeNull();
         finish();
       }));
@@ -186,7 +186,7 @@ describe('Condition Column mode (PER-173)', () => {
     setUp(text, 'like', { columnName: 'pc.fullname' });
 
     expect(hasToggle()).toBe(false);
-    expect(columnField().value).toBe('pc.fullname');
+    expect(columnField()!.value).toBe('pc.fullname');
     expect(fixture.nativeElement.querySelector('#string-value')).toBeNull();
     // Nothing is deleted silently: the validator marks it
     expect(attribute('valueof')).toBe('pc.fullname');
@@ -211,18 +211,18 @@ describe('Condition Column mode (PER-173)', () => {
   it('writes typed text to the node only on change or Enter, and a column picked from the list at once', fakeAsync(() => {
     setUp(text, 'eq', { columnName: '' });
 
-    type(columnField(), 'accountnum');
+    type(columnField()!, 'accountnum');
     expect(attribute('valueof')).toBe('');
 
-    columnField().dispatchEvent(new Event('change', { bubbles: true }));
+    columnField()!.dispatchEvent(new Event('change', { bubbles: true }));
     expect(attribute('valueof')).toBe('accountnum');
 
-    type(columnField(), 'accountnumber');
-    columnField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    type(columnField()!, 'accountnumber');
+    columnField()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(attribute('valueof')).toBe('accountnumber');
 
     // Clearing the text is not half a name
-    type(columnField(), '');
+    type(columnField()!, '');
     expect(attribute('valueof')).toBe('');
     finish();
   }));
@@ -240,7 +240,7 @@ describe('Condition Column mode (PER-173)', () => {
 
   describe('the group of a link-entity in the list', () => {
     const open = (): void => {
-      columnField().click();
+      columnField()!.click();
       settle();
     };
     const notes = (): string[] => Array.from(document.querySelectorAll('[data-testid="valueof-group-note"]')).map(note => note.textContent.trim());

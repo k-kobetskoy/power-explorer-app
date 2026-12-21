@@ -14,7 +14,7 @@ describe('Query forms and the attributes of their node', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
   });
 
   it('value form keeps the input when the first keystroke creates the attribute', fakeAsync(() => {
@@ -28,7 +28,7 @@ describe('Query forms and the attributes of their node', () => {
     form.valueFormControl.setValue('a');
 
     expect(form.valueFormControl.value).toBe('a');
-    expect(valueNode.findAttribute(AttributeData.Value.InnerText.EditorName).value$.value).toBe('a');
+    expect(valueNode.findAttribute(AttributeData.Value.InnerText.EditorName)!.value$.value).toBe('a');
     fixture.destroy();
     flush();
   }));
@@ -40,11 +40,11 @@ describe('Query forms and the attributes of their node', () => {
     fixture.componentRef.setInput('selectedNode', node);
     form.ngOnInit();
 
-    form.attributeForm.get('alias').setValue('abc');
+    form.attributeForm.get('alias')!.setValue('abc');
     fixture.destroy();
     tick(100);
 
-    expect(node.findAttribute(AttributeData.Attribute.Alias.EditorName).value$.value).toBe('abc');
+    expect(node.findAttribute(AttributeData.Attribute.Alias.EditorName)!.value$.value).toBe('abc');
     flush();
   }));
 
@@ -55,7 +55,7 @@ describe('Query forms and the attributes of their node', () => {
     fixture.componentRef.setInput('selectedNode', node);
     form.ngOnInit();
 
-    form.attributeForm.get('alias').setValue('abc');
+    form.attributeForm.get('alias')!.setValue('abc');
     nodeTree.removeNode(node);
     fixture.destroy();
     tick(100);
@@ -73,18 +73,18 @@ describe('Query forms and the attributes of their node', () => {
     const name = form.attributeForm.get('name');
     const alias = form.attributeForm.get('alias');
 
-    alias.setValue('n');
+    alias!.setValue('n');
     tick(10);
-    name.setValue('na');
+    name!.setValue('na');
     tick(60);
-    expect(alias.value).toBe('n');
-    expect(name.value).toBe('na');
+    expect(alias!.value).toBe('n');
+    expect(name!.value).toBe('na');
 
     node.setAttribute(AttributeData.Attribute.Name, 'name');
-    expect(name.value).toBe('name');
+    expect(name!.value).toBe('name');
     node.removeAttribute(AttributeData.Attribute.Alias.EditorName);
     node.setAttribute(AttributeData.Attribute.Alias, 'other');
-    expect(alias.value).toBe('other');
+    expect(alias!.value).toBe('other');
 
     fixture.destroy();
     flush();

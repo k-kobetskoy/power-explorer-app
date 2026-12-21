@@ -29,7 +29,7 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
     nodeTree = TestBed.inject(NodeTreeService);
     nodeTree.validationResult$.subscribe(result => treeResult = result);
 
-    entity = root().next;
+    entity = root().next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     order = nodeTree.addNode(QueryNodeData.Order.NodeName, entity);
     order.validationResult$.subscribe(result => orderResult = result);
@@ -119,7 +119,7 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
       order.setAttribute(AttributeData.Order.Attribute, 'name');
       expect(orderErrors()).toEqual(["An aggregate query sorts by an alias. Choose one to replace the column 'name'."]);
       expect(orderFields()).toEqual(['alias']);
-      expect(orderResult.targets[0].afterLeave).toBeFalsy();
+      expect(orderResult.targets![0].afterLeave).toBeFalsy();
 
       order.setAttribute(AttributeData.Order.Alias, 'city');
       expect(orderErrors()).toEqual(["An aggregate query sorts by an alias. Choose one to replace the column 'name'."]);
@@ -150,10 +150,10 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
       order.setAttribute(AttributeData.Order.Alias, 'city');
       expect(orderResult.isValid).toBe(true);
 
-      city.setAttribute(AttributeData.Attribute.Alias, 'town');
+      city!.setAttribute(AttributeData.Attribute.Alias, 'town');
       expect(orderErrors()).toEqual(["No attribute with Group by or a function has the alias 'city'."]);
 
-      city.setAttribute(AttributeData.Attribute.Alias, 'city');
+      city!.setAttribute(AttributeData.Attribute.Alias, 'city');
       expect(orderResult.isValid).toBe(true);
       flush();
     }));
@@ -172,7 +172,7 @@ describe('OrderNodeRequiredAttributeValidatorService', () => {
 
     it('marks both orders that sort by the same alias, whatever its case', fakeAsync(() => {
       const second = nodeTree.addNode(QueryNodeData.Order.NodeName, entity);
-      let secondResult: ValidationResult;
+      let secondResult!: ValidationResult;
       second.validationResult$.subscribe(result => secondResult = result);
 
       order.setAttribute(AttributeData.Order.Alias, 'city');
