@@ -253,3 +253,9 @@ The scenarios for PER-176:
 | Spec | Task | Needs |
 |---|---|---|
 | `hierarchy-operators.spec.ts`: the key `accountid` offers Under, Above and the other hierarchy operators (the request for the hierarchical keys names `accountid`) and a query with Under runs; the lookup `parentaccountid` offers none and asks for no hierarchy; the key `contactid` of a table without a hierarchy offers none; Under from the XML on `parentaccountid` stays in the select with its value (the query is not run, Dataverse rejects it). `lookup-operators.spec.ts` (PER-172) no longer expects Under and Above on a lookup | PER-176 | metadata of `account` and `contact` |
+
+The scenarios for PER-175:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `date-only-operators.spec.ts`: `birthdate` (behavior DateOnly) offers no Last X Hours, Next X Hours, Older Than X Hours or Older Than X Minutes, its Equal field is a day without a time, and the query runs; `createdon` keeps the four operators and a field with a time; `lastusedincampaign` (format DateOnly, behavior UserLocal) keeps them too and a query with Last X Hours runs; Last X Hours from the XML on `birthdate` stays in the select with its value and is not run; a time in the value of Equal on `birthdate` stays in the query while the field shows the day. Metadata check: the answer names the format and the behavior of these columns | PER-175 | metadata and rows of `contact` |
