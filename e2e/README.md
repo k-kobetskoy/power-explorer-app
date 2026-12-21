@@ -22,21 +22,39 @@ Playwright starts the built Electron app (`_electron.launch`) against one Datave
 
 2. Run `npm run e2e:login`. It builds the app when the build is missing or older than the sources and opens it with the test profile (`%USERPROFILE%\.power-explorer-e2e\profile`). Sign in in the browser, pick the sandbox in the environment dialog, check that the toolbar shows it, then close the window.
 
-3. Run `npm run e2e`. It builds what is out of date, then runs the tests. The report is `playwright-report/` (open `index.html`), the artifacts are in `test-results/`; both are ignored by git and may show data of the sandbox.
+3. Run `npm run e2e -- tests/connection.spec.ts` (name the spec files; `npm run e2e:full` runs everything). It builds what is out of date, waits for its turn, then runs the tests. The report is `playwright-report/` (open `index.html`), the artifacts are in `test-results/`; both are ignored by git and may show data of the sandbox.
 
 Repeat step 2 when the sign-in expires.
 
 ## One run at a time
 
-`npm run e2e` and `npm run e2e:login` share one profile, and the app allows one instance per profile. Both therefore take a lock that is shared by the whole machine (`scripts/e2e/e2e-lock.mjs`) after the build, and hold it until they end. The build is per working folder and runs before the lock.
+The app allows one instance per test profile, and a heavy check running next to a test makes it slow and flaky. So one queue (`scripts/e2e/e2e-queue.mjs`) serves the whole machine, for every working folder.
 
-- A run that finds the lock taken waits, and every 30 seconds prints who holds it: command, working folder, branch, PID and start time. The order of arrival is not guaranteed.
-- The lock is a named pipe on Windows and a unix socket in the temp folder elsewhere. The OS frees it when the holding process ends, so a success, failed tests, Ctrl+C or a killed process all leave the lock free. There is no lock file to clean up.
-- The wait is limited to 60 minutes. Set `E2E_LOCK_TIMEOUT_MINUTES` to change it (`0` means do not wait). When the limit is reached the run prints the holder and exits with code **75**. Code 1 stays what Playwright returns for failed tests.
-- Arguments after `--` go to Playwright: `npm run e2e -- tests/connection.spec.ts`. Its output and exit code are passed through.
-- Tests of the lock: `npm run test:e2e-lock`.
+**Commands**
 
-If only the top process is killed, its Playwright child may keep running while the lock is already free. Stop the whole process tree.
+| Command | What it does |
+|---|---|
+| `npm run e2e -- tests/a.spec.ts tests/b.spec.ts` | A short run: the named spec files. Without a spec file it stops at once with exit code 2: a flag alone (`-- --grep x`) or a folder (`tests/`) is not enough |
+| `npm run e2e:full` | The whole suite. Arguments after `--` go to Playwright |
+| `npm run e2e:login` | Opens the app so the owner can sign in. It holds the profile lock, but takes no place in the queue |
+| `npm run build:dev` | The development build (`ng build --configuration development`) through the queue. `npm start`, `npm run build` and `npx ng build` are not queued |
+| `npm run lint`, `npm run test:ci`, `npm run build:extension` | The same commands as before, through the queue |
+| `npm run test:e2e-lock` | The tests of the queue and the lock |
+
+A heavy check is a development build, `build:extension`, `test:ci` and `lint`. The build that `npm run e2e` does when the output is out of date is not one of them: it is a step of the run. The run takes its place in the queue first, then builds, then tests, and keeps the place the whole time, so nobody slips in between the two steps and the run never waits for itself. The build is checked for being out of date only when the run has its turn. `npm run e2e:login` is the exception: it builds in a heavy slot, because it takes no place in the queue. Commands started by an entry of the queue do not queue again (`E2E_QUEUE_HELD`). In CI (`CI` is set) the heavy commands start at once.
+
+**Rules of the queue**
+
+- E2E runs and heavy checks never run at the same time. Heavy checks share the machine with each other, at most 2 at a time (`E2E_HEAVY_SLOTS` changes it). E2E runs go one by one.
+- Entries are served in the order of arrival. Two exceptions: a short run passes a full run that has waited less than 10 minutes, and the full run steps aside for it for that time. The short run passes with its build and its tests together. After 10 minutes nobody passes the full run. The limit is shared: it counts the time of the full run, however many short runs, with or without a build, went before it. A heavy check (`lint`, `test:ci`, `build:dev`, `build:extension`) never passes an e2e run, and an e2e run never passes a heavy check, so neither side waits for ever.
+- While it waits, a command prints every 30 seconds what is in the way: who runs now (command, working folder, branch, PID, start time) and who is ahead.
+- The wait is limited to 60 minutes for every command (`E2E_LOCK_TIMEOUT_MINUTES` changes it, `0` means do not wait). When it runs out the command prints who is in the way and exits with code **75**. Run it again, or start it in the background. Code 1 stays what Playwright returns for failed tests.
+- At the end `npm run e2e` prints where the time went: waiting in the queue, the build and the tests. A heavy command prints how long it waited and how long it ran.
+- Every place in the queue is a named pipe on Windows (a unix socket in the temp folder elsewhere) with the arrival time in its name. The OS frees it when the process ends, so a success, failed tests, Ctrl+C or a killed process all leave the queue free, and there is no file to clean up. A killed process that waits just disappears from the queue.
+- An e2e run also takes the older lock (`LOCK_NAME` in `scripts/e2e/e2e-lock.mjs`), so a task branch that still has the old script waits for it. The old script knows nothing of the queue: a heavy check started at the very moment such a run starts can still overlap with it. Heavy checks wait while that lock is held, except for `npm run e2e:login`, which they do not wait for.
+- `E2E_QUEUE_NAME` and `E2E_LOCK_NAME` replace the names. Only the tests use them.
+
+If only the top process is killed, its child (Playwright, `ng`) may keep running while the place is already free. Stop the whole process tree.
 
 ## The e2e mode
 
