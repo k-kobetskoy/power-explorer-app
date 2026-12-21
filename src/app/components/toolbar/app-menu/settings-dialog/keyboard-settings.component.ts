@@ -10,7 +10,7 @@ import { Observable, map } from 'rxjs';
 import { ShortcutHintsService } from 'src/app/services/shortcut-hints.service';
 import { MAX_KEYS_PER_COMMAND, ShortcutChanges, ShortcutKeysService } from '../../../query-builder/services/shortcuts/shortcut-keys.service';
 import { SHORTCUT_TABLE, ShortcutDefinition, isMacPlatform, isReservedKey, keysLabel } from '../../../query-builder/services/shortcuts/shortcut-table';
-import { judgeKeyPress } from '../../../query-builder/services/shortcuts/shortcut-validation';
+import { judgeKeyPress, typedModifiers } from '../../../query-builder/services/shortcuts/shortcut-validation';
 
 interface RowView {
   row: ShortcutDefinition;
@@ -157,6 +157,7 @@ export class KeyboardSettingsComponent {
         break;
       case 'refused':
         this.error = { rowId: row.id, text: judgement.message };
+        this.recording!.typed = typedModifiers(event, this.isMac);
         this.announcer.announce(judgement.message);
         break;
       case 'accepted':
@@ -169,6 +170,7 @@ export class KeyboardSettingsComponent {
   onKeyup(event: KeyboardEvent, row: ShortcutDefinition, place: number | 'add') {
     if (this.isRecording(row.id, place)) {
       event.preventDefault();
+      this.recording!.typed = typedModifiers(event, this.isMac);
     }
   }
 

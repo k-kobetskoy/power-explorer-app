@@ -62,8 +62,27 @@ test.describe('PER-126 Execute and Parse shortcuts', () => {
     await window.keyboard.press('Control+Enter');
 
     await expectRows(window);
+    await expect(window.locator('th.result-header-cell', { hasText: 'person_name' })).toBeVisible();
     await showTab(window, 'Xml');
     expect(withoutWhitespace(await editorText(window))).toContain('alias="person_name"');
+  });
+
+  test('Ctrl+Enter executes from a field with a list of names with the name that is typed there, not yet picked', async ({ app, window }) => {
+    await start(app, window);
+    await treeRow(window, 'fullname').first().click();
+    const name = window.locator('#attribute-name');
+    await name.fill('domainname');
+    await expect(name).toBeFocused();
+
+    await window.keyboard.press('Control+Enter');
+
+    await expectRows(window);
+    // The result has the column that was typed, and no longer the one it replaced
+    await expect(window.locator('th.result-header-cell', { hasText: 'Full Name' })).toHaveCount(0);
+    await showTab(window, 'Xml');
+    const xml = withoutWhitespace(await editorText(window));
+    expect(xml).toContain('<attributename="domainname"');
+    expect(xml).not.toContain('fullname');
   });
 
   test('Ctrl+Enter executes from the editor and adds no line to it', async ({ app, window }) => {

@@ -122,7 +122,7 @@ export function isReservedKey(event: KeyEventLike): boolean {
 
 /** `Mod+Shift+Z` as people read it: `Ctrl+Shift+Z`, or `Cmd+Shift+Z` on macOS. */
 export function keysLabel(keys: string, isMac: boolean): string {
-  return keys.replace(/\bMod\b/, isMac ? 'Cmd' : 'Ctrl').replace('ArrowUp', 'Up').replace('ArrowDown', 'Down').replace('ArrowLeft', 'Left').replace('ArrowRight', 'Right').replace('Delete', 'Del');
+  return keys.replace(/\bMod\b/, isMac ? 'Cmd' : 'Ctrl').replace('ArrowUp', 'Up').replace('ArrowDown', 'Down').replace('ArrowLeft', 'Left').replace('ArrowRight', 'Right').replace('Delete', 'Del').replace('ContextMenu', 'Menu key').replace('Escape', 'Esc');
 }
 
 /** The key form CodeMirror reads: `Mod-Shift-z`. */

@@ -44,14 +44,18 @@ describe('judging a new shortcut (PER-126)', () => {
   });
 
   describe('refuses', () => {
-    it.each(['F5', 'F12'])('%s, which the window keeps', key => {
-      expect(refused(judgeKeyPress(press({ key }), duplicate))).toBe('F5 is kept by the window: reload, zoom and developer tools.');
+    it.each(['F5', 'F12'])('%s, which the window keeps, and names the key that was pressed', key => {
+      expect(refused(judgeKeyPress(press({ key }), duplicate))).toBe(`${key} is kept by the window: reload, zoom and developer tools.`);
     });
 
-    it('zoom, reload and developer tools', () => {
-      const text = 'F5 is kept by the window: reload, zoom and developer tools.';
-      for (const event of [ctrl('+'), ctrl('='), ctrl('-'), ctrl('0'), ctrl('r'), ctrl('I', { shiftKey: true })]) {
-        expect(refused(judgeKeyPress(event, duplicate)), event.key).toBe(text);
+    it('zoom, reload and developer tools, each by its own name', () => {
+      const tail = 'is kept by the window: reload, zoom and developer tools.';
+      const names: [KeyEventLike, string][] = [
+        [ctrl('+'), 'Ctrl++'], [ctrl('='), 'Ctrl+='], [ctrl('-'), 'Ctrl+-'], [ctrl('0'), 'Ctrl+0'],
+        [ctrl('r'), 'Ctrl+R'], [ctrl('I', { shiftKey: true }), 'Ctrl+Shift+I'],
+      ];
+      for (const [event, name] of names) {
+        expect(refused(judgeKeyPress(event, duplicate)), name).toBe(`${name} ${tail}`);
       }
     });
 
@@ -89,9 +93,9 @@ describe('judging a new shortcut (PER-126)', () => {
       expect(refused(judgeKeyPress(press({ key: 'End' }), duplicate))).toContain('"Last node"');
       expect(refused(judgeKeyPress(press({ key: 'ArrowLeft' }), duplicate))).toContain('Left is used for');
       expect(refused(judgeKeyPress(press({ key: 'Enter' }), duplicate))).toContain('Enter is used for "Go to the form"');
-      expect(refused(judgeKeyPress(press({ key: 'Escape' }), duplicate))).toContain('Escape is used for "Back to the tree"');
+      expect(refused(judgeKeyPress(press({ key: 'Escape' }), duplicate))).toContain('Esc is used for "Back to the tree"');
       expect(refused(judgeKeyPress(press({ key: 'F10', shiftKey: true }), duplicate))).toContain('"Row menu"');
-      expect(refused(judgeKeyPress(press({ key: 'ContextMenu' }), duplicate))).toContain('"Row menu"');
+      expect(refused(judgeKeyPress(press({ key: 'ContextMenu' }), duplicate))).toContain('Menu key is used for "Row menu"');
     });
 
     it('Delete and Insert for a command that does not work in the tree only', () => {

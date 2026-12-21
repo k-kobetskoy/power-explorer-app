@@ -43,6 +43,11 @@ describe('KeyboardSettingsComponent (PER-126)', () => {
     return event;
   }
 
+  async function release(element: HTMLElement, init: KeyboardEventInit & { key: string }): Promise<void> {
+    element.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, cancelable: true, ...init }));
+    await settle();
+  }
+
   async function click(element: HTMLElement) {
     element.click();
     await settle();
@@ -157,6 +162,30 @@ describe('KeyboardSettingsComponent (PER-126)', () => {
       expect(keyButton('parse').textContent!.trim()).toBe('Ctrl+Shift+…');
     });
 
+    it('shows what is held now: Press keys again when the modifier is let go', async () => {
+      await click(keyButton('parse'));
+      await press(keyButton('parse'), { key: 'Control', ctrlKey: true });
+      expect(keyButton('parse').textContent!.trim()).toBe('Ctrl+…');
+
+      await release(keyButton('parse'), { key: 'Control' });
+
+      expect(keyButton('parse').textContent!.trim()).toBe('Press keys…');
+    });
+
+    it('shows Press keys again after a refused key is let go, and Ctrl+… while Ctrl is still held', async () => {
+      await click(keyButton('parse'));
+
+      await press(keyButton('parse'), { key: 'c', ...mod() });
+      expect(errorText()).toBe(`${ctrlLabel}+C copies text.`);
+      expect(keyButton('parse').textContent!.trim()).toBe(`${ctrlLabel}+…`);
+
+      await release(keyButton('parse'), { key: 'c', ...mod() });
+      expect(keyButton('parse').textContent!.trim()).toBe(`${ctrlLabel}+…`);
+
+      await release(keyButton('parse'), { key: isMacPlatform() ? 'Meta' : 'Control' });
+      expect(keyButton('parse').textContent!.trim()).toBe('Press keys…');
+    });
+
     it('takes the first key that is allowed, ends the recording and keeps the focus on the key', async () => {
       await click(keyButton('parse'));
 
@@ -177,7 +206,7 @@ describe('KeyboardSettingsComponent (PER-126)', () => {
 
       expect(errorText()).toBe(`${ctrlLabel}+C copies text.`);
       expect(keys.isChanged('parse')).toBe(false);
-      expect(keyButton('parse').textContent!.trim()).toBe('Press keys…');
+      expect(keyButton('parse').textContent!.trim()).toBe(`${ctrlLabel}+…`);
       expect(announce).toHaveBeenCalledWith(`${ctrlLabel}+C copies text.`);
 
       await press(keyButton('parse'), { key: 'Shift', shiftKey: true });

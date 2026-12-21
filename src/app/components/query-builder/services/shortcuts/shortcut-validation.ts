@@ -52,7 +52,7 @@ export function refusalOf(keys: string, context: KeyContext): string | null {
   const label = keysLabel(keys, context.isMac);
 
   if (isReservedKey(eventOfKeys(keys, context.isMac))) {
-    return 'F5 is kept by the window: reload, zoom and developer tools.';
+    return `${label} is kept by the window: reload, zoom and developer tools.`;
   }
 
   const fixed = SHORTCUT_TABLE.find(row => !row.editable && !row.mirrors && row.keys.some(own => sameKeys(own, keys)));
@@ -100,7 +100,8 @@ export function isWellFormedKeys(keys: unknown): keys is string {
     && new Set(modifiers).size === modifiers.length && modifiers.every(modifier => MODIFIERS.includes(modifier));
 }
 
-function typedModifiers(event: KeyEventLike, isMac: boolean): string {
+/** The modifiers that are held now, written as the start of a shortcut. Empty when none is held. */
+export function typedModifiers(event: KeyEventLike, isMac: boolean): string {
   const pressed = [event.ctrlKey && 'Ctrl', event.metaKey && (isMac ? 'Cmd' : 'Win'), event.altKey && 'Alt', event.shiftKey && 'Shift'].filter(Boolean);
   return pressed.length ? `${pressed.join('+')}+…` : '';
 }

@@ -80,6 +80,13 @@ describe('shortcut table', () => {
     expect(keysLabel('Mod+Space', false)).toBe('Ctrl+Space');
   });
 
+  it('writes the context menu key and Escape the way the keyboard names them', () => {
+    expect(keysLabel('ContextMenu', false)).toBe('Menu key');
+    expect(keysLabel('Shift+F10', false)).toBe('Shift+F10');
+    expect(keysLabel('Escape', false)).toBe('Esc');
+    expect(keysLabel('Mod+Delete', true)).toBe('Cmd+Del');
+  });
+
   it('writes the CodeMirror key from the table keys', () => {
     expect(codeMirrorKey('Mod+Z')).toBe('Mod-z');
     expect(codeMirrorKey('Mod+Shift+Z')).toBe('Mod-Shift-z');

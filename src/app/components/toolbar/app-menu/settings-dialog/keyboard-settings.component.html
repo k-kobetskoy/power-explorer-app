@@ -10,7 +10,7 @@
 @if (notice && notice.rowId === null) {
   <p class="text-muted-foreground mt-2 text-xs" data-testid="shortcut-notice">
     {{ notice.text }}
-    <button hlmBtn variant="link" type="button" class="text-foreground h-4 p-0 text-xs" (click)="undoNotice()">Undo</button>
+    <button hlmBtn variant="link" type="button" class="text-foreground h-4 p-0 text-xs font-normal" (click)="undoNotice()">Undo</button>
   </p>
 }
 
@@ -80,7 +80,7 @@
       @if (noticeOf(view.row); as moved) {
         <p class="text-muted-foreground pr-14 pb-1 pl-2 text-xs" data-testid="shortcut-notice">
           {{ moved.text }}
-          <button hlmBtn variant="link" type="button" class="text-foreground h-4 p-0 text-xs" (click)="undoNotice()">Undo</button>
+          <button hlmBtn variant="link" type="button" class="text-foreground h-4 p-0 text-xs font-normal" (click)="undoNotice()">Undo</button>
         </p>
       }
     }
