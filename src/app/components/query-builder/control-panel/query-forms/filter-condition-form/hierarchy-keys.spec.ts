@@ -49,7 +49,7 @@ describe('Hierarchy operators of an id column follow the hierarchy of its table'
 
     nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'pet_task');
+    entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, attribute.logicalName);
@@ -152,8 +152,8 @@ describe('Hierarchy operators of an id column follow the hierarchy of its table'
     expect(offered()).not.toContain('under');
     expect(form().operatorFormControl.value).toBe('under');
     expect(form().valueFormControl.value).toBe(GUID);
-    expect(condition.findAttribute('operator').value$.value).toBe('under');
-    expect(condition.findAttribute('value').value$.value).toBe(GUID);
+    expect(condition.findAttribute('operator')!.value$.value).toBe('under');
+    expect(condition.findAttribute('value')!.value$.value).toBe(GUID);
     expect(xml()).toBe(treeBefore);
     finish();
   }));
@@ -193,7 +193,7 @@ describe('Hierarchy operators of an id column follow the hierarchy of its table'
       expect(offered()).not.toContain('under');
       expect(dialog.questions).toEqual([]);
       expect(xml()).toBe(treeBefore);
-      expect(condition.findAttribute('operator').value$.value).toBe('under');
+      expect(condition.findAttribute('operator')!.value$.value).toBe('under');
       expect(editorText.text).toBe('<fetch top="99" />');
       finish();
     }));

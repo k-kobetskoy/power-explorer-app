@@ -47,7 +47,7 @@ describe('Operators of a lookup column follow its targets', () => {
 
     nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'pet_task');
+    entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, attribute.logicalName);
@@ -144,7 +144,7 @@ describe('Operators of a lookup column follow its targets', () => {
 
     expect(offered()).not.toContain('eq-userid');
     expect(form().operatorFormControl.value).toBe('eq-userid');
-    expect(condition.findAttribute('operator').value$.value).toBe('eq-userid');
+    expect(condition.findAttribute('operator')!.value$.value).toBe('eq-userid');
     expect(xml()).toBe(treeBefore);
     finish();
   }));
@@ -204,7 +204,7 @@ describe('Operators of a lookup column follow its targets', () => {
       expect(offered()).not.toContain('eq-userid');
       expect(dialog.questions).toEqual([]);
       expect(xml()).toBe(treeBefore);
-      expect(condition.findAttribute('operator').value$.value).toBe('eq-userid');
+      expect(condition.findAttribute('operator')!.value$.value).toBe('eq-userid');
       expect(editorText.text).toBe('<fetch top="99" />');
       finish();
     }));

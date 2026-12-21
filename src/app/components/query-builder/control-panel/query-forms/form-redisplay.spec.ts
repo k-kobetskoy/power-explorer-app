@@ -35,13 +35,13 @@ describe('Query forms: a node selected again shows its values', () => {
     vi.spyOn(attributeService, 'getAttributes').mockReturnValue(columns);
     vi.spyOn(attributeService, 'getJoinAttributes').mockReturnValue(columns);
     vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
-    vi.spyOn(TestBed.inject(StatusEntityService), 'getStateOrStatusCodeValues').mockReturnValue(of(options as never));
-    vi.spyOn(TestBed.inject(PicklistEntityService), 'getOptions').mockReturnValue(of(options as never));
+    vi.spyOn(TestBed.inject(StatusEntityService), 'getStateOrStatusCodeValues').mockReturnValue(of(options) as never);
+    vi.spyOn(TestBed.inject(PicklistEntityService), 'getOptions').mockReturnValue(of(options) as never);
     vi.spyOn(TestBed.inject(BooleanEntityService), 'getBooleanValues').mockReturnValue(of(
       { true: { value: 1, label: 'Yes' }, false: { value: 0, label: 'No' } } as never));
 
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -65,10 +65,10 @@ describe('Query forms: a node selected again shows its values', () => {
     if (element instanceof HTMLInputElement) {
       return element.value;
     }
-    if (element.getAttribute('role') === 'checkbox') {
-      return element.getAttribute('aria-checked');
+    if (element!.getAttribute('role') === 'checkbox') {
+      return element!.getAttribute('aria-checked')!;
     }
-    return element.querySelector('[data-slot=select-value]')?.textContent.trim() ?? element.textContent.trim();
+    return element!.querySelector('[data-slot=select-value]')?.textContent.trim() ?? element!.textContent.trim();
   }
 
   /** Selects the node, another one of a different kind, then the node again, and reads its fields. */
@@ -106,9 +106,9 @@ describe('Query forms: a node selected again shows its values', () => {
     settle();
 
     const input = (fixture.nativeElement as HTMLElement).querySelector('#root-top');
-    expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(input.getAttribute('aria-describedby')).toBe('error-top');
-    expect((fixture.nativeElement as HTMLElement).querySelector('#error-top').textContent)
+    expect(input!.getAttribute('aria-invalid')).toBe('true');
+    expect(input!.getAttribute('aria-describedby')).toBe('error-top');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#error-top')!.textContent)
       .toContain('Must be a whole number from 1 to 5000 (now "abc").');
     fixture.destroy();
     flush();
@@ -159,7 +159,7 @@ describe('Query forms: a node selected again shows its values', () => {
       const node = condition('donotemail', 'eq', value);
       select(node);
       expect(shown('boolean-value'), value).toBe(label);
-      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value, value).toBe(value);
+      expect(node.findAttribute(AttributeData.Condition.Value.EditorName)!.value$.value, value).toBe(value);
       nodeTree.removeNode(node);
     }
     fixture.destroy();
@@ -176,9 +176,9 @@ describe('Query forms: a node selected again shows its values', () => {
       const node = condition('createdon', operator, '2026-01-05T10:30:00');
       select(node);
       const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#scalar-value');
-      expect(input.type, operator).toBe('date');
-      expect(input.value, operator).toBe('2026-01-05');
-      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value, operator).toBe('2026-01-05T10:30:00');
+      expect(input!.type, operator).toBe('date');
+      expect(input!.value, operator).toBe('2026-01-05');
+      expect(node.findAttribute(AttributeData.Condition.Value.EditorName)!.value$.value, operator).toBe('2026-01-05T10:30:00');
       nodeTree.removeNode(node);
     }
     fixture.destroy();
@@ -190,10 +190,10 @@ describe('Query forms: a node selected again shows its values', () => {
     const node = condition('createdon', 'on', '2026-01-05T10:30:00');
     select(node);
     const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#scalar-value');
-    input.value = '2026-02-03';
-    input.dispatchEvent(new Event('input'));
+    input!.value = '2026-02-03';
+    input!.dispatchEvent(new Event('input'));
     settle();
-    expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).toBe('2026-02-03');
+    expect(node.findAttribute(AttributeData.Condition.Value.EditorName)!.value$.value).toBe('2026-02-03');
     fixture.destroy();
     flush();
     discardPeriodicTasks();
@@ -205,7 +205,7 @@ describe('Query forms: a node selected again shows its values', () => {
       const node = condition('createdon', 'eq', value);
       select(node);
       expect(shown('scalar-value'), value).toBe(shownValue);
-      expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value, value).toBe(value);
+      expect(node.findAttribute(AttributeData.Condition.Value.EditorName)!.value$.value, value).toBe(value);
       nodeTree.removeNode(node);
     }
     fixture.destroy();
@@ -217,10 +217,10 @@ describe('Query forms: a node selected again shows its values', () => {
     const node = condition('createdon', 'eq', '2026-01-01');
     select(node);
     const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#scalar-value');
-    input.value = '2026-02-03T04:05';
-    input.dispatchEvent(new Event('input'));
+    input!.value = '2026-02-03T04:05';
+    input!.dispatchEvent(new Event('input'));
     settle();
-    expect(node.findAttribute(AttributeData.Condition.Value.EditorName).value$.value).toBe('2026-02-03T04:05');
+    expect(node.findAttribute(AttributeData.Condition.Value.EditorName)!.value$.value).toBe('2026-02-03T04:05');
     fixture.destroy();
     flush();
     discardPeriodicTasks();

@@ -47,7 +47,7 @@ describe('Query forms when the selected node changes', () => {
     vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -225,8 +225,8 @@ describe('Query forms when the selected node changes', () => {
       const option = Array.from(document.querySelectorAll<HTMLElement>('hlm-autocomplete-item'))
         .find(element => element.textContent.trim().startsWith('city'));
       // The pointer enters the option before it clicks, which is what makes it the active one
-      option.dispatchEvent(new MouseEvent('mouseenter'));
-      option.click();
+      option!.dispatchEvent(new MouseEvent('mouseenter'));
+      option!.click();
       settle();
 
       expect(value(condition, 'attribute')).toBe('city');
@@ -440,7 +440,7 @@ describe('Query forms when the selected node changes', () => {
     const names = (list: AttributeModel[]) => list.map(attribute => attribute.logicalName);
 
     function latest(stream: 'filteredToAttributes$' | 'filteredFromAttributes$'): string[] {
-      let result: string[];
+      let result!: string[];
       const subscription = find(LinkEntityFormComponent)[stream].subscribe(list => result = names(list));
       tick(100);
       subscription.unsubscribe();
@@ -503,7 +503,7 @@ describe('Query forms when the selected node changes', () => {
 
   describe('entity', () => {
     function suggestions(): string[] {
-      let result: string[];
+      let result!: string[];
       const subscription = find(EntityFormComponent).filteredEntities$
         .subscribe(list => result = list.map(item => item.logicalName));
       tick(100);
@@ -514,11 +514,11 @@ describe('Query forms when the selected node changes', () => {
     it('finds "account" when the user searches "Account"', fakeAsync(() => {
       select(entity);
       const form = find(EntityFormComponent);
-      let result: string[];
+      let result!: string[];
       const subscription = form.filteredEntities$.subscribe(list => result = list.map(item => item.logicalName));
 
-      setTyping(form.entityForm.get('name'), true);
-      form.entityForm.get('name').setValue('Account');
+      setTyping(form.entityForm.get('name')!, true);
+      form.entityForm.get('name')!.setValue('Account');
       tick(100);
 
       expect(result).toEqual(['account']);
@@ -531,7 +531,7 @@ describe('Query forms when the selected node changes', () => {
       select(nodeTree.getNodeTree().value.root);
       select(entity);
 
-      expect(find(EntityFormComponent).entityForm.get('name').value).toBe('account');
+      expect(find(EntityFormComponent).entityForm.get('name')!.value).toBe('account');
       // A field the user has not typed in lists everything, its entity first
       expect(suggestions()).toEqual(['account', 'contact']);
       finish();

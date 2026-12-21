@@ -47,7 +47,7 @@ describe('Query forms with unparsed edits in the XML editor', () => {
 
     nodeTree = TestBed.inject(NodeTreeService);
     editorText = TestBed.inject(EditorTextService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });

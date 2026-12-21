@@ -31,9 +31,9 @@ describe('AllAttributesFormComponent (PER-197)', () => {
     expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
     tick(50);
     const node = nodes().find(candidate => candidate.tagName === 'all-attributes');
-    nodeTree.selectedNode$ = node;
+    nodeTree.selectedNode$ = node!;
     fixture.detectChanges();
-    return node;
+    return node!;
   }
 
   beforeEach(() => {
@@ -72,12 +72,12 @@ describe('AllAttributesFormComponent (PER-197)', () => {
     const link = node.parent;
     expect(text()).toBe(ERROR);
 
-    link.setAttribute(LinkAttributeData.Type, 'inner');
+    link!.setAttribute(LinkAttributeData.Type, 'inner');
     tick(50);
     fixture.detectChanges();
     expect(text()).toBe(NOTE);
 
-    link.setAttribute(LinkAttributeData.Type, 'not all');
+    link!.setAttribute(LinkAttributeData.Type, 'not all');
     tick(50);
     fixture.detectChanges();
     expect(text()).toBe(ERROR);

@@ -46,7 +46,7 @@ describe('CenterHighlightedOptionDirective (PER-205)', () => {
 
     const option = list.querySelector<HTMLElement>('hlm-select-item[data-highlighted]');
     const listBox = list.getBoundingClientRect();
-    const optionBox = option.getBoundingClientRect();
+    const optionBox = option!.getBoundingClientRect();
     expect(optionBox.top).toBeGreaterThanOrEqual(listBox.top);
     expect(optionBox.bottom).toBeLessThanOrEqual(listBox.bottom);
     expect(list.scrollTop).toBe(15 * 40 - (200 - 40) / 2);

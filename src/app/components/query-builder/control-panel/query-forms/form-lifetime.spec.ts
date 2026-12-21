@@ -41,7 +41,7 @@ describe('Query forms live as long as their node', () => {
     vi.spyOn(attributeService, 'getJoinAttributes').mockReturnValue(of(columns));
 
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -86,7 +86,7 @@ describe('Query forms live as long as their node', () => {
       const secondForm = find(AttributeFormComponent);
 
       expect(secondForm).not.toBe(firstForm);
-      expect(secondForm.attributeForm.get('name').value).toBe('');
+      expect(secondForm.attributeForm.get('name')!.value).toBe('');
       finish();
     }));
 
@@ -146,7 +146,7 @@ describe('Query forms live as long as their node', () => {
     it('lists the options of a picklist attribute', fakeAsync(() => {
       select(addCondition('industry'));
       const form = find(OptionValueFormComponent);
-      let options: unknown[];
+      let options!: unknown[];
       form.options$.subscribe(list => options = list);
       tick(100);
 
@@ -158,7 +158,7 @@ describe('Query forms live as long as their node', () => {
     it('lists the options of a status attribute and shows its loading state', fakeAsync(() => {
       select(addCondition('statuscode'));
       const form = find(OptionValueFormComponent);
-      let options: unknown[];
+      let options!: unknown[];
       form.options$.subscribe(list => options = list);
       tick(100);
 
@@ -171,7 +171,7 @@ describe('Query forms live as long as their node', () => {
     it('lists the two options of a boolean attribute, true first, with its own operators', fakeAsync(() => {
       select(addCondition('donotemail'));
       const form = find(OptionValueFormComponent);
-      let options: unknown[];
+      let options!: unknown[];
       form.options$.subscribe(list => options = list);
       tick(100);
 
@@ -190,8 +190,8 @@ describe('Query forms live as long as their node', () => {
       form.valueFormControl.setValue('2');
       settle();
 
-      expect(condition.findAttribute('operator').value$.value).toBe('ne');
-      expect(condition.findAttribute('value').value$.value).toBe('2');
+      expect(condition.findAttribute('operator')!.value$.value).toBe('ne');
+      expect(condition.findAttribute('value')!.value$.value).toBe('2');
       finish();
     }));
   });

@@ -22,7 +22,7 @@ describe('FilterStaticData operator sets', () => {
       expect(FilterStaticData.isMultiValueOperator(operator), operator).toBe(true);
     }
     for (const operator of ['eq', 'null', 'last-x-days', 'in-fiscal-year', '', undefined]) {
-      expect(FilterStaticData.isMultiValueOperator(operator), operator).toBe(false);
+      expect(FilterStaticData.isMultiValueOperator(operator!), operator).toBe(false);
     }
   });
 
@@ -35,7 +35,7 @@ describe('FilterStaticData operator sets', () => {
   it('offers ne, not neq, for numbers, and spells the fiscal label right', () => {
     expect(FilterStaticData.operatorOptions('Integer').map(o => o.value)).toContain('ne');
     expect(FilterStaticData.operatorOptions('Integer').map(o => o.value)).not.toContain('neq');
-    expect(FilterStaticData.operatorOptions('DateTime').find(o => o.value === 'in-fiscal-period-and-year').name)
+    expect(FilterStaticData.operatorOptions('DateTime').find(o => o.value === 'in-fiscal-period-and-year')!.name)
       .toBe('In Fiscal Period And Year');
   });
 
@@ -72,7 +72,7 @@ describe('Condition value fields follow the operator', () => {
 
     const nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'pet_task');
+    entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, attribute.logicalName);
@@ -189,8 +189,8 @@ describe('Condition value fields follow the operator', () => {
 
     expect(form.operators.map(operator => operator.value)).not.toContain('not-on');
     expect(form.operatorFormControl.value).toBe('not-on');
-    expect(condition.findAttribute('operator').value$.value).toBe('not-on');
-    expect(condition.findAttribute('value').value$.value).toBe('2026-01-05');
+    expect(condition.findAttribute('operator')!.value$.value).toBe('not-on');
+    expect(condition.findAttribute('value')!.value$.value).toBe('2026-01-05');
     finish();
   }));
 
@@ -201,7 +201,7 @@ describe('Condition value fields follow the operator', () => {
 
     form.valueFormControl.setValue('1');
     form.valueFormControl.setValue('0');
-    expect(condition.findAttribute('value').value$.value).toBe('0');
+    expect(condition.findAttribute('value')!.value$.value).toBe('0');
 
     select('null');
     expect(condition.findAttribute('value')).toBeUndefined();

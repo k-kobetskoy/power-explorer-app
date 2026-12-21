@@ -25,7 +25,7 @@ describe('Filter form', () => {
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
     ]));
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -55,7 +55,7 @@ describe('Filter form', () => {
   };
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
   const label = (node: QueryNode): string => {
-    let text: string;
+    let text!: string;
     node.nodeDisplayValue$.subscribe(next => text = next).unsubscribe();
     return text;
   };
