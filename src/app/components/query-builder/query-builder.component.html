@@ -11,10 +11,10 @@
 
       <as-split direction="vertical" [gutterSize]="10" [useTransition]="true" class="left-panel-split" unit="pixel">
         <as-split-area>
-          <app-tree-panel></app-tree-panel>
+          <app-tree-panel data-pane="builder"></app-tree-panel>
         </as-split-area>
         <as-split-area [size]="417" order="4" [minSize]="218" [maxSize]="600">
-          <app-control-panel></app-control-panel>
+          <app-control-panel data-pane="builder" tabindex="-1"></app-control-panel>
         </as-split-area>
       </as-split>
     </as-split-area>
@@ -58,7 +58,7 @@
         <!-- Both panels stay in the DOM: the editor keeps its state and the table its page -->
         <div class="tab-content">
           <div brnTabsContent="xml" tabindex="-1" class="fetch-xml-content">
-            <div class="editor-frame">
+            <div class="editor-frame" data-pane="editor">
               <app-code-editor #codeEditor></app-code-editor>
             </div>
           </div>

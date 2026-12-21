@@ -14,6 +14,7 @@ import { AppMenuComponent } from '../toolbar/app-menu/app-menu.component';
 import { BrnTabsImports } from '@spartan-ng/brain/tabs';
 import { ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { UnparsedEditsService } from './services/unparsed-edits.service';
+import { ShortcutDispatcherService } from './services/shortcuts/shortcut-dispatcher.service';
 import { BrnToggle } from '@spartan-ng/brain/toggle';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBraces, lucideSquare, lucideSquareCheck, lucideX } from '@ng-icons/lucide';
@@ -55,6 +56,8 @@ export class QueryBuilderComponent {
     private cdr: ChangeDetectorRef,
     private valueFormatService: ResultValueFormatService
   ) {
+    // Starts the one key handler of the page
+    inject(ShortcutDispatcherService);
     // The text a failed Parse points to is on the Xml tab
     inject(UnparsedEditsService).showEditor$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => this.switchToTab(0));
   }
