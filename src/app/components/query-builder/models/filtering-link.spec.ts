@@ -207,7 +207,7 @@ describe('a link that only filters the parent rows (PER-70)', () => {
       const result = errorsOf(links()[0]);
 
       expect(result().errors).toContain(insideFilterMessage('inner'));
-      expect(result().targets[result().errors.indexOf(insideFilterMessage('inner'))].field).toBe('link-type');
+      expect(result().targets![result().errors.indexOf(insideFilterMessage('inner'))].field).toBe('link-type');
       expect(treeResult.isValid).toBe(false);
 
       links()[0].setAttribute(LinkAttributeData.Type, 'any');
@@ -289,7 +289,7 @@ describe('a link that only filters the parent rows (PER-70)', () => {
       const added = nodeTree.addNode('Filter', entity);
       const linkNode = nodeTree.addNode('Link', added);
 
-      expect(linkNode.findAttribute('link-type').value$.value).toBe('any');
+      expect(linkNode.findAttribute('link-type')!.value$.value).toBe('any');
       expect(isFilteringLink(linkNode)).toBe(true);
       flush();
     }));
@@ -311,7 +311,7 @@ describe('a link that only filters the parent rows (PER-70)', () => {
       const another = nodeTree.addNode(existing.nodeName, existing.parent);
 
       expect(another.parent).toBe(existing.parent);
-      expect(another.findAttribute('link-type').value$.value).toBe('any');
+      expect(another.findAttribute('link-type')!.value$.value).toBe('any');
       flush();
     }));
 

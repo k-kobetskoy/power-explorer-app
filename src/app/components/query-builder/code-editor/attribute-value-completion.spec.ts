@@ -23,10 +23,10 @@ function labels(textWithCursor: string): string[] {
 /** The text after the user picks `label` from the list. */
 function pick(textWithCursor: string, label: string): string {
   const { state, result } = completeAt(textWithCursor);
-  const option = result.options.find(candidate => candidate.label === label) as Completion;
+  const option = result!.options.find(candidate => candidate.label === label) as Completion;
   expect(option).toBeDefined();
   const insert = option.apply as string;
-  return state.sliceDoc(0, result.from) + insert + state.sliceDoc(result.to ?? result.from);
+  return state.sliceDoc(0, result!.from) + insert + state.sliceDoc(result!.to ?? result!.from);
 }
 
 describe('attribute value completion', () => {
@@ -244,17 +244,17 @@ describe('attribute value completion from the metadata of the environment', () =
 
   async function pickWith(textWithCursor: string, label: string): Promise<string> {
     const { state, result } = await completeWith(textWithCursor);
-    const option = result.options.find(candidate => candidate.label === label) as Completion;
+    const option = result!.options.find(candidate => candidate.label === label) as Completion;
     expect(option, label).toBeDefined();
-    return state.sliceDoc(0, result.from) + option.apply + state.sliceDoc(result.to ?? result.from);
+    return state.sliceDoc(0, result!.from) + option.apply + state.sliceDoc(result!.to ?? result!.from);
   }
 
   describe('entities', () => {
     it('entity name and link-entity name: the logical name with the display name next to it', async () => {
       for (const tag of ['entity', 'link-entity']) {
         const { result } = await completeWith(`<fetch><${tag} name="|"`);
-        expect(result.options.map(option => option.label)).toEqual(['account', 'contact', 'systemuser']);
-        expect(result.options[0].detail).toBe('Account');
+        expect(result!.options.map(option => option.label)).toEqual(['account', 'contact', 'systemuser']);
+        expect(result!.options[0].detail).toBe('Account');
       }
     });
 
@@ -283,8 +283,8 @@ describe('attribute value completion from the metadata of the environment', () =
   describe('columns', () => {
     it('attribute name: the columns of the entity it sits in', async () => {
       const { result } = await completeWith('<fetch><entity name="account"><attribute name="|"');
-      expect(result.options.map(option => option.label)).toEqual(['accountid', 'name']);
-      expect(result.options[1].detail).toBe('Account Name');
+      expect(result!.options.map(option => option.label)).toEqual(['accountid', 'name']);
+      expect(result!.options[1].detail).toBe('Account Name');
       expect(columnRequests).toEqual(['account']);
     });
 

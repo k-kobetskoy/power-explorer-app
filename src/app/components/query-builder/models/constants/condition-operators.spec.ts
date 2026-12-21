@@ -486,8 +486,8 @@ describe('The operators that depend on the column (PER-172)', () => {
 
   it('does not change the column types of the operators, which decide how a value is checked', () => {
     for (const operator of [...USER, ...BUSINESS_UNIT]) {
-      expect(findOperator(operator).types).toContain(AttributeType.LOOKUP);
-      expect(findOperator(operator).types).toContain(AttributeType.UNIQUE_IDENTIFIER);
+      expect(findOperator(operator)!.types).toContain(AttributeType.LOOKUP);
+      expect(findOperator(operator)!.types).toContain(AttributeType.UNIQUE_IDENTIFIER);
     }
   });
 
@@ -530,8 +530,8 @@ describe('The hierarchy operators (PER-176)', () => {
 
   it('does not change the column types of the operators, so a bad GUID after under on a lookup is still an error', () => {
     for (const operator of HIERARCHY) {
-      expect(findOperator(operator).types).toEqual(expect.arrayContaining([AttributeType.UNIQUE_IDENTIFIER, AttributeType.LOOKUP, AttributeType.CUSTOMER]));
-      expect(checkValueFormat(valueKindFor(operator, AttributeType.LOOKUP), 'not-a-guid')).not.toBeNull();
+      expect(findOperator(operator)!.types).toEqual(expect.arrayContaining([AttributeType.UNIQUE_IDENTIFIER, AttributeType.LOOKUP, AttributeType.CUSTOMER]));
+      expect(checkValueFormat(valueKindFor(operator, AttributeType.LOOKUP)!, 'not-a-guid')).not.toBeNull();
     }
   });
 });
@@ -559,8 +559,8 @@ describe('The operators of hours and minutes (PER-175)', () => {
 
   it('do not change the column types, so a value after them is still checked as a count', () => {
     for (const operator of TIME_OPERATORS) {
-      expect(findOperator(operator).types).toEqual([AttributeType.DATE_TIME]);
-      expect(checkValueFormat(valueKindFor(operator, AttributeType.DATE_TIME), 'abc')).not.toBeNull();
+      expect(findOperator(operator)!.types).toEqual([AttributeType.DATE_TIME]);
+      expect(checkValueFormat(valueKindFor(operator, AttributeType.DATE_TIME)!, 'abc')).not.toBeNull();
     }
   });
 

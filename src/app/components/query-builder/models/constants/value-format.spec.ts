@@ -90,7 +90,7 @@ describe('checkValueFormat', () => {
     for (const kind of ['integer', 'number', 'guid', 'boolean', 'date', 'count', 'fiscalYear'] as ValueKind[]) {
       expect(checkValueFormat(kind, ''), kind).toBeNull();
       expect(checkValueFormat(kind, '   '), kind).toBeNull();
-      expect(checkValueFormat(kind, undefined), kind).toBeNull();
+      expect(checkValueFormat(kind, undefined!), kind).toBeNull();
     }
   });
 });
@@ -138,9 +138,9 @@ describe('valueKindFor', () => {
   it('checks the values of a multi-select choice column as numbers of options (PER-215)', () => {
     const kind = valueKindFor('contain-values', 'MultiSelectPicklist');
 
-    expect(checkValueFormat(kind, '727000000')).toBeNull();
-    expect(checkValueFormat(kind, '727000000,727000002')).toBe("'727000000,727000002' is not the number of an option.");
-    expect(checkValueFormat(kind, 'red')).toBe("'red' is not the number of an option.");
+    expect(checkValueFormat(kind!, '727000000')).toBeNull();
+    expect(checkValueFormat(kind!, '727000000,727000002')).toBe("'727000000,727000002' is not the number of an option.");
+    expect(checkValueFormat(kind!, 'red')).toBe("'red' is not the number of an option.");
   });
 });
 
