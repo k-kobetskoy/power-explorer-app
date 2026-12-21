@@ -89,7 +89,7 @@ describe('SettingsDialogComponent', () => {
 
   it('lists the new sections between Appearance and Metadata', () => {
     const labels = fixture.componentInstance.sections.map(s => s.label);
-    expect(labels).toEqual(['Appearance', 'Query builder', 'Result table', 'Metadata']);
+    expect(labels).toEqual(['Appearance', 'Query builder', 'Keyboard', 'Result table', 'Metadata']);
     expect(button('Query builder')).toBeTruthy();
     expect(button('Result table')).toBeTruthy();
   });

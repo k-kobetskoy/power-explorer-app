@@ -1,0 +1,98 @@
+<div class="flex items-center justify-between gap-4">
+  <h3 class="text-sm font-semibold">Keyboard</h3>
+  <button hlmBtn variant="ghost" size="xs" type="button" class="text-muted-foreground" data-testid="reset-all-shortcuts"
+    [disabled]="(anyChanged$ | async) === false" (click)="resetAll()">
+    <ng-icon name="lucideRotateCcw" size="14" aria-hidden="true" />
+    Reset all
+  </button>
+</div>
+<p class="text-muted-foreground mt-1 text-sm">Click a shortcut to change it. A command can have two.</p>
+@if (notice && notice.rowId === null) {
+  <p class="text-muted-foreground mt-2 text-xs" data-testid="shortcut-notice">
+    {{ notice.text }}
+    <button hlmBtn variant="link" type="button" class="text-foreground h-4 p-0 text-xs" (click)="undoNotice()">Undo</button>
+  </p>
+}
+
+<div class="divide-y">
+  <div class="flex items-center gap-6 py-3">
+    <div class="min-w-0 flex-1">
+      <label for="set-hints" class="text-sm font-medium">Shortcut hints</label>
+      <p id="set-hints-desc" class="text-muted-foreground mt-0.5 text-sm">Show the key you pressed, and what it did, in the corner of the pane for a moment.</p>
+    </div>
+    <hlm-switch inputId="set-hints" [checked]="shortcutHints$ | async" (checkedChange)="onShortcutHintsChange($event)" aria-describedby="set-hints-desc" />
+  </div>
+</div>
+
+@for (group of groups$ | async; track group.name; let g = $index) {
+  <div role="group" [attr.aria-labelledby]="'kb-group-' + g">
+    <h4 [id]="'kb-group-' + g" class="text-muted-foreground px-2 pt-3.5 pb-1 text-xs">{{ group.name }}</h4>
+    @for (view of group.rows; track view.row.id) {
+      <div class="group hover:bg-accent flex min-h-8 items-center rounded-md pl-2" data-testid="shortcut-row" [attr.data-row]="view.row.id">
+        <span class="text-foreground flex-1 text-sm">{{ view.row.label }}</span>
+        <span class="flex items-center gap-1">
+          @for (label of view.labels; track $index; let i = $index) {
+            <span data-recorder class="inline-flex items-center gap-0.5">
+              <button type="button" [class]="keyClass(view, i)" [attr.data-key]="view.row.id + ':' + i"
+                [attr.aria-label]="keyAriaLabel(view, i)" [attr.aria-describedby]="errorOf(view.row) ? 'kb-error-' + view.row.id : null"
+                (click)="startRecording(view.row, i)" (keydown)="onKeydown($event, view.row, i)" (keyup)="onKeyup($event, view.row, i)"
+                (focusout)="onFocusOut($event, view.row, i)">{{ keyLabel(view, i) }}</button>
+              @if (isRecording(view.row.id, i)) {
+                <!-- Mouse only: Tab leaves the field. The press does not take the focus, so the click still finds the field -->
+                <button hlmBtn variant="ghost" size="icon-xs" type="button" tabindex="-1" aria-label="Remove shortcut" class="text-muted-foreground"
+                  (mousedown)="$event.preventDefault()" (click)="removeAt(view.row, i)">
+                  <ng-icon name="lucideX" size="14" aria-hidden="true" />
+                </button>
+              }
+            </span>
+          }
+          @if (isRecording(view.row.id, 'add')) {
+            <span data-recorder class="inline-flex items-center gap-0.5">
+              <button type="button" [class]="keyClass(view, 'add')" [attr.data-key]="view.row.id + ':add'"
+                [attr.aria-label]="recordingAriaLabel(view.row)" [attr.aria-describedby]="errorOf(view.row) ? 'kb-error-' + view.row.id : null"
+                (keydown)="onKeydown($event, view.row, 'add')" (keyup)="onKeyup($event, view.row, 'add')"
+                (focusout)="onFocusOut($event, view.row, 'add')">{{ keyLabel(view, 'add') }}</button>
+            </span>
+          } @else if (view.labels.length === 0) {
+            <span class="text-muted-foreground text-xs">None</span>
+          }
+        </span>
+        <span class="inline-flex size-6 shrink-0 items-center justify-center">
+          @if (view.labels.length < maxKeys && !isRecording(view.row.id, 'add')) {
+            <button hlmBtn variant="ghost" size="icon-xs" type="button" [class]="plusClass(view)" [attr.data-key]="view.row.id + ':plus'"
+              [attr.aria-label]="'Add shortcut for ' + view.row.label" (click)="startRecording(view.row, 'add')">
+              <ng-icon name="lucidePlus" size="14" aria-hidden="true" />
+            </button>
+          }
+        </span>
+        <span class="inline-flex size-6 shrink-0 items-center justify-center">
+          @if (view.changed) {
+            <button hlmBtn variant="ghost" size="icon-xs" type="button" class="text-muted-foreground" data-testid="reset-shortcut"
+              [attr.aria-label]="'Reset to ' + view.defaultText" [hlmTooltip]="'Reset to ' + view.defaultText" [showDelay]="300" (click)="reset(view)">
+              <ng-icon name="lucideRotateCcw" size="14" aria-hidden="true" />
+            </button>
+          }
+        </span>
+      </div>
+      @if (errorOf(view.row); as text) {
+        <p class="text-destructive pr-14 pb-1 pl-2 text-xs" [id]="'kb-error-' + view.row.id" data-testid="shortcut-error">{{ text }}</p>
+      }
+      @if (noticeOf(view.row); as moved) {
+        <p class="text-muted-foreground pr-14 pb-1 pl-2 text-xs" data-testid="shortcut-notice">
+          {{ moved.text }}
+          <button hlmBtn variant="link" type="button" class="text-foreground h-4 p-0 text-xs" (click)="undoNotice()">Undo</button>
+        </p>
+      }
+    }
+  </div>
+}
+
+<div role="group" aria-labelledby="kb-group-fixed">
+  <h4 id="kb-group-fixed" class="text-muted-foreground px-2 pt-3.5 pb-1 text-xs">Tree navigation (fixed)</h4>
+  @for (fixed of fixedKeys; track fixed.label) {
+    <div class="text-muted-foreground flex min-h-7 items-center pl-2 text-sm" data-testid="fixed-shortcut">
+      <span class="flex-1">{{ fixed.label }}</span>
+      <span class="pr-14 text-xs">{{ fixed.keys }}</span>
+    </div>
+  }
+</div>

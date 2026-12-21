@@ -469,7 +469,7 @@ test.describe('PER-177 active pane, hints and Copy XML', () => {
 
   test('the Shortcut hints setting turns the hint off, and the shortcut still works', async ({ app, window }) => {
     await start(app, window);
-    let dialog = await openSettings(window, 'Appearance');
+    let dialog = await openSettings(window, 'Keyboard');
     const hints = dialog.getByRole('switch', { name: 'Shortcut hints' });
     await expect(hints).toBeChecked();
 
@@ -483,7 +483,7 @@ test.describe('PER-177 active pane, hints and Copy XML', () => {
       await expect(treeRow(window, 'domainname')).toHaveClass(/off/);
       await expect(window.getByTestId('shortcut-hint')).toHaveCount(0);
     } finally {
-      dialog = await openSettings(window, 'Appearance');
+      dialog = await openSettings(window, 'Keyboard');
       if (!(await dialog.getByRole('switch', { name: 'Shortcut hints' }).isChecked())) {
         await dialog.getByRole('switch', { name: 'Shortcut hints' }).click();
       }

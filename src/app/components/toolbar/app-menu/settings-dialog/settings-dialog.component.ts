@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideDatabase, lucideListTree, lucidePalette, lucideTable2 } from '@ng-icons/lucide';
+import { lucideDatabase, lucideKeyboard, lucideListTree, lucidePalette, lucideTable2 } from '@ng-icons/lucide';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
@@ -15,9 +15,9 @@ import { DefaultTopService, MAX_TOP, MIN_TOP, isValidTop } from 'src/app/service
 import { DuplicateAttributesMode, DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { SkipValidationExecuteSource, SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
 import { ResultValueFormat, ResultValueFormatService } from 'src/app/services/result-value-format.service';
-import { ShortcutHintsService } from 'src/app/services/shortcut-hints.service';
 import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
+import { KeyboardSettingsComponent } from './keyboard-settings.component';
 
 interface SettingsSection {
   id: string;
@@ -29,14 +29,15 @@ interface SettingsSection {
 const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'appearance', label: 'Appearance', icon: 'lucidePalette' },
   { id: 'query-builder', label: 'Query builder', icon: 'lucideListTree' },
+  { id: 'keyboard', label: 'Keyboard', icon: 'lucideKeyboard' },
   { id: 'result-table', label: 'Result table', icon: 'lucideTable2' },
   { id: 'metadata', label: 'Metadata', icon: 'lucideDatabase' }
 ];
 
 /** The Settings window. Changes apply immediately, there is no Save button. */
 @Component({
-  imports: [AsyncPipe, NgIcon, HlmDialogImports, HlmInputImports, HlmSwitchImports, HlmTabsImports, HlmToggleGroupImports, HlmTooltip],
-  providers: [provideIcons({ lucideDatabase, lucideListTree, lucidePalette, lucideTable2 })],
+  imports: [AsyncPipe, NgIcon, HlmDialogImports, HlmInputImports, HlmSwitchImports, HlmTabsImports, HlmToggleGroupImports, HlmTooltip, KeyboardSettingsComponent],
+  providers: [provideIcons({ lucideDatabase, lucideKeyboard, lucideListTree, lucidePalette, lucideTable2 })],
   selector: 'app-settings-dialog',
   templateUrl: './settings-dialog.component.html',
   host: { class: 'contents' },
@@ -49,7 +50,6 @@ export class SettingsDialogComponent {
   private readonly defaultTopService = inject(DefaultTopService);
   private readonly valueFormatService = inject(ResultValueFormatService);
   private readonly duplicateAttributesService = inject(DuplicateAttributesService);
-  private readonly shortcutHintsService = inject(ShortcutHintsService);
   private readonly executeSourceService = inject(SkipValidationExecuteSourceService);
 
   readonly sections = SETTINGS_SECTIONS;
@@ -57,7 +57,6 @@ export class SettingsDialogComponent {
 
   themePreference$ = this.themeService.preference$;
   cacheMetadata$ = this.cacheSettings.enabled$;
-  shortcutHints$ = this.shortcutHintsService.enabled$;
   valueFormat$ = this.valueFormatService.format$;
   duplicateMode$ = this.duplicateAttributesService.mode$;
   duplicateOptions: { value: DuplicateAttributesMode, label: string }[] = [
@@ -92,10 +91,6 @@ export class SettingsDialogComponent {
     if (typeof value === 'string') {
       this.themeService.setPreference(value as ThemePreference);
     }
-  }
-
-  onShortcutHintsChange(enabled: boolean) {
-    this.shortcutHintsService.setEnabled(enabled);
   }
 
   onCacheMetadataChange(enabled: boolean) {
