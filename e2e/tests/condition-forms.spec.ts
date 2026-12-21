@@ -37,8 +37,8 @@ test.describe('PER-136 the value field follows the operator', () => {
 
     await expect(field(window, 'multi-value-first')).toHaveValue('3', { timeout: METADATA_WAIT });
     await expect(field(window, 'multi-value-second')).toHaveValue('2026');
-    await expect(window.locator('app-multi-value-form').getByLabel('Period')).toBeVisible();
-    await expect(window.locator('app-multi-value-form').getByLabel('Year')).toBeVisible();
+    await expect(window.getByRole('textbox', { name: 'Period' })).toBeVisible();
+    await expect(window.getByRole('textbox', { name: 'Year' })).toBeVisible();
     await expect.poll(() => renderedXml(window)).toContain('<value>3</value><value>2026</value>');
   });
 
@@ -252,7 +252,8 @@ test.describe('PER-204 two fields for the operators with two values', () => {
   const first = (window: Page) => field(window, 'multi-value-first');
   const second = (window: Page) => field(window, 'multi-value-second');
   const chips = (window: Page) => window.locator('app-multi-value-form app-value-chips li');
-  const valueNodes = async (window: Page) => ((await renderedXml(window)).match(/<value>/g) ?? []).length;
+  // An empty value renders as <value/>
+  const valueNodes = async (window: Page) => ((await renderedXml(window)).match(/<value[/>]/g) ?? []).length;
 
   /** The clipboard of the system is shared with the owner, so the paste is an event with its own data. */
   async function pasteInto(input: Locator, text: string): Promise<void> {
@@ -270,7 +271,7 @@ test.describe('PER-204 two fields for the operators with two values', () => {
 
     await second(window).fill('50');
     await expect.poll(() => valueNodes(window)).toBe(2);
-    await expect.poll(() => renderedXml(window)).toContain('<value>50</value>');
+    await expect.poll(() => renderedXml(window)).toContain('<value/><value>50</value>');
 
     await first(window).fill('10');
     await expect.poll(() => renderedXml(window)).toContain('<value>10</value><value>50</value>');
