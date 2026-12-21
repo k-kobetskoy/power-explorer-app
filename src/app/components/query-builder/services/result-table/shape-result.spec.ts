@@ -234,6 +234,67 @@ describe('result columns', () => {
     expect(values(result)).toEqual(['', 'Name', 'Title']);
   }));
 
+  describe('an alias with a dot (PER-221)', () => {
+    const entityOf = (result: MatTableRawData, key: string) => result.rows[0].attributes.get(key).entityName;
+
+    it('keeps the columns of a link whose alias starts like the alias of an earlier link with it', fakeAsync(() => {
+      const result = shapeLinks(
+        link('contact', [], 'a') + link('systemuser', [], 'a.b'),
+        [{ 'a.name': 'first', 'a.b.name': 'second' }]);
+
+      expect(keys(result)).toEqual(['a.name', 'a.b.name']);
+      expect(labels(result)).toEqual(['a.name', 'a.b.name']);
+      expect(values(result)).toEqual(['first', 'second']);
+      expect(entityOf(result, 'a.name')).toBe('contact');
+      expect(entityOf(result, 'a.b.name')).toBe('systemuser');
+    }));
+
+    it('shows all columns of a link with such an alias under it', fakeAsync(() => {
+      const result = shapeLinks(
+        link('contact', [], 'a.b'),
+        [{ 'a.b.fullname': 'Name', 'a.b._parentcustomerid_value': 'c-1' }]);
+
+      expect(keys(result)).toEqual(['a.b._parentcustomerid_value', 'a.b.fullname']);
+      expect(labels(result)).toEqual(['a.b.parentcustomerid', 'a.b.fullname']);
+      expect(values(result)).toEqual(['c-1', 'Name']);
+    }));
+
+    it('fills a named attribute of a link with such an alias', fakeAsync(() => {
+      const result = shapeLinks(link('contact', ['fullname'], 'a.b'), [{ 'a.b.fullname': 'Name' }]);
+
+      expect(keys(result)).toEqual(['a.b.fullname']);
+      expect(labels(result)).toEqual(['a.b.fullname']);
+      expect(values(result)).toEqual(['Name']);
+    }));
+
+    it('does not read it as the generated prefix of an unaliased link', fakeAsync(() => {
+      const result = shapeLinks(
+        link('contact', ['fullname'], 'contact1.x') + link('contact', ['fullname']),
+        [{ 'contact1.x.fullname': 'aliased', 'contact2.fullname': 'unaliased' }]);
+
+      expect(keys(result)).toEqual(['contact1.x.fullname', 'contact2.fullname']);
+      expect(values(result)).toEqual(['aliased', 'unaliased']);
+    }));
+
+    it('leaves an unaliased link empty when only the aliased one returned columns', fakeAsync(() => {
+      const result = shapeLinks(
+        link('contact', ['fullname'], 'contact1.x') + link('contact', ['fullname']),
+        [{ 'contact1.x.fullname': 'aliased' }]);
+
+      expect(keys(result)).toEqual(['contact1.x.fullname', 'contact#2.fullname']);
+      expect(values(result)).toEqual(['aliased', '']);
+    }));
+
+    it('does not read the alias of an attribute as the generated prefix of an unaliased link', fakeAsync(() => {
+      const result = shapeLinks(
+        '<attribute name="name" alias="contact1.x" />' + link('contact', ['fullname']),
+        [{ 'contact1.x': 'Account', 'contact2.fullname': 'Name' }]);
+
+      expect(keys(result).slice(-2)).toEqual(['contact1.x', 'contact2.fullname']);
+      expect(values(result).slice(-2)).toEqual(['Account', 'Name']);
+    }));
+  });
+
   for (const key of ['who', 'pc.who']) {
     it(`maps an aliased attribute of a link returned as ${key}`, fakeAsync(() => {
       const result = shapeLinks(
