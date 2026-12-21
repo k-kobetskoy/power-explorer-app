@@ -13,6 +13,7 @@ import { STATUS_ICONS } from '../../shared/status-icons';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { canAddSiblingNode } from '../control-panel/query-forms/helpers/condition-operator';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { BuilderStripComponent } from '../builder-strip/builder-strip.component';
 // Lucide icon names, registered in app.module.ts
 const NODE_ICONS: Record<string, string> = {
   'entity': 'lucideBox',
@@ -32,6 +33,7 @@ const NODE_ICONS: Record<string, string> = {
     providers: [provideIcons(STATUS_ICONS)],
     imports: [
     HlmTooltip,
+        BuilderStripComponent,
         NgIcon,
         CommonModule,
     ]

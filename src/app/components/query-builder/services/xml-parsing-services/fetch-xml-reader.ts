@@ -48,6 +48,8 @@ export interface ParsedElement {
   children: ParsedElement[];
   /** Absent when the element has no comments. */
   comments?: NodeComments;
+  /** The element was written as an `off:` comment: it is in the query, turned off. */
+  disabled?: boolean;
 }
 
 export interface FetchXmlDiagnostic {

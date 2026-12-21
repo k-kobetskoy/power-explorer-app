@@ -96,6 +96,10 @@ export class NodeTreeService {
     return this._selectedNode$.asObservable();
   }
 
+  public get selectedNode(): QueryNode {
+    return this._selectedNode$.value;
+  }
+
   public set selectedNode$(value: QueryNode) {
     if (value != this._selectedNode$.value) {
       this._selectedNode$.next(value);
@@ -253,6 +257,11 @@ export class NodeTreeService {
   /** True from the creation of the node by addNode until its form is first closed. */
   isNewNode(node: QueryNode): boolean {
     return this.newNodes.has(node);
+  }
+
+  /** The node is new again (a query that was just reset): its form does not show missing values yet. */
+  markNew(node: QueryNode): void {
+    this.newNodes.add(node);
   }
 
   /** The form of the node was closed: it is a node like any other from now on. */
@@ -454,10 +463,10 @@ export class NodeTreeService {
   /**
    * Replaces the whole tree in one step (used by Parse). The new tree must be fully built and detached:
    * one nodeTree$ emission, the node at the path of the selected node becomes the selected node (the nearest
-   * ancestor when the path breaks off), then the old tree is released.
+   * ancestor when the path breaks off), then the old tree is released. `selected` names the node to select instead.
    * treeChanged$ is not emitted; the caller renders the XML itself.
    */
-  replaceNodeTree(newTree: QueryNodeTree) {
+  replaceNodeTree(newTree: QueryNodeTree, selected?: QueryNode) {
     const oldTree = this._nodeTree$.value;
 
     const selectedPath = this._selectedNode$.value ? selectionPathOf(this._selectedNode$.value) : [];
@@ -465,7 +474,7 @@ export class NodeTreeService {
     newTree.root.onTreeChanged = () => this._treeChanged$.next();
 
     this._nodeTree$.next(newTree);
-    this._selectedNode$.next(findNodeByPath(newTree.root, selectedPath));
+    this._selectedNode$.next(selected ?? findNodeByPath(newTree.root, selectedPath));
 
     if (oldTree && oldTree !== newTree) {
       if (oldTree.root) {

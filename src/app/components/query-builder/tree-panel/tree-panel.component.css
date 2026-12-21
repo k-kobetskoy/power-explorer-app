@@ -13,7 +13,8 @@ app-tree-panel .tree-container {
 
 app-tree-panel .tree {
   display: flex;
-  height: 100%;
+  flex: 1 1 0;
+  min-height: 0;
   flex-direction: column;
   padding: 6px 8px;
   overflow-y: auto;
