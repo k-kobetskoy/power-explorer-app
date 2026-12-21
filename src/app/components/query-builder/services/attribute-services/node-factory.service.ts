@@ -22,7 +22,7 @@ export class NodeFactoryService {
     private entityService: EntityEntityService,
   ) { }
 
-  createNode(nodeName: string, rootNode: QueryNode): QueryNode {
+  createNode(nodeName: string, rootNode: QueryNode | null): QueryNode {
     const nodeData: INodeData = QueryNodeData.getNodeData(nodeName);
     const nodeType = findNodeTypeByLabel(nodeName);
 

@@ -187,7 +187,7 @@ export function toJoinColumns(response: AttributeResponseModel): JoinColumns {
 
 /** The type of a column: a `Virtual` one is told by its `AttributeTypeName`, and stays `Virtual` when that is not one it knows. */
 function typeOfColumn({ AttributeType: attributeType, AttributeTypeName }: Pick<AttributeDefinitionModel, 'AttributeType' | 'AttributeTypeName'>): string {
-  return attributeType === AttributeType.VIRTUAL ? VIRTUAL_TYPES[AttributeTypeName?.Value] ?? attributeType : attributeType;
+  return attributeType === AttributeType.VIRTUAL ? VIRTUAL_TYPES[AttributeTypeName?.Value ?? ''] ?? attributeType : attributeType;
 }
 
 function toAttributeModels({ value }: AttributeResponseModel): AttributeModel[] {

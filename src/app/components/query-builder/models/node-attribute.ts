@@ -55,6 +55,6 @@ export class NodeAttribute {
             return this.parentNode;
         }
 
-        return this.parentNode.rootNode;
+        return this.parentNode.rootNode!;
     }
 }

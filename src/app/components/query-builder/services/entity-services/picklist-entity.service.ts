@@ -29,6 +29,7 @@ export class PicklistEntityService {
 /** Options of a local choice, else of a global one, else none. Reads a missing body or set as empty. */
 export function picklistOptions(response: PicklistResponseModel | null): PicklistModel[] {
   const hasOptions = (set?: OptionSetModel | null) => !!set?.Options?.length;
-  const set = hasOptions(response?.OptionSet) ? response.OptionSet : response?.GlobalOptionSet;
-  return (hasOptions(set) ? set.Options : []).map(({ Value, Label }): PicklistModel => ({ value: Value, label: userLabel(Label) }));
+  const localSet = response?.OptionSet;
+  const set = localSet && hasOptions(localSet) ? localSet : response?.GlobalOptionSet;
+  return (set && hasOptions(set) ? set.Options : []).map(({ Value, Label }): PicklistModel => ({ value: Value, label: userLabel(Label) }));
 }

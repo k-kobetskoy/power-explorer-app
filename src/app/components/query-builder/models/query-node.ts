@@ -25,7 +25,7 @@ export interface NodeComments {
 }
 
 export class QueryNode {
-    rootNode: QueryNode;
+    rootNode: QueryNode | null;
     defaultNodeDisplayValue: string;
     order: number;
     attributes$: BehaviorSubject<NodeAttribute[]> = new BehaviorSubject<NodeAttribute[]>([]);
@@ -78,7 +78,7 @@ export class QueryNode {
         nodeData: INodeData,
         attributeFactory: IAttributeFactory,
         nodeValidators: INodeValidator[],
-        rootNode: QueryNode
+        rootNode: QueryNode | null
     ) {
         this.expandable = false;
         this.level = 0;
@@ -102,7 +102,7 @@ export class QueryNode {
             return this;
         }
 
-        return this.rootNode;
+        return this.rootNode!;
     }
 
     getParentEntity(node: QueryNode = this): QueryNode | null {

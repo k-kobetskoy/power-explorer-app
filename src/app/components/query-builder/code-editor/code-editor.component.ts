@@ -85,7 +85,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   private highlightSubscription: Subscription;
   private resizeObserver: ResizeObserver;
   /** The node the tree has selected, whose lines the editor marks. */
-  private selectedNode: QueryNode = null;
+  private selectedNode: QueryNode | null = null;
   /** A new node is selected and the editor has not shown it yet: it scrolls to it once, if it is out of sight. */
   private scrollToSelection = false;
   private readonly highlightInputs$ = new Subject<void>();
