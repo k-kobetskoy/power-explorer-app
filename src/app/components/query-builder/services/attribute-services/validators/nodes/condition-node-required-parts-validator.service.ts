@@ -7,6 +7,7 @@ import { QueryNode } from 'src/app/components/query-builder/models/query-node';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
 import { ValueAttributeData } from 'src/app/components/query-builder/models/constants/attribute-data';
 import { FilterStaticData } from 'src/app/components/query-builder/models/constants/ui/filter-static-data';
+import { comparesColumns } from 'src/app/components/query-builder/models/constants/column-comparison';
 import { INodeValidator } from '../../abstract/i-node-validator';
 import { NodeTreeService } from '../../../node-tree.service';
 import { MultiValueNodesService } from '../../../multi-value-nodes.service';
@@ -54,9 +55,13 @@ export class ConditionNodeRequiredPartsValidatorService implements INodeValidato
       } else if (filledCount === 0) {
         add(`Operator '${operator}' needs at least one value.`, VALUES_FIELD);
       }
+    } else if (node.findAttribute(AttributeNames.conditionValueOf)) {
+      // The `valueof` attribute is the Column mode of the form, also while it is empty. Another operator is told by ConditionNodeColumnComparisonValidatorService
+      if (comparesColumns(operator) && !this.textOf(node, AttributeNames.conditionValueOf)) {
+        add(`Operator '${operator}' needs a column to compare with.`, AttributeNames.conditionValueOf);
+      }
     } else if (!FilterStaticData.isValuelessOperator(operator)
-      && !this.textOf(node, AttributeNames.conditionValue)
-      && !this.textOf(node, AttributeNames.conditionValueOf)) {
+      && !this.textOf(node, AttributeNames.conditionValue)) {
       // Without an operator the select is the input that is missing, not the value
       add(`Operator '${operator}' needs a value.`, operator ? AttributeNames.conditionValue : AttributeNames.conditionOperator);
     }

@@ -120,11 +120,13 @@ export class FilterConditionFormComponent implements OnInit {
   private setupErrors() {
     const operator = this.conditionOperator.EditorName;
     const value = this.conditionValue.EditorName;
+    const valueOf = AttributeData.Condition.ValueOf.EditorName;
     this.errors = this.formErrors.create(this.selectedNode(), {
       [AttributeData.Condition.Entity.EditorName]: 'immediately',
       [this.conditionAttribute.EditorName]: 'afterLeave',
       [operator]: 'immediately',
       [value]: 'afterLeave',
+      [valueOf]: 'afterLeave',
       [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false }
     }, this.destroyRef);
 
@@ -133,8 +135,11 @@ export class FilterConditionFormComponent implements OnInit {
     this.selectedAttribute$.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(attribute => this.errors.setPlaced(dependent, !!attribute));
 
+    // The value forms place it while they show the Column field
+    this.errors.setPlaced([valueOf], false);
+
     // While the column shows an error or its list is loading, what depends on it would say nothing new
-    this.errors.holdWhile(dependent, combineLatest([this.errors.field(this.conditionAttribute.EditorName).message$, this.isLoadingAttributes$]).pipe(
+    this.errors.holdWhile([...dependent, valueOf], combineLatest([this.errors.field(this.conditionAttribute.EditorName).message$, this.isLoadingAttributes$]).pipe(
       map(([message, loading]) => !!message || loading)
     ));
   }
@@ -242,6 +247,7 @@ export class FilterConditionFormComponent implements OnInit {
       case AttributeType.CUSTOMER:
         return FilterOperatorTypes.ID;
       case AttributeType.PICKLIST:
+      case AttributeType.MULTI_SELECT_PICKLIST:
         return FilterOperatorTypes.PICKLIST;
       case AttributeType.STATE:
       case AttributeType.STATUS:

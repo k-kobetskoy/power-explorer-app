@@ -82,6 +82,26 @@ describe('ConditionNodeRequiredPartsValidatorService', () => {
     flush();
   }));
 
+  it('asks for a column from an empty valueof, on the valueof field (PER-173)', fakeAsync(() => {
+    configure('eq');
+    condition.setAttribute(AttributeData.Condition.ValueOf, '');
+
+    expect(errors()).toEqual([`Operator 'eq' needs a column to compare with.`]);
+    expect(conditionResult.targets).toEqual([{ field: 'valueof' }]);
+
+    condition.setAttribute(AttributeData.Condition.ValueOf, 'revenue');
+    expect(conditionResult.isValid).toBeTrue();
+    flush();
+  }));
+
+  it('leaves an operator that cannot compare columns to the column comparison check (PER-173)', fakeAsync(() => {
+    configure('like');
+    condition.setAttribute(AttributeData.Condition.ValueOf, '');
+
+    expect(errors().filter(message => message.includes('needs a'))).toEqual([]);
+    flush();
+  }));
+
   it('does not ask for a value when the operator takes none, whatever its case', fakeAsync(() => {
     configure('null');
     expect(conditionResult.isValid).toBeTrue();
