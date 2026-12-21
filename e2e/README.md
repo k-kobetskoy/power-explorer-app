@@ -136,6 +136,7 @@ The scenarios for PER-209 (PER-156, PER-190, PER-191). They add to specs listed 
 | Spec | Tasks | Needs |
 |---|---|---|
 | `metadata-validators.spec.ts`: an alias with a hyphen, a non-ASCII letter, `#` or `$` is an error with the rule in the message; `_x1` and a dot inside an alias are accepted | PER-156 | metadata of `account` |
+| `metadata-validators.spec.ts`: `<entity alias="a-b">` and `<entity alias="1a">` have no error mark, Execute is on and the query shows rows (Dataverse ignores the alias of the main entity); the same `a-b` on an attribute is still an error | PER-222 | metadata and rows of `systemuser` |
 | `alias-collisions.spec.ts`: a column of a `matchfirstrowusingcrossapply` link named like a column of the main entity marks both (the same column of a plain link does not), a column named like the primary key of the main entity is marked although the key is not selected, the same column of two such links marks both, the same column twice in one such link stays a warning, an alias on a column of such a link is an error, changing the link type in the form takes the errors off and back on | PER-190 | metadata of `account`, `contact`, `businessunit` and `systemuser` |
 | `link-entity-types.spec.ts`: `<all-attributes/>` under a `matchfirstrowusingcrossapply` link gives columns under the label of the link, not among those of the main entity, and no raw `Name` column | PER-191 | metadata of `systemuser` and `businessunit`, rows of `systemuser` |
 
