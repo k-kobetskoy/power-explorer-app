@@ -141,3 +141,36 @@ test.describe('round trip of a larger query', () => {
     await expect(window.locator('.tree-row .error-icon')).toHaveCount(0, { timeout: METADATA_WAIT });
   });
 });
+
+test.describe('PER-185 the Raw JSON panel is read-only', () => {
+  const RAW = '.raw-frame .cm-content';
+
+  test('typing, pasting and undo change nothing, search opens and Tab leaves the panel', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="3"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>');
+    await window.getByRole('button', { name: 'Execute' }).click();
+    await window.locator('button.view-tab', { hasText: 'Result' }).click();
+    await expect(window.locator('tr.result-row').first()).toBeVisible({ timeout: 60_000 });
+    await window.getByRole('button', { name: 'Raw JSON' }).click();
+    await expect(window.locator(RAW)).toContainText('fullname', { timeout: 60_000 });
+
+    const before = await window.locator(RAW).innerText();
+    await window.locator(RAW).click();
+    await window.keyboard.press('Control+Home');
+    await window.keyboard.type('zzz');
+    await app.evaluate(({ clipboard }) => clipboard.writeText('pasted'));
+    await window.keyboard.press('ControlOrMeta+V');
+    await window.keyboard.press('ControlOrMeta+Z');
+    await window.keyboard.press('Backspace');
+    expect(await window.locator(RAW).innerText()).toBe(before);
+
+    await window.keyboard.press('ControlOrMeta+F');
+    await expect(window.locator('.raw-frame .cm-search')).toBeVisible();
+    await window.keyboard.press('Escape');
+    await expect(window.locator('.raw-frame .cm-search')).toHaveCount(0);
+
+    await window.locator(RAW).click();
+    await window.keyboard.press('Tab');
+    expect(await window.locator(RAW).innerText()).toBe(before);
+    await expect(window.locator(RAW)).not.toBeFocused();
+  });
+});

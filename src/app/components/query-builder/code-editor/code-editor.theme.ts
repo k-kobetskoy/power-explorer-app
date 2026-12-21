@@ -44,6 +44,14 @@ const filledMarker = (shape: string, mark: string, fill: string, markColor: stri
   }
 });
 
+const underline = (color: string) => ({
+  backgroundImage: 'none',
+  paddingBottom: '0',
+  textDecoration: `underline wavy ${color}`,
+  textDecorationSkipInk: 'none',
+  textUnderlineOffset: '3px'
+});
+
 /**
  * Editor chrome (background, text, gutters, selection) reads the app's theme tokens, so it
  * follows the active theme by itself. The two theme objects below only differ in what has no token:
@@ -141,8 +149,13 @@ const chromeTheme = {
     content: '""',
     '&::before': { display: 'none !important' },
     '&::after': { display: 'none !important' }
-  }
-};;
+  },
+  // The wave under a diagnostic is a text decoration: the SVG that CodeMirror draws in background-image cannot read CSS variables
+  '.cm-lintRange-error': underline('var(--error-icon)'),
+  '.cm-lintRange-warning': underline('var(--warning)'),
+  '.cm-diagnostic-error': { borderLeftColor: 'var(--error-icon)' },
+  '.cm-diagnostic-warning': { borderLeftColor: 'var(--warning)' }
+};
 
 /**
  * Dark theme for the CodeMirror editor
