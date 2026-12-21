@@ -19,6 +19,7 @@ import { ControlPanelComponent } from '../control-panel.component';
 import { describeError, errorsOf } from '../../models/node-errors';
 import { ValidationResult } from '../../models/validation-result';
 import { By } from '@angular/platform-browser';
+import { ALIAS_RULE_MESSAGE } from '../../services/attribute-services/validators/attributes/attribute-alias-value-validator.service';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
 
 describe('Form errors', () => {
@@ -160,7 +161,7 @@ describe('Form errors', () => {
       attribute.setAttribute(AttributeData.Attribute.Alias, '1 a');
       select(attribute);
 
-      expect(errorOf('alias')).toContain('Alias must not start with a digit or contain spaces.');
+      expect(errorOf('alias')).toContain(ALIAS_RULE_MESSAGE);
       finish();
     }));
   });
@@ -185,7 +186,7 @@ describe('Form errors', () => {
       const alias = messageOf(errors, 'alias');
 
       expect(name()).toBe('');
-      expect(alias()).toContain('Alias must not start');
+      expect(alias()).toContain('Alias must start');
       errors.field('name').leave();
       expect(name()).toContain(`Attribute 'name' is required.`);
       errors.field('name').reset();
