@@ -27,6 +27,8 @@ export type Action =
   | { turnOn: NodePath; via?: Via }
   | { parse: string }
   | { reset: true }
+  | { undo: true }
+  | { redo: true }
   // The view of the tree only
   | { select: NodePath }
   | { toggle: NodePath }
@@ -78,8 +80,11 @@ export interface ActionCase {
   before?: Action[];
   action: Action;
   expected: State;
-  /** The states Undo goes through, one press each, the last one has the XML from before the action. Empty: not a step. */
-  undo: Step[];
+  /**
+   * The states Undo goes through, one press each, the last one has the XML from before the action. Empty: not a step.
+   * Absent for Undo and Redo themselves, which move in the history.
+   */
+  undo?: Step[];
   /** The states Redo goes through. Default: one press to `expected`. */
   redo?: Step[];
   /**

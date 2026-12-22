@@ -2,10 +2,12 @@
 import { fakeAsync } from '@angular/core/testing';
 import { ActionDriver } from './action-driver';
 import { ActionCase, State, Step } from './action-types';
+import { selectionCases } from './cases/selection.cases';
 import { structureCases } from './cases/structure.cases';
 
 const groups: [string, ActionCase[]][] = [
   ['structure', structureCases],
+  ['selection', selectionCases],
 ];
 
 export function runActionCase(testCase: ActionCase): void {
@@ -24,22 +26,27 @@ export function runActionCase(testCase: ActionCase): void {
   expect(driver.state()).toEqual(testCase.expected);
   expect(driver.questions).toBe(0);
 
-  testCase.undo.forEach((step, index) => {
+  if (testCase.undo) {
+    checkHistory(driver, testCase, before.xml, earlier);
+  }
+  driver.destroy();
+}
+
+function checkHistory(driver: ActionDriver, { undo, redo, expected }: ActionCase, before: string, earlier: string): void {
+  undo.forEach((step, index) => {
     driver.undo();
-    expect({ undo: index + 1, ...driver.state() }).toEqual({ undo: index + 1, ...stateOf(step, before.xml) });
+    expect({ undo: index + 1, ...driver.state() }).toEqual({ undo: index + 1, ...stateOf(step, before) });
   });
   // The step before these is the load or the setup of the case, so the action made no other step
   driver.undo();
   expect(driver.state().xml).toBe(earlier);
   driver.redo();
-  expect(driver.state().xml).toBe(before.xml);
+  expect(driver.state().xml).toBe(before);
 
-  (testCase.redo ?? (testCase.undo.length ? [testCase.expected.selected] : [])).forEach((step, index) => {
+  (redo ?? (undo.length ? [expected.selected] : [])).forEach((step, index) => {
     driver.redo();
-    expect({ redo: index + 1, ...driver.state() }).toEqual({ redo: index + 1, ...stateOf(step, testCase.expected.xml) });
+    expect({ redo: index + 1, ...driver.state() }).toEqual({ redo: index + 1, ...stateOf(step, expected.xml) });
   });
-
-  driver.destroy();
 }
 
 function stateOf(step: Step, xml: string): State {

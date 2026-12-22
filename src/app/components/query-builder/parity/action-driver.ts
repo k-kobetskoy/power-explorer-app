@@ -185,6 +185,10 @@ export class ActionDriver {
       this.parse(action.parse);
     } else if ('reset' in action) {
       this.press(this.find(this.tree, '[data-testid="reset"]'));
+    } else if ('undo' in action) {
+      this.undo();
+    } else if ('redo' in action) {
+      this.redo();
     } else if ('select' in action) {
       this.select(action.select);
     } else if ('toggle' in action) {
