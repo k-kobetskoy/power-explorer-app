@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable, Subscriber } from 'rxjs';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
 import { RequestKind, ServerAnswer, ServerBehaviour } from './case-types';
-import { FakeTable, MAIN_SCHEMA, OTHER_SCHEMA } from './dataverse-schemas';
+import { FakeColumn, FakeTable, LOOKUPS, MAIN_SCHEMA, MANY_TO_MANY, OTHER_SCHEMA } from './dataverse-schemas';
 
 export const ENVIRONMENT_URLS = {
   main: 'https://main.example.invalid',
@@ -17,7 +17,17 @@ interface Call {
   subscriber: Subscriber<HttpEvent<unknown>>;
 }
 
-const TABLE_REQUEST = /EntityDefinitions\(LogicalName='([^']*)'\)\/(Attributes\?|OneToManyRelationships\?)/;
+const TABLE_REQUEST = /EntityDefinitions\(LogicalName='([^']*)'\)(.*)$/;
+
+const TABLE_REQUESTS: [RegExp, RequestKind][] = [
+  [/^\/Attributes\?.*\$filter=/, 'columns'],
+  [/^\/Attributes\?/, 'joinColumns'],
+  [/^\/Attributes\(LogicalName=/, 'options'],
+  [/^\/Attributes\/Microsoft\.Dynamics\.CRM\.LookupAttributeMetadata\?/, 'lookupTargets'],
+  [/^\/Attributes\/Microsoft\.Dynamics\.CRM\.DateTimeAttributeMetadata\?/, 'dateColumns'],
+  [/^\/OneToManyRelationships\?/, 'hierarchyKeys'],
+  [/^\?.*ManyToManyRelationships/, 'relationships'],
+];
 
 /**
  * The metadata part of the Dataverse Web API, at the HTTP level. Requests wait until `answer` is called, so
@@ -83,12 +93,9 @@ export class FakeDataverse implements HttpBackend {
 
 function parse(url: string): { kind: RequestKind; table: string } {
   const match = TABLE_REQUEST.exec(url);
-  if (match) {
-    const table = decodeURIComponent(match[1]);
-    if (match[2] === 'OneToManyRelationships?') {
-      return { kind: 'hierarchyKeys', table };
-    }
-    return { kind: url.includes('$filter=') ? 'columns' : 'joinColumns', table };
+  const kind = match && TABLE_REQUESTS.find(([pattern]) => pattern.test(match[2]))?.[1];
+  if (kind) {
+    return { kind, table: decodeURIComponent(match[1]) };
   }
   if (url.includes('/EntityDefinitions?')) {
     return { kind: 'entities', table: '' };
@@ -96,7 +103,7 @@ function parse(url: string): { kind: RequestKind; table: string } {
   throw new Error(`The fake Dataverse does not know this request: ${url}`);
 }
 
-function bodyFor(url: string, kind: RequestKind, tableName: string): { value: object[] } | undefined {
+function bodyFor(url: string, kind: RequestKind, tableName: string): object | undefined {
   const schema: FakeTable[] = url.startsWith(ENVIRONMENT_URLS.other) ? OTHER_SCHEMA : MAIN_SCHEMA;
 
   if (kind === 'entities') {
@@ -115,6 +122,23 @@ function bodyFor(url: string, kind: RequestKind, tableName: string): { value: ob
   if (kind === 'hierarchyKeys') {
     return { value: table.hierarchyKeys.map(ReferencedAttribute => ({ ReferencedAttribute })) };
   }
+  if (kind === 'relationships') {
+    return relationshipsOf(table.logicalName, schema);
+  }
+  if (kind === 'options') {
+    const name = /Attributes\(LogicalName='([^']*)'\)/.exec(url)![1];
+    const options = table.columns.find(column => column.logicalName === name)?.options;
+    return options && optionsBody(url, options);
+  }
+  if (kind === 'lookupTargets') {
+    return { value: table.columns.filter(column => column.targets).map(column => ({ LogicalName: column.logicalName, Targets: column.targets })) };
+  }
+  if (kind === 'dateColumns') {
+    return {
+      value: table.columns.filter(column => column.attributeType === 'DateTime')
+        .map(column => ({ LogicalName: column.logicalName, Format: 'DateAndTime', DateTimeBehavior: { Value: 'UserLocal' } }))
+    };
+  }
 
   return {
     value: table.columns.map(column => ({
@@ -128,4 +152,39 @@ function bodyFor(url: string, kind: RequestKind, tableName: string): { value: ob
       AttributeOf: null,
     }))
   };
+}
+
+// Only the tables of the environment take part in a relationship
+function relationshipsOf(tableName: string, schema: FakeTable[]): object {
+  const present = (name: string) => schema.some(table => table.logicalName === name);
+  const relationship = ({ schemaName, table, column, target, targetColumn }: typeof LOOKUPS[number]) => ({
+    SchemaName: schemaName, ReferencingEntity: table, ReferencingAttribute: column, ReferencedEntity: target, ReferencedAttribute: targetColumn
+  });
+  const lookups = LOOKUPS.filter(one => present(one.table) && present(one.target));
+
+  return {
+    LogicalName: tableName,
+    OneToManyRelationships: lookups.filter(one => one.target === tableName).map(relationship),
+    ManyToOneRelationships: lookups.filter(one => one.table === tableName).map(relationship),
+    ManyToManyRelationships: MANY_TO_MANY.filter(one => one.tables.includes(tableName) && one.tables.every(present)).map(one => ({
+      SchemaName: one.schemaName,
+      IntersectEntityName: one.intersect,
+      Entity1LogicalName: one.tables[0],
+      Entity1IntersectAttribute: one.columns[0],
+      Entity2LogicalName: one.tables[1],
+      Entity2IntersectAttribute: one.columns[1],
+    }))
+  };
+}
+
+function optionsBody(url: string, options: NonNullable<FakeColumn['options']>): object {
+  const [first, ...rest] = options.map(([Value, label]) => ({ Value, Label: { UserLocalizedLabel: { Label: label } } }));
+
+  if (url.includes('BooleanAttributeMetadata')) {
+    return { TrueOption: first, FalseOption: rest[0] };
+  }
+  if (url.includes('StateAttributeMetadata') || url.includes('StatusAttributeMetadata')) {
+    return { Options: [first, ...rest] };
+  }
+  return { OptionSet: { Options: [first, ...rest] } };
 }

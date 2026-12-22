@@ -44,7 +44,8 @@ export interface Expectation {
 
 export type EnvironmentName = 'main' | 'other' | 'none';
 
-export type RequestKind = 'entities' | 'columns' | 'joinColumns' | 'hierarchyKeys';
+export type RequestKind =
+  | 'entities' | 'columns' | 'joinColumns' | 'hierarchyKeys' | 'relationships' | 'options' | 'lookupTargets' | 'dateColumns';
 
 /** `wait`: no answer yet. `fail`: a server error. `signIn`: the request is not sent because a sign-in is needed. */
 export type ServerAnswer = 'ok' | 'wait' | 'fail' | 'signIn';
