@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>spike strip</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; font: 13px sans-serif; }
+    #bar { height: 40px; background: #333; color: #fff; display: flex; align-items: center; gap: 4px; padding: 0 8px; }
+    #menu { position: absolute; top: 40px; left: 8px; width: 220px; height: 160px; background: #fff; border: 2px solid #c00; display: none; }
+  </style>
+</head>
+<body>
+  <div id="bar"><button id="tab-a">Tab a</button><button id="tab-b">Tab b</button><button id="open-menu">Menu</button></div>
+  <div id="menu">dropdown over the tab</div>
+  <script src="./strip.js"></script>
+</body>
+</html>

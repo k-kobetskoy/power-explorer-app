@@ -1,0 +1,42 @@
+{
+ "tabs": [
+  {
+   "id": "a",
+   "webContentsId": 2,
+   "pid": 53764
+  },
+  {
+   "id": "b",
+   "webContentsId": 3,
+   "pid": 17164
+  }
+ ],
+ "ipcPerTab": {
+  "a": "Spike environment (view 2)",
+  "b": "Spike environment (view 3)"
+ },
+ "ipcSenders": [
+  "3:top",
+  "2:top"
+ ],
+ "zoomDefaultMode": {
+  "aSetTo1": 1,
+  "bReads": 1
+ },
+ "zoomIsolatedMode": {
+  "aSetTo2": 2,
+  "bReads": 0
+ },
+ "hotkeys": {
+  "idsOfTabs": [
+   2,
+   3
+  ],
+  "stripId": 1,
+  "ctrlKeysSeenPerView": []
+ },
+ "expandedStrip": {
+  "clickOnTransparentAreaReachedTab": 0,
+  "clickAfterCollapseReachedTab": 1
+ }
+}

@@ -35,7 +35,7 @@ export class AppComponent implements OnInit, OnDestroy {
     public readonly themeService: ThemeService,
   ) {
     // Check if we're running in an iframe
-    this.isIframe = window !== window.parent && !window.opener;
+    this.isIframe = false;
   }
 
   ngOnInit(): void {

@@ -1,0 +1,53 @@
+{
+ "original": {
+  "item8": {
+   "alwaysNew": false,
+   "appTabsAfterFirstClick": 1,
+   "appTabsAfterSecondClick": 1,
+   "secondTabBooted": null
+  }
+ },
+ "changedToAlwaysNew": {
+  "item8": {
+   "alwaysNew": true,
+   "appTabsAfterFirstClick": 2,
+   "appTabsAfterSecondClick": 3,
+   "secondTabBooted": true
+  },
+  "item9": {
+   "raw": {
+    "id1": "8e2a9e92",
+    "idDup": "8e2a9e92",
+    "idOpen": "c15adef0",
+    "idCreated": null
+   },
+   "differentPerTab": true,
+   "survivesReload": true,
+   "duplicatedTabHasSameId": true,
+   "windowOpenHasSameId": true,
+   "tabsCreateByBackgroundIsEmpty": true
+  },
+  "item10": {
+   "tab1Reads": "User One",
+   "tab2Reads": "User Two",
+   "tab1CannotSeeOtherByItsOwnKey": "it can read the key if it knows it",
+   "otherTabsGetOnChanged": "auth:c15adef0-f0fe-45fb-900c-a61679d71844@session",
+   "storageSessionAccessLevelFromExtensionPage": "works",
+   "currentSharedKeyAfterBothWrite": "from-tab-2"
+  },
+  "item11": {
+   "fromSecondTab": {
+    "windowType": "normal",
+    "redirectSeen": "http://localhost:47615/?code=made-up&state=s"
+   },
+   "fromFirstTab": {
+    "windowType": "normal",
+    "redirectSeen": "http://localhost:47615/?code=made-up&state=s"
+   },
+   "concurrentFromBothTabs": [
+    "http://localhost:47615/?code=made-up&sta",
+    "http://localhost:47615/?code=made-up&sta"
+   ]
+  }
+ }
+}

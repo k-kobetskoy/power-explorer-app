@@ -1,0 +1,207 @@
+{
+ "item1": {
+  "frameUrls": [
+   "pe-app://bundle/shell.html?tabs=2",
+   "pe-app://bundle/querybuilder?session=a",
+   "pe-app://bundle/querybuilder?session=b"
+  ],
+  "baseHref": "pe-app://bundle/",
+  "sessionIds": [
+   "a",
+   "b"
+  ],
+  "cspViolationsAndErrors": [],
+  "otherErrors": [],
+  "cspHeaderSeenByFrame": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.dynamics.com; object-src 'none'; base-uri 'self'",
+  "afterPushState": "pe-app://bundle/querybuilder?session=a&x=1"
+ },
+ "item2": {
+  "parentBridgeIsSameAsChildWindowElectron": true,
+  "childCallsParentBridge": {
+   "getActiveAccount": {
+    "a": {
+     "name": "Spike User",
+     "username": "user@example.test",
+     "homeAccountId": "spike-1"
+    },
+    "b": {
+     "name": "Spike User",
+     "username": "user@example.test",
+     "homeAccountId": "spike-1"
+    }
+   },
+   "getActive": {
+    "a": {
+     "success": true,
+     "environment": {
+      "id": "1",
+      "friendlyName": "Spike environment (view 1)",
+      "urlName": "spike",
+      "url": "https://spike.crm.dynamics.com",
+      "apiUrl": "https://spike.crm.dynamics.com"
+     }
+    },
+    "b": {
+     "success": true,
+     "environment": {
+      "id": "1",
+      "friendlyName": "Spike environment (view 1)",
+      "urlName": "spike",
+      "url": "https://spike.crm.dynamics.com",
+      "apiUrl": "https://spike.crm.dynamics.com"
+     }
+    }
+   },
+   "getToken": {
+    "a": {
+     "success": true,
+     "accessToken": "made-up-token"
+    },
+    "b": {
+     "success": true,
+     "accessToken": "made-up-token"
+    }
+   },
+   "isElectron": {
+    "a": true,
+    "b": true
+   }
+  },
+  "ipcSenderSeenByMain": {
+   "calls": 14,
+   "allFromTopFrame": true,
+   "webContentsIds": [
+    1
+   ],
+   "frameUrls": [
+    "pe-app://bundle/shell.html?tabs=2"
+   ]
+  },
+  "eventsReceivedByChildCallbacks": {
+   "a": [
+    [
+     "sign-in-started",
+     {
+      "resource": "r"
+     }
+    ],
+    [
+     "environment-changed",
+     {
+      "friendlyName": "E"
+     }
+    ],
+    [
+     "update-available",
+     {
+      "version": "9.9.9"
+     }
+    ]
+   ],
+   "b": [
+    [
+     "sign-in-started",
+     {
+      "resource": "r"
+     }
+    ],
+    [
+     "environment-changed",
+     {
+      "friendlyName": "E"
+     }
+    ],
+    [
+     "update-available",
+     {
+      "version": "9.9.9"
+     }
+    ]
+   ]
+  },
+  "unsubscribeIsAFunction": {
+   "a": "function",
+   "b": "function"
+  },
+  "accountChangedUpdatedBothTabs": {
+   "a": true,
+   "b": true
+  },
+  "afterChildReload": {
+   "newErrorsInShell": [
+    "pageerror: Cannot read properties of undefined (reading 'push')",
+    "pageerror: Cannot read properties of undefined (reading 'push')"
+   ],
+   "bStillGetsEvents": 3
+  },
+  "plainSubframeHasWindowElectron": "undefined",
+  "afterTabClose": {
+   "newErrorsInShell": [
+    "pageerror: Blocked a restricted frame with origin \"pe-app://bundle\" from accessing another frame.",
+    "pageerror: Blocked a restricted frame with origin \"pe-app://bundle\" from accessing another frame."
+   ]
+  }
+ },
+ "item3": {
+  "events": [
+   {
+    "kind": "did-fail-load",
+    "code": -30,
+    "desc": "ERR_BLOCKED_BY_CSP",
+    "url": "https://external.example.test/from-child",
+    "isMain": false
+   },
+   {
+    "kind": "did-fail-load",
+    "code": -30,
+    "desc": "ERR_BLOCKED_BY_CSP",
+    "url": "https://external.example.test/from-shell",
+    "isMain": false
+   },
+   {
+    "kind": "window-open",
+    "url": "https://external.example.test/blank"
+   },
+   {
+    "kind": "window-open",
+    "url": "https://external.example.test/open"
+   }
+  ],
+  "childStillOnApp": [
+   null,
+   null
+  ],
+  "windows": 1,
+  "withoutCsp": [
+   {
+    "kind": "will-frame-navigate",
+    "url": "https://external.example.test/x",
+    "isMainFrame": false,
+    "allowed": false
+   },
+   {
+    "kind": "will-frame-navigate",
+    "url": "https://external.example.test/y",
+    "isMainFrame": false,
+    "allowed": false
+   },
+   {
+    "kind": "will-frame-navigate",
+    "url": "pe-app://bundle/strip.html?again=1",
+    "isMainFrame": false,
+    "allowed": true
+   },
+   {
+    "kind": "will-frame-navigate",
+    "url": "https://external.example.test/top",
+    "isMainFrame": true,
+    "allowed": false
+   }
+  ],
+  "withoutCspFramesAfter": [
+   "file:///C:/Users/Kostiantyn_Kobetskyi/multica_workspaces_desktop-api.multica.ai/personalblo-07a2d896cad3/per-230-cdbda854ffc1/worktree/spike/desktop/navtest.html",
+   "pe-app://bundle/strip.html?again=1",
+   "pe-app://bundle/strip.html"
+  ]
+ }
+}
