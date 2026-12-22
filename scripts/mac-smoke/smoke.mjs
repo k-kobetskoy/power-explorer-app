@@ -63,12 +63,21 @@ try {
     const window = BrowserWindow.getAllWindows()[0];
     find(Menu.getApplicationMenu().items).click(undefined, window, window.webContents);
   }, role);
+  await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    window.show();
+    window.focus();
+    window.webContents.focus();
+  });
   await page.locator('#smoke-from').focus();
   await clickMenuItem('selectall');
   await clickMenuItem('copy');
+  const clipboardText = () => app.evaluate(({ clipboard }) => clipboard.readText());
+  assert.equal(await clipboardText(), 'smoke text', 'copy did not reach the clipboard');
   await page.locator('#smoke-to').focus();
   await clickMenuItem('paste');
-  assert.equal(await page.locator('#smoke-to').inputValue(), 'smoke text');
+  const pasted = await page.locator('#smoke-to').inputValue();
+  assert.equal(pasted, 'smoke text', `paste did not fill the input, page focus: ${await page.evaluate(() => document.hasFocus())}`);
 
   console.log('Smoke check passed');
 } finally {
