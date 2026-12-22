@@ -53,6 +53,8 @@ test.describe('PER-240 the condition form keeps its input across the change of t
     const from = field(window, 'multi-value-first');
     await expect(from).toHaveValue('1', { timeout: METADATA_WAIT });
     await typeAndExpectKept(window, from, { start: '15', middle: '0', tail: 1, written: text => `<value>${text}</value>` });
+    await typeAndExpectKept(window, field(window, 'multi-value-second'),
+      { start: '95', middle: '0', tail: 1, written: text => `<value>${text}</value>` });
 
     await loadQuery(app, window, query(byList));
     await conditionRow(window).click();
@@ -146,7 +148,7 @@ test.describe('PER-240 the condition form keeps its input across the change of t
     await stepUntil(window, 'redo', shows('name', 'typed_last'));
 
     const operator = field(window, 'string-operator');
-    const operatorShows = (label: string) => () => expect(operator).toContainText(label, STEP_WAIT);
+    const operatorShows = (label: string) => () => expect(operator).toHaveText(label, STEP_WAIT);
     await chooseOption(window, 'string-operator', 'Not Equal');
     await expectXml(window, 'operator="ne"');
     await stepUntil(window, 'undo', operatorShows('Equal'));
