@@ -131,6 +131,7 @@
         }
       ],
       "icon": "build/icon.png",
+      "artifactName": "Power-Explorer-${version}-mac-${arch}.${ext}",
       "category": "public.app-category.developer-tools",
       "identity": "-",
       "hardenedRuntime": false
