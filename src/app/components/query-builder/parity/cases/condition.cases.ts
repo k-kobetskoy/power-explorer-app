@@ -1,6 +1,6 @@
 /** The fields of a condition and of its values: column, entity, operator, value, list of values and pair. */
 import { Action, ActionCase } from '../action-types';
-import { REDO_SELECTION } from './quirks';
+import { HISTORY_SELECTION } from './quirks';
 import { accountQuery, condition, filter, link, value } from './rendered-xml';
 
 const AT = 'entity/filter/condition';
@@ -21,13 +21,13 @@ const change = (name: string, xml: string, action: Action, expected: string): Ac
 
 // The history selects the first node that a step brings back, so these two move from the condition to a value node
 const changeBringingBack = (name: string, xml: string, action: Action, expected: string): ActionCase =>
-  ({ ...change(name, xml, action, expected), undo: [VALUE] });
+  ({ ...change(name, xml, action, expected), undo: [VALUE], quirk: HISTORY_SELECTION });
 
 const changeAdding = (name: string, xml: string, action: Action, expected: string): ActionCase =>
-  ({ ...change(name, xml, action, expected), redo: [VALUE], quirk: REDO_SELECTION });
+  ({ ...change(name, xml, action, expected), redo: [VALUE], quirk: HISTORY_SELECTION });
 
 const changeValues = (name: string, xml: string, action: Action, expected: string, undone: string, redone: string): ActionCase =>
-  ({ ...change(name, xml, action, expected), undo: [undone], redo: [redone], quirk: REDO_SELECTION });
+  ({ ...change(name, xml, action, expected), undo: [undone], redo: [redone], quirk: HISTORY_SELECTION });
 
 const unchanged = (name: string, xml: string, action: Action): ActionCase => ({
   name,
@@ -57,6 +57,7 @@ export const conditionCases: ActionCase[] = [
     expected: { xml: query('attribute="description" operator="eq"'), selected: AT },
     // Undo and Redo select the first node that comes back
     undo: [VALUE],
+    quirk: HISTORY_SELECTION,
   },
   change('takes operator and value away with the column', query('attribute="name" operator="ne" value="a"'), { clear: 'attribute', on: AT },
     query('operator="eq"')),
@@ -78,6 +79,8 @@ export const conditionCases: ActionCase[] = [
   // ---- Entity ----
   change('picks the entity of the condition column', linked('attribute="fullname" operator="eq"'), { pick: 'entityname', on: AT, option: 'c' },
     linked('entityname="c" attribute="fullname" operator="eq"')),
+  change('takes the entity of the condition column away', linked('entityname="c" attribute="fullname" operator="eq"'),
+    { pick: 'entityname', on: AT, option: '' }, linked('attribute="fullname" operator="eq"')),
 
   // ---- Operator ----
   change('keeps the value for another operator with one value', query(eqName), { pick: 'operator', on: AT, option: 'ne' },
@@ -185,7 +188,7 @@ export const conditionCases: ActionCase[] = [
     expected: { xml: query(between, ...list('1')), selected: AT },
     undo: [`${VALUE}[1]`],
     redo: [VALUE],
-    quirk: REDO_SELECTION,
+    quirk: HISTORY_SELECTION,
   },
   unchanged('keeps an empty value of a pair that nobody edited', query(between, ...list('1', '')), { leavePair: true, on: AT }),
   changeAdding('pastes both values of Between in one step', query(between), { pastePair: '1\n9', on: AT }, query(between, ...list('1', '9'))),

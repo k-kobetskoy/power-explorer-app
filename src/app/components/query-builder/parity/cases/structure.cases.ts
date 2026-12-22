@@ -1,6 +1,6 @@
 /** Actions that change what nodes the query has and where they are. */
 import { ActionCase } from '../action-types';
-import { REDO_SELECTION, STALE_SELECTION } from './quirks';
+import { HISTORY_SELECTION, STALE_SELECTION } from './quirks';
 import { accountQuery, attr, condition, el, entity, fetch, filter, link, off, offBlock, value } from './rendered-xml';
 
 const name = attr('name');
@@ -47,7 +47,7 @@ export const structureCases: ActionCase[] = [
     expected: { xml: accountQuery(filter(condition('operator="eq"'))), selected: 'entity/filter/condition' },
     undo: ['entity'],
     redo: ['entity/filter'],
-    quirk: REDO_SELECTION,
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'adds a link to the entity',
@@ -69,6 +69,7 @@ export const structureCases: ActionCase[] = [
     action: { add: 'condition', to: 'entity/filter' },
     expected: { xml: accountQuery(filter(nameIsA, condition('operator="eq"'))), selected: 'entity/filter/condition[1]' },
     undo: ['entity/filter/condition'],
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'adds a filter inside a filter',
@@ -77,7 +78,7 @@ export const structureCases: ActionCase[] = [
     expected: { xml: accountQuery(filter(nameIsA, filter(condition('operator="eq"')))), selected: 'entity/filter/filter/condition' },
     undo: ['entity/filter/condition'],
     redo: ['entity/filter/filter'],
-    quirk: REDO_SELECTION,
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'gives a link added to a filter the type any',
@@ -85,6 +86,7 @@ export const structureCases: ActionCase[] = [
     action: { add: 'link-entity', to: 'entity/filter' },
     expected: { xml: accountQuery(filter(nameIsA, link('link-type="any"'))), selected: 'entity/filter/link-entity' },
     undo: ['entity/filter/condition'],
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'adds an attribute to a link',
@@ -99,6 +101,7 @@ export const structureCases: ActionCase[] = [
     action: { add: 'value', to: 'entity/filter/condition' },
     expected: { xml: accountQuery(filter(condition('attribute="name" operator="in"', value('a'), value()))), selected: 'entity/filter/condition/value[1]' },
     undo: ['entity/filter/condition/value'],
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'adds another node of the same type from the form',
@@ -107,6 +110,7 @@ export const structureCases: ActionCase[] = [
     expected: { xml: accountQuery(name, revenue, attr('')), selected: 'entity/attribute[2]' },
     before: [{ select: 'entity/attribute' }],
     undo: ['entity/attribute[1]'],
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'adds another node of the same type from the row, from another selection',
@@ -114,6 +118,7 @@ export const structureCases: ActionCase[] = [
     action: { addAnother: 'entity/filter/condition', via: 'row' },
     expected: { xml: accountQuery(filter(nameIsA, condition('operator="eq"'))), selected: 'entity/filter/condition[1]' },
     undo: ['entity/filter/condition'],
+    quirk: HISTORY_SELECTION,
   },
 
   // ---- Delete ----
@@ -151,7 +156,7 @@ export const structureCases: ActionCase[] = [
     expected: { xml: accountQuery(name, tags), selected: 'entity/attribute[1]' },
     undo: ['entity/attribute[1]'],
     redo: ['entity/attribute'],
-    quirk: REDO_SELECTION,
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'deletes a first child and selects the parent',
@@ -303,7 +308,7 @@ export const structureCases: ActionCase[] = [
     expected: { xml: accountQuery(off(name), revenue, tags), selected: 'entity/attribute[2]' },
     undo: ['entity/attribute'],
     redo: ['entity/attribute'],
-    quirk: REDO_SELECTION,
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'turns a filter off with its conditions',
@@ -329,7 +334,7 @@ export const structureCases: ActionCase[] = [
     expected: { xml: accountQuery(name, revenue), selected: 'entity/attribute[1]' },
     undo: ['entity/attribute'],
     redo: ['entity/attribute'],
-    quirk: REDO_SELECTION,
+    quirk: HISTORY_SELECTION,
   },
 
   // ---- Parse and reset ----

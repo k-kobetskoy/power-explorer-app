@@ -1,5 +1,6 @@
 /** Which node is selected after a delete, a Parse and a collapse (PER-151), and after Undo and Redo. */
 import { Action, ActionCase } from '../action-types';
+import { HISTORY_SELECTION } from './quirks';
 import { accountQuery, attr, condition, entity, fetch, filter, link } from './rendered-xml';
 
 const name = attr('name');
@@ -44,6 +45,7 @@ export const selectionCases: ActionCase[] = [
     action: { remove: 'entity/filter[1]', via: 'row' },
     expected: { xml: accountQuery(filter(nameIsA)), selected: 'entity/filter' },
     undo: ['entity/filter[1]'],
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'selects the previous sibling when the Delete key removes the last one',
@@ -97,6 +99,7 @@ export const selectionCases: ActionCase[] = [
     action: { parse: accountQuery(name) },
     expected: { xml: accountQuery(name), selected: 'entity' },
     undo: ['entity'],
+    quirk: afterParseUndo,
   },
   {
     name: 'selects the fetch when Parse takes the entity away',
@@ -105,6 +108,7 @@ export const selectionCases: ActionCase[] = [
     action: { parse: fetch() },
     expected: { xml: fetch(), selected: 'fetch' },
     undo: ['entity'],
+    quirk: afterParseUndo,
   },
   {
     name: 'keeps the place after Parse changes the entity',

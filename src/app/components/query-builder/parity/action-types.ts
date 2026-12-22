@@ -39,7 +39,7 @@ export type Action =
   // The form of a node, which the action selects first
   /** Replaces the text of the field letter by letter, then leaves the field, or presses Enter in it. */
   | { write: Field; on: NodePath; text: string; emptyFirst?: true; enter?: true }
-  /** Picks an option of a list. */
+  /** Picks an option of a list. An empty `option` is the default item, which takes the attribute out of the query. */
   | { pick: Field; on: NodePath; option: string }
   /** Clicks a checkbox. */
   | { check: Field; on: NodePath }

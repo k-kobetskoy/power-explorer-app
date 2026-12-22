@@ -1,6 +1,6 @@
 /** The fields of a link-entity, the relationship picks and the N:N pair. */
 import { Action, ActionCase } from '../action-types';
-import { REDO_SELECTION } from './quirks';
+import { HISTORY_SELECTION } from './quirks';
 import { accountQuery, attr, link } from './rendered-xml';
 
 const AT = 'entity/link-entity';
@@ -59,7 +59,9 @@ export const linkCases: ActionCase[] = [
   change('writes the alias in one step', linked(contact), { write: 'alias', on: AT, text: 'people' }, linked(`${contact} alias="people"`)),
   change('clears the alias', linked(`${contact} alias="people"`), { clear: 'alias', on: AT }, linked(contact)),
   change('picks the link type', linked(contact), { pick: 'link-type', on: AT, option: 'outer' }, linked(`${contact} link-type="outer"`)),
-  change('turns Intersect on', linked(contact), { check: 'intersect', on: AT }, linked(`${contact} intersect="true"`)),
+  change('takes the link type away with Default', linked(`${contact} link-type="outer"`), { pick: 'link-type', on: AT, option: '' },
+    linked(contact)),
+  change('turns Intersect on',linked(contact), { check: 'intersect', on: AT }, linked(`${contact} intersect="true"`)),
   change('turns Intersect off', linked(`${contact} intersect="true"`), { check: 'intersect', on: AT }, linked(contact)),
   change('turns Visible on', linked(contact), { check: 'visible', on: AT }, linked(`${contact} visible="true"`)),
 
@@ -84,7 +86,7 @@ export const linkCases: ActionCase[] = [
     expected: { xml: linked(leadPair, link('name="lead" from="leadid" to="leadid"', fullname)), selected: UNDER },
     undo: [AT],
     redo: [AT],
-    quirk: REDO_SELECTION,
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'gives outer to both links of a new pair',
@@ -97,7 +99,7 @@ export const linkCases: ActionCase[] = [
     },
     undo: [AT],
     redo: [AT],
-    quirk: REDO_SELECTION,
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'moves another link type to the intersect link of a new pair',
@@ -106,7 +108,7 @@ export const linkCases: ActionCase[] = [
     expected: { xml: linked('name="accountlead" from="accountid" to="accountid" link-type="inner" intersect="true"', toLead), selected: UNDER },
     undo: [AT],
     redo: [AT],
-    quirk: REDO_SELECTION,
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'changes both links to another pair in one step',
@@ -115,7 +117,7 @@ export const linkCases: ActionCase[] = [
     expected: { xml: linked(campaignPair, toCampaign), selected: UNDER },
     undo: [AT],
     redo: [AT],
-    quirk: REDO_SELECTION,
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'adds the missing link to the target when the pair changes',
@@ -125,7 +127,7 @@ export const linkCases: ActionCase[] = [
     expected: { xml: linked(campaignPair, toCampaign), selected: UNDER },
     undo: [AT],
     redo: [AT],
-    quirk: REDO_SELECTION,
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'adds the link to the target of a pair',
@@ -141,6 +143,7 @@ export const linkCases: ActionCase[] = [
     expected: { xml: linked('name="contact"'), selected: AT },
     // Undo selects the link that comes back
     undo: [UNDER],
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'keeps a target link that has something in it',
@@ -155,6 +158,7 @@ export const linkCases: ActionCase[] = [
     action: { clear: 'name', on: AT },
     expected: { xml: linked(''), selected: AT },
     undo: [UNDER],
+    quirk: HISTORY_SELECTION,
   },
   {
     name: 'breaks the pair when another relationship is picked',
@@ -162,5 +166,6 @@ export const linkCases: ActionCase[] = [
     action: { pickRelation: 'contact_customer_accounts', on: AT },
     expected: { xml: linked(contact), selected: AT },
     undo: [UNDER],
+    quirk: HISTORY_SELECTION,
   },
 ];

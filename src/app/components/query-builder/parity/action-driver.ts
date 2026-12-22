@@ -376,7 +376,7 @@ export class ActionDriver {
     }
     const element = this.find(this.panel, selector);
     // The fields under Advanced take the focus only while the block is open
-    const closed = element.closest('hlm-accordion-item')?.querySelector<HTMLElement>('[aria-expanded="false"]');
+    const closed = element.closest('hlm-accordion-item')?.querySelector<HTMLElement>('hlm-accordion-trigger [aria-expanded="false"]');
     if (closed) {
       this.press(closed);
     }
