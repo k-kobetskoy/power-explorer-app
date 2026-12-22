@@ -59,13 +59,21 @@ const MARK_WAIT = 60_000;
  */
 async function markText(window: Page, mark: Locator): Promise<string> {
   const tooltip = window.getByRole('tooltip').filter({ hasNotText: 'Load the XML into the query tree' });
+  // A tooltip stays open while the mouse is on it, so the mouse goes to a corner first
+  const closeTooltip = async (): Promise<void> => {
+    await window.mouse.move(5, 5);
+    await expect(tooltip).toHaveCount(0);
+  };
+
   await expect(mark).toBeVisible({ timeout: MARK_WAIT });
   // The tooltip of an earlier mark must be gone, or it could be read instead of this one
-  await window.mouse.move(5, 5);
-  await expect(tooltip).toHaveCount(0);
+  await closeTooltip();
   await mark.hover();
   await expect(tooltip.first()).toBeVisible();
-  return tooltip.first().innerText();
+  const text = await tooltip.first().innerText();
+  // An open tooltip can cover the row that the test clicks next
+  await closeTooltip();
+  return text;
 }
 
 /** The text of the tooltip of an error icon. */
