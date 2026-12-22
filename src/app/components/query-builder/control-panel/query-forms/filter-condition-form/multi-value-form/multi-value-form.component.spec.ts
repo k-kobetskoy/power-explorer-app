@@ -32,7 +32,7 @@ describe('MultiValueFormComponent', () => {
     tree = TestBed.inject(NodeTreeService);
     service = TestBed.inject(MultiValueNodesService);
     const entity = tree.getNodeTree().value.root.next;
-    condition = tree.addNode(QueryNodeData.Filter.NodeName, entity).next;
+    condition = tree.addNode(QueryNodeData.Filter.NodeName, entity).next!;
     condition.setAttribute(AttributeData.Condition.Attribute, 'name');
     condition.setAttribute(AttributeData.Condition.Operator, operator);
     tree.addValueNodes(condition, initial);
@@ -64,7 +64,7 @@ describe('MultiValueFormComponent', () => {
   const removeButtons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('li:not([hidden]) .chip-remove'));
   const counter = () => el.querySelector('.h-6')?.textContent.replace(/\s+/g, ' ').trim();
   const button = (name: string) => Array.from(el.querySelectorAll('button')).find(candidate => candidate.textContent.trim() === name);
-  const live = () => el.querySelector('.sr-only').textContent.trim();
+  const live = () => el.querySelector('.sr-only')!.textContent.trim();
 
   function type(text: string): void {
     field().focus();
@@ -159,7 +159,7 @@ describe('MultiValueFormComponent', () => {
       removeButtons()[1].click();
       settle();
 
-      expect(service.getValueNodes(condition)).toEqual([first, jasmine.anything()]);
+      expect(service.getValueNodes(condition)).toEqual([first, expect.anything()]);
       expect(service.getValueNodes(condition)).not.toContain(second);
       expect(values()).toEqual(['a', 'b']);
       finish();
@@ -171,7 +171,7 @@ describe('MultiValueFormComponent', () => {
 
       removeButtons()[0].dispatchEvent(down);
 
-      expect(down.defaultPrevented).toBeTrue();
+      expect(down.defaultPrevented).toBe(true);
       finish();
     }));
 
@@ -213,7 +213,7 @@ describe('MultiValueFormComponent', () => {
 
         expect(values()).toEqual(['b', 'c']);
         expect(document.activeElement).toBe(removeButtons()[0]);
-        expect(el.querySelector('.chip-text').textContent).toBe('b');
+        expect(el.querySelector('.chip-text')!.textContent).toBe('b');
         finish();
       }));
 
@@ -258,7 +258,7 @@ describe('MultiValueFormComponent', () => {
       tree.getNodeTree().subscribe(() => changes++);
       changes = 0;
 
-      button('Remove all').click();
+      button('Remove all')!.click();
       settle();
 
       expect(values()).toEqual([]);
@@ -295,11 +295,11 @@ describe('MultiValueFormComponent', () => {
         expect(chipTexts().length).toBe(24);
         expect(counter()).toContain('31 values');
 
-        button('Show all 31').click();
+        button('Show all 31')!.click();
         settle();
         expect(chipTexts().length).toBe(31);
 
-        button('Show less').click();
+        button('Show less')!.click();
         settle();
         expect(chipTexts().length).toBe(24);
         finish();
@@ -308,11 +308,11 @@ describe('MultiValueFormComponent', () => {
       it('tells a screen reader whether the list is open: aria-expanded on Show all and Show less', fakeAsync(() => {
         setup('in', many(31));
 
-        expect(button('Show all 31').getAttribute('aria-expanded')).toBe('false');
+        expect(button('Show all 31')!.getAttribute('aria-expanded')).toBe('false');
 
-        button('Show all 31').click();
+        button('Show all 31')!.click();
         settle();
-        expect(button('Show less').getAttribute('aria-expanded')).toBe('true');
+        expect(button('Show less')!.getAttribute('aria-expanded')).toBe('true');
         finish();
       }));
 
@@ -330,7 +330,7 @@ describe('MultiValueFormComponent', () => {
 
       it('moves the focus to the previous chip after the last one of an open list', fakeAsync(() => {
         setup('in', many(31));
-        button('Show all 31').click();
+        button('Show all 31')!.click();
         settle();
         removeButtons()[30].focus();
 
@@ -431,7 +431,7 @@ describe('MultiValueFormComponent', () => {
     it('the label says "Add values" once there are values', fakeAsync(() => {
       setup('in', ['a']);
 
-      expect(el.querySelector('label').textContent).toContain('Add values');
+      expect(el.querySelector('label')!.textContent).toContain('Add values');
       finish();
     }));
   });
@@ -442,7 +442,7 @@ describe('MultiValueFormComponent', () => {
 
       const event = paste('Contoso\r\nFabrikam\nNorthwind\n');
 
-      expect(event.defaultPrevented).toBeTrue();
+      expect(event.defaultPrevented).toBe(true);
       expect(values()).toEqual(['Contoso', 'Fabrikam', 'Northwind']);
       expect(field().value).toBe('');
       expect(counter()).toContain('3 values · 3 added');
@@ -484,7 +484,7 @@ describe('MultiValueFormComponent', () => {
 
       const event = paste('a, b');
 
-      expect(event.defaultPrevented).toBeFalse();
+      expect(event.defaultPrevented).toBe(false);
       expect(values()).toEqual([]);
       finish();
     }));
@@ -510,7 +510,7 @@ describe('MultiValueFormComponent', () => {
     const clearLabels = () => Array.from(el.querySelectorAll('button[aria-label^="Clear"]')).map(clear => clear.getAttribute('aria-label'));
     const message = () => el.querySelector('app-field-error p')?.textContent.trim() ?? '';
     const hint = () => el.querySelector('p.text-muted-foreground')?.textContent.trim() ?? '';
-    const invalidFields = () => Array.from(el.querySelectorAll('app-float-field.fl-invalid')).map(box => box.querySelector('label').textContent.trim());
+    const invalidFields = () => Array.from(el.querySelectorAll('app-float-field.fl-invalid')).map(box => box.querySelector('label')!.textContent.trim());
 
     function typeInto(input: HTMLInputElement, text: string): void {
       input.focus();
@@ -707,7 +707,7 @@ describe('MultiValueFormComponent', () => {
       it('empties its field only, and the empty value at the end goes on leaving', fakeAsync(() => {
         setup('between', ['1', '2']);
 
-        el.querySelector<HTMLButtonElement>('button[aria-label="Clear To"]').click();
+        el.querySelector<HTMLButtonElement>('button[aria-label="Clear To"]')!.click();
         settle();
         expect(values()).toEqual(['1', '']);
         expect(document.activeElement).toBe(second());
@@ -731,7 +731,7 @@ describe('MultiValueFormComponent', () => {
 
         const event = pasteInto(second(), '10\n50');
 
-        expect(event.defaultPrevented).toBeTrue();
+        expect(event.defaultPrevented).toBe(true);
         expect(values()).toEqual(['10', '50']);
         expect([first().value, second().value]).toEqual(['10', '50']);
         finish();
@@ -760,7 +760,7 @@ describe('MultiValueFormComponent', () => {
 
         const event = pasteInto(first(), 'a\nb\nc');
 
-        expect(event.defaultPrevented).toBeTrue();
+        expect(event.defaultPrevented).toBe(true);
         expect(values()).toEqual(['1', '2']);
         expect(hint()).toBe('Paste one or two values.');
         expect(live()).toBe('Paste one or two values.');
@@ -780,8 +780,8 @@ describe('MultiValueFormComponent', () => {
       it('one line goes into the field as usual', fakeAsync(() => {
         setup('between');
 
-        expect(pasteInto(first(), '5').defaultPrevented).toBeFalse();
-        expect(pasteInto(first(), '5\n').defaultPrevented).toBeFalse();
+        expect(pasteInto(first(), '5').defaultPrevented).toBe(false);
+        expect(pasteInto(first(), '5\n').defaultPrevented).toBe(false);
         expect(values()).toEqual([]);
         finish();
       }));
@@ -816,7 +816,7 @@ describe('MultiValueFormComponent', () => {
       it('Remove all removes only the extra values', fakeAsync(() => {
         setup('between', ['1', '2', '3', '4', '5']);
 
-        button('Remove all').click();
+        button('Remove all')!.click();
         settle();
 
         expect(values()).toEqual(['1', '2']);
@@ -936,16 +936,16 @@ describe('MultiValueFormComponent', () => {
 
       it('counts the chips and Remove all as part of the group', fakeAsync(() => {
         setup('between', ['1', '2', '3', '4']);
-        const reveal = spyOn(errors, 'reveal');
+        const reveal = vi.spyOn(errors, 'reveal').mockReturnValue(undefined);
         first().focus();
 
         removeButtons()[0].focus();
-        button('Remove all').focus();
+        button('Remove all')!.focus();
         settle();
         expect(reveal).not.toHaveBeenCalled();
 
         leaveGroup();
-        expect(reveal).toHaveBeenCalledOnceWith(VALUES_FIELD);
+        expect(reveal).toHaveBeenCalledExactlyOnceWith(VALUES_FIELD);
         finish();
       }));
 
@@ -1161,14 +1161,14 @@ describe('MultiValueFormComponent', () => {
       setup('in', ['a', 'b']);
       editInEditor();
 
-      button('Remove all').click();
+      button('Remove all')!.click();
       settle();
       expect(dialog.questions.length).toBe(1);
       expect(values()).toEqual(['a', 'b']);
       answer('cancel');
       expect(values()).toEqual(['a', 'b']);
 
-      button('Remove all').click();
+      button('Remove all')!.click();
       settle();
       answer('discard');
 
@@ -1220,17 +1220,17 @@ describe('MultiValueFormComponent', () => {
 
     it('counts the field, the chips and Remove all as one group', fakeAsync(() => {
       setup('in', ['a', 'b']);
-      const reveal = spyOn(errors, 'reveal');
+      const reveal = vi.spyOn(errors, 'reveal').mockReturnValue(undefined);
       field().focus();
 
       removeButtons()[0].focus();
-      button('Remove all').focus();
+      button('Remove all')!.focus();
       settle();
       expect(reveal).not.toHaveBeenCalled();
 
       (document.activeElement as HTMLElement).blur();
       settle();
-      expect(reveal).toHaveBeenCalledOnceWith(VALUES_FIELD);
+      expect(reveal).toHaveBeenCalledExactlyOnceWith(VALUES_FIELD);
       finish();
     }));
 
@@ -1260,7 +1260,7 @@ describe('MultiValueFormComponent', () => {
       tick(100);
       settle();
 
-      expect(floatField().classList).toContain('fl-invalid');
+      expect(floatField()!.classList).toContain('fl-invalid');
       expect(field().getAttribute('aria-invalid')).toBe('true');
       expect(el.querySelector('app-value-chips')).toBeNull();
       outside.remove();
@@ -1274,7 +1274,7 @@ describe('MultiValueFormComponent', () => {
       settle();
 
       expect(message()).toBe('');
-      expect(floatField().classList).not.toContain('fl-invalid');
+      expect(floatField()!.classList).not.toContain('fl-invalid');
       finish();
     }));
   });
@@ -1292,7 +1292,7 @@ describe('MultiValueFormComponent', () => {
       // A real mousedown moves focus (and so fires blur) unless it is default-prevented
       const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
       clear.dispatchEvent(down);
-      expect(down.defaultPrevented).toBeTrue();
+      expect(down.defaultPrevented).toBe(true);
       clear.click();
       fixture.detectChanges();
 

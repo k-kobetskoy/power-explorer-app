@@ -38,6 +38,48 @@ test.describe('PER-150 total record count in the footer', () => {
   });
 });
 
+test.describe('PER-212, PER-184 the footer of the result table in the smallest window', () => {
+  test('the row count, Load more and the pager do not overlap', async ({ app, window }) => {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(960, 740));
+    await loadQuery(app, window, '<fetch count="2" returntotalrecordcount="true"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>');
+    await execute(window);
+
+    const loadMore = window.getByRole('button', { name: 'Load more' });
+    await expect(loadMore).toBeVisible();
+    const parts = [
+      window.locator('.footer-rows > span').first(),
+      loadMore,
+      window.locator('#rows-per-page'),
+      window.getByRole('button', { name: 'Last page' })
+    ];
+    const footer = window.locator('.table-footer');
+
+    // The window gives the footer about 540 px; 400 px is the width of the second rule of the footer
+    for (const width of ['', '400px']) {
+      await footer.evaluate((element, value) => { element.style.width = value; }, width);
+      const boxes = [];
+      for (const part of parts) {
+        boxes.push(await part.boundingBox());
+      }
+      const view = await footer.boundingBox();
+
+      for (const box of boxes) {
+        expect(box, `a part of the footer is not shown at ${width || 'the window width'}`).not.toBeNull();
+        expect(box.x).toBeGreaterThanOrEqual(view.x - 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width + 1);
+      }
+      for (let first = 0; first < boxes.length; first++) {
+        for (let second = first + 1; second < boxes.length; second++) {
+          const a = boxes[first];
+          const b = boxes[second];
+          const apart = a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1;
+          expect(apart, `part ${first} overlaps part ${second} at ${width || 'the window width'}`).toBe(true);
+        }
+      }
+    }
+  });
+});
+
 test.describe('PER-150 Advanced Options of the Fetch form', () => {
   test('are open when the query has a data source', async ({ app, window }) => {
     await loadQuery(app, window, '<fetch datasource="retained"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>');

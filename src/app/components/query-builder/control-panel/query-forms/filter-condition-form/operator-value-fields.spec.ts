@@ -19,30 +19,30 @@ describe('FilterStaticData operator sets', () => {
   it('treats the fiscal period-and-year operators and contain-values as multi-value', () => {
     for (const operator of ['in', 'between', 'in-fiscal-period-and-year', 'in-or-after-fiscal-period-and-year',
       'in-or-before-fiscal-period-and-year', 'contain-values', 'not-contain-values']) {
-      expect(FilterStaticData.isMultiValueOperator(operator)).withContext(operator).toBeTrue();
+      expect(FilterStaticData.isMultiValueOperator(operator), operator).toBe(true);
     }
     for (const operator of ['eq', 'null', 'last-x-days', 'in-fiscal-year', '', undefined]) {
-      expect(FilterStaticData.isMultiValueOperator(operator)).withContext(operator).toBeFalse();
+      expect(FilterStaticData.isMultiValueOperator(operator!), operator).toBe(false);
     }
   });
 
   it('lists the user operators among the ones without a value', () => {
-    expect(FilterStaticData.isValuelessOperator('eq-userlanguage')).toBeTrue();
-    expect(FilterStaticData.isValuelessOperator('null')).toBeTrue();
-    expect(FilterStaticData.isValuelessOperator('eq')).toBeFalse();
+    expect(FilterStaticData.isValuelessOperator('eq-userlanguage')).toBe(true);
+    expect(FilterStaticData.isValuelessOperator('null')).toBe(true);
+    expect(FilterStaticData.isValuelessOperator('eq')).toBe(false);
   });
 
   it('offers ne, not neq, for numbers, and spells the fiscal label right', () => {
     expect(FilterStaticData.operatorOptions('Integer').map(o => o.value)).toContain('ne');
     expect(FilterStaticData.operatorOptions('Integer').map(o => o.value)).not.toContain('neq');
-    expect(FilterStaticData.operatorOptions('DateTime').find(o => o.value === 'in-fiscal-period-and-year').name)
+    expect(FilterStaticData.operatorOptions('DateTime').find(o => o.value === 'in-fiscal-period-and-year')!.name)
       .toBe('In Fiscal Period And Year');
   });
 
   it('takes whole numbers for every listed integer operator that a date column offers', () => {
     const offered = FilterStaticData.operatorOptions('DateTime').map(o => o.value);
     for (const operator of FilterStaticData.IntegerOperators) {
-      expect(offered).withContext(operator).toContain(operator);
+      expect(offered, operator).toContain(operator);
     }
   });
 });
@@ -62,17 +62,17 @@ describe('Condition value fields follow the operator', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'pet_task', displayName: 'Task', entitySetName: 'pet_tasks' }
     ]));
-    spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').and.returnValue(of([attribute]));
-    spyOn(TestBed.inject(PicklistEntityService), 'getOptions').and.returnValue(of([
+    vi.spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').mockReturnValue(of([attribute]));
+    vi.spyOn(TestBed.inject(PicklistEntityService), 'getOptions').mockReturnValue(of([
       { value: 0, label: 'Active' }, { value: 1, label: 'Inactive' }
     ]));
 
     const nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'pet_task');
+    entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, attribute.logicalName);
@@ -189,8 +189,8 @@ describe('Condition value fields follow the operator', () => {
 
     expect(form.operators.map(operator => operator.value)).not.toContain('not-on');
     expect(form.operatorFormControl.value).toBe('not-on');
-    expect(condition.findAttribute('operator').value$.value).toBe('not-on');
-    expect(condition.findAttribute('value').value$.value).toBe('2026-01-05');
+    expect(condition.findAttribute('operator')!.value$.value).toBe('not-on');
+    expect(condition.findAttribute('value')!.value$.value).toBe('2026-01-05');
     finish();
   }));
 
@@ -201,11 +201,11 @@ describe('Condition value fields follow the operator', () => {
 
     form.valueFormControl.setValue('1');
     form.valueFormControl.setValue('0');
-    expect(condition.findAttribute('value').value$.value).toBe('0');
+    expect(condition.findAttribute('value')!.value$.value).toBe('0');
 
     select('null');
     expect(condition.findAttribute('value')).toBeUndefined();
-    expect(fixture.debugElement.query(By.directive(OptionValueFormComponent)).componentInstance.showValueInput$.value).toBeFalse();
+    expect(fixture.debugElement.query(By.directive(OptionValueFormComponent)).componentInstance.showValueInput$.value).toBe(false);
     finish();
   }));
 });

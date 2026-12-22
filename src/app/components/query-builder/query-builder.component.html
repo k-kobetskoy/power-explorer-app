@@ -11,10 +11,10 @@
 
       <as-split direction="vertical" [gutterSize]="10" [useTransition]="true" class="left-panel-split" unit="pixel">
         <as-split-area>
-          <app-tree-panel></app-tree-panel>
+          <app-tree-panel data-pane="builder"></app-tree-panel>
         </as-split-area>
         <as-split-area [size]="417" order="4" [minSize]="218" [maxSize]="600">
-          <app-control-panel></app-control-panel>
+          <app-control-panel data-pane="builder" tabindex="-1"></app-control-panel>
         </as-split-area>
       </as-split>
     </as-split-area>
@@ -42,6 +42,12 @@
               </button>
             }
           </div>
+          @if (selectedTabIndex === 0) {
+            <button type="button" class="raw-toggle" data-testid="copy-xml" [attr.aria-label]="copied ? 'Copied' : 'Copy XML'" (click)="copyXml()">
+              <ng-icon class="raw-toggle-icon" [name]="copied ? 'lucideCheck' : 'lucideCopy'" size="16" aria-hidden="true" />
+              <span class="raw-toggle-label" aria-hidden="true">{{ copied ? 'Copied' : 'Copy XML' }}</span>
+            </button>
+          }
           @if (selectedTabIndex === 1) {
             <button brnToggle type="button" class="raw-toggle" aria-label="Raw JSON" title="Raw JSON"
               [state]="viewOptions.rawPanelOpen ? 'on' : 'off'"
@@ -58,7 +64,7 @@
         <!-- Both panels stay in the DOM: the editor keeps its state and the table its page -->
         <div class="tab-content">
           <div brnTabsContent="xml" tabindex="-1" class="fetch-xml-content">
-            <div class="editor-frame">
+            <div class="editor-frame" data-pane="editor">
               <app-code-editor #codeEditor></app-code-editor>
             </div>
           </div>

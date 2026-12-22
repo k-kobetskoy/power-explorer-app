@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EditorState } from '@codemirror/state';
@@ -19,8 +20,8 @@ describe('Operators of a condition follow the entity it names', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
   let nodeTree: NodeTreeService;
   let parseService: XmlParseService;
-  let getLookupTargets: jasmine.Spy;
-  let getHierarchyKeys: jasmine.Spy;
+  let getLookupTargets: Mock;
+  let getHierarchyKeys: Mock;
   let view: EditorView;
 
   const USER_OPERATORS = ['eq-userid', 'ne-userid'];
@@ -38,19 +39,19 @@ describe('Operators of a condition follow the entity it names', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'account', displayName: '', entitySetName: 'accounts' },
       { logicalName: 'contact', displayName: '', entitySetName: 'contacts' }
     ]));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOnProperty(attributeService, 'hasActiveEnvironment').and.returnValue(true);
-    spyOn(attributeService, 'getAttributes').and.returnValue(of(COLUMNS));
-    spyOn(attributeService, 'getJoinAttributes').and.returnValue(of(COLUMNS));
+    vi.spyOn(attributeService, 'hasActiveEnvironment', 'get').mockReturnValue(true);
+    vi.spyOn(attributeService, 'getAttributes').mockReturnValue(of(COLUMNS));
+    vi.spyOn(attributeService, 'getJoinAttributes').mockReturnValue(of(COLUMNS));
     // The main entity and the link give different answers, so the form shows which one it asked
-    getLookupTargets = spyOn(attributeService, 'getLookupTargets').and.callFake(entity =>
+    getLookupTargets = vi.spyOn(attributeService, 'getLookupTargets').mockImplementation(entity =>
       of({ owner: [entity === 'contact' ? 'systemuser' : 'businessunit'] }));
-    getHierarchyKeys = spyOn(attributeService, 'getHierarchyKeys').and.callFake(entity => of(entity === 'contact' ? ['contactid'] : []));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    getHierarchyKeys = vi.spyOn(attributeService, 'getHierarchyKeys').mockImplementation(entity => of(entity === 'contact' ? ['contactid'] : []));
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
     nodeTree = TestBed.inject(NodeTreeService);
     parseService = TestBed.inject(XmlParseService);
@@ -72,9 +73,9 @@ describe('Operators of a condition follow the entity it names', () => {
       `<link-entity name="contact" alias="c" from="parentcustomerid" to="accountid" />` +
       `<filter>${condition}</filter></entity></fetch>`;
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     tick(50);
-    nodeTree.selectedNode$ = [...nodeTree.getNodeTree().value].find((node: QueryNode) => node.tagName === 'condition');
+    nodeTree.selectedNode$ = [...nodeTree.getNodeTree().value].find((node: QueryNode) => node.tagName === 'condition')!;
     settle();
   }
 
@@ -86,7 +87,7 @@ describe('Operators of a condition follow the entity it names', () => {
 
   const offered = (): string[] =>
     fixture.debugElement.query(By.directive(ScalarValueFormComponent)).componentInstance.operators.map(operator => operator.value);
-  const askedAbout = (spy: jasmine.Spy): string[] => spy.calls.allArgs().map(([entity]) => entity);
+  const askedAbout = (spy: Mock): string[] => spy.mock.calls.map(([entity]) => entity);
 
   it('offers the operators of the lookup targets of the link, not of the main entity', fakeAsync(() => {
     open('<condition entityname="c" attribute="owner" operator="eq" value="x" />');

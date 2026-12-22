@@ -1,20 +1,26 @@
+import type { MockedObject } from 'vitest';
 import { ConnectFailureReason, ConnectSteps, establishConnection, statusFailure } from '../../../shared/connect-environment';
 
 describe('connecting to an environment', () => {
   const API_URL = 'https://org.api.crm.dynamics.com';
 
-  let steps: jasmine.SpyObj<ConnectSteps>;
+  let steps: MockedObject<ConnectSteps>;
 
   beforeEach(() => {
-    steps = jasmine.createSpyObj<ConnectSteps>('ConnectSteps', ['getToken', 'signIn', 'onSignIn', 'fetch']);
-    steps.getToken.and.resolveTo({ success: true, accessToken: 'token' });
-    steps.signIn.and.resolveTo({ success: true });
-    steps.fetch.and.callFake(async () => new Response('{}'));
+    steps = {
+      getToken: vi.fn().mockName('ConnectSteps.getToken'),
+      signIn: vi.fn().mockName('ConnectSteps.signIn'),
+      onSignIn: vi.fn().mockName('ConnectSteps.onSignIn'),
+      fetch: vi.fn().mockName('ConnectSteps.fetch')
+    };
+    steps.getToken.mockResolvedValue({ success: true, accessToken: 'token' });
+    steps.signIn.mockResolvedValue({ success: true });
+    steps.fetch.mockImplementation(async () => new Response('{}'));
   });
 
-  const needsSignIn = () => steps.getToken.and.returnValues(
-    Promise.resolve({ success: false, loginRequired: true }),
-    Promise.resolve({ success: true, accessToken: 'new-token' }));
+  const needsSignIn = () => steps.getToken
+    .mockReturnValueOnce(Promise.resolve({ success: false, loginRequired: true }))
+    .mockReturnValueOnce(Promise.resolve({ success: true, accessToken: 'new-token' }));
 
   const statuses: [number, ConnectFailureReason][] = [
     [0, 'unreachable'], [401, 'access-denied'], [403, 'access-denied'],
@@ -29,14 +35,14 @@ describe('connecting to an environment', () => {
   it('asks the environment who the user is, with the token', async () => {
     expect(await establishConnection(API_URL, steps)).toEqual({ success: true });
 
-    const [url, init] = steps.fetch.calls.mostRecent().args;
+    const [url, init] = vi.mocked(steps.fetch).mock.lastCall!;
     expect(url).toBe(`${API_URL}/api/data/v9.2/WhoAmI`);
-    expect(init.headers).toEqual(jasmine.objectContaining({ Authorization: 'Bearer token' }));
+    expect(init!.headers).toEqual(expect.objectContaining({ Authorization: 'Bearer token' }));
     expect(steps.signIn).not.toHaveBeenCalled();
   });
 
   it('keeps the first line of what the environment says', async () => {
-    steps.fetch.and.callFake(async () => new Response(
+    steps.fetch.mockImplementation(async () => new Response(
       JSON.stringify({ error: { message: 'The user is not a member of the organization.\r\nTrace: 1' } }), { status: 403 }));
 
     expect(await establishConnection(API_URL, steps)).toEqual({
@@ -47,14 +53,14 @@ describe('connecting to an environment', () => {
   });
 
   it('reports an environment that does not answer', async () => {
-    steps.fetch.and.rejectWith(new TypeError('Failed to fetch'));
+    steps.fetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
     expect((await establishConnection(API_URL, steps)).reason).toBe('unreachable');
   });
 
   it('does not open a sign-in for an address nothing answers at', async () => {
     needsSignIn();
-    steps.fetch.and.rejectWith(new TypeError('Failed to fetch'));
+    steps.fetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
     expect((await establishConnection(API_URL, steps)).reason).toBe('unreachable');
     expect(steps.onSignIn).not.toHaveBeenCalled();
@@ -65,24 +71,24 @@ describe('connecting to an environment', () => {
     needsSignIn();
 
     expect(await establishConnection(API_URL, steps)).toEqual({ success: true });
-    expect(steps.onSignIn).toHaveBeenCalledBefore(steps.signIn);
-    expect(steps.fetch.calls.mostRecent().args[1].headers).toEqual(jasmine.objectContaining({ Authorization: 'Bearer new-token' }));
+    expect(Math.min(...vi.mocked(steps.onSignIn).mock.invocationCallOrder)).toBeLessThan(Math.min(...vi.mocked(steps.signIn).mock.invocationCallOrder));
+    expect(vi.mocked(steps.fetch).mock.lastCall![1]!.headers).toEqual(expect.objectContaining({ Authorization: 'Bearer new-token' }));
   });
 
   it('reports a sign-in that was cancelled, as an answer or as an exception', async () => {
-    steps.getToken.and.resolveTo({ success: false, loginRequired: true });
+    steps.getToken.mockResolvedValue({ success: false, loginRequired: true });
 
-    steps.signIn.and.resolveTo({ success: false, error: 'The sign-in window was closed' });
+    steps.signIn.mockResolvedValue({ success: false, error: 'The sign-in window was closed' });
     expect(await establishConnection(API_URL, steps)).toEqual({
       success: false, reason: 'sign-in', error: 'Sign-in was not completed. The sign-in window was closed'
     });
 
-    steps.signIn.and.rejectWith(new Error('Authentication timed out'));
+    steps.signIn.mockRejectedValue(new Error('Authentication timed out'));
     expect((await establishConnection(API_URL, steps)).reason).toBe('sign-in');
   });
 
   it('keeps the message of a token error', async () => {
-    steps.getToken.and.resolveTo({ success: false, error: 'Could not get an access token. Check your network connection.' });
+    steps.getToken.mockResolvedValue({ success: false, error: 'Could not get an access token. Check your network connection.' });
 
     expect(await establishConnection(API_URL, steps)).toEqual({
       success: false, reason: 'token', error: 'Could not get an access token. Check your network connection.'

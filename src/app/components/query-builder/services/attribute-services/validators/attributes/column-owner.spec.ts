@@ -27,9 +27,9 @@ describe('findEntityNamedBy (PER-142)', () => {
 
   function parse(text: string): QueryNode {
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     tick(50);
-    let condition: QueryNode;
+    let condition!: QueryNode;
     for (let node = nodeTree.getNodeTree().value.root.next; node; node = node.next) {
       if (node.tagName === 'condition') condition = node;
     }

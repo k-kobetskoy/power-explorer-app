@@ -58,7 +58,11 @@ describe('Parse: where an element may stand', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(),
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showError', 'showSuccess', 'showInfo']) }]
+        { provide: NotificationService, useValue: {
+            showError: vi.fn().mockName('NotificationService.showError'),
+            showSuccess: vi.fn().mockName('NotificationService.showSuccess'),
+            showInfo: vi.fn().mockName('NotificationService.showInfo')
+          } }]
     });
     parseService = TestBed.inject(XmlParseService);
     nodeTreeService = TestBed.inject(NodeTreeService);
@@ -76,7 +80,7 @@ describe('Parse: where an element may stand', () => {
 
         const result = parse(text);
 
-        expect(result.success).toBeFalse();
+        expect(result.success).toBe(false);
         expect(result.errors).toEqual([`Line ${line}: ${message}`]);
         expect(nodeTreeService.getNodeTree().value).toBe(before);
         flush();
@@ -95,11 +99,11 @@ describe('Parse: where an element may stand', () => {
     it('stays an error with "Skip validation" on', fakeAsync(() => {
       skipValidation.set(true);
 
-      const { text, line, message } = misplaced.find(m => m.name === '<condition> directly under <entity>');
+      const { text, line, message } = misplaced.find(m => m.name === '<condition> directly under <entity>')!;
 
       const result = parse(text);
 
-      expect(result.success).toBeFalse();
+      expect(result.success).toBe(false);
       expect(result.errors).toEqual([`Line ${line}: ${message}`]);
       flush();
     }));
@@ -128,7 +132,7 @@ describe('Parse: where an element may stand', () => {
     it('leaves <fetch /> to the tree validator: an empty query can get its entity in the tree', fakeAsync(() => {
       const result = parse('<fetch />');
 
-      expect(result.errors).not.toContain(jasmine.stringMatching(/not allowed|only one/));
+      expect(result.errors).not.toContain(expect.stringMatching(/not allowed|only one/));
       flush();
     }));
   });

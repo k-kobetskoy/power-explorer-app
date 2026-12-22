@@ -9,6 +9,7 @@ import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-mode
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { AttributeNames } from '../../../models/constants/attribute-names';
+import { AttributeType } from '../../../models/constants/dataverse/attribute-types';
 import { isAggregateQuery$ } from '../../../services/attribute-services/validators/nodes/node-values';
 import { AggregateAlias, orderAliasChoices } from '../../../services/aggregate-aliases';
 import { DATE_GROUPING_CHOICES, FUNCTION_CHOICES, GROUP_BY } from '../helpers/aggregate-role';
@@ -89,7 +90,7 @@ export class OrderFormComponent implements OnInit {
   /** The aliases this order can sort by; null while it is not known which entity they belong to. */
   aliasChoices$: Observable<AliasChoice[] | null>;
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
 
   ngOnInit() {
     this.errors = this.formErrors.create(this.selectedNode(), {
@@ -140,7 +141,9 @@ export class OrderFormComponent implements OnInit {
     });
 
     this.sortHint$ = orderSortHint$(this.selectedNode(), attributes$);
-    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, attributes$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode())), this.destroyRef);
+    // Dataverse cannot sort by a multi-select choice column (see OrderNodeColumnTypeValidatorService)
+    const sortable$ = attributes$.pipe(map(columns => columns.filter(column => column.attributeType !== AttributeType.MULTI_SELECT_PICKLIST)));
+    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, sortable$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode())), this.destroyRef);
   }
 
   private setupAliasChoices() {

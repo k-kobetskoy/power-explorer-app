@@ -50,11 +50,11 @@ describe('EntityEntityService', () => {
     requests[0].flush(response);
 
     expect(results.length).toBe(5);
-    expect(results.every(entities => entities.length === 2)).toBeTrue();
+    expect(results.every(entities => entities.length === 2)).toBe(true);
     expect(results[0][0]).toEqual({ logicalName: 'account', displayName: 'Account', entitySetName: 'accounts', primaryIdAttribute: 'accountid' });
 
     // Later subscribers are served from the cache
-    let cached: EntityModel[];
+    let cached!: EntityModel[];
     service.getEntities().subscribe(entities => cached = entities);
     http.expectNone(request => isEntitiesRequest(request.url));
     expect(cached.length).toBe(2);
@@ -70,7 +70,7 @@ describe('EntityEntityService', () => {
     failed[0].flush('boom', { status: 500, statusText: 'Server Error' });
     expect(errors.length).toBe(2);
 
-    let entities: EntityModel[];
+    let entities!: EntityModel[];
     service.getEntities().subscribe(result => entities = result);
     const retry = http.match(request => isEntitiesRequest(request.url));
     expect(retry.length).toBe(1);
@@ -79,7 +79,7 @@ describe('EntityEntityService', () => {
   });
 
   it('shows one dialog when the shared request gets no response', () => {
-    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    const showError = vi.spyOn(TestBed.inject(ErrorDialogService), 'showError').mockReturnValue(undefined!);
     service.getEntities().subscribe({ error: () => undefined });
     service.getEntities().subscribe({ error: () => undefined });
 
@@ -89,7 +89,7 @@ describe('EntityEntityService', () => {
   });
 
   it('shows the dialog once while retries keep getting no response', () => {
-    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    const showError = vi.spyOn(TestBed.inject(ErrorDialogService), 'showError').mockReturnValue(undefined!);
     for (let i = 0; i < 3; i++) {
       service.getEntities().subscribe({ error: () => undefined });
       http.expectOne(request => isEntitiesRequest(request.url)).error(new ProgressEvent('error'));
@@ -99,13 +99,13 @@ describe('EntityEntityService', () => {
   });
 
   it('shows the dialog again only after the environment changes', () => {
-    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    const showError = vi.spyOn(TestBed.inject(ErrorDialogService), 'showError').mockReturnValue(undefined!);
     const session = TestBed.inject(SessionStore);
-    const first = session.environment;
+    const first = session.environment!;
     const other = { ...first, url: 'https://other.example.invalid' };
     const failRequest = () => {
       service.getEntities().subscribe({ error: () => undefined });
-      http.expectOne(request => request.url.startsWith(session.environment.url)).error(new ProgressEvent('error'));
+      http.expectOne(request => request.url.startsWith(session.environment!.url)).error(new ProgressEvent('error'));
     };
 
     failRequest();
@@ -129,7 +129,7 @@ describe('EntityEntityService', () => {
   it('emits an empty list without an environment and loads again after connecting', () => {
     const session = TestBed.inject(SessionStore);
     const environment = session.environment;
-    let entities: EntityModel[];
+    let entities!: EntityModel[];
     service.getEntities().subscribe(result => entities = result);
     http.expectOne(request => isEntitiesRequest(request.url)).flush(response);
 
@@ -148,7 +148,7 @@ describe('EntityEntityService', () => {
     const late = http.expectOne(request => isEntitiesRequest(request.url));
 
     TestBed.inject(CacheStorageService).clear();
-    let entities: EntityModel[];
+    let entities!: EntityModel[];
     service.getEntities().subscribe(result => entities = result);
     const fresh = http.expectOne(request => isEntitiesRequest(request.url));
     late.flush(response);
@@ -160,7 +160,7 @@ describe('EntityEntityService', () => {
   });
 
   it('shows no dialog when the environment answers with an error', () => {
-    const showError = spyOn(TestBed.inject(ErrorDialogService), 'showError');
+    const showError = vi.spyOn(TestBed.inject(ErrorDialogService), 'showError').mockReturnValue(undefined!);
     service.getEntities().subscribe({ error: () => undefined });
 
     http.expectOne(request => isEntitiesRequest(request.url)).flush('boom', { status: 500, statusText: 'Server Error' });

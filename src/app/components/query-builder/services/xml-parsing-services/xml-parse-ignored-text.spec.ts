@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -18,7 +19,7 @@ describe('Text inside an element that does not hold text', () => {
   let parseService: XmlParseService;
   let nodeTreeService: NodeTreeService;
   let skipValidation: SkipValidationService;
-  let notifications: jasmine.SpyObj<NotificationService>;
+  let notifications: MockedObject<NotificationService>;
   let view: EditorView;
 
   const stateOf = (text: string) => EditorState.create({ doc: text, extensions: [xml()] });
@@ -31,7 +32,12 @@ describe('Text inside an element that does not hold text', () => {
   }
 
   beforeEach(() => {
-    notifications = jasmine.createSpyObj('NotificationService', ['showError', 'showSuccess', 'showInfo', 'showWarning']);
+    notifications = {
+      showError: vi.fn().mockName('NotificationService.showError'),
+      showSuccess: vi.fn().mockName('NotificationService.showSuccess'),
+      showInfo: vi.fn().mockName('NotificationService.showInfo'),
+      showWarning: vi.fn().mockName('NotificationService.showWarning')
+    };
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }]
     });
@@ -51,7 +57,7 @@ describe('Text inside an element that does not hold text', () => {
       expect(root).not.toBeNull();
       expect(diagnostics.length).toBe(1);
       expect(diagnostics[0].severity).toBe('warning');
-      expect(diagnostics[0].ignoredText).toBeTrue();
+      expect(diagnostics[0].ignoredText).toBe(true);
       expect(diagnostics[0].message).toBe('"hello" inside <condition> is ignored: only <value> can hold text.');
       expect(text.slice(diagnostics[0].from, diagnostics[0].to)).toBe('hello');
     });
@@ -60,7 +66,7 @@ describe('Text inside an element that does not hold text', () => {
       const text = '<fetch><entity name="account">hello<attribute name="a"/></entity></fetch>';
       const { root, diagnostics } = readFetchXml(stateOf(text));
 
-      expect(root.children[0].children.length).toBe(1);
+      expect(root!.children[0].children.length).toBe(1);
       expect(diagnostics.map(d => d.message)).toEqual(['"hello" inside <entity> is ignored: only <value> can hold text.']);
     });
 
@@ -141,7 +147,7 @@ describe('Text inside an element that does not hold text', () => {
       expect(result).toEqual({ success: true, errors: [] });
       expect(nodeTreeService.xmlRequest$.value).not.toContain('hello');
       expect(notifications.showError).not.toHaveBeenCalled();
-      expect(notifications.showWarning).toHaveBeenCalledOnceWith(
+      expect(notifications.showWarning).toHaveBeenCalledExactlyOnceWith(
         'Parsed with a warning. "hello" inside <condition> is ignored: only <value> can hold text.');
       flush();
     }));
@@ -149,7 +155,7 @@ describe('Text inside an element that does not hold text', () => {
     it('counts the other dropped texts', fakeAsync(() => {
       parse('<fetch><entity name="account">one<attribute name="a"/>two<attribute name="b"/>three</entity></fetch>');
 
-      expect(notifications.showWarning).toHaveBeenCalledOnceWith(
+      expect(notifications.showWarning).toHaveBeenCalledExactlyOnceWith(
         'Parsed with a warning. "one" inside <entity> is ignored: only <value> can hold text. (and 2 more)');
       flush();
     }));
@@ -166,7 +172,7 @@ describe('Text inside an element that does not hold text', () => {
 
       const result = parse('<fetch><entity name="account" foo="1"/></fetch>');
 
-      expect(result.success).toBeTrue();
+      expect(result.success).toBe(true);
       expect(notifications.showWarning).not.toHaveBeenCalled();
       expect(notifications.showError).not.toHaveBeenCalled();
       flush();
@@ -175,9 +181,9 @@ describe('Text inside an element that does not hold text', () => {
     it('with an error shows only "Parse cancelled", and the warning is not counted', fakeAsync(() => {
       const result = parse('<fetch><entity name="account">hello<foo/></entity></fetch>');
 
-      expect(result.success).toBeFalse();
+      expect(result.success).toBe(false);
       expect(result.errors).toEqual(['Line 1: unknown tag <foo>.']);
-      expect(notifications.showError).toHaveBeenCalledOnceWith('Parse cancelled. Line 1: unknown tag <foo>.');
+      expect(notifications.showError).toHaveBeenCalledExactlyOnceWith('Parse cancelled. Line 1: unknown tag <foo>.');
       expect(notifications.showWarning).not.toHaveBeenCalled();
       flush();
     }));

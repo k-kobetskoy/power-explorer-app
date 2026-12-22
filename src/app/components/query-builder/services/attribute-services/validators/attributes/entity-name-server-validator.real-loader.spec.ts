@@ -70,20 +70,20 @@ describe('EntityNameServerValidatorService with the real metadata loader (PER-15
     const { value$, last } = validate('account');
 
     fail(expectListRequest(envA));
-    expect(last().couldNotCheck).toBeTrue();
+    expect(last().couldNotCheck).toBe(true);
     expect(last().errors[0]).toContain('Could not check');
     expectNoListRequest(envA);
 
     value$.next('contact');
     fail(expectListRequest(envA));
-    expect(last().couldNotCheck).toBeTrue();
+    expect(last().couldNotCheck).toBe(true);
     expectNoListRequest(envA);
 
     // The failed answer was not cached: Reload asks once, and a verdict of the old failure is not kept
     cache.reload();
-    expect(last().couldNotCheck).toBeTrue();
+    expect(last().couldNotCheck).toBe(true);
     expectListRequest(envA).flush(entityList('contact'));
-    expect(last().isValid).toBeTrue();
+    expect(last().isValid).toBe(true);
     expectNoListRequest(envA);
   });
 
@@ -91,16 +91,16 @@ describe('EntityNameServerValidatorService with the real metadata loader (PER-15
     session.setEnvironment(envA);
     const { last } = validate('account');
     fail(expectListRequest(envA));
-    expect(last().couldNotCheck).toBeTrue();
+    expect(last().couldNotCheck).toBe(true);
 
     session.setEnvironment(envB);
 
     expectNoListRequest(envA);
     const requestB = expectListRequest(envB);
-    expect(last().isValid).toBeFalse();
-    expect(last().couldNotCheck).toBeTrue();
+    expect(last().isValid).toBe(false);
+    expect(last().couldNotCheck).toBe(true);
     requestB.flush(entityList('account'));
-    expect(last().isValid).toBeTrue();
+    expect(last().isValid).toBe(true);
     expect(last().errors).toEqual([]);
   });
 
@@ -113,11 +113,11 @@ describe('EntityNameServerValidatorService with the real metadata loader (PER-15
     session.setEnvironment(envB);
     const requestB = expectListRequest(envB);
     requestB.flush(entityList('account'));
-    expect(last().isValid).toBeTrue();
+    expect(last().isValid).toBe(true);
 
     // Environment A would not have had the entity: its answer must not turn B's verdict into an error
     requestA.flush(entityList('contact'));
-    expect(last().isValid).toBeTrue();
+    expect(last().isValid).toBe(true);
     expect(last().errors).toEqual([]);
     expectNoListRequest(envA);
     expectNoListRequest(envB);
@@ -127,23 +127,23 @@ describe('EntityNameServerValidatorService with the real metadata loader (PER-15
     session.setEnvironment(envA);
     const { last } = validate('account');
     expectListRequest(envA).flush(entityList('account'));
-    expect(last().isValid).toBeTrue();
+    expect(last().isValid).toBe(true);
 
     session.setEnvironment(envB);
     expect(last()).toEqual(CHECKING);
     fail(expectListRequest(envB));
-    expect(last().couldNotCheck).toBeTrue();
+    expect(last().couldNotCheck).toBe(true);
     expectNoListRequest(envB);
 
     cache.reload();
     expectListRequest(envB).flush(entityList('account'));
-    expect(last().isValid).toBeTrue();
+    expect(last().isValid).toBe(true);
     expectNoListRequest(envB);
 
     cache.reload();
     expect(last()).toEqual(CHECKING);
     expectListRequest(envB).flush(entityList('account'));
-    expect(last().isValid).toBeTrue();
+    expect(last().isValid).toBe(true);
     expectNoListRequest(envB);
     expectNoListRequest(envA);
   });
@@ -152,24 +152,24 @@ describe('EntityNameServerValidatorService with the real metadata loader (PER-15
     session.setEnvironment(envA);
     const first = validate('account');
     expectListRequest(envA).flush(entityList('account'));
-    expect(first.last().isValid).toBeTrue();
+    expect(first.last().isValid).toBe(true);
 
     // Another validator in the same environment reads the cached list: no request, no waiting
     const second = validate('account');
     expectNoListRequest(envA);
-    expect(second.last().isValid).toBeTrue();
+    expect(second.last().isValid).toBe(true);
 
     // Without an environment there is nothing to check against
     session.setEnvironment(null);
     expectNoListRequest(envA);
-    expect(first.last().isValid).toBeTrue();
-    expect(second.last().isValid).toBeTrue();
+    expect(first.last().isValid).toBe(true);
+    expect(second.last().isValid).toBe(true);
 
     // Coming back: the cache was dropped with the environment, so the list is asked for again
     session.setEnvironment(envA);
     expect(first.last()).toEqual(CHECKING);
     expectListRequest(envA).flush(entityList('account'));
-    expect(first.last().isValid).toBeTrue();
-    expect(second.last().isValid).toBeTrue();
+    expect(first.last().isValid).toBe(true);
+    expect(second.last().isValid).toBe(true);
   });
 });

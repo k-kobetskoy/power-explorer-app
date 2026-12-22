@@ -20,7 +20,7 @@ import {
   DATE_GROUPING_CHOICES, FUNCTION_CHOICES, TIME_ZONE_DEFAULT, TIME_ZONE_UTC, applyDateGrouping, applyDistinct, applyRole,
   applyTimeZone, functionOf, isGrouped, roleOf, roleText, suggestAlias, timeZoneOf
 } from '../helpers/aggregate-role';
-import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { ATTRIBUTE_WRITE_DEBOUNCE_MS, bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -101,7 +101,7 @@ export class AttributeFormComponent implements OnInit {
 
   private columns$: Observable<AttributeModel[]>;
 
-  readonly selectedNode = input<QueryNode>(undefined);
+  readonly selectedNode = input.required<QueryNode>();
 
   private unparsedEdits = inject(UnparsedEditsService);
 
@@ -140,16 +140,16 @@ export class AttributeFormComponent implements OnInit {
     // Before the bindings fill the inputs: the list starts unfiltered
     this.setupAttributeAutocomplete();
 
-    this.unparsedEdits.guardControls(this.attributeForm.get(this.nameInputName), this.attributeForm.get(this.aliasInputName));
+    this.unparsedEdits.guardControls(this.attributeForm.get(this.nameInputName)!, this.attributeForm.get(this.aliasInputName)!);
 
     this.setupBindings();
   }
 
   private setupBindings() {
     [this.nameAttributeData, this.aliasAttributeData].forEach(attributeData => {
-      const control = this.attributeForm.get(attributeData.EditorName);
+      const control = this.attributeForm.get(attributeData.EditorName)!;
 
-      bindControlToAttribute(control, this.selectedNode(), attributeData, this.destroyRef, { debounce: 50, changeDetector: this.cdr });
+      bindControlToAttribute(control, this.selectedNode(), attributeData, this.destroyRef, { debounce: ATTRIBUTE_WRITE_DEBOUNCE_MS, changeDetector: this.cdr });
     });
   }
 
@@ -162,7 +162,7 @@ export class AttributeFormComponent implements OnInit {
     });
 
     this.filteredAttributes$ = warm$(
-      suggestions$(this.attributeForm.get(this.nameInputName), attributes$, this.nodeTreeProcessorService.hiddenSuggestions$(this.selectedNode())).pipe(debounceTime(50)),
+      suggestions$(this.attributeForm.get(this.nameInputName)!, attributes$, this.nodeTreeProcessorService.hiddenSuggestions$(this.selectedNode())).pipe(debounceTime(50)),
       this.destroyRef
     );
   }
@@ -242,7 +242,7 @@ export class AttributeFormComponent implements OnInit {
   }
 
   useSuggestedAlias(alias: string) {
-    this.attributeForm.get(this.aliasInputName).setValue(alias);
+    this.attributeForm.get(this.aliasInputName)!.setValue(alias);
     focusKeepingListClosed(document.getElementById('attribute-alias'));
   }
 }

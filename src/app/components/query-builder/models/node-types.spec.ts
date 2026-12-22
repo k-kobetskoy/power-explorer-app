@@ -32,34 +32,34 @@ describe('node type registry', () => {
   it('lists no attribute twice on an element', () => {
     for (const tag of NODE_TAGS) {
       const names = NODE_TYPES[tag].attributes.map(attribute => attribute.name);
-      expect(new Set(names).size).withContext(tag).toBe(names.length);
+      expect(new Set(names).size, tag).toBe(names.length);
     }
   });
 
   it('compares attribute names with case', () => {
-    expect(isAllowedXmlAttribute('entity', 'name')).toBeTrue();
-    expect(isAllowedXmlAttribute('entity', 'Name')).toBeFalse();
-    expect(isAllowedXmlAttribute('link-entity', 'showonlylookups')).toBeFalse();
+    expect(isAllowedXmlAttribute('entity', 'name')).toBe(true);
+    expect(isAllowedXmlAttribute('entity', 'Name')).toBe(false);
+    expect(isAllowedXmlAttribute('link-entity', 'showonlylookups')).toBe(false);
   });
 
   it('does not take the text of a value node for an XML attribute', () => {
-    expect(isAllowedXmlAttribute('value', 'valuenodeinnertext')).toBeFalse();
+    expect(isAllowedXmlAttribute('value', 'valuenodeinnertext')).toBe(false);
   });
 
   it('renders the attributes of the registry', () => {
-    expect(AttributeData.Link.Entity.Render).toBeTrue();
+    expect(AttributeData.Link.Entity.Render).toBe(true);
   });
 
   it('has every attribute name the forms use, on some element', () => {
     const registered = new Set(NODE_TAGS.flatMap(tag => NODE_TYPES[tag].attributes.map(attribute => attribute.name)));
     for (const name of Object.values(AttributeNames)) {
-      expect(registered.has(name)).withContext(name).toBeTrue();
+      expect(registered.has(name), name).toBe(true);
     }
   });
 
   it('gives the views of the forms the data of the registry', () => {
-    expect(AttributeData.Link.Type).toEqual(jasmine.objectContaining({ EditorName: 'link-type', Order: 4, IgnoreFalseValues: true }));
-    expect(AttributeData.Root.Top).toEqual(jasmine.objectContaining({ EditorName: 'top', Order: 1, TreeViewName: 'Top' }));
+    expect(AttributeData.Link.Type).toEqual(expect.objectContaining({ EditorName: 'link-type', Order: 4, IgnoreFalseValues: true }));
+    expect(AttributeData.Root.Top).toEqual(expect.objectContaining({ EditorName: 'top', Order: 1, TreeViewName: 'Top' }));
     expect(QueryNodeData.Link).toEqual({ Order: 5, Actions: ['All Attributes', 'Attribute', 'Filter', 'Order', 'Link'], NodeName: 'Link Entity', TagName: 'link-entity' });
     expect(QueryNodeData.Fetch.Actions).toEqual(['Entity']);
   });

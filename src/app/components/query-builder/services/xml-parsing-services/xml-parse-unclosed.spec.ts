@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -11,7 +12,7 @@ import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 
 describe('Errors for a tag that is not closed or has a lost quote (PER-124)', () => {
   let parseService: XmlParseService;
-  let notifications: jasmine.SpyObj<NotificationService>;
+  let notifications: MockedObject<NotificationService>;
   let view: EditorView;
 
   const stateOf = (text: string) => EditorState.create({ doc: text, extensions: [xml()] });
@@ -31,7 +32,12 @@ describe('Errors for a tag that is not closed or has a lost quote (PER-124)', ()
   };
 
   beforeEach(() => {
-    notifications = jasmine.createSpyObj('NotificationService', ['showError', 'showSuccess', 'showInfo', 'showWarning']);
+    notifications = {
+      showError: vi.fn().mockName('NotificationService.showError'),
+      showSuccess: vi.fn().mockName('NotificationService.showSuccess'),
+      showInfo: vi.fn().mockName('NotificationService.showInfo'),
+      showWarning: vi.fn().mockName('NotificationService.showWarning')
+    };
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }]
     });
@@ -52,8 +58,8 @@ describe('Errors for a tag that is not closed or has a lost quote (PER-124)', ()
     });
 
     it('tells Parse the line and the name in the notification', () => {
-      expect(parse(unclosedAttribute).success).toBeFalse();
-      expect(notifications.showError).toHaveBeenCalledOnceWith('Parse cancelled. Line 3: <attribute> is not closed. (and 1 more)');
+      expect(parse(unclosedAttribute).success).toBe(false);
+      expect(notifications.showError).toHaveBeenCalledExactlyOnceWith('Parse cancelled. Line 3: <attribute> is not closed. (and 1 more)');
     });
 
     it('marks the open tag in the editor', () => {
@@ -119,7 +125,7 @@ describe('Errors for a tag that is not closed or has a lost quote (PER-124)', ()
       const [first, ...others] = errors(lostQuote('  </entity>\n</fetch>'));
 
       expect(first).toBe('Line 2: attribute name on <entity> has a missing quote.');
-      expect(others).not.toContain(jasmine.stringMatching(/not closed|syntax error/));
+      expect(others).not.toContain(expect.stringMatching(/not closed|syntax error/));
     });
 
     it('is still the first error when other quotes follow it', () => {
@@ -132,7 +138,7 @@ describe('Errors for a tag that is not closed or has a lost quote (PER-124)', ()
       const [first, ...others] = errors(lostQuote(''));
 
       expect(first).toBe('Line 2: attribute name on <entity> has a missing quote.');
-      expect(others).not.toContain(jasmine.stringMatching(/is not closed/));
+      expect(others).not.toContain(expect.stringMatching(/is not closed/));
     });
 
     it('marks the value in the editor', () => {
@@ -147,7 +153,7 @@ describe('Errors for a tag that is not closed or has a lost quote (PER-124)', ()
       parse(lostQuote('  </entity>\n</fetch>'));
 
       expect(notifications.showError).toHaveBeenCalledWith(
-        jasmine.stringMatching(/^Parse cancelled\. Line 2: attribute name on <entity> has a missing quote\./));
+        expect.stringMatching(/^Parse cancelled\. Line 2: attribute name on <entity> has a missing quote\./));
     });
 
     it('does not hide a syntax error that comes before it', () => {

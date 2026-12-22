@@ -142,12 +142,12 @@ describe('suggestions$', () => {
     const suggestions = suggestions$(control, new BehaviorSubject(items));
 
     control.setValue('cit');
-    let late: string[];
+    let late!: string[];
     suggestions.subscribe(found => late = logicalNames(found));
     expect(late).toEqual(['city', 'name']);
 
     setTyping(control, true);
-    let typed: string[];
+    let typed!: string[];
     suggestions.subscribe(found => typed = logicalNames(found));
     expect(typed).toEqual(['city']);
   });
@@ -159,7 +159,7 @@ describe('suggestions$', () => {
 
     setTyping(control, true);
     control.setValue('c');
-    let opened: string[];
+    let opened!: string[];
     suggestions.subscribe(found => opened = logicalNames(found));
 
     expect(opened).toEqual(['city']);
@@ -185,15 +185,15 @@ describe('suggestions$', () => {
   it('sorts the list once when it arrives, not for every letter', () => {
     const control = new FormControl('');
     const source = new BehaviorSubject(items);
-    const sort = spyOn(Array.prototype, 'sort').and.callThrough();
+    const sort = vi.spyOn(Array.prototype, 'sort');
     follow(control, source);
     setTyping(control, true);
-    const sorted = sort.calls.count();
+    const sorted = vi.mocked(sort).mock.calls.length;
 
     control.setValue('c');
     control.setValue('ci');
 
     expect(sorted).toBeGreaterThan(0);
-    expect(sort.calls.count()).toBe(sorted);
+    expect(vi.mocked(sort).mock.calls.length).toBe(sorted);
   });
 });

@@ -42,6 +42,7 @@ function kindOfColumn(attributeType: string): ValueKind {
     case AttributeType.PICKLIST:
     case AttributeType.STATE:
     case AttributeType.STATUS:
+    case AttributeType.MULTI_SELECT_PICKLIST:
       return 'option';
     case AttributeType.UNIQUE_IDENTIFIER:
     case AttributeType.LOOKUP:

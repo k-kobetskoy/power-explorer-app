@@ -22,7 +22,7 @@ describe('ControlPanelComponent after Parse', () => {
     // Parse keeps the selected path, so the root form shows only while the root is selected
     const nodeTreeService = TestBed.inject(NodeTreeService);
     nodeTreeService.selectedNode$ = nodeTreeService.getNodeTree().value.root;
-    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBeTrue();
+    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
     tick(50);
     fixture.detectChanges();
   }
@@ -70,8 +70,8 @@ describe('ControlPanelComponent after Parse', () => {
 
   describe('Advanced Options of the Fetch form', () => {
     const query = (attributes: string) => `<fetch ${attributes}>\n  <entity name="account" />\n</fetch>`;
-    const opened = () => (fixture.nativeElement as HTMLElement).querySelector('hlm-accordion-item')
-      .querySelector('hlm-accordion-trigger button').getAttribute('aria-expanded');
+    const opened = () => (fixture.nativeElement as HTMLElement).querySelector('hlm-accordion-item')!
+      .querySelector('hlm-accordion-trigger button')!.getAttribute('aria-expanded');
 
     for (const [name, attributes] of [
       ['a paging cookie', 'paging-cookie="abc"'],
@@ -81,7 +81,7 @@ describe('ControlPanelComponent after Parse', () => {
       it(`is open when the query has ${name}`, fakeAsync(() => {
         parse(query(attributes));
 
-        expect(rootForm().advancedOpened).toBeTrue();
+        expect(rootForm().advancedOpened).toBe(true);
         expect(opened()).toBe('true');
         fixture.destroy();
         flush();
@@ -90,7 +90,7 @@ describe('ControlPanelComponent after Parse', () => {
 
     it('is closed without a value there, and stays as it was when a value is cleared', fakeAsync(() => {
       parse(query('top="5" latematerialize="true"'));
-      expect(rootForm().advancedOpened).toBeFalse();
+      expect(rootForm().advancedOpened).toBe(false);
       expect(opened()).toBe('false');
 
       parse(query('datasource="bin"'));
@@ -111,7 +111,7 @@ describe('ControlPanelComponent after Parse', () => {
       };
 
       parse(query('useraworderby="true"'));
-      expect(rootForm().useRawOrderByFormControl.value).toBeTrue();
+      expect(rootForm().useRawOrderByFormControl.value).toBe(true);
       expect(render()).toContain('useraworderby="true"');
 
       rootForm().useRawOrderByFormControl.setValue(false);
@@ -168,7 +168,7 @@ describe('ControlPanelComponent opens the form of the node that Parse selects (P
   function parse(text: string): void {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBeTrue();
+    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
     tick(50);
     fixture.detectChanges();
   }
@@ -205,12 +205,12 @@ describe('ControlPanelComponent opens the form of the node that Parse selects (P
       tick(200);
 
       const reselected = nodesOfTree()[index];
-      let selected: QueryNode;
+      let selected!: QueryNode;
       nodeTreeService.selectedNode$.subscribe(current => selected = current).unsubscribe();
       expect(selected).toBe(reselected);
       expect(selected.tagName).toBe(node.tagName);
-      expect(renderFetchXml(nodeTreeService.getNodeTree().value.root)).withContext(`the form of <${node.tagName}> #${index}`).toBe(canonical);
-      expect(nodeTreeService.xmlRequest$.value).withContext(`the editor text after <${node.tagName}> #${index}`).toBe(canonical);
+      expect(renderFetchXml(nodeTreeService.getNodeTree().value.root), `the form of <${node.tagName}> #${index}`).toBe(canonical);
+      expect(nodeTreeService.xmlRequest$.value, `the editor text after <${node.tagName}> #${index}`).toBe(canonical);
     }
 
     expect([...tags].sort()).toEqual(['all-attributes', 'attribute', 'condition', 'entity', 'fetch', 'filter', 'link-entity', 'order', 'value']);

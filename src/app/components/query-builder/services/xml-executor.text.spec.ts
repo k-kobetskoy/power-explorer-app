@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { SessionStore } from 'src/app/services/session-store';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
@@ -20,7 +21,7 @@ describe('XmlExecutorService executing text', () => {
 
   let service: XmlExecutorService;
   let http: HttpTestingController;
-  let dialog: jasmine.SpyObj<HlmDialogService>;
+  let dialog: MockedObject<HlmDialogService>;
   let nodeTree: NodeTreeService;
   let states: ExecutionState[];
 
@@ -38,20 +39,24 @@ describe('XmlExecutorService executing text', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
-    dialog = jasmine.createSpyObj<HlmDialogService>('HlmDialogService', ['open']);
+    dialog = {
+      open: vi.fn().mockName('HlmDialogService.open')
+    } as unknown as MockedObject<HlmDialogService>;
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
 
     nodeTree = TestBed.inject(NodeTreeService);
-    spyOn(nodeTree, 'getColumnPlan').and.throwError('the query tree must not be read');
+    vi.spyOn(nodeTree, 'getColumnPlan').mockImplementation(() => {
+      throw new Error('the query tree must not be read');
+    });
     TestBed.inject(SessionStore).setEnvironment({ url: 'https://first.example.com' } as EnvironmentModel);
     service = TestBed.inject(XmlExecutorService);
     http = TestBed.inject(HttpTestingController);
 
     states = [];
     service.state$.subscribe(state => states.push(state));
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
   });
 
   it('finds the entity set by the name in the text and sends a query with an unknown element', () => {
@@ -88,7 +93,7 @@ describe('XmlExecutorService executing text', () => {
     flushEntities();
 
     expect(executeRequests().length).toBe(0);
-    expect(lastState()).toEqual(jasmine.objectContaining({ status: 'requestError', message: 'The entity "nosuchtable" was not found in this environment' }));
+    expect(lastState()).toEqual(expect.objectContaining({ status: 'requestError', message: 'The entity "nosuchtable" was not found in this environment' }));
   });
 
   it('builds the columns from the text, not from the query tree', async () => {
@@ -100,7 +105,7 @@ describe('XmlExecutorService executing text', () => {
     const state = lastState() as RowsState;
     expect(state.status).toBe('rows');
     expect(state.continuation).toBeUndefined();
-    expect(state.result.rows.map(row => row.attributes.get('name').attributeRawValue)).toEqual(['Contoso']);
+    expect(state.result.rows.map(row => row.attributes.get('name')!.attributeRawValue)).toEqual(['Contoso']);
   });
 
   it('keeps the text and loads the next page of a text query', async () => {

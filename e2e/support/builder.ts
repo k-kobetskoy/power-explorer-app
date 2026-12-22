@@ -90,7 +90,7 @@ export async function dismissErrorDialog(window: Page): Promise<void> {
 }
 
 /** Opens the Settings dialog from the application menu and shows one of its sections. */
-export async function openSettings(window: Page, section: 'Appearance' | 'Query builder' | 'Result table' | 'Metadata'): Promise<Locator> {
+export async function openSettings(window: Page, section: 'Appearance' | 'Query builder' | 'Keyboard' | 'Result table' | 'Metadata'): Promise<Locator> {
   await window.getByRole('button', { name: 'Application menu' }).click();
   await window.getByRole('menuitem', { name: /^Settings/ }).click();
   const dialog = window.getByRole('dialog');

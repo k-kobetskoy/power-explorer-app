@@ -5,19 +5,19 @@ import { SessionStore } from '../session-store';
 import { isSameEnvironment } from '../environment-url';
 import { AccountInfo } from '../../models/account-info';
 
-/** An entry has no value until the data arrives. Callers read it as a falsy `value`. */
+/** An entry has no value until the data arrives: its `value` is null. */
 const EMPTY_ENTRY = null;
 
 /**
  * An entry that is not kept: it lives while a request for it is in flight, so that equal concurrent
  * requests find the same entry, and leaves the store as soon as a value is put into it.
  */
-class TransientEntry<T> extends BehaviorSubject<T> {
+class TransientEntry<T> extends BehaviorSubject<T | null> {
   constructor(private readonly onValue: () => void) {
-    super(EMPTY_ENTRY as T);
+    super(EMPTY_ENTRY);
   }
 
-  override next(value: T): void {
+  override next(value: T | null): void {
     super.next(value);
     this.onValue();
   }
@@ -76,14 +76,14 @@ export class CacheStorageService {
     });
   }
 
-  getItem<T>(key: string): BehaviorSubject<T> {
+  getItem<T>(key: string): BehaviorSubject<T | null> {
     if (!this.settings.enabled) {
       return this.getTransientItem<T>(key);
     }
 
-    let item$: BehaviorSubject<T> | undefined = this.items.get(key);
+    let item$: BehaviorSubject<T | null> | undefined = this.items.get(key);
     if (!item$) {
-      item$ = new BehaviorSubject<T>(EMPTY_ENTRY as T);
+      item$ = new BehaviorSubject<T | null>(EMPTY_ENTRY);
       this.items.set(key, item$);
     }
     return item$;
@@ -121,8 +121,8 @@ export class CacheStorageService {
     };
   }
 
-  private getTransientItem<T>(key: string): BehaviorSubject<T> {
-    let item$: BehaviorSubject<T> | undefined = this.transientItems.get(key);
+  private getTransientItem<T>(key: string): BehaviorSubject<T | null> {
+    let item$: BehaviorSubject<T | null> | undefined = this.transientItems.get(key);
     if (!item$) {
       const entry = new TransientEntry<T>(() => {
         if (this.transientItems.get(key) === entry) {
