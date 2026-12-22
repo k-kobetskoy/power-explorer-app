@@ -65,6 +65,17 @@ const KEY_CODES: Record<string, number> = {
   Enter: 13, Escape: 27, Delete: 46, Backspace: 8, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40
 };
 
+const consoleWarn = console.warn.bind(console);
+
+// Angular warns with NG0956 on most renders. With thousands of these lines a long run of actions stops half way.
+function hideListWarnings(): void {
+  vi.spyOn(console, 'warn').mockImplementation((...args) => {
+    if (!String(args[0]).startsWith('NG0956')) {
+      consoleWarn(...args);
+    }
+  });
+}
+
 export class ActionDriver {
   /** How many times the question about unparsed edits was asked. */
   questions = 0;
@@ -87,6 +98,7 @@ export class ActionDriver {
 
   /** Must be called inside `fakeAsync`, and the test must end with `destroy`. */
   static start({ providers = [], ...options }: DriverOptions = {}): ActionDriver {
+    hideListWarnings();
     const builder = BuilderDriver.start({ ...options, providers: [provideSpartanHlm(), provideIcons(ICONS), ...providers] });
     TestBed.inject(ShortcutDispatcherService);
 
@@ -173,6 +185,10 @@ export class ActionDriver {
 
   redo(): void {
     this.press(this.find(this.tree, '[data-testid="redo"]'));
+  }
+
+  hasFocus(path: NodePath, field: Field): boolean {
+    return document.activeElement === this.field(path, field);
   }
 
   /** Types into the XML editor without Parse. */
@@ -284,7 +300,10 @@ export class ActionDriver {
     } else if ('toggleOption' in action) {
       this.press(this.find(this.panel, 'button[id$="-values"]'));
       this.press(this.find(document.body, `hlm-select-item[data-value="${action.toggleOption}"]`));
-      this.key(document.activeElement as HTMLElement, 'Escape');
+      // The list stays open for the next check. A question closes it, and Escape would answer the question
+      if (!TestBed.inject(UnparsedEditsService).asking) {
+        this.key(document.activeElement as HTMLElement, 'Escape');
+      }
     } else if ('writeFirst' in action) {
       this.type(this.find(this.panel, '#multi-value-first') as HTMLInputElement, action.writeFirst);
     } else if ('writeSecond' in action) {
