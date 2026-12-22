@@ -1,0 +1,57 @@
+/** What each action of the user gives: the XML, the selected node, and what Undo and Redo do after it. */
+import { fakeAsync } from '@angular/core/testing';
+import { ActionDriver } from './action-driver';
+import { ActionCase, State, Step } from './action-types';
+import { structureCases } from './cases/structure.cases';
+
+const groups: [string, ActionCase[]][] = [
+  ['structure', structureCases],
+];
+
+export function runActionCase(testCase: ActionCase): void {
+  const driver = ActionDriver.start();
+  const startXml = driver.state().xml;
+  driver.load(testCase.xml);
+  testCase.before?.forEach(action => driver.perform(action));
+  if ('on' in testCase.action) {
+    driver.perform({ select: testCase.action.on });
+  }
+  const before = driver.state();
+  const earlier = driver.previousXml ?? startXml;
+
+  driver.perform(testCase.action);
+
+  expect(driver.state()).toEqual(testCase.expected);
+  expect(driver.questions).toBe(0);
+
+  testCase.undo.forEach((step, index) => {
+    driver.undo();
+    expect({ undo: index + 1, ...driver.state() }).toEqual({ undo: index + 1, ...stateOf(step, before.xml) });
+  });
+  // The step before these is the load or the setup of the case, so the action made no other step
+  driver.undo();
+  expect(driver.state().xml).toBe(earlier);
+  driver.redo();
+  expect(driver.state().xml).toBe(before.xml);
+
+  (testCase.redo ?? (testCase.undo.length ? [testCase.expected.selected] : [])).forEach((step, index) => {
+    driver.redo();
+    expect({ redo: index + 1, ...driver.state() }).toEqual({ redo: index + 1, ...stateOf(step, testCase.expected.xml) });
+  });
+
+  driver.destroy();
+}
+
+function stateOf(step: Step, xml: string): State {
+  return typeof step === 'string' ? { xml, selected: step } : step;
+}
+
+describe('actions', () => {
+  for (const [group, cases] of groups) {
+    describe(group, () => {
+      for (const testCase of cases) {
+        it(testCase.name, fakeAsync(() => runActionCase(testCase)));
+      }
+    });
+  }
+});
