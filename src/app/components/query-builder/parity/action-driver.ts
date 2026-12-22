@@ -293,7 +293,13 @@ export class ActionDriver {
     if (!selector) {
       throw new Error(`A ${tag} has no field ${field}`);
     }
-    return this.find(this.panel, selector);
+    const element = this.find(this.panel, selector);
+    // The fields under Advanced take the focus only while the block is open
+    const closed = element.closest('hlm-accordion-item')?.querySelector<HTMLElement>('[aria-expanded="false"]');
+    if (closed) {
+      this.press(closed);
+    }
+    return element;
   }
 
   private pick(path: NodePath, field: Field, value: string): void {
@@ -340,6 +346,10 @@ export class ActionDriver {
   private type(input: HTMLInputElement, text: string): void {
     if (document.activeElement !== input) {
       this.press(input);
+    }
+    // Typed letters make one step only in a field that has the focus
+    if (document.activeElement !== input) {
+      throw new Error(`The field ${input.id} did not take the focus`);
     }
     const prefixes = text ? [...text].map((_, index) => text.slice(0, index + 1)) : [''];
     for (const prefix of prefixes) {
