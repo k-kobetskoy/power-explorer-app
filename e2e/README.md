@@ -290,6 +290,31 @@ Still manual, because a test cannot do it: an interactive sign-in and a sign-in 
 
 A scenario that needs a failing request fakes it with `window.route(...)` (cancel or fulfil). The request never reaches the sandbox, so the rule of the guard that nothing leaves for another host still holds. The scenarios only read: none of them creates or changes a record.
 
+The scenarios for PER-240 guard the move to the new query model (epic PER-7). Each form has its own spec file, so it can be run alone. They check only what the user sees: the text, the cursor, the focus and the element of a field, the XML, the tree and the request of Execute.
+
+| Spec | Task | Needs |
+|---|---|---|
+| `form-state-fetch.spec.ts`, `form-state-entity.spec.ts`, `form-state-attribute.spec.ts`, `form-state-order.spec.ts`, `form-state-condition.spec.ts`, `form-state-value.spec.ts`, `form-state-link-entity.spec.ts`: typing key by key, also in the middle of the text, keeps the field (a new element with the same id fails); a value typed right before Execute, Parse (mouse) or another node is not lost; Undo and Redo change what the open form shows; a collapsed node stays collapsed and the editor marks the same node after an edit and Undo; a new order and a new link-entity have no red field while Execute is off | PER-240 | metadata of `account` and `contact` |
+| `form-state-filter.spec.ts`: the form has no text field: a switch of the type or a checkbox keeps the focus and the element; Undo and Redo; the collapsed filter and the marked node | PER-240 | metadata of `account` |
+
+The Parse **key** is not covered. It reads the editor before the form has written to it, so it loses a name in the Entity field (also of a link-entity) and a value in the list of values, which are applied on Enter or when the field is left, and whatever was typed a moment earlier in another field. The number of Undo steps of an action is not fixed: a test presses Undo until the field shows the old value.
+
+### Spec files per step of the epic
+
+Run the files of the step on the branch of its task. A form that moves to another step takes its `form-state-*` file with it. Names are without `.spec.ts`.
+
+| Step | Task | Spec files |
+|---|---|---|
+| 2.1 validation and Execute | PER-245 | `attribute-validation`, `condition-validation`, `condition-unknown-column`, `condition-value-format`, `alias-collisions`, `metadata-validators`, `order-condition-columns`, `entity-columns-note`, `link-entity-messages`, `form-errors`, `error-icon-tooltip`, `fetch-top-paging`, `aggregate-forms`, `execute-editor-text`, `execute-parse-shortcuts`, `form-state-order`, `form-state-link-entity` |
+| 2.2 editor, render, warnings, result columns | PER-246 | `fetchxml-parsing`, `fetchxml-round-trip`, `xml-placement`, `editor-completion`, `editor-keyboard`, `node-highlight`, `unparsed-edits`, `execute-query`, `execute-editor-text`, `result-and-dialogs`, `result-alias-with-dot`, `total-count-advanced`, `sort-hints`, `link-entity-types`, `selection-rules`, all `form-state-*` |
+| 2.3 tree panel, selection, action buttons | PER-247 | `builder-actions`, `selection-rules`, `node-highlight`, `quick-actions`, `nested-filter`, `link-in-filter`, `error-icon-tooltip`, `metadata-validators`, `unparsed-edits`, `execute-parse-shortcuts`, all `form-state-*` |
+| 3.1 fetch, entity, filter, order forms | PER-248 | `form-state-fetch`, `form-state-entity`, `form-state-filter`, `form-state-order`, `fetch-top-paging`, `total-count-advanced`, `filter-form`, `form-errors`, `sort-hints`, `entityname-field`, `order-condition-columns`, `metadata-validators`, `suggestion-order`, `builder-actions` |
+| 3.2 attribute form and aggregates | PER-249 | `form-state-attribute`, `aggregate-forms`, `attribute-validation`, `alias-collisions`, `form-errors`, `metadata-validators`, `suggestion-order`, `multi-select-and-virtual-columns`, `execute-parse-shortcuts` |
+| 3.3 condition and value forms | PER-250 | `form-state-condition`, `form-state-value`, `condition-forms`, `condition-column-compare`, `condition-unknown-column`, `condition-validation`, `condition-value-format`, `date-only-operators`, `lookup-operators`, `hierarchy-operators`, `entityname-field`, `multi-select-and-virtual-columns`, `suggestion-order`, `nested-filter` |
+| 3.4 link-entity form | PER-251 | `form-state-link-entity`, `link-entity-commit`, `link-entity-messages`, `link-entity-types`, `link-in-filter`, `many-to-many`, `entity-columns-note`, `alias-collisions`, `metadata-validators` |
+| 4.1 the new store is the source | PER-252 | the full suite: `npm run e2e:full` |
+| 4.2 the old model is removed | PER-253 | all `form-state-*`, `builder-actions`, `unparsed-edits`, `fetchxml-parsing`, `fetchxml-round-trip`, `xml-placement`, `condition-validation`, `alias-collisions`, `execute-query` |
+
 ## Writing a test
 
 Import `test` and `expect` from `e2e/support/fixtures.ts`. The fixtures `app` (the Electron application), `window` (its page), `sandbox` (the validated config) and the automatic `network` check are available. `e2e/support/editor.ts` pastes FetchXML into the editor; typing would make the editor close quotes and brackets. A test that has to restart the app calls `network.closeApp()` and starts the next one with `launchApp()` (see `execute-editor-text.spec.ts`).
