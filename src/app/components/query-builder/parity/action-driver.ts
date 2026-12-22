@@ -1,0 +1,418 @@
+/**
+ * Does the actions of the cases the way a user does: clicks and keys on the real tree, forms and XML editor.
+ * The only parity file that knows the markup.
+ */
+import { ComponentFixture, TestBed, discardPeriodicTasks, flush, tick } from '@angular/core/testing';
+import { EditorView } from '@codemirror/view';
+import { provideIcons } from '@ng-icons/core';
+import {
+  lucideArrowLeftRight, lucideArrowUpDown, lucideBox, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCopy, lucideDot,
+  lucideEllipsis, lucideFunnel, lucideLink2, lucidePanelRight, lucidePlus, lucideRefreshCw, lucideSettings2, lucideTrash2, lucideX
+} from '@ng-icons/lucide';
+import { provideSpartanHlm } from '@spartan-ng/helm/utils';
+import { STATUS_ICONS } from '../../shared/status-icons';
+import { CodeEditorComponent } from '../code-editor/code-editor.component';
+import { ControlPanelComponent } from '../control-panel/control-panel.component';
+import { BuilderCommandsService } from '../services/builder-commands.service';
+import { ShortcutDispatcherService } from '../services/shortcuts/shortcut-dispatcher.service';
+import { UnparsedEditsChoice, UnparsedEditsService } from '../services/unparsed-edits.service';
+import { TreePanelComponent } from '../tree-panel/tree-panel.component';
+import { Action, Field, State, Via } from './action-types';
+import { BuilderDriver, DriverOptions } from './builder-driver';
+import { NodePath } from './case-types';
+
+const ICONS = {
+  lucideArrowLeftRight, lucideArrowUpDown, lucideBox, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCopy, lucideDot,
+  lucideEllipsis, lucideFunnel, lucideLink2, lucidePanelRight, lucidePlus, lucideRefreshCw, lucideSettings2, lucideTrash2, lucideX, ...STATUS_ICONS
+};
+
+/** The inputs of the fields, by node and field. Operator and Value are found by their place: their ids depend on the column. */
+const FIELDS: Record<string, Partial<Record<Field, string>>> = {
+  'fetch': {
+    'top': '#root-top', 'count': '#root-page-size', 'page': '#root-page', 'paging-cookie': '#root-paging-cookie',
+    'datasource': '#root-data-source', 'distinct': '#distinct-checkbox', 'aggregate': '#aggregate-checkbox',
+    'returntotalrecordcount': '#total-records-count-checkbox', 'latematerialize': '#late-materialize-checkbox',
+    'useraworderby': '#use-raw-order-by-checkbox'
+  },
+  'entity': { 'name': '#entity-name' },
+  'link-entity': {
+    'name': '#link-entity-name', 'from': '#link-from-attribute', 'to': '#link-to-attribute', 'alias': '#link-alias',
+    'link-type': '#link-type', 'intersect': '#intersect-checkbox', 'visible': '#visible-checkbox'
+  },
+  'attribute': {
+    'name': '#attribute-name', 'alias': '#attribute-alias', 'role': '#attribute-use-as', 'dategrouping': '#attribute-date-grouping',
+    'usertimezone': '#attribute-time-zone', 'distinct': '#attribute-distinct'
+  },
+  'filter': {
+    'type': '#filter-type', 'isquickfindfields': '#is-quick-find-fields-checkbox',
+    'overridequickfindrecordlimitenabled': '#override-quick-find-record-limit-enabled-checkbox',
+    'overridequickfindrecordlimitdisabled': '#override-quick-find-record-limit-disabled-checkbox'
+  },
+  'order': { 'attribute': '#order-attribute', 'alias': '#order-alias', 'descending': '#descending-checkbox', 'entityname': '#column-entity' },
+  'condition': {
+    'attribute': '#condition-attribute', 'entityname': '#column-entity', 'valueof': '#condition-valueof', 'operator': '[id$="-operator"]',
+    'value': '#scalar-value, #string-value, #picklist-value, #boolean-value, #status-value'
+  },
+  'value': { 'text': '#value-text' },
+};
+
+const KEY_CODES: Record<string, number> = { Enter: 13, Escape: 27, Delete: 46, Backspace: 8 };
+
+export class ActionDriver {
+  /** How many times the question about unparsed edits was asked. */
+  questions = 0;
+  /** The XML before the last load or action that changed it. */
+  previousXml: string;
+
+  private choice: UnparsedEditsChoice | undefined;
+
+  private constructor(
+    readonly builder: BuilderDriver,
+    private readonly fixtures: ComponentFixture<unknown>[],
+    private readonly page: HTMLElement,
+    private readonly tree: HTMLElement,
+    private readonly panel: HTMLElement,
+    private readonly editor: HTMLElement,
+  ) { }
+
+  /** Must be called inside `fakeAsync`, and the test must end with `destroy`. */
+  static start({ providers = [], ...options }: DriverOptions = {}): ActionDriver {
+    const builder = BuilderDriver.start({ ...options, providers: [provideSpartanHlm(), provideIcons(ICONS), ...providers] });
+    TestBed.inject(ShortcutDispatcherService);
+
+    const panes: [ComponentFixture<unknown>, string][] = [
+      [TestBed.createComponent(TreePanelComponent), 'builder'],
+      [TestBed.createComponent(ControlPanelComponent), 'builder'],
+      [TestBed.createComponent(CodeEditorComponent), 'editor'],
+    ];
+    // TestBed takes out the earlier component when it creates the next one: focus and the listeners on the document need all of them there
+    const page = document.body.appendChild(document.createElement('div'));
+    const [tree, panel, editor] = panes.map(([fixture, pane]) => {
+      const host: HTMLElement = page.appendChild(fixture.nativeElement);
+      host.dataset['pane'] = pane;
+      fixture.detectChanges();
+      return host;
+    });
+
+    const driver = new ActionDriver(builder, panes.map(([fixture]) => fixture), page, tree, panel, editor);
+    TestBed.inject(UnparsedEditsService).questionOpened$.subscribe(() => driver.questions++);
+    driver.settle();
+
+    return driver;
+  }
+
+  destroy(): void {
+    this.fixtures.forEach(fixture => fixture.destroy());
+    this.page.remove();
+    flush();
+    discardPeriodicTasks();
+  }
+
+  load(text: string): void {
+    this.changing(() => this.parse(text));
+  }
+
+  state(): State {
+    return { xml: this.xml(), selected: this.builder.selectedPath() };
+  }
+
+  // Without the line breaks and the indent, which the cases do not compare
+  private xml(): string {
+    return this.builder.xml().replace(/\n\s*/g, '');
+  }
+
+  /** `answer` is given to the question about unparsed edits, when the action asks it. */
+  perform(action: Action, answer?: UnparsedEditsChoice): void {
+    this.choice = answer;
+    this.changing(() => {
+      this.run(action);
+      this.answerQuestion();
+    });
+    this.choice = undefined;
+  }
+
+  undo(): void {
+    this.press(this.find(this.tree, '[data-testid="undo"]'));
+  }
+
+  redo(): void {
+    this.press(this.find(this.tree, '[data-testid="redo"]'));
+  }
+
+  /** Types into the XML editor without Parse. */
+  editXml(text: string): void {
+    const view = EditorView.findFromDOM(this.find(this.editor, '.cm-editor'));
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+    this.settle();
+  }
+
+  private changing(action: () => void): void {
+    const xml = this.xml();
+    action();
+    this.settle();
+    if (this.xml() !== xml) {
+      this.previousXml = xml;
+    }
+  }
+
+  private parse(text: string): void {
+    this.editXml(text);
+    this.press(this.find(this.editor, '.editor-parse-button'));
+  }
+
+  private run(action: Action): void {
+    if ('on' in action) {
+      this.select(action.on);
+    }
+
+    if ('add' in action) {
+      this.select(action.to);
+      const name = action.add === 'link-entity' ? 'link' : action.add;
+      this.press(this.find(this.panel, `button[aria-label="Add ${name}"]`));
+    } else if ('addAnother' in action) {
+      this.press(this.command(action.addAnother, action.via, 'button[aria-label^="Add another"]', 'button[aria-label^="Add another"]'));
+    } else if ('remove' in action) {
+      this.remove(action.remove, action.via);
+    } else if ('duplicate' in action) {
+      this.fromTree(() => TestBed.inject(BuilderCommandsService).duplicate(this.builder.node(action.duplicate)));
+    } else if ('move' in action) {
+      this.fromTree(() => TestBed.inject(BuilderCommandsService).move(this.builder.node(action.move), action.by));
+    } else if ('turnOff' in action) {
+      this.press(this.command(action.turnOff, action.via, '[data-testid="turn-off"][aria-label="Turn off"]', 'button[aria-label="Turn off"]'));
+    } else if ('turnOn' in action) {
+      this.press(this.command(action.turnOn, action.via, '[data-testid="turn-off"][aria-label="Turn on"]', '.node-off-mark'));
+    } else if ('parse' in action) {
+      this.parse(action.parse);
+    } else if ('reset' in action) {
+      this.press(this.find(this.tree, '[data-testid="reset"]'));
+    } else if ('select' in action) {
+      this.select(action.select);
+    } else if ('toggle' in action) {
+      this.press(this.find(this.row(action.toggle), '.expand-icon'));
+    } else if ('expandAll' in action) {
+      this.press(this.find(this.tree, '[data-testid="expand-all"]'));
+    } else if ('collapseAll' in action) {
+      this.press(this.find(this.tree, '[data-testid="collapse-all"]'));
+    } else {
+      this.useForm(action);
+    }
+  }
+
+  private useForm(action: Extract<Action, { on: NodePath }>): void {
+    if ('write' in action) {
+      this.write(this.field(action.on, action.write) as HTMLInputElement, action.text, action.emptyFirst);
+    } else if ('pick' in action) {
+      this.pick(action.on, action.pick, action.option);
+    } else if ('check' in action) {
+      this.press(this.field(action.on, action.check));
+    } else if ('clear' in action) {
+      const field = this.field(action.on, action.clear).closest<HTMLElement>('app-float-field');
+      this.press(this.find(field, 'button[aria-label^="Clear"]'));
+    } else if ('compareWith' in action) {
+      this.press(this.find(this.panel, `app-compare-mode-toggle button[value="${action.compareWith}"]`));
+    } else if ('addValues' in action) {
+      const input = this.find(this.panel, '#multi-values') as HTMLInputElement;
+      this.type(input, action.addValues);
+      this.key(input, 'Enter');
+    } else if ('pasteValues' in action) {
+      this.paste(this.find(this.panel, '#multi-values'), action.pasteValues);
+    } else if ('removeValue' in action) {
+      this.press(this.all(this.panel, '.chip-remove')[action.removeValue]);
+    } else if ('removeAllValues' in action) {
+      this.press(this.button(this.panel, 'Remove all values', 'Remove all'));
+    } else if ('removeExtraValues' in action) {
+      this.press(this.button(this.panel, 'Remove all'));
+    } else if ('toggleOption' in action) {
+      this.press(this.find(this.panel, 'button[id$="-values"]'));
+      this.press(this.find(document.body, `hlm-select-item[data-value="${action.toggleOption}"]`));
+      this.key(document.activeElement as HTMLElement, 'Escape');
+    } else if ('writeFirst' in action) {
+      this.type(this.find(this.panel, '#multi-value-first') as HTMLInputElement, action.writeFirst);
+    } else if ('writeSecond' in action) {
+      this.type(this.find(this.panel, '#multi-value-second') as HTMLInputElement, action.writeSecond);
+    } else if ('pastePair' in action) {
+      this.paste(this.find(this.panel, '#multi-value-first'), action.pastePair);
+    } else if ('leavePair' in action) {
+      const input = this.find(this.panel, '#multi-value-first');
+      input.focus();
+      input.blur();
+    } else if ('pickRelation' in action) {
+      this.pickRelation(action.pickRelation);
+    } else if ('addTargetLink' in action) {
+      this.press(this.button(this.find(this.panel, '#link-join-status'), 'Add link'));
+    } else if ('restoreRelation' in action) {
+      this.press(this.button(this.find(this.panel, '#link-join-status'), 'Restore'));
+    } else {
+      this.press(this.find(this.panel, 'button[title^="Use "]'));
+    }
+  }
+
+  private select(path: NodePath): void {
+    if (this.builder.selectedPath() !== path) {
+      this.press(this.row(path));
+    }
+  }
+
+  private row(path: NodePath): HTMLElement {
+    return this.find(this.tree, `#tree-node-${CSS.escape(this.builder.node(path).id)}`);
+  }
+
+  private command(path: NodePath, via: Via = 'form', inForm: string, inRow: string): HTMLElement {
+    if (via === 'row') {
+      return this.find(this.row(path), inRow);
+    }
+    this.select(path);
+    return this.find(this.panel, inForm);
+  }
+
+  private remove(path: NodePath, via: Via | 'delete-key'): void {
+    if (via === 'delete-key') {
+      this.select(path);
+      this.fromTree(() => this.key(this.find(this.tree, '[data-tree]'), 'Delete'));
+    } else {
+      this.press(this.command(path, via, 'button[aria-label="Delete node"]', '.remove-button'));
+    }
+  }
+
+  // A command given in the tree starts with the user's input there, which the history of the app watches
+  private fromTree(command: () => void): void {
+    const tree = this.find(this.tree, '[data-tree]');
+    tree.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    tree.focus();
+    command();
+    this.settle();
+  }
+
+  private field(path: NodePath, field: Field): HTMLElement {
+    const tag = path.replace(/.*\//, '').replace(/\[\d+\]$/, '');
+    const selector = FIELDS[tag]?.[field];
+    if (!selector) {
+      throw new Error(`A ${tag} has no field ${field}`);
+    }
+    return this.find(this.panel, selector);
+  }
+
+  private pick(path: NodePath, field: Field, value: string): void {
+    if (field === 'name' && this.builder.node(path).tagName === 'link-entity') {
+      this.showList('all');
+    }
+    const control = this.field(path, field);
+    this.press(control);
+    const selector = control instanceof HTMLInputElement
+      ? `[data-entity-option="${value}"], [data-link-option="entity:${value}"], hlm-autocomplete-item[data-value="${value}"]`
+      : `hlm-select-item[data-value="${value}"]`;
+    this.press(this.find(document.body, selector));
+  }
+
+  private showList(mode: 'all' | 'relationships'): void {
+    const button = this.find(this.panel, `hlm-toggle-group button[value="${mode}"]`);
+    if (button.dataset['state'] !== 'on') {
+      this.press(button);
+    }
+  }
+
+  private pickRelation(schemaName: string): void {
+    this.showList('relationships');
+    this.press(this.find(this.panel, '#link-entity-name'));
+    const option = this.all(document.body, '[data-link-option]').find(item => item.dataset['linkOption'].split(':')[2] === schemaName);
+    if (!option) {
+      throw new Error(`No relationship ${schemaName} in the list`);
+    }
+    this.press(option);
+  }
+
+  // Typing and leaving the field, as with Tab or a click elsewhere
+  private write(input: HTMLInputElement, text: string, emptyFirst = false): void {
+    if (emptyFirst) {
+      this.type(input, '');
+    }
+    this.type(input, text);
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    input.blur();
+    this.settle();
+  }
+
+  /** Replaces the text of the input, one letter at a time. A question about unparsed edits stops the typing unless the edits are discarded. */
+  private type(input: HTMLInputElement, text: string): void {
+    if (document.activeElement !== input) {
+      this.press(input);
+    }
+    const prefixes = text ? [...text].map((_, index) => text.slice(0, index + 1)) : [''];
+    for (const prefix of prefixes) {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: prefix.slice(-1) || 'Backspace', bubbles: true }));
+      input.value = prefix;
+      input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      this.settle();
+      if (!this.answerQuestion()) {
+        return;
+      }
+    }
+  }
+
+  private paste(input: HTMLElement, text: string): void {
+    this.press(input);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text', text);
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    this.settle();
+  }
+
+  private answerQuestion(): boolean {
+    if (!TestBed.inject(UnparsedEditsService).asking) {
+      return true;
+    }
+    if (!this.choice) {
+      return false;
+    }
+    this.press(this.find(document.body, `[data-testid="unparsed-${this.choice}"]`));
+    return this.choice === 'discard';
+  }
+
+  // As a mouse click: the element takes the focus, unless it asks not to
+  private press(element: HTMLElement): void {
+    const options = { bubbles: true, cancelable: true, detail: 1 };
+    element.dispatchEvent(new PointerEvent('pointerdown', options));
+    if (element.dispatchEvent(new MouseEvent('mousedown', options))) {
+      element.focus();
+    }
+    element.dispatchEvent(new MouseEvent('mouseup', options));
+    element.dispatchEvent(new MouseEvent('click', options));
+    this.settle();
+  }
+
+  private key(element: HTMLElement, key: string): void {
+    element.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, keyCode: KEY_CODES[key], bubbles: true, cancelable: true }));
+    this.settle();
+  }
+
+  // Lets the debounced writes, the renders and the answers of the server happen
+  private settle(): void {
+    for (let round = 0; round < 4; round++) {
+      this.fixtures.forEach(fixture => fixture.detectChanges());
+      tick(50);
+      this.builder.settle();
+    }
+    this.fixtures.forEach(fixture => fixture.detectChanges());
+  }
+
+  // By the accessible name or by the text: Restore and "Add link" have a longer name than their text
+  private button(root: HTMLElement, ...names: string[]): HTMLElement {
+    const found = this.all(root, 'button').find(button => names.includes(button.getAttribute('aria-label')) || names.includes(button.textContent.trim()));
+    if (!found) {
+      throw new Error(`No button ${names.join(' or ')}`);
+    }
+    return found;
+  }
+
+  private find(root: HTMLElement, selector: string): HTMLElement {
+    const found = root.querySelector<HTMLElement>(selector);
+    if (!found) {
+      throw new Error(`Nothing matches ${selector}`);
+    }
+    return found;
+  }
+
+  private all(root: HTMLElement, selector: string): HTMLElement[] {
+    return Array.from(root.querySelectorAll<HTMLElement>(selector));
+  }
+}

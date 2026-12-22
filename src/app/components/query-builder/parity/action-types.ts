@@ -1,0 +1,90 @@
+/**
+ * The shape of the action cases: what the user means to do, on which node, and what must come out. Nothing here
+ * knows the query model or the markup, so the cases can be run against any implementation of the builder.
+ */
+import { NodePath } from './case-types';
+
+/** A field of a node form, named after the FetchXML attribute it writes. `role` is Group by or an aggregate function. */
+export type Field =
+  | 'top' | 'count' | 'page' | 'paging-cookie' | 'datasource' | 'distinct' | 'aggregate'
+  | 'returntotalrecordcount' | 'latematerialize' | 'useraworderby'
+  | 'name' | 'alias' | 'from' | 'to' | 'link-type' | 'intersect' | 'visible'
+  | 'role' | 'dategrouping' | 'usertimezone'
+  | 'type' | 'isquickfindfields' | 'overridequickfindrecordlimitenabled' | 'overridequickfindrecordlimitdisabled'
+  | 'attribute' | 'entityname' | 'descending' | 'operator' | 'value' | 'valueof' | 'text';
+
+/** Where a command is given: the form of the node, its row in the tree, or a key in the tree. */
+export type Via = 'form' | 'row';
+
+export type Action =
+  // The structure of the query
+  | { add: string; to: NodePath }
+  | { addAnother: NodePath; via?: Via }
+  | { remove: NodePath; via: Via | 'delete-key' }
+  | { duplicate: NodePath }
+  | { move: NodePath; by: -1 | 1 }
+  | { turnOff: NodePath; via?: Via }
+  | { turnOn: NodePath; via?: Via }
+  | { parse: string }
+  | { reset: true }
+  // The view of the tree only
+  | { select: NodePath }
+  | { toggle: NodePath }
+  | { expandAll: true }
+  | { collapseAll: true }
+  // The form of a node, which the action selects first
+  /** Replaces the text of the field letter by letter, then leaves the field. */
+  | { write: Field; on: NodePath; text: string; emptyFirst?: true }
+  /** Picks an option of a list. */
+  | { pick: Field; on: NodePath; option: string }
+  /** Clicks a checkbox. */
+  | { check: Field; on: NodePath }
+  /** The clear button of a field. */
+  | { clear: Field; on: NodePath }
+  | { compareWith: 'value' | 'column'; on: NodePath }
+  | { addValues: string; on: NodePath }
+  | { pasteValues: string; on: NodePath }
+  | { removeValue: number; on: NodePath }
+  | { removeAllValues: true; on: NodePath }
+  | { removeExtraValues: true; on: NodePath }
+  /** Checks or unchecks a choice of In and Not In. */
+  | { toggleOption: string; on: NodePath }
+  /** One of the two values of Between and the like; the user stays in the pair. */
+  | { writeFirst: string; on: NodePath }
+  | { writeSecond: string; on: NodePath }
+  | { pastePair: string; on: NodePath }
+  /** Leaves the pair of Between. */
+  | { leavePair: true; on: NodePath }
+  | { pickRelation: string; on: NodePath }
+  | { addTargetLink: true; on: NodePath }
+  | { restoreRelation: true; on: NodePath }
+  | { useSuggestedAlias: true; on: NodePath };
+
+export interface State {
+  /** Without line breaks and indent. */
+  xml: string;
+  /** The selected node. */
+  selected: NodePath;
+}
+
+/** A state that Undo or Redo goes to. A path alone stands for the XML of the state before or after the action. */
+export type Step = NodePath | State;
+
+export interface ActionCase {
+  name: string;
+  /** The query the case starts from, loaded with Parse. */
+  xml: string;
+  /** Actions that bring the builder to where the case starts. */
+  before?: Action[];
+  action: Action;
+  expected: State;
+  /** The states Undo goes through, one press each, the last one has the XML from before the action. Empty: not a step. */
+  undo: Step[];
+  /** The states Redo goes through. Default: one press to `expected`. */
+  redo?: Step[];
+  /**
+   * Current behaviour that looks wrong. `D1` to `D9` are changes the new model makes on purpose
+   * (design note of PER-236, section 8); any other text describes a suspected bug.
+   */
+  quirk?: string;
+}

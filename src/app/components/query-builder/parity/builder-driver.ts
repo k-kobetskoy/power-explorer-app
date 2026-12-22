@@ -3,7 +3,7 @@
  * that knows the query model, so a new model changes this file and leaves the cases alone.
  */
 import { HttpBackend, provideHttpClient, withXhr } from '@angular/common/http';
-import { Provider } from '@angular/core';
+import { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { xml } from '@codemirror/lang-xml';
 import { EditorState } from '@codemirror/state';
@@ -29,7 +29,7 @@ import { ENVIRONMENT_URLS, FakeDataverse } from './fake-dataverse';
 export interface DriverOptions {
   environment?: EnvironmentName;
   server?: ServerBehaviour;
-  providers?: Provider[];
+  providers?: (Provider | EnvironmentProviders)[];
 }
 
 /** The reason of a failed check is the text of the HTTP client, which is not a rule of the query. */
@@ -153,7 +153,20 @@ export class BuilderDriver {
     return this.server.takeRequests();
   }
 
-  private settle(): void {
+  node(path: NodePath): QueryNode {
+    const found = [...this.paths()].find(([, other]) => other === path);
+    if (!found) {
+      throw new Error(`No node at ${path}: ${[...this.paths().values()].join(', ')}`);
+    }
+    return found[0];
+  }
+
+  selectedPath(): NodePath {
+    return this.paths().get(TestBed.inject(NodeTreeService).selectedNode);
+  }
+
+  /** Answers the requests that wait. */
+  settle(): void {
     this.watch();
     this.server.answer();
   }
