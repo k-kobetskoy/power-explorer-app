@@ -14,11 +14,6 @@ on:
       - 'scripts/mac-smoke/**'
       - 'package.json'
       - '.github/workflows/macos-build.yml'
-  # TEMPORARY-PUSH-TRIGGER-START
-  push:
-    branches:
-      - 'agent/developer/per-231'
-  # TEMPORARY-PUSH-TRIGGER-END
 
 concurrency:
   group: macos-build-${{ github.ref }}
