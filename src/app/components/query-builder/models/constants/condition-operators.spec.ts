@@ -321,16 +321,16 @@ describe('The condition operator catalog', () => {
     expect(listOf(AttributeType.STRING)).toEqual(OLD_FilterStringOperators);
     expect(listOf(AttributeType.MEMO)).toEqual(OLD_FilterStringOperators);
     for (const type of [AttributeType.PICKLIST, AttributeType.STATE, AttributeType.STATUS]) {
-      expect(listOf(type)).withContext(type).toEqual(OLD_FilterPickListOperators);
+      expect(listOf(type), type).toEqual(OLD_FilterPickListOperators);
     }
     for (const type of [AttributeType.DECIMAL, AttributeType.BIG_INT, AttributeType.MONEY, AttributeType.DOUBLE]) {
-      expect(listOf(type)).withContext(type).toEqual(OLD_FilterNumberOperators);
+      expect(listOf(type), type).toEqual(OLD_FilterNumberOperators);
     }
     expect(listOf(AttributeType.UNIQUE_IDENTIFIER)).toEqual(OLD_FilterIdOperators);
     // PER-176: the hierarchy operators work on a primary key only
     const hierarchy = ['above', 'eq-or-above', 'under', 'eq-or-under', 'not-under'];
     for (const type of [AttributeType.LOOKUP, AttributeType.CUSTOMER]) {
-      expect(listOf(type)).withContext(type).toEqual(OLD_FilterIdOperators.filter(([value]) => !hierarchy.includes(value)));
+      expect(listOf(type), type).toEqual(OLD_FilterIdOperators.filter(([value]) => !hierarchy.includes(value)));
     }
   });
 
@@ -378,7 +378,7 @@ describe('The condition operator catalog', () => {
   it('has each operator once, in lower case', () => {
     const names = CONDITION_OPERATORS.map(definition => definition.value);
     expect(new Set(names).size).toBe(names.length);
-    expect(names.every(name => name === name.toLowerCase())).toBeTrue();
+    expect(names.every(name => name === name.toLowerCase())).toBe(true);
     expect(allOperatorNames()).toEqual([...names].sort());
   });
 
@@ -394,6 +394,39 @@ describe('The condition operator catalog', () => {
   });
 });
 
+describe('The operators of a multi-select choice column (PER-215)', () => {
+  const listOf = (type: string) => operatorsFor(type).map(definition => definition.value);
+
+  it('are the ones Dataverse accepted on a sandbox, with the two that take several values last', () => {
+    expect(listOf(AttributeType.MULTI_SELECT_PICKLIST)).toEqual([
+      'eq', 'ne', 'in', 'not-in', 'null', 'not-null', 'contain-values', 'not-contain-values'
+    ]);
+  });
+
+  it('are the only columns that get Contain Values and Does Not Contain Values', () => {
+    for (const type of Object.values(AttributeType).filter(type => type !== AttributeType.MULTI_SELECT_PICKLIST)) {
+      expect(listOf(type), type).not.toContain('contain-values');
+      expect(listOf(type), type).not.toContain('not-contain-values');
+    }
+  });
+
+  it('take several values, like In', () => {
+    expect(FilterStaticData.isMultiValueOperator('contain-values')).toBe(true);
+    expect(FilterStaticData.isMultiValueOperator('not-contain-values')).toBe(true);
+    expect(FilterStaticData.isTwoValueOperator('contain-values')).toBe(false);
+  });
+
+  it('are not offered for a File, an Image or another Virtual column, which are not in the condition list', () => {
+    for (const type of [AttributeType.FILE, AttributeType.IMAGE, AttributeType.VIRTUAL]) {
+      expect(listOf(type), type).toEqual([]);
+    }
+  });
+
+  it('do not change the list of a choice column', () => {
+    expect(pairs(FilterStaticData.operatorOptions(AttributeType.PICKLIST))).toEqual(OLD_FilterPickListOperators);
+  });
+});
+
 describe('The operators that depend on the column (PER-172)', () => {
   const USER = ['eq-userid', 'ne-userid'];
   const BUSINESS_UNIT = ['eq-businessid', 'ne-businessid'];
@@ -404,62 +437,62 @@ describe('The operators that depend on the column (PER-172)', () => {
 
   it('offers the user operators for a lookup to systemuser and the business unit ones for a lookup to businessunit', () => {
     const toUser = offered(AttributeType.LOOKUP, { name: 'createdby', targets: ['systemuser'] });
-    expect(hasAll(toUser, USER)).toBeTrue();
-    expect(hasNone(toUser, BUSINESS_UNIT)).toBeTrue();
+    expect(hasAll(toUser, USER)).toBe(true);
+    expect(hasNone(toUser, BUSINESS_UNIT)).toBe(true);
 
     const toUnit = offered(AttributeType.LOOKUP, { name: 'owningbusinessunit', targets: ['businessunit'] });
-    expect(hasAll(toUnit, BUSINESS_UNIT)).toBeTrue();
-    expect(hasNone(toUnit, USER)).toBeTrue();
+    expect(hasAll(toUnit, BUSINESS_UNIT)).toBe(true);
+    expect(hasNone(toUnit, USER)).toBe(true);
   });
 
   it('offers neither for a lookup to another table, whatever the case of the target', () => {
-    expect(hasNone(offered(AttributeType.LOOKUP, { name: 'primarycontactid', targets: ['contact'] }), [...USER, ...BUSINESS_UNIT])).toBeTrue();
-    expect(hasAll(offered(AttributeType.LOOKUP, { targets: ['SystemUser'] }), USER)).toBeTrue();
+    expect(hasNone(offered(AttributeType.LOOKUP, { name: 'primarycontactid', targets: ['contact'] }), [...USER, ...BUSINESS_UNIT])).toBe(true);
+    expect(hasAll(offered(AttributeType.LOOKUP, { targets: ['SystemUser'] }), USER)).toBe(true);
   });
 
   it('offers both when a lookup can point to both tables', () => {
-    expect(hasAll(offered(AttributeType.LOOKUP, { targets: ['account', 'systemuser', 'businessunit'] }), [...USER, ...BUSINESS_UNIT])).toBeTrue();
+    expect(hasAll(offered(AttributeType.LOOKUP, { targets: ['account', 'systemuser', 'businessunit'] }), [...USER, ...BUSINESS_UNIT])).toBe(true);
   });
 
   it('offers neither for a Customer column with its targets, and both without them', () => {
-    expect(hasNone(offered(AttributeType.CUSTOMER, { targets: ['account', 'contact'] }), [...USER, ...BUSINESS_UNIT])).toBeTrue();
-    expect(hasAll(offered(AttributeType.CUSTOMER), [...USER, ...BUSINESS_UNIT])).toBeTrue();
+    expect(hasNone(offered(AttributeType.CUSTOMER, { targets: ['account', 'contact'] }), [...USER, ...BUSINESS_UNIT])).toBe(true);
+    expect(hasAll(offered(AttributeType.CUSTOMER), [...USER, ...BUSINESS_UNIT])).toBe(true);
   });
 
   it('gives the full list when there is no data or the list of targets is empty', () => {
-    expect(hasAll(offered(AttributeType.LOOKUP), [...USER, ...BUSINESS_UNIT])).toBeTrue();
-    expect(hasAll(offered(AttributeType.LOOKUP, { name: 'x', targets: [] }), [...USER, ...BUSINESS_UNIT])).toBeTrue();
+    expect(hasAll(offered(AttributeType.LOOKUP), [...USER, ...BUSINESS_UNIT])).toBe(true);
+    expect(hasAll(offered(AttributeType.LOOKUP, { name: 'x', targets: [] }), [...USER, ...BUSINESS_UNIT])).toBe(true);
   });
 
   it('tells the keys systemuserid and businessunitid by the name of the column, in any table', () => {
     const user = offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'SystemUserId' });
-    expect(hasAll(user, USER)).toBeTrue();
-    expect(hasNone(user, BUSINESS_UNIT)).toBeTrue();
+    expect(hasAll(user, USER)).toBe(true);
+    expect(hasNone(user, BUSINESS_UNIT)).toBe(true);
 
     const unit = offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'businessunitid' });
-    expect(hasAll(unit, BUSINESS_UNIT)).toBeTrue();
-    expect(hasNone(unit, USER)).toBeTrue();
+    expect(hasAll(unit, BUSINESS_UNIT)).toBe(true);
+    expect(hasNone(unit, USER)).toBe(true);
   });
 
   it('offers neither for the other keys, such as accountid', () => {
-    expect(hasNone(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'accountid' }), [...USER, ...BUSINESS_UNIT])).toBeTrue();
+    expect(hasNone(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'accountid' }), [...USER, ...BUSINESS_UNIT])).toBe(true);
   });
 
   it('leaves the list of an owner as it was', () => {
     expect(offered(AttributeType.OWNER, { name: 'ownerid', targets: ['systemuser', 'team'] })).toEqual(offered(AttributeType.OWNER));
-    expect(hasAll(offered(AttributeType.OWNER), USER)).toBeTrue();
-    expect(hasNone(offered(AttributeType.OWNER), BUSINESS_UNIT)).toBeTrue();
+    expect(hasAll(offered(AttributeType.OWNER), USER)).toBe(true);
+    expect(hasNone(offered(AttributeType.OWNER), BUSINESS_UNIT)).toBe(true);
   });
 
   it('does not change the column types of the operators, which decide how a value is checked', () => {
     for (const operator of [...USER, ...BUSINESS_UNIT]) {
-      expect(findOperator(operator).types).toContain(AttributeType.LOOKUP);
-      expect(findOperator(operator).types).toContain(AttributeType.UNIQUE_IDENTIFIER);
+      expect(findOperator(operator)!.types).toContain(AttributeType.LOOKUP);
+      expect(findOperator(operator)!.types).toContain(AttributeType.UNIQUE_IDENTIFIER);
     }
   });
 
   it('gives an operator without a condition to every column of its types', () => {
-    expect(offered(AttributeType.LOOKUP, { targets: ['contact'] })).toEqual(jasmine.arrayContaining(['eq', 'ne', 'in']));
+    expect(offered(AttributeType.LOOKUP, { targets: ['contact'] })).toEqual(expect.arrayContaining(['eq', 'ne', 'in']));
   });
 });
 
@@ -471,34 +504,34 @@ describe('The hierarchy operators (PER-176)', () => {
   const hasNone = (list: string[]) => HIERARCHY.every(operator => !list.includes(operator));
 
   it('offers them on the key a hierarchical relationship points to, whatever the case of the name', () => {
-    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'AccountId', hierarchyKeys: ['accountid'] }))).toBeTrue();
+    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'AccountId', hierarchyKeys: ['accountid'] }))).toBe(true);
   });
 
   it('offers none on another Uniqueidentifier column of a table with a hierarchy', () => {
-    expect(hasNone(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'processid', hierarchyKeys: ['accountid'] }))).toBeTrue();
+    expect(hasNone(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'processid', hierarchyKeys: ['accountid'] }))).toBe(true);
   });
 
   it('offers none on any Uniqueidentifier column of a table without a hierarchy', () => {
-    expect(hasNone(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'pet_taskid', hierarchyKeys: [] }))).toBeTrue();
+    expect(hasNone(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'pet_taskid', hierarchyKeys: [] }))).toBe(true);
   });
 
   it('offers all of them while the hierarchy or the name of the column is not known', () => {
-    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'accountid' }))).toBeTrue();
-    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER, { hierarchyKeys: [] }))).toBeTrue();
-    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER))).toBeTrue();
+    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER, { name: 'accountid' }))).toBe(true);
+    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER, { hierarchyKeys: [] }))).toBe(true);
+    expect(hasAll(offered(AttributeType.UNIQUE_IDENTIFIER))).toBe(true);
   });
 
   it('offers none on a lookup or a Customer column, with or without data', () => {
     for (const type of [AttributeType.LOOKUP, AttributeType.CUSTOMER]) {
-      expect(hasNone(offered(type))).toBeTrue();
-      expect(hasNone(offered(type, { name: 'parentaccountid', hierarchyKeys: ['accountid'] }))).toBeTrue();
+      expect(hasNone(offered(type))).toBe(true);
+      expect(hasNone(offered(type, { name: 'parentaccountid', hierarchyKeys: ['accountid'] }))).toBe(true);
     }
   });
 
   it('does not change the column types of the operators, so a bad GUID after under on a lookup is still an error', () => {
     for (const operator of HIERARCHY) {
-      expect(findOperator(operator).types).toEqual(jasmine.arrayContaining([AttributeType.UNIQUE_IDENTIFIER, AttributeType.LOOKUP, AttributeType.CUSTOMER]));
-      expect(checkValueFormat(valueKindFor(operator, AttributeType.LOOKUP), 'not-a-guid')).not.toBeNull();
+      expect(findOperator(operator)!.types).toEqual(expect.arrayContaining([AttributeType.UNIQUE_IDENTIFIER, AttributeType.LOOKUP, AttributeType.CUSTOMER]));
+      expect(checkValueFormat(valueKindFor(operator, AttributeType.LOOKUP)!, 'not-a-guid')).not.toBeNull();
     }
   });
 });
@@ -510,24 +543,24 @@ describe('The operators of hours and minutes (PER-175)', () => {
   const hasNone = (list: string[]) => TIME_OPERATORS.every(operator => !list.includes(operator));
 
   it('are offered on a date column that holds a time', () => {
-    expect(hasAll(offered(AttributeType.DATE_TIME, { dateOnly: false }))).toBeTrue();
+    expect(hasAll(offered(AttributeType.DATE_TIME, { dateOnly: false }))).toBe(true);
   });
 
   it('are not offered on a date column that holds only a day, and the other date operators stay', () => {
     const list = offered(AttributeType.DATE_TIME, { dateOnly: true });
-    expect(hasNone(list)).toBeTrue();
-    expect(list).toEqual(jasmine.arrayContaining(['eq', 'gt', 'between', 'on', 'last-x-days', 'last-x-weeks', 'today', 'olderthan-x-days']));
+    expect(hasNone(list)).toBe(true);
+    expect(list).toEqual(expect.arrayContaining(['eq', 'gt', 'between', 'on', 'last-x-days', 'last-x-weeks', 'today', 'olderthan-x-days']));
   });
 
   it('are offered while it is not known what the column holds', () => {
-    expect(hasAll(offered(AttributeType.DATE_TIME))).toBeTrue();
-    expect(hasAll(offered(AttributeType.DATE_TIME, {}))).toBeTrue();
+    expect(hasAll(offered(AttributeType.DATE_TIME))).toBe(true);
+    expect(hasAll(offered(AttributeType.DATE_TIME, {}))).toBe(true);
   });
 
   it('do not change the column types, so a value after them is still checked as a count', () => {
     for (const operator of TIME_OPERATORS) {
-      expect(findOperator(operator).types).toEqual([AttributeType.DATE_TIME]);
-      expect(checkValueFormat(valueKindFor(operator, AttributeType.DATE_TIME), 'abc')).not.toBeNull();
+      expect(findOperator(operator)!.types).toEqual([AttributeType.DATE_TIME]);
+      expect(checkValueFormat(valueKindFor(operator, AttributeType.DATE_TIME)!, 'abc')).not.toBeNull();
     }
   });
 

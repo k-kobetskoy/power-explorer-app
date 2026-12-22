@@ -1,4 +1,5 @@
 import { Subject } from 'rxjs';
+import { vi } from 'vitest';
 import { EditorTextService } from './editor-text.service';
 import { NodeTreeService } from './node-tree.service';
 import { EditorHandle, UnparsedEditsChoice, UnparsedEditsService } from './unparsed-edits.service';
@@ -30,9 +31,9 @@ export class FakeDialogService {
 /** The editor as the service sees it, with the text it shows kept in EditorTextService. */
 export function registerFakeEditor(service: UnparsedEditsService, editorText: EditorTextService, nodeTree: NodeTreeService, parseResult: XmlParseResult = { success: true, errors: [] }) {
   const editor = {
-    parse: jasmine.createSpy('parse').and.callFake(() => parseResult),
-    showTree: jasmine.createSpy('showTree').and.callFake(() => editorText.publish(nodeTree.xmlRequest$.value)),
-    reveal: jasmine.createSpy('reveal')
+    parse: vi.fn(() => parseResult),
+    showTree: vi.fn(() => editorText.publish(nodeTree.xmlRequest$.value)),
+    reveal: vi.fn()
   } satisfies EditorHandle;
   const unregister = service.registerEditor(editor);
   return { editor, unregister };

@@ -1,3 +1,4 @@
+import { activeDescendants } from '../../../models/active-nodes';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
@@ -85,7 +86,7 @@ export function timeZoneOf(userTimeZone: string): string {
  * to it goes (Date grouping and Time zone without Group by, Distinct without `countcolumn`). Values are removed, not
  * written empty, so no check sees a missing value.
  */
-export function applyRole(node: QueryNode, role: string): void {
+export function applyRole(node: QueryNode, role: string | null): void {
   if (role === GROUP_BY) {
     node.setAttribute(AttributeData.Attribute.GroupBy, 'true');
     node.removeAttribute(AttributeNames.attributeAggregate);
@@ -108,7 +109,7 @@ export function applyRole(node: QueryNode, role: string): void {
 }
 
 /** Date grouping, or none; none takes the time zone with it, which means nothing without it. */
-export function applyDateGrouping(node: QueryNode, dateGrouping: string): void {
+export function applyDateGrouping(node: QueryNode, dateGrouping: string | null): void {
   if (dateGrouping) {
     node.setAttribute(AttributeData.Attribute.DateGrouping, dateGrouping);
     return;
@@ -118,7 +119,7 @@ export function applyDateGrouping(node: QueryNode, dateGrouping: string): void {
 }
 
 /** UTC writes `usertimezone="false"`; the user's own zone is what no attribute means. */
-export function applyTimeZone(node: QueryNode, timeZone: string): void {
+export function applyTimeZone(node: QueryNode, timeZone: string | null): void {
   if (timeZone === TIME_ZONE_UTC) {
     node.setAttribute(AttributeData.Attribute.UserTimeZone, 'false');
   } else {
@@ -126,7 +127,7 @@ export function applyTimeZone(node: QueryNode, timeZone: string): void {
   }
 }
 
-export function applyDistinct(node: QueryNode, distinct: boolean): void {
+export function applyDistinct(node: QueryNode, distinct: boolean | null): void {
   if (distinct) {
     node.setAttribute(AttributeData.Attribute.Distinct, 'true');
   } else {
@@ -159,7 +160,7 @@ export function suggestAlias(node: QueryNode): string | null {
   }
 
   const taken = new Set<string>();
-  for (let other = node.getRootNode()?.next; other; other = other.next) {
+  for (const other of activeDescendants(node.getRootNode())) {
     if (other !== node && other.tagName === QueryNodeData.Attribute.TagName) {
       taken.add(valueOf(other, AttributeNames.attributeAlias).toLowerCase());
       taken.add(valueOf(other, AttributeNames.attributeName).toLowerCase());

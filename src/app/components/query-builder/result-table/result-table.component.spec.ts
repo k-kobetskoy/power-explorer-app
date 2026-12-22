@@ -1,3 +1,4 @@
+import type { Mock, MockedObject } from 'vitest';
 import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { AngularSplitModule } from 'angular-split';
@@ -24,9 +25,9 @@ describe('ResultTableComponent', () => {
   };
 
   let state$: Subject<ExecutionState>;
-  let externalLink: jasmine.SpyObj<ExternalLinkService>;
+  let externalLink: MockedObject<ExternalLinkService>;
   let fixture: ComponentFixture<ResultTableComponent>;
-  let warn: jasmine.Spy;
+  let warn: Mock;
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent;
   const button = (name: string) => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.' + name);
@@ -38,9 +39,11 @@ describe('ResultTableComponent', () => {
 
   beforeEach(() => {
     // installed before the first render: angular-split checks its areas as soon as they are created
-    warn = spyOn(console, 'warn');
+    warn = vi.spyOn(console, 'warn').mockReturnValue(undefined);
     state$ = new BehaviorSubject<ExecutionState>({ status: 'idle' });
-    externalLink = jasmine.createSpyObj<ExternalLinkService>('ExternalLinkService', ['openExternalLink']);
+    externalLink = {
+      openExternalLink: vi.fn().mockName('ExternalLinkService.openExternalLink')
+    } as unknown as MockedObject<ExternalLinkService>;
     TestBed.configureTestingModule({
       imports: [ResultTableComponent],
       providers: [
@@ -64,7 +67,7 @@ describe('ResultTableComponent', () => {
     fixture.detectChanges();
     flush();
 
-    const splitWarnings = warn.calls.allArgs().filter(args => String(args[0]).startsWith('as-split:'));
+    const splitWarnings = vi.mocked(warn).mock.calls.filter(args => String(args[0]).startsWith('as-split:'));
     expect(splitWarnings).toEqual([]);
   }));
 
@@ -81,23 +84,23 @@ describe('ResultTableComponent', () => {
     flush();
 
     // angular-split 20 lays the areas out as a grid; a display of our own on the split makes them as wide as their content
-    expect(getComputedStyle(host.querySelector('as-split')).display).toBe('grid');
+    expect(getComputedStyle(host.querySelector('as-split')!).display).toBe('grid');
 
     const areas = () => Array.from(host.querySelectorAll<HTMLElement>('as-split-area'));
     const width = (element: Element) => Math.round(element.getBoundingClientRect().width);
     const gutter = host.querySelector<HTMLElement>('.as-split-gutter');
-    const box = gutter.getBoundingClientRect();
+    const box = gutter!.getBoundingClientRect();
     const rawBefore = width(areas()[1]);
     const mouse = (type: string, target: EventTarget, x: number) =>
       target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: box.top + 20, button: 0 }));
 
     // The footer is under both frames: it takes the whole width of the view, the table frame the width of its area
     const area = width(areas()[0]);
-    expect(width(host.querySelector('.table-footer'))).toBe(width(host.querySelector('.result-view')) - 24);
-    expect(width(host.querySelector('.table-frame'))).toBe(area);
+    expect(width(host.querySelector('.table-footer')!)).toBe(width(host.querySelector('.result-view')!) - 24);
+    expect(width(host.querySelector('.table-frame')!)).toBe(area);
 
     const startX = box.left + box.width / 2;
-    mouse('mousedown', gutter, startX);
+    mouse('mousedown', gutter!, startX);
     // the first move only starts the drag
     mouse('mousemove', document, startX - 10);
     mouse('mousemove', document, startX - 120);
@@ -113,10 +116,10 @@ describe('ResultTableComponent', () => {
   it('opens the record from the row number', fakeAsync(() => {
     emit({ status: 'rows', result });
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a.row-number-link').click();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a.row-number-link')!.click();
     flush();
 
-    expect(externalLink.openExternalLink).toHaveBeenCalledOnceWith(link);
+    expect(externalLink.openExternalLink).toHaveBeenCalledExactlyOnceWith(link);
   }));
 
   it('shows the columns in the order of the header', fakeAsync(() => {
@@ -145,14 +148,14 @@ describe('ResultTableComponent', () => {
 
     const component = fixture.componentInstance;
     const scroll = host.querySelector<HTMLElement>('.table-scroll-container');
-    const rowHeight = host.querySelector('tr.result-row').getBoundingClientRect().height;
+    const rowHeight = host.querySelector('tr.result-row')!.getBoundingClientRect().height;
 
     expect(component.pageSize()).toBeGreaterThan(10);
     expect(component.pageSizeOptions()).toContain(component.pageSize());
     expect(host.querySelectorAll('tr.result-row').length).toBe(component.pageSize());
-    expect(scroll.scrollHeight).toBeLessThanOrEqual(scroll.clientHeight);
+    expect(scroll!.scrollHeight).toBeLessThanOrEqual(scroll!.clientHeight);
     // no room is left for another row
-    expect(scroll.clientHeight - scroll.scrollHeight).toBeLessThan(rowHeight);
+    expect(scroll!.clientHeight - scroll!.scrollHeight).toBeLessThan(rowHeight);
     host.remove();
   }));
 
@@ -169,7 +172,7 @@ describe('ResultTableComponent', () => {
     emit({ status: 'rows', result: manyRows(60), executionId: 1 });
     const component = fixture.componentInstance;
 
-    button('next-page').click();
+    button('next-page')!.click();
     fixture.detectChanges();
     flush();
 
@@ -190,7 +193,7 @@ describe('ResultTableComponent', () => {
   }));
 
   it('keeps the current page when rows are appended', fakeAsync(() => {
-    const continuation = { environmentUrl: undefined } as QueryContinuation;
+    const continuation = { environmentUrl: undefined } as unknown as QueryContinuation;
     const first = manyRows(60);
     emit({ status: 'rows', result: first, executionId: 1, continuation });
     expect(text()).toContain('60 rows loaded, more are available');
@@ -208,7 +211,7 @@ describe('ResultTableComponent', () => {
   }));
 
   it('shows the total record count in the footer', fakeAsync(() => {
-    const continuation = { environmentUrl: undefined } as QueryContinuation;
+    const continuation = { environmentUrl: undefined } as unknown as QueryContinuation;
     emit({ status: 'rows', result: manyRows(60), executionId: 1, continuation, totalRecordCount: { count: 1234, limitExceeded: false } });
     expect(text()).toContain('60 of 1234 rows loaded');
     expect(button('load-more')).not.toBeNull();
@@ -286,12 +289,12 @@ describe('ResultTableComponent', () => {
       const component = fixture.componentInstance;
       component.onPageChange({ pageIndex: 0, pageSize: 25, length: 60 });
       fixture.detectChanges();
-      expect(pager().map(element => element.disabled)).toEqual([true, true, false, false]);
+      expect(pager().map(element => element!.disabled)).toEqual([true, true, false, false]);
       expect(text()).toContain('Page 1 of 3');
 
       component.onPageChange({ pageIndex: 2, pageSize: 25, length: 60 });
       fixture.detectChanges();
-      expect(pager().map(element => element.disabled)).toEqual([false, false, true, true]);
+      expect(pager().map(element => element!.disabled)).toEqual([false, false, true, true]);
       expect(text()).toContain('Page 3 of 3');
     }));
 
@@ -301,15 +304,15 @@ describe('ResultTableComponent', () => {
       component.onPageChange({ pageIndex: 1, pageSize: 25, length: 60 });
       fixture.detectChanges();
 
-      button('last-page').click();
+      button('last-page')!.click();
       expect(component.pageIndex()).toBe(2);
       fixture.detectChanges();
-      button('first-page').click();
+      button('first-page')!.click();
       expect(component.pageIndex()).toBe(0);
       fixture.detectChanges();
-      button('next-page').click();
+      button('next-page')!.click();
       fixture.detectChanges();
-      button('previous-page').click();
+      button('previous-page')!.click();
       expect(component.pageIndex()).toBe(0);
     }));
 

@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable, of, combineLatest, map, switchMap, shareReplay, catchError, takeUntil, BehaviorSubject, startWith, defer } from 'rxjs';
 import { QueryNode } from '../models/query-node';
+import { activeNodes } from '../models/active-nodes';
 import { NodeAttribute } from '../models/node-attribute';
 import { RequiredNodeValidatorService } from './attribute-services/validators/tree/required-node-validator.service';
 import { QueryNodeTree } from '../models/query-node-tree';
@@ -129,8 +130,9 @@ export class ValidationService {
 
                 const nodes: QueryNode[] = [];
 
-                for (const node of tree) {
-                    if (node && node.validationResult$) {
+                // A node that is turned off has no say: its errors do not keep the query from running
+                for (const node of activeNodes(tree.root)) {
+                    if (node.validationResult$) {
                         nodes.push(node);
                     }
                 }

@@ -50,21 +50,21 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
       imports: [ControlPanelComponent, TreePanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(
       ['account', 'contact', 'large', 'broken', ...many(SUGGESTION_LIMIT * 3).map(item => item.logicalName)]
         .map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({
       OneToManyRelationships: relations(RelationshipType.OneToMany, SUGGESTION_LIMIT * 2),
       ManyToOneRelationships: relations(RelationshipType.ManyToOne, 3),
     }));
     const attributeService = TestBed.inject(AttributeEntityService);
     const load = (name: string): Observable<AttributeModel[]> =>
       name === 'broken' ? throwError(() => new Error('no metadata')) : of(columns[name] ?? []);
-    spyOn(attributeService, 'getAttributes').and.callFake(load);
-    spyOn(attributeService, 'getJoinAttributes').and.callFake(load);
+    vi.spyOn(attributeService, 'getAttributes').mockImplementation(load);
+    vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation(load);
 
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
 
@@ -139,7 +139,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
       }));
 
       it('still follow it after a failed load', fakeAsync(() => {
-        spyOn(console, 'error');
+        vi.spyOn(console, 'error').mockReturnValue(undefined);
         nameEntity('broken');
         select(list.create());
         const shown = watch(list.suggestions());
@@ -182,8 +182,8 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     form.fromAttributeFormControl.setValue('');
     expect(watch(form.filteredFromAttributes$)().length).toBe(SUGGESTION_LIMIT);
 
-    let oneToMany: number;
-    let manyToOne: number;
+    let oneToMany!: number;
+    let manyToOne!: number;
     form.filteredRelations$.subscribe(result => {
       oneToMany = result.oneToMany.length;
       manyToOne = result.manyToOne.length;
@@ -216,16 +216,16 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     condition.setAttribute(AttributeData.Condition.Attribute, 'name');
     select(condition);
     const actions = fixture.debugElement.query(By.directive(NodeActionsComponent));
-    const button = actions.query(By.directive(HlmTooltip));
-    expect(button.injector.get(BrnTooltip).brnTooltip()).toBe('Add another condition');
+    const button = actions.queryAll(By.directive(HlmTooltip)).find(candidate => candidate.nativeElement.getAttribute('aria-label') === 'Add another condition');
+    expect(button!.injector.get(BrnTooltip).brnTooltip()).toBe('Add another condition');
 
-    button.nativeElement.click();
+    button!.nativeElement.click();
     settle();
 
     const added = condition.next;
-    expect(added.nodeName).toBe(QueryNodeData.Condition.NodeName);
-    expect(added.parent).toBe(entity);
-    expect(added.findAttribute(AttributeData.Condition.Attribute.EditorName)).toBeUndefined();
+    expect(added!.nodeName).toBe(QueryNodeData.Condition.NodeName);
+    expect(added!.parent).toBe(entity);
+    expect(added!.findAttribute(AttributeData.Condition.Attribute.EditorName)).toBeUndefined();
     finish();
   }));
 
@@ -238,7 +238,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     const labels = rows.map(row => Array.from(row.querySelectorAll('button'), button => button.getAttribute('aria-label')));
 
     // fetch, entity, attribute
-    expect(labels).toEqual([[], ['Delete node'], ['Add another attribute', 'Delete node']]);
+    expect(labels).toEqual([[], ['More actions', 'Delete node'], ['Turn off', 'Add another attribute', 'More actions', 'Delete node']]);
     tree.destroy();
     finish();
   }));
@@ -259,7 +259,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
 
     click('.add-sibling-button');
     const added = attribute.next;
-    expect(added.nodeName).toBe(QueryNodeData.Attribute.NodeName);
+    expect(added!.nodeName).toBe(QueryNodeData.Attribute.NodeName);
     expect(selected).toEqual([entity, added]);
 
     click('.remove-button');
@@ -293,7 +293,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
       select(nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity));
       expect(toolbar()).toBeTruthy();
       expect(addButtons()).toEqual([]);
-      expect(hasNodeActions()).toBeTrue();
+      expect(hasNodeActions()).toBe(true);
       expect(fixture.nativeElement.querySelector('.form-header')).toBeNull();
       finish();
     }));
@@ -313,7 +313,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
       select(value);
       expect(toolbar()).toBeTruthy();
       expect(addButtons()).toEqual([]);
-      expect(hasNodeActions()).toBeTrue();
+      expect(hasNodeActions()).toBe(true);
       finish();
     }));
 
@@ -325,7 +325,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
       nodeTree.removeNode(entity);
       settle();
       expect(addButtons()).toEqual([QueryNodeData.Entity.NodeName]);
-      expect(hasNodeActions()).toBeFalse();
+      expect(hasNodeActions()).toBe(false);
       finish();
     }));
   });

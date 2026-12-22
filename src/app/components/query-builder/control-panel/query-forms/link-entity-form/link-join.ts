@@ -46,7 +46,7 @@ export type PrimaryKeyOf = (entityName: string) => string | undefined;
 
 /** The join of the link the option belongs to: the intersect link for N:N, the link itself for the others. */
 export function nodeJoin(option: RelationOption): JoinColumns {
-  return option.kind === 'N:N' ? option.junction : { entity: option.entity, from: option.from, to: option.to };
+  return option.kind === 'N:N' ? option.junction! : { entity: option.entity, from: option.from, to: option.to };
 }
 
 /** The join of the link to the target, the one under the intersect link. */
@@ -168,7 +168,7 @@ function manyToManyOptions(relationships: LinkEntityResponseModel, primaryKeyOf:
  */
 export function secondHalves(grandparentOptions: RelationOption[], intersect: JoinColumns): RelationOption[] {
   return grandparentOptions
-    .filter(option => option.kind === 'N:N' && matches(option.junction, intersect.entity, intersect.from, intersect.to))
+    .filter(option => option.kind === 'N:N' && matches(option.junction!, intersect.entity, intersect.from, intersect.to))
     .map(option => ({ ...option, kind: 'N:N half' as const }));
 }
 
@@ -185,7 +185,7 @@ export function findMatch(options: RelationOption[], name: string, from: string,
  * The remembered relationship, when it is still one to go back to: the entity is the one of the link and
  * the parent still offers it (another parent entity does not).
  */
-export function offeredRelation(options: RelationOption[], remembered: RelationOption | null, name: string): RelationOption | null {
+export function offeredRelation(options: RelationOption[], remembered: RelationOption | null | undefined, name: string): RelationOption | null {
   const offered = remembered && same(nodeJoin(remembered).entity, name) && options.some(option => option.kind === remembered.kind
     && option.relation.SchemaName === remembered.relation.SchemaName && same(nodeJoin(option).entity, nodeJoin(remembered).entity));
   return offered ? remembered : null;
@@ -259,7 +259,7 @@ export interface JoinCardInput {
 export interface JoinCard {
   /** `warning` is the state of a broken relationship; everything else is calm. */
   tone: 'muted' | 'warning';
-  icon: string;
+  icon: string | null;
   text: string;
   /** `{entity}.{from} = {parent}.{to}`; absent while the link has no entity. */
   join: { left: { entity: string; column: string }; right: { entity: string; column: string } } | null;
@@ -281,7 +281,7 @@ export function describeJoin(input: JoinCardInput): JoinCard {
     left: { entity: name, column: from },
     right: { entity: parent, column: to }
   } : null;
-  const card = (icon: string, text: string, spinner = false): JoinCard => ({ tone: 'muted', icon, text, join, spinner, restore: null, add: null });
+  const card = (icon: string | null, text: string, spinner = false): JoinCard => ({ tone: 'muted', icon, text, join, spinner, restore: null, add: null });
 
   const dissolved = input.dissolved;
   const columns = dissolved ? 'From, To and Intersect' : 'From and To';
@@ -325,7 +325,7 @@ export function describeJoin(input: JoinCardInput): JoinCard {
   if (match) {
     const bothLinks = match.kind === 'N:N half';
     const filled = bothLinks ? ' · filled both links' : ' · filled From and To';
-    const kind = bothLinks ? `N:N via ${match.junction.entity}` : match.kind;
+    const kind = bothLinks ? `N:N via ${match.junction!.entity}` : match.kind;
     const removed = dissolved?.removedEmptyLink ? `, removed the empty link to ${dissolved.target}` : dissolved?.keptLink ? `, the link to ${dissolved.target} under it is kept` : '';
     return card('lucideLink2', `${match.relation.SchemaName} · ${kind}${note === 'filled' ? filled + removed : note === 'restored' ? ' · restored From and To' : ''}`);
   }
@@ -355,8 +355,8 @@ export function describeJoin(input: JoinCardInput): JoinCard {
 }
 
 /** The card of the intersect link of an N:N pair. */
-function manyToManyCard(match: RelationOption, targetLinkPresent: boolean, name: string, parent: string,
-  card: (icon: string, text: string, spinner?: boolean) => JoinCard): JoinCard {
+function manyToManyCard(match: RelationOption, targetLinkPresent: boolean | undefined, name: string, parent: string,
+  card: (icon: string | null, text: string, spinner?: boolean) => JoinCard): JoinCard {
   const schemaName = match.relation.SchemaName;
   if (targetLinkPresent) {
     return card('lucideLink2', `${schemaName} · N:N · intersect table of ${parent} and ${match.entity}`);

@@ -1,3 +1,4 @@
+import type { Mock, MockedObject } from 'vitest';
 import { SessionStore } from 'src/app/services/session-store';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
@@ -21,8 +22,8 @@ describe('XmlExecutorService execution pipeline', () => {
   let service: XmlExecutorService;
   let http: HttpTestingController;
   let session: SessionStore;
-  let dialog: jasmine.SpyObj<HlmDialogService>;
-  let columnPlan: jasmine.Spy<() => ColumnPlan>;
+  let dialog: MockedObject<HlmDialogService>;
+  let columnPlan: Mock<() => ColumnPlan>;
   let states: ExecutionState[];
 
   const account = (attributes: PlannedAttribute[]): ColumnPlan =>
@@ -41,13 +42,15 @@ describe('XmlExecutorService execution pipeline', () => {
   const lastState = () => states[states.length - 1];
 
   beforeEach(() => {
-    dialog = jasmine.createSpyObj<HlmDialogService>('HlmDialogService', ['open']);
+    dialog = {
+      open: vi.fn().mockName('HlmDialogService.open')
+    } as unknown as MockedObject<HlmDialogService>;
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
 
     const nodeTree = TestBed.inject(NodeTreeService);
-    columnPlan = spyOn(nodeTree, 'getColumnPlan').and.returnValue(allAttributes);
+    columnPlan = vi.spyOn(nodeTree, 'getColumnPlan').mockReturnValue(allAttributes);
 
     session = TestBed.inject(SessionStore);
     session.setEnvironment(environment('first'));
@@ -56,7 +59,7 @@ describe('XmlExecutorService execution pipeline', () => {
 
     states = [];
     service.state$.subscribe(state => states.push(state));
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
   });
 
   it('cancels the first request when a second execution starts', () => {
@@ -66,8 +69,8 @@ describe('XmlExecutorService execution pipeline', () => {
     service.execute(XML, entityNode);
     const second = executeRequest();
 
-    expect(first.cancelled).toBeTrue();
-    expect(second.cancelled).toBeFalse();
+    expect(first.cancelled).toBe(true);
+    expect(second.cancelled).toBe(false);
 
     second.flush({ value: [] });
     expect(states.map(s => s.status)).toEqual(['idle', 'loading', 'loading', 'empty']);
@@ -79,7 +82,7 @@ describe('XmlExecutorService execution pipeline', () => {
 
     session.setEnvironment(environment('second'));
 
-    expect(request.cancelled).toBeTrue();
+    expect(request.cancelled).toBe(true);
     expect(lastState()).toEqual({ status: 'idle' });
     expect(dialog.open).not.toHaveBeenCalled();
   });
@@ -121,7 +124,7 @@ describe('XmlExecutorService execution pipeline', () => {
     ['attribute with an alias only', aliasOnlyAttribute]
   ] as const) {
     it(`sends nothing when the environment changes after a completed execution (${name})`, async () => {
-      columnPlan.and.returnValue(map);
+      columnPlan.mockReturnValue(map);
       service.execute(XML, entityNode);
       executeRequest().flush({ value: [{ name: 'Contoso', accountid: '1' }] });
       await flushMetadata();
@@ -145,7 +148,7 @@ describe('XmlExecutorService execution pipeline', () => {
       code: '0x80041103'
     });
     expect(dialog.open).toHaveBeenCalledTimes(1);
-    expect(dialog.open.calls.mostRecent().args[1].context).toEqual(jasmine.objectContaining({
+    expect(vi.mocked(dialog.open).mock.lastCall![1]!.context).toEqual(expect.objectContaining({
       message: "'account' entity doesn't contain attribute with Name = 'nmae'.",
       details: 'Error code: 0x80041103'
     }));
@@ -159,7 +162,7 @@ describe('XmlExecutorService execution pipeline', () => {
   it('asks to connect, without a request or a dialog, when no environment is active', () => {
     session.setEnvironment(null);
     // as after a logout: the entity set name is not known either
-    const unresolved = { entitySetName$: new BehaviorSubject<string>(null) } as unknown as QueryNode;
+    const unresolved = { entitySetName$: new BehaviorSubject<string>(null!) } as unknown as QueryNode;
 
     service.execute(XML, unresolved);
 
@@ -170,7 +173,9 @@ describe('XmlExecutorService execution pipeline', () => {
 
   it('reports a processing error, not empty, when the columns cannot be built', () => {
     const failure = new Error('boom');
-    columnPlan.and.throwError(failure);
+    columnPlan.mockImplementation(() => {
+      throw failure;
+    });
 
     service.execute(XML, entityNode);
     executeRequest().flush({ value: [{ name: 'Contoso' }] });
@@ -181,7 +186,7 @@ describe('XmlExecutorService execution pipeline', () => {
   });
 
   it('reports a processing error when the query has no primary entity', () => {
-    columnPlan.and.returnValue({ aggregate: false, entities: [] });
+    columnPlan.mockReturnValue({ aggregate: false, entities: [] });
 
     service.execute(XML, entityNode);
     executeRequest().flush({ value: [{ name: 'Contoso' }] });
@@ -192,7 +197,7 @@ describe('XmlExecutorService execution pipeline', () => {
   it('sends a query that has comments without them (PER-123)', () => {
     const tree = TestBed.inject(NodeTreeService).getNodeTree().value.root;
     tree.comments = { before: [' top '], after: [' after fetch '], inside: [] };
-    tree.next.comments = { before: [' entity '], after: [' on the line '], inside: [] };
+    tree.next!.comments = { before: [' entity '], after: [' on the line '], inside: [] };
     const commented = renderFetchXml(tree);
     expect(commented).toContain('<!-- top -->');
     expect(commented).toContain('<!-- on the line -->');

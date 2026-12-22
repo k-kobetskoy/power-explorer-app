@@ -48,7 +48,7 @@ describe('buildResultModel', () => {
   it('describes the type of each column', () => {
     const typeLabels = model.columns.map(column => column.description?.typeLabel);
     expect(typeLabels).toEqual([undefined, 'Text', 'Currency', 'Lookup', 'Unique identifier', 'Multiline text']);
-    expect(model.columns[2].description.numeric).toBeTrue();
+    expect(model.columns[2].description!.numeric).toBe(true);
   });
 
   it('works out the text of a cell for formatted and for raw values', () => {
@@ -59,28 +59,28 @@ describe('buildResultModel', () => {
   });
 
   it('tells a GUID by the text that is shown, in both modes', () => {
-    expect(cell(0, '_parentid_value').formatted.isGuid).toBeFalse();
-    expect(cell(0, '_parentid_value').raw.isGuid).toBeTrue();
-    expect(cell(0, 'accountid').formatted.isGuid).toBeTrue();
-    expect(cell(0, 'accountid').raw.isGuid).toBeTrue();
-    expect(cell(0, 'name').raw.isGuid).toBeFalse();
+    expect(cell(0, '_parentid_value').formatted.isGuid).toBe(false);
+    expect(cell(0, '_parentid_value').raw.isGuid).toBe(true);
+    expect(cell(0, 'accountid').formatted.isGuid).toBe(true);
+    expect(cell(0, 'accountid').raw.isGuid).toBe(true);
+    expect(cell(0, 'name').raw.isGuid).toBe(false);
   });
 
   it('marks a cell whose formatted value differs from the raw one', () => {
-    expect(cell(0, 'revenue').hasFormattedValue).toBeTrue();
-    expect(cell(0, '_parentid_value').hasFormattedValue).toBeTrue();
-    expect(cell(0, 'name').hasFormattedValue).toBeFalse();
+    expect(cell(0, 'revenue').hasFormattedValue).toBe(true);
+    expect(cell(0, '_parentid_value').hasFormattedValue).toBe(true);
+    expect(cell(0, 'name').hasFormattedValue).toBe(false);
   });
 
   it('marks empty and missing cells', () => {
-    expect(cell(0, 'note').empty).toBeTrue();
-    expect(cell(0, 'name').empty).toBeFalse();
+    expect(cell(0, 'note').empty).toBe(true);
+    expect(cell(0, 'name').empty).toBe(false);
     // a row that has no value in the column
-    expect(cell(1, 'revenue').empty).toBeTrue();
+    expect(cell(1, 'revenue').empty).toBe(true);
     expect(cell(1, 'revenue').formatted.text).toBe('');
     expect(cell(1, 'revenue').raw.text).toBe('');
-    expect(cell(1, 'revenue').hasFormattedValue).toBeFalse();
-    expect(cell(1, 'revenue').raw.isGuid).toBeFalse();
+    expect(cell(1, 'revenue').hasFormattedValue).toBe(false);
+    expect(cell(1, 'revenue').raw.isGuid).toBe(false);
   });
 
   it('keeps the link of a lookup', () => {
@@ -104,6 +104,6 @@ describe('buildResultModel', () => {
   });
 
   it('handles a result without rows or a header', () => {
-    expect(buildResultModel({ header: undefined, rows: undefined }).rows).toEqual([]);
+    expect(buildResultModel({ header: undefined!, rows: undefined! }).rows).toEqual([]);
   });
 });

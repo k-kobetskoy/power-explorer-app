@@ -20,8 +20,8 @@ describe('buildColumnPlanFromText', () => {
   });
 
   it('asks for every attribute when the entity names none or has all-attributes', () => {
-    expect(plan('<fetch><entity name="account" /></fetch>').entities[0].allAttributes).toBeTrue();
-    expect(plan('<fetch><entity name="account"><attribute name="name" /><all-attributes /></entity></fetch>').entities[0].allAttributes).toBeTrue();
+    expect(plan('<fetch><entity name="account" /></fetch>').entities[0].allAttributes).toBe(true);
+    expect(plan('<fetch><entity name="account"><attribute name="name" /><all-attributes /></entity></fetch>').entities[0].allAttributes).toBe(true);
   });
 
   it('plans a link-entity with its alias after the primary entity, nested links included', () => {
@@ -67,8 +67,8 @@ describe('buildColumnPlanFromText', () => {
     const result = plan(`<fetch aggregate="true"><entity name="account">
       <attribute name="statecode" alias="state" groupby="true" /><attribute name="revenue" alias="total" aggregate="sum" /></entity></fetch>`);
 
-    expect(result.aggregate).toBeTrue();
-    expect(result.entities[0].allAttributes).toBeFalse();
+    expect(result.aggregate).toBe(true);
+    expect(result.entities[0].allAttributes).toBe(false);
     expect(result.entities[0].attributes).toEqual([
       { name: 'statecode', alias: 'state', aggregate: null, groupBy: true },
       { name: 'revenue', alias: 'total', aggregate: 'sum', groupBy: false }

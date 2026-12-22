@@ -26,6 +26,6 @@ describe('picklistOptions', () => {
 
   it('survives a response without a body', () => {
     expect(picklistOptions(null)).toEqual([]);
-    expect(picklistOptions(undefined)).toEqual([]);
+    expect(picklistOptions(undefined!)).toEqual([]);
   });
 });

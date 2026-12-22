@@ -19,6 +19,7 @@ import { ControlPanelComponent } from '../control-panel.component';
 import { describeError, errorsOf } from '../../models/node-errors';
 import { ValidationResult } from '../../models/validation-result';
 import { By } from '@angular/platform-browser';
+import { ALIAS_RULE_MESSAGE } from '../../services/attribute-services/validators/attributes/attribute-alias-value-validator.service';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
 
 describe('Form errors', () => {
@@ -37,16 +38,16 @@ describe('Form errors', () => {
       imports: [ControlPanelComponent, TreePanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of(
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(
       ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
     const columns = of([column('name', 'String'), column('accountid', 'Uniqueidentifier')]);
-    spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').and.returnValue(columns);
-    spyOn(TestBed.inject(AttributeEntityService), 'getJoinAttributes').and.returnValue(columns);
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
+    vi.spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').mockReturnValue(columns);
+    vi.spyOn(TestBed.inject(AttributeEntityService), 'getJoinAttributes').mockReturnValue(columns);
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
     nodeTree = TestBed.inject(NodeTreeService);
     parseService = TestBed.inject(XmlParseService);
-    nodeTree.getNodeTree().value.root.next.setAttribute(AttributeData.Entity.Name, 'account');
+    nodeTree.getNodeTree().value.root.next!.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
 
@@ -74,14 +75,14 @@ describe('Form errors', () => {
   function parse(text: string): QueryNode[] {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     return [...nodeTree.getNodeTree().value];
   }
 
   const nodesOf = (tag: string) => [...nodeTree.getNodeTree().value].filter(node => node.tagName === tag);
 
   function resultOf(node: QueryNode): ValidationResult {
-    let latest: ValidationResult;
+    let latest!: ValidationResult;
     node.validationResult$.subscribe(result => latest = result).unsubscribe();
     return latest;
   }
@@ -116,7 +117,7 @@ describe('Form errors', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }));
       settle();
       expect(errorOf('name')).toBeNull();
-      expect(input.hasAttribute('aria-invalid')).toBeFalse();
+      expect(input.hasAttribute('aria-invalid')).toBe(false);
 
       input.blur();
       settle();
@@ -130,7 +131,7 @@ describe('Form errors', () => {
       select(attribute);
       expect(errorOf('name')).toBeNull();
 
-      select(entity);
+      select(entity!);
       select(attribute);
       expect(errorOf('name')).toContain(`Attribute 'name' is required.`);
       finish();
@@ -149,7 +150,7 @@ describe('Form errors', () => {
       select(attribute);
 
       expect(errorOf('dategrouping')).toContain('Date grouping may have no effect without Group by.');
-      expect(element().querySelector('#attribute-date-grouping')?.hasAttribute('aria-invalid')).toBeFalse();
+      expect(element().querySelector('#attribute-date-grouping')?.hasAttribute('aria-invalid')).toBe(false);
       expect(element().querySelector('#error-dategrouping .icon-warning')).not.toBeNull();
       expect(element().querySelector('#error-dategrouping .icon-error')).toBeNull();
       finish();
@@ -160,7 +161,7 @@ describe('Form errors', () => {
       attribute.setAttribute(AttributeData.Attribute.Alias, '1 a');
       select(attribute);
 
-      expect(errorOf('alias')).toContain('Alias must not start with a digit or contain spaces.');
+      expect(errorOf('alias')).toContain(ALIAS_RULE_MESSAGE);
       finish();
     }));
   });
@@ -185,7 +186,7 @@ describe('Form errors', () => {
       const alias = messageOf(errors, 'alias');
 
       expect(name()).toBe('');
-      expect(alias()).toContain('Alias must not start');
+      expect(alias()).toContain('Alias must start');
       errors.field('name').leave();
       expect(name()).toContain(`Attribute 'name' is required.`);
       errors.field('name').reset();
@@ -220,26 +221,26 @@ describe('Form errors', () => {
 
     it('a node is new until the first form is closed', () => {
       const attribute = newAttribute();
-      expect(nodeTree.isNewNode(attribute)).toBeTrue();
+      expect(nodeTree.isNewNode(attribute)).toBe(true);
 
       const first = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef);
       expect(messageOf(first, 'name')()).toBe('');
       destroy();
 
-      expect(nodeTree.isNewNode(attribute)).toBeFalse();
+      expect(nodeTree.isNewNode(attribute)).toBe(false);
       expect(messageOf(new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef), 'name')()).not.toBe('');
     });
 
     it('the node of Parse and the start entity: the entity of a started query is new, a parsed node is not', () => {
       const parsed = parse('<fetch><entity name="account"><attribute /></entity></fetch>')[2];
-      expect(nodeTree.isNewNode(parsed)).toBeFalse();
+      expect(nodeTree.isNewNode(parsed)).toBe(false);
     });
 
     it('puts an error of an attribute that the form has no input for on the last line, with the way to fix it', () => {
       const attribute = newAttribute();
       attribute.setAttribute(AttributeData.Attribute.UserTimeZone, 'maybe');
       const errors = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef);
-      let unplaced: string[];
+      let unplaced!: string[];
       errors.unplaced$.subscribe(lines => unplaced = lines);
 
       expect(unplaced).toContain('usertimezone="maybe": The value must be a boolean. No field for it here, edit it in the XML.');
@@ -305,13 +306,13 @@ describe('Form errors', () => {
         <filter type="xor"><condition attribute="name" operator="zz" value="x" /></filter></entity></fetch>`);
 
       select(nodesOf('order')[0]);
-      expect(marked('attribute')).withContext('order').not.toBeNull();
+      expect(marked('attribute'), 'order').not.toBeNull();
 
       select(nodesOf('filter')[0]);
-      expect(marked('type')).withContext('filter').not.toBeNull();
+      expect(marked('type'), 'filter').not.toBeNull();
 
       select(nodesOf('condition')[0]);
-      expect(marked('operator')).withContext('condition').not.toBeNull();
+      expect(marked('operator'), 'condition').not.toBeNull();
       finish();
     }));
 
@@ -320,21 +321,21 @@ describe('Form errors', () => {
       select(nodesOf('link-entity')[0]);
 
       const form: LinkEntityFormComponent = fixture.debugElement.query(By.directive(LinkEntityFormComponent)).componentInstance;
-      expect(form.advancedOpened).toBeTrue();
+      expect(form.advancedOpened).toBe(true);
       expect(errorOf('intersect')).toContain('boolean');
       finish();
     }));
   });
 
   describe('the clear button', () => {
-    const clearButton = (inputId: string) => element().querySelector(`#${inputId}`).closest('[data-slot=input-group]').querySelector<HTMLElement>('button[aria-label^="Clear"]');
+    const clearButton = (inputId: string) => element().querySelector(`#${inputId}`)!.closest('[data-slot=input-group]')!.querySelector<HTMLElement>('button[aria-label^="Clear"]');
 
     it('hides an error that waits for the user to leave, and the leave brings it back', fakeAsync(() => {
       const [, , attribute] = parse('<fetch><entity name="account"><attribute name="name" /><attribute name="accountid" alias="name" /></entity></fetch>');
       select(attribute);
       expect(errorOf('name')).toContain("The column name 'name' is used by another attribute");
 
-      clearButton('attribute-name').click();
+      clearButton('attribute-name')!.click();
       settle();
       expect(errorOf('name')).toBeNull();
       expect(document.activeElement?.id).toBe('attribute-name');
@@ -349,10 +350,25 @@ describe('Form errors', () => {
       const [, , , condition] = parse('<fetch><entity name="account"><filter><condition attribute="name" operator="eq" value="x" /></filter></entity></fetch>');
       select(condition);
 
-      clearButton('string-value').click();
+      clearButton('string-value')!.click();
       settle();
 
       expect(document.activeElement?.id).toBe('string-value');
+      finish();
+    }));
+  });
+
+  describe('the alias rule', () => {
+    it('is not checked on the entity (Dataverse accepts any value there), but is on an attribute and a link-entity', fakeAsync(() => {
+      for (const alias of ['1 a', 'a-b']) {
+        const [, entity, attribute, link] = parse(`<fetch><entity name="account" alias="${alias}">
+          <attribute name="name" alias="${alias}" /><link-entity name="contact" from="a" to="b" alias="${alias}" /></entity></fetch>`);
+        settle();
+
+        expect(resultOf(entity).errors, `entity '${alias}'`).toEqual([]);
+        expect(resultOf(attribute).errors.join(), `attribute '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
+        expect(resultOf(link).errors.join(), `link-entity '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
+      }
       finish();
     }));
   });
@@ -379,9 +395,19 @@ describe('Form errors', () => {
       for (const node of withErrors) {
         select(node);
         for (const error of errorsOf(resultOf(node))) {
-          expect(text()).withContext(`${node.tagName}: ${error.message}`).toContain(error.message);
+          expect(text(), `${node.tagName}: ${error.message}`).toContain(error.message);
         }
       }
+      finish();
+    }));
+
+    it('also for an entity, whose alias is not an error', fakeAsync(() => {
+      const [, entity] = parse('<fetch><entity alias="1 a" /></fetch>');
+      settle();
+
+      expect(errorsOf(resultOf(entity)).length).toBe(1);
+      select(entity);
+      expect(text()).toContain(errorsOf(resultOf(entity))[0].message);
       finish();
     }));
   });

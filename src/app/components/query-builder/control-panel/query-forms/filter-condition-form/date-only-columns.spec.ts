@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of } from 'rxjs';
@@ -23,7 +24,7 @@ describe('Date operators and the value field follow what a date column holds', (
   let fixture: ComponentFixture<ControlPanelComponent>;
   let nodeTree: NodeTreeService;
   let condition: QueryNode;
-  let getDateColumns: jasmine.Spy;
+  let getDateColumns: Mock;
   let dialog: FakeDialogService;
 
   const TIME_OPERATORS = ['last-x-hours', 'next-x-hours', 'olderthan-x-hours', 'olderthan-x-minutes'];
@@ -39,16 +40,16 @@ describe('Date operators and the value field follow what a date column holds', (
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'pet_task', displayName: 'Task', entitySetName: 'pet_tasks' }
     ]));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.returnValue(of([attribute]));
-    getDateColumns = spyOn(attributeService, 'getDateColumns').and.returnValue(columns);
+    vi.spyOn(attributeService, 'getAttributes').mockReturnValue(of([attribute]));
+    getDateColumns = vi.spyOn(attributeService, 'getDateColumns').mockReturnValue(columns);
 
     nodeTree = TestBed.inject(NodeTreeService);
     const entity = nodeTree.getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'pet_task');
+    entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, attribute.logicalName);
@@ -85,7 +86,7 @@ describe('Date operators and the value field follow what a date column holds', (
     setUp(column('birthdate'), of(DATE_ONLY));
 
     expectTimeOperators(false);
-    expect(offered()).toEqual(jasmine.arrayContaining(['eq', 'gt', 'between', 'on', 'last-x-days', 'olderthan-x-days', 'today']));
+    expect(offered()).toEqual(expect.arrayContaining(['eq', 'gt', 'between', 'on', 'last-x-days', 'olderthan-x-days', 'today']));
     finish();
   }));
 
@@ -120,7 +121,7 @@ describe('Date operators and the value field follow what a date column holds', (
   it('asks for the date columns of the entity of the condition, once', fakeAsync(() => {
     setUp(column('birthdate'), of(DATE_ONLY));
 
-    expect(getDateColumns.calls.allArgs().map(([entity]) => entity)).toEqual(['pet_task']);
+    expect(vi.mocked(getDateColumns).mock.calls.map(([entity]) => entity)).toEqual(['pet_task']);
     finish();
   }));
 
@@ -137,7 +138,7 @@ describe('Date operators and the value field follow what a date column holds', (
   }));
 
   it('shows the full list when the request fails, and narrows it after Reload', fakeAsync(() => {
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
     let calls = 0;
     setUp(column('birthdate'), new Observable<DateColumns>(subscriber => {
       calls++;
@@ -188,14 +189,14 @@ describe('Date operators and the value field follow what a date column holds', (
       const treeBefore = xml();
 
       expect(valueInput().value).toBe('1990-01-01');
-      expect(condition.findAttribute('value').value$.value).toBe('1990-01-01T10:30:00');
+      expect(condition.findAttribute('value')!.value$.value).toBe('1990-01-01T10:30:00');
       expect(xml()).toBe(treeBefore);
 
       valueInput().value = '1991-02-03';
       valueInput().dispatchEvent(new Event('input'));
       settle();
 
-      expect(condition.findAttribute('value').value$.value).toBe('1991-02-03');
+      expect(condition.findAttribute('value')!.value$.value).toBe('1991-02-03');
       finish();
     }));
   });
@@ -211,8 +212,8 @@ describe('Date operators and the value field follow what a date column holds', (
     expect(offered()).not.toContain('last-x-hours');
     expect(form().operatorFormControl.value).toBe('last-x-hours');
     expect(form().valueFormControl.value).toBe('5');
-    expect(condition.findAttribute('operator').value$.value).toBe('last-x-hours');
-    expect(condition.findAttribute('value').value$.value).toBe('5');
+    expect(condition.findAttribute('operator')!.value$.value).toBe('last-x-hours');
+    expect(condition.findAttribute('value')!.value$.value).toBe('5');
     expect(xml()).toBe(treeBefore);
     finish();
   }));
@@ -234,7 +235,7 @@ describe('Date operators and the value field follow what a date column holds', (
       expect(offered()).not.toContain('last-x-hours');
       expect(dialog.questions).toEqual([]);
       expect(xml()).toBe(treeBefore);
-      expect(condition.findAttribute('operator').value$.value).toBe('last-x-hours');
+      expect(condition.findAttribute('operator')!.value$.value).toBe('last-x-hours');
       expect(editorText.text).toBe('<fetch top="99" />');
       finish();
     }));

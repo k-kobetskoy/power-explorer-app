@@ -29,7 +29,7 @@ describe('Aggregate query rules (PER-66)', () => {
   function parse(text: string): QueryNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     return root();
   }
 
@@ -42,7 +42,7 @@ describe('Aggregate query rules (PER-66)', () => {
   };
 
   function resultOf(node: QueryNode): ValidationResult {
-    let result: ValidationResult;
+    let result!: ValidationResult;
     node.validationResult$.subscribe(value => result = value).unsubscribe();
     return result;
   }
@@ -63,7 +63,7 @@ describe('Aggregate query rules (PER-66)', () => {
     it('accepts a function, with 1 as well as true for Group by', fakeAsync(() => {
       parse(query('<attribute name="name" alias="n" groupby="1" /><attribute name="revenue" alias="r" aggregate="sum" />'));
 
-      attributes().forEach(node => expect(resultOf(node).isValid).toBeTrue());
+      attributes().forEach(node => expect(resultOf(node).isValid).toBe(true));
       flush();
     }));
 
@@ -87,7 +87,7 @@ describe('Aggregate query rules (PER-66)', () => {
     it('says nothing in a query without Aggregate, where the role is an error of its own', fakeAsync(() => {
       parse(query('<attribute name="name" alias="n" />', ''));
 
-      expect(resultOf(attributes()[0]).isValid).toBeTrue();
+      expect(resultOf(attributes()[0]).isValid).toBe(true);
       flush();
     }));
 
@@ -102,20 +102,20 @@ describe('Aggregate query rules (PER-66)', () => {
       expect(resultOf(node).errors).toEqual([NO_AGGREGATE_ROLE]);
 
       node.setAttribute(AttributeData.Attribute.Aggregate, 'sum');
-      expect(resultOf(node).isValid).toBeTrue();
+      expect(resultOf(node).isValid).toBe(true);
       flush();
     }));
 
     it('follows Aggregate on the Fetch node', fakeAsync(() => {
       parse(query('<attribute name="name" alias="n" />'));
       const node = attributes()[0];
-      expect(resultOf(node).isValid).toBeFalse();
+      expect(resultOf(node).isValid).toBe(false);
 
       root().setAttribute(AttributeData.Root.Aggregate, 'false');
-      expect(resultOf(node).isValid).toBeTrue();
+      expect(resultOf(node).isValid).toBe(true);
 
       root().setAttribute(AttributeData.Root.Aggregate, 'true');
-      expect(resultOf(node).isValid).toBeFalse();
+      expect(resultOf(node).isValid).toBe(false);
       flush();
     }));
 

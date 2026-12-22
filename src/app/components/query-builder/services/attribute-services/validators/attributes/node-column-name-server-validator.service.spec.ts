@@ -29,17 +29,17 @@ describe('NodeColumnNameServerValidatorService', () => {
   function parse(text: string): void {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
   }
 
   function first(tagName: string): QueryNode {
-    return [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName);
+    return [...nodeTree.getNodeTree().value].find(node => node.tagName === tagName)!;
   }
 
   /** The last validation result of the `attribute` (or another attribute) of the first condition or order. */
   function columnResult(tagName: 'condition' | 'order', attributeName = 'attribute'): () => ValidationResult {
     let result: ValidationResult;
-    const column: Observable<ValidationResult> = first(tagName).findAttribute(attributeName).validationResult$;
+    const column: Observable<ValidationResult> = first(tagName).findAttribute(attributeName)!.validationResult$;
     subscriptions.push(column.subscribe(value => result = value));
     return () => result;
   }
@@ -89,7 +89,7 @@ describe('NodeColumnNameServerValidatorService', () => {
     it('accepts a column of the parent entity', fakeAsync(() => {
       parse(query(condition('attribute="revenue"')));
       const result = columnResult('condition');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
@@ -103,24 +103,24 @@ describe('NodeColumnNameServerValidatorService', () => {
     it('rejects a column of a link-entity', fakeAsync(() => {
       parse(query(condition('attribute="fullname"'), contactLink));
       const result = columnResult('condition');
-      expect(result().isValid).toBeFalse();
+      expect(result().isValid).toBe(false);
       flush();
     }));
 
     it('takes an empty column for valid: the required parts of the condition ask for it', fakeAsync(() => {
       parse(query(condition('attribute=""')));
       const result = columnResult('condition');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
     it('follows the name being fixed, without a reload', fakeAsync(() => {
       parse(query(condition('attribute="revnue"')));
       const result = columnResult('condition');
-      expect(result().isValid).toBeFalse();
+      expect(result().isValid).toBe(false);
 
       first('condition').setAttribute(AttributeData.Condition.Attribute, 'revenue');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
@@ -128,7 +128,7 @@ describe('NodeColumnNameServerValidatorService', () => {
       hasActiveEnvironment = false;
       parse(query(condition('attribute="revnue"')));
       const result = columnResult('condition');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
@@ -150,10 +150,10 @@ describe('NodeColumnNameServerValidatorService', () => {
     it('follows a change of the entity name', fakeAsync(() => {
       parse(query(condition('attribute="fullname"')));
       const result = columnResult('condition');
-      expect(result().isValid).toBeFalse();
+      expect(result().isValid).toBe(false);
 
       first('entity').setAttribute(AttributeData.Entity.Name, 'contact');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
   });
@@ -162,7 +162,7 @@ describe('NodeColumnNameServerValidatorService', () => {
     it('checks the column against the link-entity with that alias', fakeAsync(() => {
       parse(query(condition('entityname="c" attribute="fullname"'), contactLink));
       const result = columnResult('condition');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
@@ -176,14 +176,14 @@ describe('NodeColumnNameServerValidatorService', () => {
     it('takes the name of a link-entity that has no alias', fakeAsync(() => {
       parse(query(condition('entityname="contact" attribute="fullname"'), contactLink.replace(' alias="c"', '')));
       const result = columnResult('condition');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
     it('takes the name of a link-entity that has an alias: Dataverse runs it', fakeAsync(() => {
       parse(query(condition('entityname="contact" attribute="fullname"'), contactLink));
       const result = columnResult('condition');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
 
       first('condition').setAttribute(AttributeData.Condition.Attribute, 'revenue');
       expect(result().errors).toEqual(["'revenue' is not a valid attribute."]);
@@ -193,7 +193,7 @@ describe('NodeColumnNameServerValidatorService', () => {
     it('takes the name of the main entity and checks the column against it', fakeAsync(() => {
       parse(query(condition('entityname="account" attribute="revenue"'), contactLink));
       const result = columnResult('condition');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
 
       first('condition').setAttribute(AttributeData.Condition.Attribute, 'fullname');
       expect(result().errors).toEqual(["'fullname' is not a valid attribute."]);
@@ -205,21 +205,21 @@ describe('NodeColumnNameServerValidatorService', () => {
       const entityName = columnResult('condition', 'entityname');
       const column = columnResult('condition');
       expect(entityName().errors).toEqual(["No link-entity with alias or name 'zz'."]);
-      expect(column().isValid).toBeTrue();
+      expect(column().isValid).toBe(true);
       flush();
     }));
 
     it('reports an entityname that no entity answers to even when the column is empty', fakeAsync(() => {
       parse(query(condition('entityname="zz" attribute=""'), contactLink));
       const entityName = columnResult('condition', 'entityname');
-      expect(entityName().isValid).toBeFalse();
+      expect(entityName().isValid).toBe(false);
       flush();
     }));
 
     it('takes an empty entityname for valid: it means the parent entity', fakeAsync(() => {
       parse(query(condition('entityname="" attribute="fullname"'), contactLink));
       const entityName = columnResult('condition', 'entityname');
-      expect(entityName().isValid).toBeTrue();
+      expect(entityName().isValid).toBe(true);
       flush();
     }));
 
@@ -228,7 +228,7 @@ describe('NodeColumnNameServerValidatorService', () => {
       expect(text.indexOf('<condition')).toBeLessThan(text.indexOf('<link-entity'));
       parse(text);
       const result = columnResult('condition');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
@@ -236,16 +236,16 @@ describe('NodeColumnNameServerValidatorService', () => {
       parse(query(condition('entityname="c" attribute="fullname"'), contactLink));
       const result = columnResult('condition');
       const entityName = columnResult('condition', 'entityname');
-      expect(result().isValid).toBeTrue();
-      expect(entityName().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
+      expect(entityName().isValid).toBe(true);
 
       first('link-entity').setAttribute(AttributeData.Link.Alias, 'other');
       expect(entityName().errors).toEqual(["No link-entity with alias or name 'c'."]);
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
 
       first('link-entity').setAttribute(AttributeData.Link.Alias, 'c');
-      expect(entityName().isValid).toBeTrue();
-      expect(result().isValid).toBeTrue();
+      expect(entityName().isValid).toBe(true);
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
@@ -255,15 +255,15 @@ describe('NodeColumnNameServerValidatorService', () => {
       const entityName = columnResult('condition', 'entityname');
 
       first('condition').setAttribute(AttributeData.Condition.Entity, 'zz');
-      expect(entityName().isValid).toBeFalse();
-      expect(result().isValid).toBeTrue();
+      expect(entityName().isValid).toBe(false);
+      expect(result().isValid).toBe(true);
 
       first('condition').setAttribute(AttributeData.Condition.Entity, 'c');
-      expect(entityName().isValid).toBeTrue();
-      expect(result().isValid).toBeTrue();
+      expect(entityName().isValid).toBe(true);
+      expect(result().isValid).toBe(true);
 
       first('condition').setAttribute(AttributeData.Condition.Attribute, 'revenue');
-      expect(result().isValid).toBeFalse();
+      expect(result().isValid).toBe(false);
       flush();
     }));
 
@@ -272,10 +272,10 @@ describe('NodeColumnNameServerValidatorService', () => {
       const result = columnResult('condition');
 
       first('link-entity').setAttribute(AttributeData.Link.Entity, 'account');
-      expect(result().isValid).toBeFalse();
+      expect(result().isValid).toBe(false);
 
       first('link-entity').setAttribute(AttributeData.Link.Entity, 'contact');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
@@ -283,7 +283,7 @@ describe('NodeColumnNameServerValidatorService', () => {
       // The name check and the value format check of the condition each load them once (the loader caches the answer)
       parse(`<fetch><entity name="account">${condition('entityname="c" attribute="fullname"')}<link-entity name="contact" from="contactid" to="primarycontactid" alias="c"/></entity></fetch>`);
       const result = columnResult('condition');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       const contactLoads = () => columnLoads.filter(entity => entity === 'contact').length;
       expect(contactLoads()).toBe(2);
 
@@ -297,7 +297,7 @@ describe('NodeColumnNameServerValidatorService', () => {
       first('link-entity').setAttribute(AttributeData.Link.Alias, 'other');
       first('link-entity').setAttribute(AttributeData.Link.Alias, 'c');
       expect(contactLoads()).toBe(2);
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
   });
@@ -309,7 +309,7 @@ describe('NodeColumnNameServerValidatorService', () => {
       expect(result().errors).toEqual(["'nme' is not a valid attribute."]);
 
       first('order').setAttribute(AttributeData.Order.Attribute, 'name');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
@@ -324,14 +324,14 @@ describe('NodeColumnNameServerValidatorService', () => {
     it('takes an empty column for valid: the order validator asks for it', fakeAsync(() => {
       parse(query('<order attribute=""/>'));
       const result = columnResult('order');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
       flush();
     }));
 
     it('checks the column against the link-entity that entityname names', fakeAsync(() => {
       parse(query('<order entityname="c" attribute="fullname"/>', contactLink));
       const result = columnResult('order');
-      expect(result().isValid).toBeTrue();
+      expect(result().isValid).toBe(true);
 
       first('order').setAttribute(AttributeData.Order.Attribute, 'revenue');
       expect(result().errors).toEqual(["'revenue' is not a valid attribute."]);
@@ -343,7 +343,7 @@ describe('NodeColumnNameServerValidatorService', () => {
       const entityName = columnResult('order', 'entityname');
       const column = columnResult('order');
       expect(entityName().errors).toEqual(["No link-entity with alias or name 'zz'."]);
-      expect(column().isValid).toBeTrue();
+      expect(column().isValid).toBe(true);
       flush();
     }));
   });

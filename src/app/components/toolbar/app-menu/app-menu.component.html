@@ -7,7 +7,9 @@
     <button hlmDropdownMenuItem (triggered)="onSettingsClick()">
       <ng-icon name="lucideSettings" />
       Settings
-      <hlm-dropdown-menu-shortcut>Ctrl+,</hlm-dropdown-menu-shortcut>
+      @if (settingsKeys$ | async; as settingsKeys) {
+        <hlm-dropdown-menu-shortcut>{{ settingsKeys }}</hlm-dropdown-menu-shortcut>
+      }
     </button>
     <button hlmDropdownMenuItem (triggered)="onAboutClick()">
       <ng-icon name="lucideInfo" />

@@ -30,7 +30,7 @@ describe('Where the selection goes (PER-151)', () => {
   function parse(text: string): void {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
-    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBeTrue();
+    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
     tick(50);
   }
 
@@ -193,7 +193,7 @@ describe('Where the selection goes (PER-151)', () => {
     it('selects the entity when the whole link-entity is gone', fakeAsync(() => {
       parse(query);
       select(nodesOf('attribute')[2]);
-      expect(selected.parent.tagName).toBe('link-entity');
+      expect(selected.parent!.tagName).toBe('link-entity');
 
       parse(query.replace(/<link-entity[\s\S]*<\/link-entity>/, ''));
 
@@ -203,7 +203,7 @@ describe('Where the selection goes (PER-151)', () => {
 
     it('selects the root when nothing was selected', fakeAsync(() => {
       parse(query);
-      select(null);
+      select(null!);
 
       parse(query);
 
@@ -220,7 +220,7 @@ describe('Where the selection goes (PER-151)', () => {
 
       parse(query);
 
-      expect(disposed).toBeTrue();
+      expect(disposed).toBe(true);
       expect([...nodeTreeService.getNodeTree().value]).toContain(selected);
       flush();
     }));
@@ -240,16 +240,16 @@ describe('Where the selection goes (PER-151)', () => {
 
       nodeTreeService.toggleNode(link);
 
-      expect(inner.visible).toBeFalse();
+      expect(inner.visible).toBe(false);
       expect(selected).toBe(link);
       flush();
     }));
 
     it('selects the collapsed node when the selected node is deeper than its children', fakeAsync(() => {
       const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity());
-      select(filter.next);
+      select(filter.next!);
 
-      nodeTreeService.toggleNode(entity());
+      nodeTreeService.toggleNode(entity()!);
 
       expect(selected).toBe(entity());
       flush();
@@ -288,7 +288,7 @@ describe('Where the selection goes (PER-151)', () => {
 
     it('does not select anything when nothing was selected', fakeAsync(() => {
       const { link } = build();
-      select(null);
+      select(null!);
 
       nodeTreeService.toggleNode(link);
 

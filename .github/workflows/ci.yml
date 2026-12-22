@@ -44,5 +44,8 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Install the unit test browser
+        run: npx playwright install --with-deps chromium
+
       - name: Unit tests
         run: npm run test:ci

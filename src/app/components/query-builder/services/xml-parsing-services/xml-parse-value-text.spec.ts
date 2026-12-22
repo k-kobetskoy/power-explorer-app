@@ -19,7 +19,7 @@ describe('Text of <value>', () => {
 
   function valueTexts(values: string): string[] {
     const { root } = readFetchXml(stateOf(inCondition(values)));
-    const condition = root.children[0].children[0].children[0] as ParsedElement;
+    const condition = root!.children[0].children[0].children[0] as ParsedElement;
     return condition.children.map(child => child.text);
   }
 

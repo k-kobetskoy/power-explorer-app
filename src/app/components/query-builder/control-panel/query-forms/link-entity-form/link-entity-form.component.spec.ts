@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EditorState } from '@codemirror/state';
@@ -30,7 +31,7 @@ describe('Link entity form', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
   let nodeTree: NodeTreeService;
   let entity: QueryNode;
-  let getJoinAttributes: jasmine.Spy;
+  let getJoinAttributes: Mock;
 
   const column = (logicalName: string): AttributeModel => ({ logicalName, displayName: '', attributeType: 'String' });
   const columns: { [entity: string]: AttributeModel[] } = {
@@ -61,20 +62,20 @@ describe('Link entity form', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    spyOn(TestBed.inject(EntityEntityService), 'getEntities').and.returnValue(of([
+    vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
       { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' },
       { logicalName: 'systemuser', displayName: 'User', entitySetName: 'systemusers' },
     ]));
     const attributeService = TestBed.inject(AttributeEntityService);
-    spyOn(attributeService, 'getAttributes').and.callFake((name: string) => of(columns[name] ?? []));
-    getJoinAttributes = spyOn(attributeService, 'getJoinAttributes').and.callFake((name: string) => of(columns[name] ?? []));
-    spyOn(attributeService, 'getJoinColumns').and.callFake((name: string, loading?: Subject<boolean>) =>
+    vi.spyOn(attributeService, 'getAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
+    getJoinAttributes = vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
+    vi.spyOn(attributeService, 'getJoinColumns').mockImplementation((name: string, loading?: Subject<boolean>) =>
       attributeService.getJoinAttributes(name, loading).pipe(map(usable => ({ usable, unsupported: [] }))));
-    spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').and.returnValue(of(linkEntities));
+    vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of(linkEntities));
 
     nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next;
+    entity = nodeTree.getNodeTree().value.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -116,7 +117,7 @@ describe('Link entity form', () => {
   const xmlText = () => renderFetchXml(nodeTree.getNodeTree().value.root);
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
   const card = (link: LinkEntityFormComponent) => {
-    let latest: JoinCard;
+    let latest!: JoinCard;
     link.card$.pipe(take(1)).subscribe(result => latest = result);
     return latest;
   };
@@ -170,7 +171,7 @@ describe('Link entity form', () => {
     it('clears from and to when another name is committed, and not while it is typed', fakeAsync(() => {
       const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' });
       const linkForm = select(link);
-      getJoinAttributes.calls.reset();
+      getJoinAttributes.mockClear();
 
       for (const text of ['s', 'sy', 'sys', 'syst']) {
         linkForm.entityNameFormControl.setValue(text);
@@ -188,7 +189,7 @@ describe('Link entity form', () => {
       expect(value(link, 'name')).toBe('systemuser');
       expect(value(link, 'from')).toBe('');
       expect(value(link, 'to')).toBe('');
-      const looked = getJoinAttributes.calls.allArgs().map(args => args[0]);
+      const looked = vi.mocked(getJoinAttributes).mock.calls.map(args => args[0]);
       expect(looked).toContain('systemuser');
       expect(looked).not.toContain('syst');
       expect(card(linkForm).text).toBe('Entity changed, so From and To were cleared.');
@@ -209,7 +210,7 @@ describe('Link entity form', () => {
     it('does not look up the columns of a name that is not valid', fakeAsync(() => {
       const link = addLink();
       const linkForm = select(link);
-      getJoinAttributes.calls.reset();
+      getJoinAttributes.mockClear();
       // Empty name: nothing to load
       linkForm.filteredFromAttributes$.subscribe();
       settle();
@@ -250,8 +251,8 @@ describe('Link entity form', () => {
       const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' });
       const linkForm = select(link);
 
-      expect(linkForm.isChosen(options.oneToMany[0])).toBeTrue();
-      expect(linkForm.isChosen(options.manyToOne[0])).toBeFalse();
+      expect(linkForm.isChosen(options.oneToMany[0])).toBe(true);
+      expect(linkForm.isChosen(options.manyToOne[0])).toBe(false);
       finish();
     }));
   });
@@ -351,21 +352,21 @@ describe('Link entity form', () => {
       TestBed.inject(SessionStore).setEnvironment({ url: 'https://card.example.test', apiUrl: 'https://card.example.test', friendlyName: 'Test', urlName: 'card' });
       const linkService = TestBed.inject(LinkEntityService);
       // The request of the form is on its way: the spinner of the call is on and no answer arrives
-      (linkService.getLinkEntities as jasmine.Spy).and.callFake((_entityName: string, loading: Subject<boolean>) => {
+      (linkService.getLinkEntities as Mock).mockImplementation((_entityName: string, loading: Subject<boolean>) => {
         loading?.next(true);
         return new Subject();
       });
       const linkForm = select(addLink());
 
       expect(card(linkForm).text).toBe('Loading relationships of account…');
-      expect(card(linkForm).spinner).toBeTrue();
+      expect(card(linkForm).spinner).toBe(true);
       expect(element('#link-join-status').textContent).toContain('Loading relationships of account…');
       finish();
     }));
 
     it('gives From and To a spinner of their own while their columns load', fakeAsync(() => {
       // The columns of the linked entity are on their way; those of the parent are answered at once
-      getJoinAttributes.and.callFake((name: string, loading?: Subject<boolean>) => {
+      getJoinAttributes.mockImplementation((name: string, loading?: Subject<boolean>) => {
         if (name === 'contact') {
           loading?.next(true);
           return new Subject();
@@ -375,10 +376,10 @@ describe('Link entity form', () => {
       });
       const linkForm = select(addLink({ name: 'contact' }));
 
-      expect(linkForm.isLoadingFromAttributes$.value).toBeTrue();
-      expect(linkForm.isLoadingToAttributes$.value).toBeFalse();
-      expect(element('#link-from-attribute').closest('hlm-autocomplete-search').querySelector('hlm-spinner')).not.toBeNull();
-      expect(element('#link-to-attribute').closest('hlm-autocomplete-search').querySelector('hlm-spinner')).toBeNull();
+      expect(linkForm.isLoadingFromAttributes$.value).toBe(true);
+      expect(linkForm.isLoadingToAttributes$.value).toBe(false);
+      expect(element('#link-from-attribute').closest('hlm-autocomplete-search')!.querySelector('hlm-spinner')).not.toBeNull();
+      expect(element('#link-to-attribute').closest('hlm-autocomplete-search')!.querySelector('hlm-spinner')).toBeNull();
       finish();
     }));
 
@@ -413,7 +414,7 @@ describe('Link entity form', () => {
         }
         element(`button[aria-label="${label}"]`).click();
         settle();
-        expect(document.activeElement?.id).withContext(label).toBe(id);
+        expect(document.activeElement?.id, label).toBe(id);
       }
       element('button[aria-label="Clear entity"]').click();
       settle();
@@ -436,20 +437,20 @@ describe('Link entity form', () => {
     }));
 
     it('clears the "Entity not found" error once the case is fixed', fakeAsync(() => {
-      spyOnProperty(TestBed.inject(EntityEntityService), 'hasActiveEnvironment').and.returnValue(true);
+      vi.spyOn(TestBed.inject(EntityEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
       const link = addLink({ name: 'Contact', from: 'parentcustomerid', to: 'accountid' });
       const linkForm = select(link);
-      let result: { isValid: boolean; errors?: string[] };
-      link.findAttribute('name').validationResult$.subscribe(r => result = r);
+      let result!: { isValid: boolean; errors?: string[] };
+      link.findAttribute('name')!.validationResult$.subscribe(r => result = r);
       settle();
-      expect(result.isValid).toBeFalse();
-      expect(result.errors[0]).toContain('not found');
+      expect(result.isValid).toBe(false);
+      expect(result.errors![0]).toContain('not found');
 
       linkForm.entityNameFormControl.setValue('CONTACT');
       linkForm.onEntityBlur();
       settle();
 
-      expect(result.isValid).toBeTrue();
+      expect(result.isValid).toBe(true);
       expect(value(link, 'from')).toBe('parentcustomerid');
       finish();
     }));
@@ -572,9 +573,9 @@ describe('Link entity form', () => {
       // What was done to From and To is more important than the parent
       expect(describeJoin({ ...base, parentIsValid: false, note: 'cleared' }).text).toContain('Entity cleared');
       // The join line names the parent as the label of To does
-      expect(describeJoin({ ...base, parentIsValid: false, parentName: 'nosuchentity', name: 'contact' }).join.right.entity).toBe('nosuchentity');
-      expect(describeJoin({ ...base, parentIsValid: false, parentName: '', name: 'contact' }).join.right.entity).toBe('parent');
-      expect(describeJoin({ ...base, loading: true }).spinner).toBeTrue();
+      expect(describeJoin({ ...base, parentIsValid: false, parentName: 'nosuchentity', name: 'contact' }).join!.right.entity).toBe('nosuchentity');
+      expect(describeJoin({ ...base, parentIsValid: false, parentName: '', name: 'contact' }).join!.right.entity).toBe('parent');
+      expect(describeJoin({ ...base, loading: true }).spinner).toBe(true);
     });
 
     it('turns into a warning with Restore when the columns left the relationship the node was on', () => {
@@ -582,9 +583,9 @@ describe('Link entity form', () => {
       const broken = describeJoin({ ...base, name: 'contact', from: 'parentcustomerid', to: 'name', remembered });
       expect(broken.tone).toBe('warning');
       expect(broken.text).toBe('From and To no longer match contact_customer_accounts.');
-      expect(broken.restore.option).toBe(remembered);
-      expect(broken.restore.ariaLabel).toBe('Restore From and To of contact_customer_accounts');
-      expect(broken.restore.tooltip).toBe('Back to contact.parentcustomerid = account.accountid');
+      expect(broken.restore!.option).toBe(remembered);
+      expect(broken.restore!.ariaLabel).toBe('Restore From and To of contact_customer_accounts');
+      expect(broken.restore!.tooltip).toBe('Back to contact.parentcustomerid = account.accountid');
 
       // Without a pick, and for another entity, the card stays calm
       expect(describeJoin({ ...base, name: 'contact', from: 'x', to: 'y' }).tone).toBe('muted');
@@ -642,7 +643,7 @@ describe('Link entity form', () => {
       breakTo(link, linkForm);
       expect(card(linkForm).restore).not.toBeNull();
 
-      linkForm.restoreRelation(card(linkForm).restore.option);
+      linkForm.restoreRelation(card(linkForm).restore!.option);
       settle();
 
       expect(xmlText()).toContain('<link-entity name="contact" from="parentcustomerid" to="accountid" />');
@@ -663,7 +664,7 @@ describe('Link entity form', () => {
       const back = select(first);
 
       expect(card(back).tone).toBe('warning');
-      expect(card(back).restore.option.relation.SchemaName).toBe('contact_customer_accounts');
+      expect(card(back).restore!.option.relation.SchemaName).toBe('contact_customer_accounts');
       finish();
     }));
 
@@ -680,7 +681,7 @@ describe('Link entity form', () => {
       settle();
 
       expect(card(linkForm).tone).toBe('warning');
-      expect(card(linkForm).restore.option.relation.SchemaName).toBe('contact_customer_accounts');
+      expect(card(linkForm).restore!.option.relation.SchemaName).toBe('contact_customer_accounts');
       expect(value(link, 'from')).toBe('');
       finish();
     }));
@@ -695,7 +696,7 @@ describe('Link entity form', () => {
       settle();
       linkForm.pickEntity('contact');
       settle();
-      linkForm.restoreRelation(card(linkForm).restore.option);
+      linkForm.restoreRelation(card(linkForm).restore!.option);
       settle();
 
       expect(xmlText()).toContain('<link-entity name="contact" from="parentcustomerid" to="accountid" />');
@@ -724,7 +725,7 @@ describe('Link entity form', () => {
       const regarding = (schema: string, entityName: string) => ({
         ...relation(RelationshipType.OneToMany, schema, entityName, 'regardingobjectid', 'account', 'accountid') });
       const activities = { OneToManyRelationships: [regarding('task_account', 'task'), regarding('phonecall_account', 'phonecall')], ManyToOneRelationships: [] };
-      (TestBed.inject(LinkEntityService).getLinkEntities as jasmine.Spy).and.returnValue(of(activities));
+      (TestBed.inject(LinkEntityService).getLinkEntities as Mock).mockReturnValue(of(activities));
       const [task] = relationOptions(activities).oneToMany;
       const link = addLink();
       const linkForm = select(link);
@@ -752,7 +753,7 @@ describe('Link entity form', () => {
       linkForm.toAttributeFormControl.setValue('name');
       settle();
 
-      expect(card(linkForm).restore.option.relation.SchemaName).toBe('account_primary_contact');
+      expect(card(linkForm).restore!.option.relation.SchemaName).toBe('account_primary_contact');
       finish();
     }));
 
@@ -764,9 +765,9 @@ describe('Link entity form', () => {
         doc: '<fetch><entity name="account"><link-entity name="contact" from="parentcustomerid" to="name" /></entity></fetch>' }) });
       TestBed.inject(XmlParseService).parseXmlManually(view);
       tick(50);
-      const parsed = nodeTree.getNodeTree().value.root.next.next;
+      const parsed = nodeTree.getNodeTree().value.root.next!.next;
 
-      const linkForm = select(parsed);
+      const linkForm = select(parsed!);
 
       expect(card(linkForm).tone).toBe('muted');
       view.destroy();
@@ -929,8 +930,8 @@ describe('Link entity form', () => {
 
     it('writes the text when the list failed to load', fakeAsync(() => {
       TestBed.inject(SessionStore).setEnvironment(environment);
-      (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(throwError(() => new Error('boom')));
-      spyOn(console, 'error');
+      (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(throwError(() => new Error('boom')));
+      vi.spyOn(console, 'error').mockReturnValue(undefined);
       const link = addLink(contactLink);
       select(link);
 
@@ -959,11 +960,11 @@ describe('Link entity form', () => {
     const input = () => element('#link-entity-name') as HTMLInputElement;
     const empty = () => document.querySelector('[data-testid="link-entity-empty"]')?.textContent?.replace(/\s+/g, ' ').trim();
     const cardText = () => element('#link-join-status')?.textContent?.replace(/\s+/g, ' ').trim();
-    const getLinkEntities = () => TestBed.inject(LinkEntityService).getLinkEntities as jasmine.Spy;
+    const getLinkEntities = () => TestBed.inject(LinkEntityService).getLinkEntities as Mock;
 
     beforeEach(() => {
       TestBed.inject(SessionStore).setEnvironment(environment);
-      spyOn(console, 'error');
+      vi.spyOn(console, 'error').mockReturnValue(undefined);
     });
 
     function show(text: string, values: { [name: string]: string } = {}): LinkEntityFormComponent {
@@ -980,7 +981,7 @@ describe('Link entity form', () => {
     it('keeps the empty list on the screen: the panel says why it is empty', fakeAsync(() => {
       show('zzz');
 
-      expect(document.querySelector('hlm-autocomplete-content')?.hasAttribute('data-shows-empty')).toBeTrue();
+      expect(document.querySelector('hlm-autocomplete-content')?.hasAttribute('data-shows-empty')).toBe(true);
       finish();
     }));
 
@@ -993,7 +994,7 @@ describe('Link entity form', () => {
 
     it('says that there is no environment, in the list and on the card', fakeAsync(() => {
       TestBed.inject(SessionStore).setEnvironment(null);
-      getLinkEntities().and.returnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [], ManyToManyRelationships: [] }));
+      getLinkEntities().mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [], ManyToManyRelationships: [] }));
       show('zzz');
 
       expect(empty()).toBe('Connect to an environment to load the relationships.');
@@ -1002,7 +1003,7 @@ describe('Link entity form', () => {
     }));
 
     it('says that the relationships are loading, in the list', fakeAsync(() => {
-      getLinkEntities().and.callFake((_entityName: string, loading: Subject<boolean>) => {
+      getLinkEntities().mockImplementation((_entityName: string, loading: Subject<boolean>) => {
         loading?.next(true);
         return new Subject();
       });
@@ -1013,7 +1014,7 @@ describe('Link entity form', () => {
     }));
 
     it('says that the relationships did not load, in the list and on the card, and not that none match', fakeAsync(() => {
-      getLinkEntities().and.returnValue(throwError(() => new Error('offline')));
+      getLinkEntities().mockReturnValue(throwError(() => new Error('offline')));
       show('zzz', { name: 'contact' });
 
       const text = 'Could not load the relationships of account. Use Reload metadata at the top of the panel to try again.';
@@ -1023,7 +1024,7 @@ describe('Link entity form', () => {
     }));
 
     it('says that the parent could not be checked when the entity list does not load', fakeAsync(() => {
-      (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(throwError(() => new Error('offline')));
+      (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(throwError(() => new Error('offline')));
       show('zzz');
 
       expect(empty()).toBe('The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata at the top of the panel to try again, or switch to All entities.');
@@ -1055,7 +1056,7 @@ describe('Link entity form', () => {
       }));
 
       it('says that the entities are loading', fakeAsync(() => {
-        (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.callFake((loading: Subject<boolean>) => {
+        (TestBed.inject(EntityEntityService).getEntities as Mock).mockImplementation((loading: Subject<boolean>) => {
           loading?.next(true);
           return new Subject();
         });
@@ -1066,7 +1067,7 @@ describe('Link entity form', () => {
       }));
 
       it('says that the entities did not load', fakeAsync(() => {
-        (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(throwError(() => new Error('offline')));
+        (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(throwError(() => new Error('offline')));
         showAll('zzz');
 
         expect(empty()).toBe('Could not load the entities. Use Reload metadata at the top of the panel to try again.');
@@ -1076,10 +1077,10 @@ describe('Link entity form', () => {
   });
 
   describe('the types of From and To (PER-96)', () => {
-    const typed = (type: { [column: string]: string }) => getJoinAttributes.and.callFake((name: string) =>
+    const typed = (type: { [column: string]: string }) => getJoinAttributes.mockImplementation((name: string) =>
       of((columns[name] ?? []).map(candidate => ({ ...candidate, attributeType: type[candidate.logicalName] ?? 'String' }))));
     const warnings = (linkForm: LinkEntityFormComponent) => {
-      let latest: string[];
+      let latest!: string[];
       linkForm.typeWarnings$.pipe(take(1)).subscribe(result => latest = result);
       return latest;
     };
@@ -1106,10 +1107,10 @@ describe('Link entity form', () => {
     it('describes To by its error, and by nothing when there is neither', fakeAsync(() => {
       typed({ contactid: 'Uniqueidentifier', accountid: 'Uniqueidentifier' });
       // With an environment the validators check the column against the list
-      spyOnProperty(TestBed.inject(AttributeEntityService), 'hasActiveEnvironment').and.returnValue(true);
+      vi.spyOn(TestBed.inject(AttributeEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
       const linkForm = select(addLink({ name: 'contact', from: 'contactid', to: 'accountid' }));
       const to = () => fixture.nativeElement.querySelector('#link-to-attribute') as HTMLInputElement;
-      expect(to().hasAttribute('aria-describedby')).toBeFalse();
+      expect(to().hasAttribute('aria-describedby')).toBe(false);
 
       linkForm.toAttributeFormControl.setValue('nosuchcolumn');
       settle();
@@ -1120,7 +1121,7 @@ describe('Link entity form', () => {
 
       linkForm.toAttributeFormControl.setValue('accountid');
       settle();
-      expect(to().hasAttribute('aria-describedby')).toBeFalse();
+      expect(to().hasAttribute('aria-describedby')).toBe(false);
       finish();
     }));
 
@@ -1151,7 +1152,7 @@ describe('Link entity form', () => {
         select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': type }));
 
         expect(note()).toBeNull();
-        expect(button().hasAttribute('aria-describedby')).toBeFalse();
+        expect(button().hasAttribute('aria-describedby')).toBe(false);
         finish();
       }));
     }
@@ -1198,7 +1199,7 @@ describe('Link entity form', () => {
       expect(fixture.nativeElement.querySelector('#error-link-type')).toBeNull();
       expect(note()).not.toBeNull();
       expect(button().getAttribute('aria-describedby')).toBe('link-type-note');
-      expect(button().hasAttribute('aria-invalid')).toBeFalse();
+      expect(button().hasAttribute('aria-invalid')).toBe(false);
       finish();
     }));
 
@@ -1220,7 +1221,7 @@ describe('Link entity form', () => {
       link.setAttribute(AttributeData.Link.Type, 'inner');
       settle();
       expect(note()).toBeNull();
-      expect(button().hasAttribute('aria-describedby')).toBeFalse();
+      expect(button().hasAttribute('aria-describedby')).toBe(false);
       finish();
     }));
 
@@ -1230,7 +1231,7 @@ describe('Link entity form', () => {
         .map((element: HTMLElement) => element.closest('.col-span-2') as HTMLElement).find(Boolean);
 
       expect(holder).not.toBeNull();
-      expect(holder.classList).not.toContain('mt-1.5');
+      expect(holder!.classList).not.toContain('mt-1.5');
       finish();
     }));
   });
@@ -1240,7 +1241,7 @@ describe('Link entity form', () => {
     const typeError = () => fixture.nativeElement.querySelector('#error-link-type') as HTMLElement | null;
     const placeholder = () => (fixture.nativeElement.querySelector('hlm-select-value') as HTMLElement).textContent.trim();
     const groupsOf = (link: LinkEntityFormComponent) => {
-      let latest: { label: string | null; options: { value: string; description: string }[] }[];
+      let latest!: { label: string | null; options: { value: string; description: string }[] }[];
       link.linkTypeGroups$.pipe(take(1)).subscribe(groups => latest = groups);
       return latest.map(group => [group.label, group.options.map(option => option.value)]);
     };
@@ -1301,7 +1302,7 @@ describe('Link entity form', () => {
 
       expect(placeholder()).toBe('Pick a type');
       expect(typeError()?.textContent).toContain('A link inside a filter needs a type: any, not any, all or not all.');
-      expect(typeError().closest('.col-span-2')).not.toBeNull();
+      expect(typeError()!.closest('.col-span-2')).not.toBeNull();
       expect(note()).toBeUndefined();
       finish();
     }));
@@ -1384,9 +1385,9 @@ describe('Link entity form', () => {
       columns['lead'] = [column('leadid'), column('subject')];
       columns['accountleads'] = [column('accountid'), column('leadid')];
       columns['accountcontacts'] = [column('accountid'), column('contactid')];
-      (TestBed.inject(EntityEntityService).getEntities as jasmine.Spy).and.returnValue(of(
+      (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(of(
         Object.keys(keys).map(logicalName => ({ logicalName, displayName: logicalName, entitySetName: logicalName + 's', primaryIdAttribute: keys[logicalName] }))));
-      (TestBed.inject(LinkEntityService).getLinkEntities as jasmine.Spy).and.callFake((name: string) => of(name === 'account'
+      (TestBed.inject(LinkEntityService).getLinkEntities as Mock).mockImplementation((name: string) => of(name === 'account'
         ? { LogicalName: 'account', ...linkEntities, ManyToManyRelationships: [accountLead, accountContact] }
         : { LogicalName: name, OneToManyRelationships: [], ManyToOneRelationships: [], ManyToManyRelationships: [accountLead, accountContact] }));
 
@@ -1396,7 +1397,7 @@ describe('Link entity form', () => {
 
     const flat = () => xmlText().replace(/\s+/g, ' ');
     const selected = () => {
-      let node: QueryNode;
+      let node!: QueryNode;
       nodeTree.selectedNode$.pipe(take(1)).subscribe(current => node = current);
       return node;
     };
@@ -1412,7 +1413,7 @@ describe('Link entity form', () => {
 
     it('offers the relationship in a group of its own, after 1:N and N:1', fakeAsync(() => {
       const linkForm = select(addLink());
-      let relations: FilteredRelations;
+      let relations!: FilteredRelations;
       linkForm.filteredRelations$.subscribe(result => relations = result);
       linkForm.entityNameFormControl.setValue('');
       tick(100);
@@ -1425,7 +1426,7 @@ describe('Link entity form', () => {
 
     it('finds it by the target, the schema name, the intersect table or its column', fakeAsync(() => {
       const linkForm = select(addLink());
-      let relations: FilteredRelations;
+      let relations!: FilteredRelations;
       linkForm.filteredRelations$.subscribe(result => relations = result);
 
       setTyping(linkForm.entityNameFormControl, true);
@@ -1450,8 +1451,8 @@ describe('Link entity form', () => {
       expect(selected()).toBe(link);
       expect(linkForm.entityNameFormControl.value).toBe('lead');
       expect(card(linkForm).text).toBe('accountleads_association · N:N via accountleads · filled both links');
-      expect(card(linkForm).join.left).toEqual({ entity: 'lead', column: 'leadid' });
-      expect(card(linkForm).join.right).toEqual({ entity: 'accountleads', column: 'leadid' });
+      expect(card(linkForm).join!.left).toEqual({ entity: 'lead', column: 'leadid' });
+      expect(card(linkForm).join!.right).toEqual({ entity: 'accountleads', column: 'leadid' });
       finish();
     }));
 
@@ -1506,7 +1507,7 @@ describe('Link entity form', () => {
       expect(value(target, 'link-type')).toBeUndefined();
       expect(note()).toBe('Returns no columns of this table, only filters the parent rows. Link type of this N:N pair: any, set on accountleads');
 
-      nodeTree.selectedNode$ = target.parent;
+      nodeTree.selectedNode$ = target.parent!;
       settle();
       expect(note()).toBe('Returns no columns of this table, only filters the parent rows');
       expect(fixture.nativeElement.querySelector('#error-link-type')).toBeNull();
@@ -1517,7 +1518,7 @@ describe('Link entity form', () => {
       pickLead({ intersect: 'true' });
 
       expect(flat()).toContain(leadPair);
-      expect(flat().match(/intersect=/g).length).toBe(1);
+      expect(flat().match(/intersect=/g)!.length).toBe(1);
       finish();
     }));
 
@@ -1529,13 +1530,13 @@ describe('Link entity form', () => {
       tick(50);
 
       expect(nodeTree.xmlRequest$.value).toBe(built);
-      const intersect = nodeTree.getNodeTree().value.root.next.next;
-      const target = intersect.next;
-      expect(value(intersect, 'name')).toBe('accountleads');
-      expect(value(target, 'name')).toBe('lead');
+      const intersect = nodeTree.getNodeTree().value.root.next!.next;
+      const target = intersect!.next;
+      expect(value(intersect!, 'name')).toBe('accountleads');
+      expect(value(target!, 'name')).toBe('lead');
 
-      expect(card(select(intersect)).text).toBe('accountleads_association · N:N · intersect table of account and lead');
-      expect(card(select(target)).text).toBe('accountleads_association · N:N via accountleads');
+      expect(card(select(intersect!)).text).toBe('accountleads_association · N:N · intersect table of account and lead');
+      expect(card(select(target!)).text).toBe('accountleads_association · N:N via accountleads');
       view.destroy();
       finish();
     }));
@@ -1547,9 +1548,9 @@ describe('Link entity form', () => {
       TestBed.inject(XmlParseService).parseXmlManually(view);
       tick(50);
 
-      const intersect = nodeTree.getNodeTree().value.root.next.next;
-      expect(card(select(intersect)).text).toBe('accountleads_association · N:N · intersect table of account and lead');
-      expect(card(select(intersect.next)).text).toBe('accountleads_association · N:N via accountleads');
+      const intersect = nodeTree.getNodeTree().value.root.next!.next;
+      expect(card(select(intersect!)).text).toBe('accountleads_association · N:N · intersect table of account and lead');
+      expect(card(select(intersect!.next!)).text).toBe('accountleads_association · N:N via accountleads');
       view.destroy();
       finish();
     }));
@@ -1560,7 +1561,7 @@ describe('Link entity form', () => {
       link.setAttribute(AttributeData.Link.From, '');
       link.setAttribute(AttributeData.Link.To, '');
       settle();
-      let relations: FilteredRelations;
+      let relations!: FilteredRelations;
       linkForm.filteredRelations$.subscribe(result => relations = result);
       linkForm.entityNameFormControl.setValue('');
       tick(100);
@@ -1582,9 +1583,9 @@ describe('Link entity form', () => {
 
     it('offers the other half only to the link under the right intersect link', fakeAsync(() => {
       const { link } = pickLead();
-      link.parent.setAttribute(AttributeData.Link.From, 'leadid');
+      link.parent!.setAttribute(AttributeData.Link.From, 'leadid');
       settle();
-      let relations: FilteredRelations;
+      let relations!: FilteredRelations;
       form().filteredRelations$.subscribe(result => relations = result);
       form().entityNameFormControl.setValue('');
       tick(100);
@@ -1597,7 +1598,7 @@ describe('Link entity form', () => {
       it('turns it into another pair: the link under it follows and keeps its nodes and alias, and gets the selection', fakeAsync(() => {
         const { link, intersect } = pickLead({ alias: 'l' });
         nodeTree.addNode(QueryNodeData.Attribute.NodeName, link).setAttribute(AttributeData.Attribute.Name, 'subject');
-        const outerForm = select(intersect);
+        const outerForm = select(intersect!);
 
         outerForm.pickRelation(toContact);
         settle();
@@ -1612,7 +1613,7 @@ describe('Link entity form', () => {
       it('adds the link to the target when there is none', fakeAsync(() => {
         const { link, intersect } = pickLead();
         nodeTree.removeNode(link);
-        select(intersect).pickRelation(toContact);
+        select(intersect!).pickRelation(toContact);
         settle();
 
         expect(flat()).toContain('<link-entity name="accountcontacts" from="accountid" to="accountid" intersect="true"> <link-entity name="contact" from="contactid" to="contactid" /> </link-entity>');
@@ -1622,7 +1623,7 @@ describe('Link entity form', () => {
       it('does not change a pair that is picked again', fakeAsync(() => {
         const { intersect } = pickLead();
         const before = xmlText();
-        select(intersect).pickRelation(toLead);
+        select(intersect!).pickRelation(toLead);
         settle();
 
         expect(xmlText()).toBe(before);
@@ -1631,13 +1632,13 @@ describe('Link entity form', () => {
 
       it('shows the intersect entity in the Entity field', fakeAsync(() => {
         const { intersect } = pickLead();
-        const outerForm = select(intersect);
+        const outerForm = select(intersect!);
 
         expect(outerForm.entityNameFormControl.value).toBe('accountleads');
         expect(outerForm.itemToString(toContact)).toBe('accountcontacts');
-        expect(outerForm.isChosen(toLead)).toBeTrue();
-        expect(outerForm.isChosen(toContact)).toBeFalse();
-        expect(outerForm.intersectFormControl.value).toBeTrue();
+        expect(outerForm.isChosen(toLead)).toBe(true);
+        expect(outerForm.isChosen(toContact)).toBe(false);
+        expect(outerForm.intersectFormControl.value).toBe(true);
         finish();
       }));
     });
@@ -1645,7 +1646,7 @@ describe('Link entity form', () => {
     describe('leaving the pair on the intersect link', () => {
       it('clears Intersect and removes the empty link under it when the entity is cleared', fakeAsync(() => {
         const { intersect } = pickLead();
-        const outerForm = select(intersect);
+        const outerForm = select(intersect!);
 
         outerForm.clearEntity();
         settle();
@@ -1658,7 +1659,7 @@ describe('Link entity form', () => {
 
       it('keeps a link that holds something and says so', fakeAsync(() => {
         const { link, intersect } = pickLead({ alias: 'l' });
-        const outerForm = select(intersect);
+        const outerForm = select(intersect!);
 
         outerForm.entityNameFormControl.setValue('contact');
         outerForm.onEntityBlur();
@@ -1675,7 +1676,7 @@ describe('Link entity form', () => {
         const { link, intersect } = pickLead();
         nodeTree.addNode(QueryNodeData.Attribute.NodeName, link).setAttribute(AttributeData.Attribute.Name, 'subject');
 
-        select(intersect).clearEntity();
+        select(intersect!).clearEntity();
         settle();
 
         expect(flat()).toContain('<attribute name="subject" />');
@@ -1684,7 +1685,7 @@ describe('Link entity form', () => {
 
       it('does the same when a 1:N relationship is picked, and says so', fakeAsync(() => {
         const { intersect } = pickLead();
-        const outerForm = select(intersect);
+        const outerForm = select(intersect!);
 
         outerForm.pickRelation(options.oneToMany[0]);
         settle();
@@ -1697,7 +1698,7 @@ describe('Link entity form', () => {
 
       it('does not offer Restore for the pair once the intersect link was cleared and entered again', fakeAsync(() => {
         const { intersect } = pickLead();
-        const outerForm = select(intersect);
+        const outerForm = select(intersect!);
 
         outerForm.clearEntity();
         settle();
@@ -1705,7 +1706,7 @@ describe('Link entity form', () => {
         settle();
 
         expect(card(outerForm).restore).toBeNull();
-        expect(TestBed.inject(LinkRelationMemory).get(intersect)).toBeNull();
+        expect(TestBed.inject(LinkRelationMemory).get(intersect!)).toBeNull();
         expect(flat()).not.toContain('intersect');
         expect(flat()).not.toContain('name="lead"');
         finish();
@@ -1725,11 +1726,11 @@ describe('Link entity form', () => {
       it('puts the link to the target back under the intersect link and selects it', fakeAsync(() => {
         const { link, intersect } = pickLead({ 'link-type': 'outer' });
         nodeTree.removeNode(link);
-        const outerForm = select(intersect);
+        const outerForm = select(intersect!);
 
         expect(card(outerForm).text).toBe('accountleads_association · N:N · no link to lead under this table');
         expect(card(outerForm).tone).toBe('muted');
-        outerForm.addTargetLink(card(outerForm).add.option);
+        outerForm.addTargetLink(card(outerForm).add!.option);
         settle();
 
         expect(flat()).toContain('<link-entity name="accountleads" from="accountid" to="accountid" link-type="outer" intersect="true">'
@@ -1742,9 +1743,9 @@ describe('Link entity form', () => {
       it('is offered again when the link under the intersect link changes away from the target', fakeAsync(() => {
         const { link, intersect } = pickLead();
         link.setAttribute(AttributeData.Link.Entity, 'contact');
-        const outerForm = select(intersect);
+        const outerForm = select(intersect!);
 
-        expect(card(outerForm).add.option.entity).toBe('lead');
+        expect(card(outerForm).add!.option.entity).toBe('lead');
         finish();
       }));
     });
@@ -1754,26 +1755,26 @@ describe('Link entity form', () => {
         const { link, linkForm } = pickLead();
         linkForm.toAttributeFormControl.setValue('subject');
         settle();
-        expect(card(linkForm).restore.tooltip).toBe('Back to lead.leadid = accountleads.leadid');
+        expect(card(linkForm).restore!.tooltip).toBe('Back to lead.leadid = accountleads.leadid');
 
-        linkForm.restoreRelation(card(linkForm).restore.option);
+        linkForm.restoreRelation(card(linkForm).restore!.option);
         settle();
 
         expect(flat()).toContain(leadPair);
         expect(card(linkForm).text).toBe('accountleads_association · N:N via accountleads · restored From and To');
-        expect(link.parent.findAttribute('intersect').value$.value).toBe('true');
+        expect(link.parent!.findAttribute('intersect')!.value$.value).toBe('true');
         finish();
       }));
 
       it('puts From and To of the intersect link back, and keeps Intersect and the link under it', fakeAsync(() => {
         const { intersect } = pickLead();
-        const outerForm = select(intersect);
+        const outerForm = select(intersect!);
         outerForm.fromAttributeFormControl.setValue('leadid');
         settle();
         expect(card(outerForm).tone).toBe('warning');
-        expect(card(outerForm).restore.tooltip).toBe('Back to accountleads.accountid = account.accountid');
+        expect(card(outerForm).restore!.tooltip).toBe('Back to accountleads.accountid = account.accountid');
 
-        outerForm.restoreRelation(card(outerForm).restore.option);
+        outerForm.restoreRelation(card(outerForm).restore!.option);
         settle();
 
         expect(flat()).toContain(leadPair);
@@ -1851,7 +1852,7 @@ describe('Link entity form', () => {
       expect(element('#link-join-status')).not.toBeNull();
       expect(describedBy()).toEqual(['entity-columns-note', 'link-join-status']);
       expect(element('#entity-columns-note').compareDocumentPosition(element('#link-join-status')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(element('#link-entity-name').hasAttribute('aria-invalid')).toBeFalse();
+      expect(element('#link-entity-name').hasAttribute('aria-invalid')).toBe(false);
       finish();
     }));
 

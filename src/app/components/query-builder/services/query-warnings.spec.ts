@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -36,7 +37,7 @@ describe('query warnings', () => {
   function parse(text: string): QueryNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
-    expect(parseService.parseXmlManually(view).success).toBeTrue();
+    expect(parseService.parseXmlManually(view).success).toBe(true);
     return root();
   }
 
@@ -88,7 +89,7 @@ describe('query warnings', () => {
     const warnings = findQueryWarnings(parse(`
       <fetch><entity name="account"><order attribute="name" /><order attribute="name" descending="true" /><order attribute="city" /></entity></fetch>`));
     expect(warned(warnings, 'order')).toEqual([true, true, false]);
-    expect(warnings.get(nodes('order')[0])[0]).toContain('already used in another order');
+    expect(warnings.get(nodes('order')[0])![0]).toContain('already used in another order');
     flush();
   }));
 
@@ -145,7 +146,7 @@ describe('query warnings', () => {
       nodeTreeService.validationResult$.subscribe(r => result = r);
       conditionWarnings(`<condition attribute="name" operator="null" value="x" />`);
 
-      expect(result.isValid).toBeTrue();
+      expect(result.isValid).toBe(true);
       flush();
     }));
   });
@@ -154,7 +155,7 @@ describe('query warnings', () => {
     parse(`
       <fetch><entity name="account"><order entityname="p" attribute="accountnumber" /><order /><link-entity name="contact" from="a" to="b" alias="p" /></entity></fetch>`);
     const [linked, empty] = nodes('order');
-    expect(usedSiblingNames(empty, root()).has('accountnumber')).toBeFalse();
+    expect(usedSiblingNames(empty, root()).has('accountnumber')).toBe(false);
     expect(usedSiblingNames(linked, root()).size).toBe(0);
     flush();
   }));
@@ -180,7 +181,7 @@ describe('query warnings', () => {
       expect(latest.size).toBe(0);
 
       second.setAttribute(AttributeData.Attribute.Name, 'name');
-      expect(latest.has(first) && latest.has(second)).toBeTrue();
+      expect(latest.has(first) && latest.has(second)).toBe(true);
 
       nodeTreeService.removeNode(second);
       expect(latest.size).toBe(0);
@@ -191,38 +192,38 @@ describe('query warnings', () => {
     }));
 
     it('does not touch validation: a duplicate keeps the query valid', fakeAsync(() => {
-      let valid: boolean;
+      let valid!: boolean;
       nodeTreeService.validationResult$.subscribe(r => valid = r.isValid);
       parse('<fetch><entity name="account"><attribute name="a" /><attribute name="a" /></entity></fetch>');
       tick(50);
       expect(latest.size).toBe(2);
-      expect(valid).toBeTrue();
+      expect(valid).toBe(true);
       flush();
     }));
   });
 
   describe('warnings$ and the types of a join (PER-96)', () => {
     let latest: QueryWarnings;
-    let getJoinAttributes: jasmine.Spy;
+    let getJoinAttributes: Mock;
     const column = (logicalName: string, attributeType: string) => ({ logicalName, displayName: '', attributeType });
     const xml = '<fetch><entity name="account"><link-entity name="contact" from="parentcustomerid" to="name" /></entity></fetch>';
 
     beforeEach(() => {
-      getJoinAttributes = spyOn(TestBed.inject(AttributeEntityService), 'getJoinAttributes').and.callFake((name: string) => of(
+      getJoinAttributes = vi.spyOn(TestBed.inject(AttributeEntityService), 'getJoinAttributes').mockImplementation((name: string) => of(
         name === 'contact' ? [column('parentcustomerid', 'Lookup')] : [column('name', 'String'), column('accountid', 'Uniqueidentifier')]));
       nodeTreeService.warnings$.subscribe(w => latest = w);
     });
 
-    const link = () => root().next.next;
+    const link = () => root().next!.next;
 
     it('marks a link-entity whose From and To are of different types, and follows edits', fakeAsync(() => {
       parse(xml);
       tick(50);
-      expect(latest.get(link())?.length).toBe(1);
-      expect(latest.get(link())[0]).toContain("'parentcustomerid' (Lookup) and 'name' (String) have different types");
+      expect(latest.get(link()!)?.length).toBe(1);
+      expect(latest.get(link()!)![0]).toContain("'parentcustomerid' (Lookup) and 'name' (String) have different types");
 
-      link().setAttribute(AttributeData.Link.To, 'accountid');
-      expect(latest.has(link())).toBeFalse();
+      link()!.setAttribute(AttributeData.Link.To, 'accountid');
+      expect(latest.has(link()!)).toBe(false);
       flush();
     }));
 
@@ -235,8 +236,8 @@ describe('query warnings', () => {
     }));
 
     it('gives no warning when the columns cannot be loaded, and does not end the stream', fakeAsync(() => {
-      getJoinAttributes.and.returnValue(throwError(() => new Error('offline')));
-      spyOn(console, 'error');
+      getJoinAttributes.mockReturnValue(throwError(() => new Error('offline')));
+      vi.spyOn(console, 'error').mockReturnValue(undefined);
       parse(xml);
       tick(50);
       expect(latest.size).toBe(0);
@@ -285,7 +286,7 @@ describe('query warnings', () => {
         expect(findQueryWarnings(parse(typed('exists', '<attribute name=" " />'))).size).toBe(0);
         expect(findQueryWarnings(parse(typed('exists', ''))).size).toBe(0);
         for (const type of ['inner', 'outer', 'any', 'not any', 'all', 'not all', 'matchfirstrowusingcrossapply']) {
-          expect(findQueryWarnings(parse(typed(type, '<attribute name="fullname" />'))).size).withContext(type).toBe(0);
+          expect(findQueryWarnings(parse(typed(type, '<attribute name="fullname" />'))).size, type).toBe(0);
         }
         flush();
       }));
@@ -300,12 +301,12 @@ describe('query warnings', () => {
       }));
 
       it('does not block Execute: the tree stays valid', fakeAsync(() => {
-        let valid: boolean;
+        let valid!: boolean;
         nodeTreeService.validationResult$.subscribe(result => valid = result.isValid);
         parse(typed('exists', '<attribute name="fullname" />'));
         tick(50);
 
-        expect(valid).toBeTrue();
+        expect(valid).toBe(true);
         flush();
       }));
     });
@@ -348,20 +349,20 @@ describe('query warnings', () => {
       }));
 
       it('follows the edit of From and the clearing of the entity', fakeAsync(() => {
-        let latest: QueryWarnings;
+        let latest!: QueryWarnings;
         nodeTreeService.warnings$.subscribe(w => latest = w);
         parse(pair(''));
         const node = nodes('link-entity')[0];
-        expect(latest.has(node)).toBeTrue();
+        expect(latest.has(node)).toBe(true);
 
         node.setAttribute(AttributeData.Link.From, 'teamid');
-        expect(latest.has(node)).toBeFalse();
+        expect(latest.has(node)).toBe(false);
 
         node.setAttribute(AttributeData.Link.From, '');
-        expect(latest.has(node)).toBeTrue();
+        expect(latest.has(node)).toBe(true);
 
         node.setAttribute(AttributeData.Link.Entity, '');
-        expect(latest.has(node)).toBeFalse();
+        expect(latest.has(node)).toBe(false);
         flush();
       }));
     });
@@ -395,7 +396,7 @@ describe('query warnings', () => {
         const warnings = findQueryWarnings(parse(entity(links(7) + link('last', links(8, 'n')))));
 
         expect(warned(warnings, 'link-entity').filter(Boolean).length).toBe(1);
-        expect(warned(warnings, 'link-entity')[15]).toBeTrue();
+        expect(warned(warnings, 'link-entity')[15]).toBe(true);
         flush();
       }));
 
@@ -415,11 +416,11 @@ describe('query warnings', () => {
       }));
 
       it('goes away after a link is deleted, and comes back with the next one', fakeAsync(() => {
-        let latest: QueryWarnings;
+        let latest!: QueryWarnings;
         nodeTreeService.warnings$.subscribe(w => latest = w);
         parse(entity(links(16)));
         const all = nodes('link-entity');
-        expect(latest.has(all[15])).toBeTrue();
+        expect(latest.has(all[15])).toBe(true);
 
         nodeTreeService.removeNode(all[3]);
         expect(latest.size).toBe(0);
@@ -482,20 +483,20 @@ describe('query warnings', () => {
     }));
 
     it('follows the tree and does not block Execute', fakeAsync(() => {
-      let latest: QueryWarnings;
-      let valid: boolean;
+      let latest!: QueryWarnings;
+      let valid!: boolean;
       nodeTreeService.warnings$.subscribe(w => latest = w);
       nodeTreeService.validationResult$.subscribe(r => valid = r.isValid);
       parse(query('distinct="true"', ''));
       tick(50);
       expect(latest.get(root())).toEqual([MESSAGE]);
-      expect(valid).toBeTrue();
+      expect(valid).toBe(true);
 
       const order = nodeTreeService.addNode(QueryNodeData.Order.NodeName, root().next);
-      expect(latest.has(root())).toBeTrue();
+      expect(latest.has(root())).toBe(true);
 
       order.setAttribute(AttributeData.Order.Attribute, 'name');
-      expect(latest.has(root())).toBeFalse();
+      expect(latest.has(root())).toBe(false);
       flush();
     }));
   });

@@ -15,7 +15,7 @@ describe('log-format', () => {
 
     it('keeps an entry on one line', () => {
       const line = formatLogLine(date, 'ERROR', 'MSAL', 'first\nsecond\r\nthird');
-      expect(line.trimEnd().includes('\n')).toBeFalse();
+      expect(line.trimEnd().includes('\n')).toBe(false);
       expect(line).toContain('first second third');
     });
   });
@@ -43,8 +43,8 @@ describe('log-format', () => {
 
   describe('shouldRotate', () => {
     it('rotates only above the limit', () => {
-      expect(shouldRotate(MAX_LOG_BYTES)).toBeFalse();
-      expect(shouldRotate(MAX_LOG_BYTES + 1)).toBeTrue();
+      expect(shouldRotate(MAX_LOG_BYTES)).toBe(false);
+      expect(shouldRotate(MAX_LOG_BYTES + 1)).toBe(true);
     });
   });
 });

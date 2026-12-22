@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideDatabase, lucideListTree, lucidePalette, lucideTable2 } from '@ng-icons/lucide';
+import { lucideDatabase, lucideKeyboard, lucideListTree, lucidePalette, lucideTable2 } from '@ng-icons/lucide';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
@@ -17,6 +17,7 @@ import { SkipValidationExecuteSource, SkipValidationExecuteSourceService } from 
 import { ResultValueFormat, ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
+import { KeyboardSettingsComponent } from './keyboard-settings.component';
 
 interface SettingsSection {
   id: string;
@@ -28,14 +29,15 @@ interface SettingsSection {
 const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'appearance', label: 'Appearance', icon: 'lucidePalette' },
   { id: 'query-builder', label: 'Query builder', icon: 'lucideListTree' },
+  { id: 'keyboard', label: 'Keyboard', icon: 'lucideKeyboard' },
   { id: 'result-table', label: 'Result table', icon: 'lucideTable2' },
   { id: 'metadata', label: 'Metadata', icon: 'lucideDatabase' }
 ];
 
 /** The Settings window. Changes apply immediately, there is no Save button. */
 @Component({
-  imports: [AsyncPipe, NgIcon, HlmDialogImports, HlmInputImports, HlmSwitchImports, HlmTabsImports, HlmToggleGroupImports, HlmTooltip],
-  providers: [provideIcons({ lucideDatabase, lucideListTree, lucidePalette, lucideTable2 })],
+  imports: [AsyncPipe, NgIcon, HlmDialogImports, HlmInputImports, HlmSwitchImports, HlmTabsImports, HlmToggleGroupImports, HlmTooltip, KeyboardSettingsComponent],
+  providers: [provideIcons({ lucideDatabase, lucideKeyboard, lucideListTree, lucidePalette, lucideTable2 })],
   selector: 'app-settings-dialog',
   templateUrl: './settings-dialog.component.html',
   host: { class: 'contents' },

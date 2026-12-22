@@ -18,7 +18,7 @@ describe('RawResultPanelComponent', () => {
 
   it('destroys the CodeMirror view when the component is destroyed', () => {
     const view = fixture.componentInstance.editorView;
-    spyOn(view, 'destroy').and.callThrough();
+    vi.spyOn(view, 'destroy');
     fixture.destroy();
     expect(view.destroy).toHaveBeenCalled();
   });

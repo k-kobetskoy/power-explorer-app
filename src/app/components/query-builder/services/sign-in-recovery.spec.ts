@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { SessionStore } from 'src/app/services/session-store';
 import { sessionOf } from 'src/app/services/session-store.testing';
 import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
@@ -34,13 +35,15 @@ describe('recovery after a required sign-in', () => {
 
   let signedIn: boolean;
   let prompt$: Subject<boolean>;
-  let dialog: jasmine.SpyObj<ErrorDialogService>;
+  let dialog: MockedObject<ErrorDialogService>;
   let http: HttpTestingController;
 
   beforeEach(() => {
     signedIn = false;
-    dialog = jasmine.createSpyObj<ErrorDialogService>('ErrorDialogService', ['showError']);
-    dialog.showError.and.callFake(() => {
+    dialog = {
+      showError: vi.fn().mockName('ErrorDialogService.showError')
+    } as unknown as MockedObject<ErrorDialogService>;
+    dialog.showError.mockImplementation(() => {
       prompt$ = new Subject<boolean>();
       return { afterClosed: () => prompt$ } as any;
     });
@@ -62,7 +65,10 @@ describe('recovery after a required sign-in', () => {
         { provide: AuthProvider, useValue: { ...auth, activeAccountChanged$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: dialog },
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showSuccess', 'showError']) },
+        { provide: NotificationService, useValue: {
+            showSuccess: vi.fn().mockName('NotificationService.showSuccess'),
+            showError: vi.fn().mockName('NotificationService.showError')
+          } },
       ]
     });
     TestBed.inject(SessionService);
@@ -80,11 +86,11 @@ describe('recovery after a required sign-in', () => {
 
   it('validates the entity name again and fills the entity list', fakeAsync(() => {
     const entity = TestBed.inject(NodeTreeService).getNodeTree().value.root.next;
-    entity.setAttribute(AttributeData.Entity.Name, 'account');
-    let valid: boolean;
-    let listed: string[];
-    const nameAttribute = entity.attributes$.value.find(attribute => attribute.editorName === AttributeData.Entity.Name.EditorName);
-    nameAttribute.validationResult$.subscribe(result => valid = result.isValid);
+    entity!.setAttribute(AttributeData.Entity.Name, 'account');
+    let valid!: boolean;
+    let listed!: string[];
+    const nameAttribute = entity!.attributes$.value.find(attribute => attribute.editorName === AttributeData.Entity.Name.EditorName);
+    nameAttribute!.validationResult$.subscribe(result => valid = result.isValid);
     TestBed.inject(EntityEntityService).getEntities().subscribe(list => listed = list.map(item => item.logicalName));
     tick();
 
@@ -97,12 +103,12 @@ describe('recovery after a required sign-in', () => {
     tick();
 
     expect(listed).toEqual(['account']);
-    expect(valid).toBeTrue();
-    expect(entity.entitySetName$.value).toBe('accounts');
+    expect(valid).toBe(true);
+    expect(entity!.entitySetName$.value).toBe('accounts');
 
-    entity.setAttribute(AttributeData.Entity.Name, 'missing');
+    entity!.setAttribute(AttributeData.Entity.Name, 'missing');
     tick();
-    expect(valid).toBeFalse();
+    expect(valid).toBe(false);
     flush();
   }));
 

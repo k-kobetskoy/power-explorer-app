@@ -1,3 +1,4 @@
+import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { THEME_STORAGE_KEY, ThemeService } from 'src/app/services/theme.service';
@@ -11,7 +12,7 @@ import { SettingsDialogComponent } from './settings-dialog.component';
 
 describe('SettingsDialogComponent', () => {
   let fixture: ComponentFixture<SettingsDialogComponent>;
-  let cacheStorage: jasmine.SpyObj<CacheStorageService>;
+  let cacheStorage: MockedObject<CacheStorageService>;
 
   const reset = () => {
     localStorage.removeItem(THEME_STORAGE_KEY);
@@ -25,15 +26,19 @@ describe('SettingsDialogComponent', () => {
   };
 
   const button = (label: string) => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
-    .find(b => b.textContent.trim() === label);
+    .find(b => b.textContent.trim() === label)!;
 
   beforeEach(() => {
     reset();
-    cacheStorage = jasmine.createSpyObj<CacheStorageService>('CacheStorageService', ['reload']);
+    cacheStorage = {
+      reload: vi.fn().mockName('CacheStorageService.reload')
+    } as unknown as MockedObject<CacheStorageService>;
     TestBed.configureTestingModule({
       imports: [SettingsDialogComponent],
       providers: [{ provide: CacheStorageService, useValue: cacheStorage },
-        { provide: BrnDialogRef, useValue: jasmine.createSpyObj<BrnDialogRef>('BrnDialogRef', ['close']) }]
+        { provide: BrnDialogRef, useValue: {
+            close: vi.fn().mockName('BrnDialogRef.close')
+          } }]
     });
     fixture = TestBed.createComponent(SettingsDialogComponent);
     fixture.detectChanges();
@@ -55,20 +60,20 @@ describe('SettingsDialogComponent', () => {
     fixture.detectChanges();
 
     expect(TestBed.inject(ThemeService).preference).toBe('dark');
-    expect(document.documentElement.classList.contains('dark')).toBeTrue();
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(button('Dark').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('turns metadata caching off and on and reloads the metadata each time', () => {
     const settings = TestBed.inject(MetadataCacheSettingsService);
-    expect(settings.enabled).toBeTrue();
+    expect(settings.enabled).toBe(true);
 
     fixture.componentInstance.onCacheMetadataChange(false);
-    expect(settings.enabled).toBeFalse();
+    expect(settings.enabled).toBe(false);
     expect(cacheStorage.reload).toHaveBeenCalledTimes(1);
 
     fixture.componentInstance.onCacheMetadataChange(true);
-    expect(settings.enabled).toBeTrue();
+    expect(settings.enabled).toBe(true);
     expect(cacheStorage.reload).toHaveBeenCalledTimes(2);
   });
 
@@ -78,13 +83,13 @@ describe('SettingsDialogComponent', () => {
 
     (fixture.nativeElement.querySelector('#set-cache') as HTMLElement).click();
 
-    expect(TestBed.inject(MetadataCacheSettingsService).enabled).toBeFalse();
+    expect(TestBed.inject(MetadataCacheSettingsService).enabled).toBe(false);
     expect(cacheStorage.reload).toHaveBeenCalledTimes(1);
   });
 
   it('lists the new sections between Appearance and Metadata', () => {
     const labels = fixture.componentInstance.sections.map(s => s.label);
-    expect(labels).toEqual(['Appearance', 'Query builder', 'Result table', 'Metadata']);
+    expect(labels).toEqual(['Appearance', 'Query builder', 'Keyboard', 'Result table', 'Metadata']);
     expect(button('Query builder')).toBeTruthy();
     expect(button('Result table')).toBeTruthy();
   });
@@ -120,8 +125,8 @@ describe('SettingsDialogComponent', () => {
     it('does not save a value out of range or not whole, and flags the field', () => {
       for (const bad of ['0', '5001', '2.5']) {
         type(bad);
-        expect(TestBed.inject(DefaultTopService).top).withContext(bad).toBe(10);
-        expect(field().getAttribute('aria-invalid')).withContext(bad).toBe('true');
+        expect(TestBed.inject(DefaultTopService).top, bad).toBe(10);
+        expect(field().getAttribute('aria-invalid'), bad).toBe('true');
       }
     });
   });
