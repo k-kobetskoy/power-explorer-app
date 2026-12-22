@@ -56,7 +56,12 @@ const FIELDS: Record<string, Partial<Record<Field, string>>> = {
   'value': { 'text': '#value-text' },
 };
 
-const KEY_CODES: Record<string, number> = { Enter: 13, Escape: 27, Delete: 46, Backspace: 8 };
+// Without the line breaks and the indent, which the cases do not compare
+const compact = (xml: string): string => xml.replace(/\n\s*/g, '');
+
+const KEY_CODES: Record<string, number> = {
+  Enter: 13, Escape: 27, Delete: 46, Backspace: 8, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40
+};
 
 export class ActionDriver {
   /** How many times the question about unparsed edits was asked. */
@@ -113,12 +118,17 @@ export class ActionDriver {
   }
 
   state(): State {
-    return { xml: this.xml(), selected: this.builder.selectedPath() };
+    const collapsed = this.builder.collapsedPaths();
+    return { xml: this.xml(), selected: this.builder.selectedPath(), ...(collapsed.length && { collapsed }) };
   }
 
-  // Without the line breaks and the indent, which the cases do not compare
+  /** The text of the XML editor, without line breaks and indent. */
+  editorXml(): string {
+    return compact(EditorView.findFromDOM(this.find(this.editor, '.cm-editor')).state.doc.toString());
+  }
+
   private xml(): string {
-    return this.builder.xml().replace(/\n\s*/g, '');
+    return compact(this.builder.xml());
   }
 
   /** `answer` is given to the question about unparsed edits, when the action asks it. */
@@ -197,6 +207,8 @@ export class ActionDriver {
       this.press(this.find(this.tree, '[data-testid="expand-all"]'));
     } else if ('collapseAll' in action) {
       this.press(this.find(this.tree, '[data-testid="collapse-all"]'));
+    } else if ('treeKey' in action) {
+      this.fromTree(() => this.key(this.find(this.tree, '[data-tree]'), action.treeKey));
     } else {
       this.useForm(action);
     }
@@ -204,7 +216,24 @@ export class ActionDriver {
 
   private useForm(action: Extract<Action, { on: NodePath }>): void {
     if ('write' in action) {
-      this.write(this.field(action.on, action.write) as HTMLInputElement, action.text, action.emptyFirst);
+      this.write(this.field(action.on, action.write) as HTMLInputElement, action.text, action);
+    } else if ('writeAndLeaveAtOnce' in action) {
+      const input = this.field(action.on, action.writeAndLeaveAtOnce) as HTMLInputElement;
+      this.typeAllButLast(input, action.text);
+      input.blur();
+    } else if ('writeThen' in action) {
+      const input = this.field(action.on, action.field) as HTMLInputElement;
+      this.press(input);
+      this.letter(input, action.text);
+      if (action.writeThen === 'undo') {
+        this.undo();
+      } else {
+        this.key(input, 'Enter', { ctrlKey: true, shiftKey: true });
+      }
+    } else if ('pickTwo' in action) {
+      for (const option of action.options) {
+        this.pick(action.on, action.pickTwo, option);
+      }
     } else if ('pick' in action) {
       this.pick(action.on, action.pick, action.option);
     } else if ('check' in action) {
@@ -337,15 +366,31 @@ export class ActionDriver {
     this.press(option);
   }
 
-  // Typing and leaving the field, as with Tab or a click elsewhere
-  private write(input: HTMLInputElement, text: string, emptyFirst = false): void {
+  // Typing, then Enter or leaving the field, as with Tab or a click elsewhere
+  private write(input: HTMLInputElement, text: string, { emptyFirst, enter }: { emptyFirst?: true; enter?: true }): void {
     if (emptyFirst) {
       this.type(input, '');
     }
     this.type(input, text);
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    input.blur();
-    this.settle();
+    if (enter) {
+      this.key(input, 'Enter');
+    } else {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      input.blur();
+      this.settle();
+    }
+  }
+
+  // Leaves the app no time to react to the last letter
+  private typeAllButLast(input: HTMLInputElement, text: string): void {
+    this.type(input, text.slice(0, -1));
+    this.letter(input, text);
+  }
+
+  private letter(input: HTMLInputElement, value: string): void {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: value.slice(-1) || 'Backspace', bubbles: true }));
+    input.value = value;
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }));
   }
 
   /** Replaces the text of the input, one letter at a time. A question about unparsed edits stops the typing unless the edits are discarded. */
@@ -361,9 +406,7 @@ export class ActionDriver {
     const atOnce = !text || input.type.startsWith('date');
     const prefixes = atOnce ? [text] : [...text].map((_, index) => text.slice(0, index + 1));
     for (const prefix of prefixes) {
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: prefix.slice(-1) || 'Backspace', bubbles: true }));
-      input.value = prefix;
-      input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      this.letter(input, prefix);
       this.settle();
       if (!this.answerQuestion()) {
         return;
@@ -402,8 +445,8 @@ export class ActionDriver {
     this.settle();
   }
 
-  private key(element: HTMLElement, key: string): void {
-    element.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, keyCode: KEY_CODES[key], bubbles: true, cancelable: true }));
+  private key(element: HTMLElement, key: string, modifiers: { ctrlKey?: boolean; shiftKey?: boolean } = {}): void {
+    element.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, keyCode: KEY_CODES[key], bubbles: true, cancelable: true, ...modifiers }));
     this.settle();
   }
 

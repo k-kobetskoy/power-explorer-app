@@ -161,6 +161,10 @@ export class BuilderDriver {
     return found[0];
   }
 
+  collapsedPaths(): NodePath[] {
+    return [...this.paths()].filter(([node]) => !node.isExpanded).map(([, path]) => path);
+  }
+
   selectedPath(): NodePath {
     return this.paths().get(TestBed.inject(NodeTreeService).selectedNode);
   }

@@ -4,6 +4,7 @@ import { ActionDriver } from './action-driver';
 import { ActionCase, State, Step } from './action-types';
 import { attributeCases } from './cases/attribute.cases';
 import { conditionCases } from './cases/condition.cases';
+import { fieldCases } from './cases/field.cases';
 import { filterOrderCases } from './cases/filter-order.cases';
 import { linkCases } from './cases/link.cases';
 import { rootEntityCases } from './cases/root-entity.cases';
@@ -18,6 +19,7 @@ const groups: [string, ActionCase[]][] = [
   ['filter and order', filterOrderCases],
   ['condition', conditionCases],
   ['link-entity', linkCases],
+  ['only in a field', fieldCases],
 ];
 
 export function runActionCase(testCase: ActionCase): void {
@@ -34,6 +36,7 @@ export function runActionCase(testCase: ActionCase): void {
   driver.perform(testCase.action);
 
   expect(driver.state()).toEqual(testCase.expected);
+  expect(driver.editorXml()).toBe(testCase.expected.xml);
   expect(driver.questions).toBe(0);
 
   if (testCase.undo) {
@@ -46,6 +49,7 @@ function checkHistory(driver: ActionDriver, { undo, redo, expected }: ActionCase
   undo.forEach((step, index) => {
     driver.undo();
     expect({ undo: index + 1, ...driver.state() }).toEqual({ undo: index + 1, ...stateOf(step, before) });
+    expect(driver.editorXml()).toBe(driver.state().xml);
   });
   // The step before these is the load or the setup of the case, so the action made no other step
   driver.undo();

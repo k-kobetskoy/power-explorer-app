@@ -12,6 +12,18 @@ const revenueIsSet = condition('attribute="revenue" operator="not-null"');
 const contactLink = 'name="contact" from="contactid" to="primarycontactid"';
 const initial = '<fetch top="10"><entity /></fetch>';
 
+const oneValue = accountQuery(filter(condition('attribute="name" operator="in"', value('a'))));
+
+// There is one of each, so there is no copy to make
+const notDuplicated = (paths: string[]): ActionCase[] => paths.map(path => ({
+  name: `does not duplicate ${path}`,
+  xml: oneValue,
+  before: [{ select: path }],
+  action: { duplicate: path },
+  expected: { xml: oneValue, selected: path },
+  undo: [],
+}));
+
 export const structureCases: ActionCase[] = [
   // ---- Add ----
   {
@@ -215,6 +227,62 @@ export const structureCases: ActionCase[] = [
     before: [{ select: 'entity/attribute' }],
     action: { move: 'entity/attribute', by: -1 },
     expected: { xml: three, selected: 'entity/attribute' },
+    undo: [],
+  },
+
+  {
+    name: 'duplicates a link with everything in it and its alias',
+    xml: accountQuery(link(`${contactLink} alias="c"`, attr('fullname'), filter(condition('attribute="fullname" operator="null"')))),
+    before: [{ select: 'entity/link-entity' }],
+    action: { duplicate: 'entity/link-entity' },
+    expected: {
+      xml: accountQuery(
+        link(`${contactLink} alias="c"`, attr('fullname'), filter(condition('attribute="fullname" operator="null"'))),
+        link(`${contactLink} alias="c"`, attr('fullname'), filter(condition('attribute="fullname" operator="null"')))),
+      selected: 'entity/link-entity[1]',
+    },
+    undo: ['entity/link-entity'],
+  },
+  {
+    name: 'duplicates a turned-off node as turned off',
+    xml: accountQuery(off(name)),
+    before: [{ select: 'entity/attribute' }],
+    action: { duplicate: 'entity/attribute' },
+    expected: { xml: accountQuery(off(name), off(name)), selected: 'entity/attribute[1]' },
+    undo: ['entity/attribute'],
+  },
+  {
+    name: 'duplicates a node with its comment',
+    xml: accountQuery('<!-- kept -->', name),
+    before: [{ select: 'entity/attribute' }],
+    action: { duplicate: 'entity/attribute' },
+    expected: { xml: accountQuery('<!-- kept -->', name, '<!-- kept -->', name), selected: 'entity/attribute[1]' },
+    undo: ['entity/attribute'],
+  },
+  ...notDuplicated(['fetch', 'entity', 'entity/filter/condition/value']),
+  {
+    name: 'moves a link with everything in it',
+    xml: accountQuery(link(contactLink, attr('fullname')), link('name="lead"')),
+    before: [{ select: 'entity/link-entity[1]' }],
+    action: { move: 'entity/link-entity[1]', by: -1 },
+    expected: { xml: accountQuery(link('name="lead"'), link(contactLink, attr('fullname'))), selected: 'entity/link-entity' },
+    undo: ['entity'],
+    quirk: STALE_SELECTION,
+  },
+  {
+    name: 'does nothing when the last node is moved down',
+    xml: three,
+    before: [{ select: 'entity/attribute[2]' }],
+    action: { move: 'entity/attribute[2]', by: 1 },
+    expected: { xml: three, selected: 'entity/attribute[2]' },
+    undo: [],
+  },
+  {
+    name: 'does not move a node past a node of another type',
+    xml: accountQuery(name, link('name="lead"')),
+    before: [{ select: 'entity/link-entity' }],
+    action: { move: 'entity/link-entity', by: -1 },
+    expected: { xml: accountQuery(name, link('name="lead"')), selected: 'entity/link-entity' },
     undo: [],
   },
 

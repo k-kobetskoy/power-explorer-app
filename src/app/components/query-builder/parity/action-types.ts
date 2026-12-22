@@ -34,9 +34,11 @@ export type Action =
   | { toggle: NodePath }
   | { expandAll: true }
   | { collapseAll: true }
+  /** Presses a key in the tree. */
+  | { treeKey: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | 'Home' | 'End' }
   // The form of a node, which the action selects first
-  /** Replaces the text of the field letter by letter, then leaves the field. */
-  | { write: Field; on: NodePath; text: string; emptyFirst?: true }
+  /** Replaces the text of the field letter by letter, then leaves the field, or presses Enter in it. */
+  | { write: Field; on: NodePath; text: string; emptyFirst?: true; enter?: true }
   /** Picks an option of a list. */
   | { pick: Field; on: NodePath; option: string }
   /** Clicks a checkbox. */
@@ -64,13 +66,22 @@ export type Action =
   | { listEntities: 'all' | 'relationships'; on: NodePath }
   | { addTargetLink: true; on: NodePath }
   | { restoreRelation: true; on: NodePath }
-  | { useSuggestedAlias: true; on: NodePath };
+  | { useSuggestedAlias: true; on: NodePath }
+  // What only a field can do: the speed of the user and staying in the field
+  /** Types the text, and leaves the field right after the last letter, before the app has reacted to it. */
+  | { writeAndLeaveAtOnce: Field; on: NodePath; text: string }
+  /** Puts the whole text in at once, and before the app reacts clicks Undo or presses the key of Parse. */
+  | { writeThen: 'undo' | 'parse-key'; field: Field; on: NodePath; text: string }
+  /** Picks two options one after another without leaving the list. */
+  | { pickTwo: Field; on: NodePath; options: [string, string] };
 
 export interface State {
   /** Without line breaks and indent. */
   xml: string;
   /** The selected node. */
   selected: NodePath;
+  /** The nodes the user sees closed. Absent when all are open. */
+  collapsed?: NodePath[];
 }
 
 /** A state that Undo or Redo goes to. A path alone stands for the XML of the state before or after the action. */
