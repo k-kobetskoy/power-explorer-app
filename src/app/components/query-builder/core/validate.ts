@@ -1,0 +1,114 @@
+/**
+ * The validation of a query as one pure function. It does not replace the validation of the app yet: the rules
+ * that need metadata are missing or done in part, and whatever `metadata` holds, the answer is the one of an app
+ * with no active environment.
+ */
+import { findAttributeType, NODE_TYPES } from '../models/node-types';
+import { couldNotCheck } from '../models/validation-result';
+import { ATTRIBUTE_RULES } from './attribute-rules';
+import { isConsequenceError } from './consequence-errors';
+import { Metadata, MetadataKey } from './metadata';
+import { ModelAttribute, ModelNode } from './model-node';
+import { NODE_RULES } from './node-rules';
+import { Finding, RuleContext, ruleContext } from './rule-context';
+import { indexOf } from './tree-index';
+
+export interface Problem {
+  /** Null for a problem of the query as a whole. */
+  readonly nodeId: string | null;
+  /** The attribute whose input shows it, or null when no input does. */
+  readonly field: string | null;
+  readonly message: string;
+  readonly kind: 'error' | 'couldNotCheck';
+  /** Only follows from another problem: the node is not valid, Execute does not list it. */
+  readonly consequence?: true;
+  /** A form shows it for a new node only after the user leaves the field. */
+  readonly afterLeave?: true;
+  /** What to do about a problem that no input shows. */
+  readonly remedy?: string;
+  /** The node is in a turned-off branch: only its form shows the problem. */
+  readonly off?: true;
+}
+
+export interface Validation {
+  /** The query as a whole first, then the nodes in document order. Of one node: its rules, then those of its attributes. */
+  readonly problems: readonly Problem[];
+  readonly checking: readonly { readonly nodeId: string; readonly field: string | null }[];
+  readonly needs: readonly MetadataKey[];
+}
+
+export function validate(tree: ModelNode, metadata: Metadata): Validation {
+  const index = indexOf(tree);
+  const nameFindings = new Map<string, readonly Finding[]>();
+  const context = ruleContext(tree, metadata, nameFindings);
+
+  // The names of the entities come first: the rules of columns, From and To depend on their verdict
+  for (const node of index.nodes) {
+    const name = node.attributes.find(attribute => ruleIdsOf(node, attribute).includes('entityName'));
+    if (name) {
+      nameFindings.set(node.id, run(() => ATTRIBUTE_RULES.entityName(name.value, node, context)));
+    }
+  }
+
+  const problems: Problem[] = run(() => requiredNodes(tree)).map(finding => problemOf(finding, null, null, false));
+
+  for (const node of index.nodes) {
+    const off = index.off.has(node.id);
+    const report = (findings: readonly Finding[], field: string | null) => {
+      for (const finding of findings) {
+        problems.push(problemOf(finding, node.id, finding.field ?? field, off));
+      }
+    };
+
+    for (const id of NODE_TYPES[node.tag].validators) {
+      report(run(() => NODE_RULES[id](node, context)), null);
+    }
+    for (const attribute of node.attributes) {
+      for (const id of ruleIdsOf(node, attribute)) {
+        report(id === 'entityName' ? nameFindings.get(node.id)! : runAttributeRule(id, attribute, node, context), attribute.name);
+      }
+    }
+  }
+
+  return { problems, checking: [], needs: [] };
+}
+
+function ruleIdsOf(node: ModelNode, attribute: ModelAttribute) {
+  return findAttributeType(node.tag, attribute.name)?.validators ?? [];
+}
+
+function runAttributeRule(
+  id: keyof typeof ATTRIBUTE_RULES, attribute: ModelAttribute, node: ModelNode, context: RuleContext
+): readonly Finding[] {
+  return run(() => ATTRIBUTE_RULES[id](attribute.value, node, context));
+}
+
+/** A rule that fails is not a pass, and it does not stop the other rules. */
+function run(rule: () => readonly Finding[]): readonly Finding[] {
+  try {
+    return rule();
+  } catch (error) {
+    console.error('Validation rule failed:', error);
+    return [{ message: couldNotCheck(error).errors[0], couldNotCheck: true }];
+  }
+}
+
+function requiredNodes(tree: ModelNode): readonly Finding[] {
+  if (tree.tag !== 'fetch') {
+    return [{ message: 'Root node is required' }];
+  }
+  return tree.children[0]?.tag === 'entity' ? [] : [{ message: 'Entity node is required' }];
+}
+
+function problemOf(finding: Finding, nodeId: string | null, field: string | null, off: boolean): Problem {
+  return {
+    nodeId,
+    field,
+    message: finding.message,
+    kind: finding.couldNotCheck ? 'couldNotCheck' : 'error',
+    ...(isConsequenceError(finding.message) && { consequence: true as const }),
+    ...(finding.afterLeave && { afterLeave: true as const }),
+    ...(finding.remedy && { remedy: finding.remedy }),
+    ...(off && { off: true as const })
+  };
+}
