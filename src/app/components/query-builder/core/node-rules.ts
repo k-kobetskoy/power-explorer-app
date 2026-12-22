@@ -1,4 +1,5 @@
 /** The rules of a whole node, by the ids of the node type registry. */
+import { AttributeModel } from '../../../models/incoming/attrubute/attribute-model';
 import { DATE_GROUPING_REQUIRED, DATE_TYPE, aggregateTypeProblem } from '../models/constants/aggregate-column-types';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { comparesColumns, parseColumnReference, sameColumnType } from '../models/constants/column-comparison';
@@ -47,7 +48,7 @@ function withColumnTable(node: ModelNode, context: RuleContext, judgeColumn: (ta
   return table ? judgeColumn(table.name) : OK;
 }
 
-const typeOf = (columns: readonly { logicalName: string; attributeType: string }[], name: string): string | undefined =>
+const typeOf = (columns: readonly AttributeModel[], name: string): string | undefined =>
   findByName(columns, name)?.attributeType;
 
 export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {

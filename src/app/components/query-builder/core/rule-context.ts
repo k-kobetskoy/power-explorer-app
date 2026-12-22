@@ -85,12 +85,9 @@ export function ruleContext(root: ModelNode, metadata: Metadata, nameFindings: R
     if (!entityName) {
       return undefined;
     }
-    let key: string | undefined;
-    for (const column of columns) {
-      const entities = metadataFor(column).entities();
-      key = entities.state === 'loaded' ? findByNameInAnyCase(entities.data, entityName)?.primaryIdAttribute : undefined;
-    }
-    return key;
+    // Each of the columns asks, so that an edit of any of them asks again for a list that failed
+    const [entities] = columns.map(column => metadataFor(column).entities());
+    return entities.state === 'loaded' ? findByNameInAnyCase(entities.data, entityName)?.primaryIdAttribute : undefined;
   };
 
   return {
