@@ -7,6 +7,7 @@ import { EditorView } from '@codemirror/view';
 import { provideIcons } from '@ng-icons/core';
 import { lucideArrowLeftRight } from '@ng-icons/lucide';
 import { provideSpartanHlm } from '@spartan-ng/helm/utils';
+import { expect } from 'vitest';
 import { CodeEditorComponent } from '../code-editor/code-editor.component';
 import { suggestAlias } from '../control-panel/query-forms/helpers/aggregate-role';
 import { BuilderState, Command, nodeOf } from '../core/command';
@@ -83,10 +84,10 @@ export class CommandDriver implements CaseDriver {
   private readonly editedPairs = new Set<string>();
 
   private constructor(
-    private readonly builder: BuilderDriver,
+    readonly builder: BuilderDriver,
     private readonly fixture: ComponentFixture<CodeEditorComponent>,
     private readonly page: HTMLElement,
-    private readonly store: QueryStore,
+    readonly store: QueryStore,
   ) { }
 
   /** Must be called inside `fakeAsync`, and the test must end with `destroy`. */
@@ -505,7 +506,8 @@ export class CommandDriver implements CaseDriver {
     }
   }
 
-  private expectSameTrees(): void {
+  /** The old tree holds what the store has: nodes, attributes, closed nodes and selection. */
+  expectSameTrees(): void {
     const nodeTree = TestBed.inject(NodeTreeService);
     const old = readOldTree(nodeTree.getNodeTree().value.root);
     const state: BuilderState = this.store.state;
@@ -519,8 +521,8 @@ export class CommandDriver implements CaseDriver {
     return compact(this.builder.xml());
   }
 
-  // Lets the debounced renders and the answers of the server happen
-  private settle(): void {
+  /** Lets the debounced renders and the answers of the server happen. */
+  settle(): void {
     for (let round = 0; round < 4; round++) {
       this.fixture.detectChanges();
       tick(50);
