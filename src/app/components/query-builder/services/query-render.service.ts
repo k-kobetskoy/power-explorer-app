@@ -3,7 +3,7 @@ import { Subject, debounceTime, takeUntil } from 'rxjs';
 import { NodeTreeService } from './node-tree.service';
 import { QueryNode } from '../models/query-node';
 import { ValueAttributeData } from '../models/constants/attribute-data';
-import { escapeXmlText } from '../models/attribute-display-values';
+import { escapeXmlText } from '../models/xml-escape';
 import { OFF_MARKER, escapeCommentText } from './xml-parsing-services/turned-off-comment';
 import { NodeSpan, RenderedXml, TextRange } from '../models/rendered-xml';
 
