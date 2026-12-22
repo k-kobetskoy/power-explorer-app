@@ -1,26 +1,54 @@
 /** The rules of a whole node, by the ids of the node type registry. */
+import { DATE_GROUPING_REQUIRED, DATE_TYPE, aggregateTypeProblem } from '../models/constants/aggregate-column-types';
 import { AttributeNames } from '../models/constants/attribute-names';
-import { comparesColumns } from '../models/constants/column-comparison';
+import { comparesColumns, parseColumnReference, sameColumnType } from '../models/constants/column-comparison';
+import { findOperator, isHierarchyOperator, suitsColumn } from '../models/constants/condition-operators';
+import { AttributeType } from '../models/constants/dataverse/attribute-types';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
+import { checkValueFormat, valueKindFor } from '../models/constants/value-format';
 import { isFetchXmlTrue } from '../models/fetch-xml-boolean';
 import { LinkPlace, isFilteringSite, linkTypeFitsPlace } from '../models/filtering-link';
 import { NODE_TYPES, NodeValidatorId } from '../models/node-types';
 import { VALUES_FIELD } from '../models/node-errors';
-import { ModelNode, attributeValue } from './model-node';
+import { findByName } from './metadata';
+import { CHECKING, OK, judge } from './metadata-rules';
+import { ModelNode, attributeValue, hasName } from './model-node';
 import { Finding, RuleContext } from './rule-context';
 
 export type NodeRule = (node: ModelNode, context: RuleContext) => readonly Finding[];
-
-const OK: readonly Finding[] = [];
 
 const valueOf = (node: ModelNode, name: string): string => (attributeValue(node, name) ?? '').trim();
 
 const error = (message: string, field?: string, extra: Partial<Finding> = {}): Finding[] => [{ message, field, ...extra }];
 
-/** These say nothing without metadata, and it is not read yet: they pass, as without an environment. */
-const needsMetadata: NodeRule = () => OK;
-
 const FILTER_LINK_TYPES_TEXT = 'any, not any, all or not all';
+
+/**
+ * The table of an entity, when its columns can be judged. Null when it is unknown or not valid, 'checking' while
+ * its name is being checked.
+ */
+function tableOf(entity: ModelNode | undefined | null, context: RuleContext): { name: string } | 'checking' | null {
+  if (!entity || !hasName(entity)) {
+    return null;
+  }
+  const verdict = context.nameVerdict(entity);
+  if (verdict === 'checking') {
+    return 'checking';
+  }
+  return verdict === 'valid' ? { name: attributeValue(entity, AttributeNames.entityName)! } : null;
+}
+
+/** A rule about the column of a node. Without a known and valid table it says nothing: the name rules do. */
+function withColumnTable(node: ModelNode, context: RuleContext, judgeColumn: (table: string) => readonly Finding[]): readonly Finding[] {
+  const table = tableOf(context.columnOwner(node), context);
+  if (table === 'checking') {
+    return CHECKING;
+  }
+  return table ? judgeColumn(table.name) : OK;
+}
+
+const typeOf = (columns: readonly { logicalName: string; attributeType: string }[], name: string): string | undefined =>
+  findByName(columns, name)?.attributeType;
 
 export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
   entityRequiredName: node => attributeValue(node, AttributeNames.entityName) === undefined
@@ -56,7 +84,31 @@ export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
         AttributeNames.attributeAggregate, { afterLeave: true });
   },
 
-  attributeAggregateColumnType: needsMetadata,
+  // Dataverse rejects Sum on text, Group by on a date without a date grouping, and so on (checked on an environment)
+  attributeAggregateColumnType: (node, context) => {
+    const column = valueOf(node, AttributeNames.attributeName);
+    const aggregate = valueOf(node, AttributeNames.attributeAggregate);
+    const grouped = isFetchXmlTrue(valueOf(node, AttributeNames.attributeGroupBy));
+    const dateGrouping = valueOf(node, AttributeNames.attributeDateGrouping);
+    if (!context.aggregateQuery || !column || !(aggregate || (grouped && !dateGrouping))) {
+      return OK;
+    }
+
+    return withColumnTable(node, context, table =>
+      judge('attributeAggregateColumnType', context.metadataFor(node).columns(table), columns => {
+        const type = typeOf(columns, column);
+        const problem = aggregateTypeProblem(aggregate, type, column);
+        if (problem) {
+          return error(problem, AttributeNames.attributeAggregate);
+        }
+        if (grouped && type === AttributeType.MULTI_SELECT_PICKLIST) {
+          return error(`Dataverse cannot group by the multi-select choice column '${column}'.`, AttributeNames.attributeGroupBy);
+        }
+        return grouped && !dateGrouping && type === DATE_TYPE
+          ? error(DATE_GROUPING_REQUIRED, AttributeNames.attributeDateGrouping, { afterLeave: true })
+          : OK;
+      }));
+  },
 
   conditionRequiredParts: node => {
     const findings: Finding[] = [];
@@ -91,21 +143,127 @@ export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
     return findings;
   },
 
-  conditionValueFormat: needsMetadata,
+  // What Dataverse runs is not an error (see value-format.ts)
+  conditionValueFormat: (node, context) => {
+    const operator = valueOf(node, AttributeNames.conditionOperator);
+    const column = valueOf(node, AttributeNames.conditionAttribute);
+    const multiValue = FilterStaticData.isMultiValueOperator(operator);
+    // With `valueof` the condition compares two columns, and `value` is not read
+    const texts = multiValue
+      ? node.children.filter(child => child.tag === 'value').map(child => valueOf(child, AttributeNames.valueInnerText))
+      : valueOf(node, AttributeNames.conditionValueOf) ? [] : [valueOf(node, AttributeNames.conditionValue)];
+    if (!column || !texts.some(text => !!text)) {
+      return OK;
+    }
 
-  conditionHierarchyOperator: needsMetadata,
+    return withColumnTable(node, context, table =>
+      judge('conditionValueFormat', context.metadataFor(node).columns(table), columns => {
+        const type = typeOf(columns, column);
+        const kind = type ? valueKindFor(operator, type) : undefined;
+        if (!kind) {
+          return OK;
+        }
+        const field = multiValue ? VALUES_FIELD : AttributeNames.conditionValue;
+        return texts.flatMap(text => {
+          const problem = checkValueFormat(kind, text);
+          return problem ? error(problem, field) : OK;
+        });
+      }));
+  },
 
-  // Only the operator: the column named by `valueof` needs metadata, and so does an alias that names no link-entity
-  conditionColumnComparison: node => {
+  // Under, above and the like stand only on the primary key of a table with a hierarchical relationship
+  conditionHierarchyOperator: (node, context) => {
+    const operator = valueOf(node, AttributeNames.conditionOperator).toLowerCase();
+    const column = valueOf(node, AttributeNames.conditionAttribute);
+    const definition = findOperator(operator);
+    if (!column || !definition || !isHierarchyOperator(definition)) {
+      return OK;
+    }
+
+    return withColumnTable(node, context, table => {
+      const metadata = context.metadataFor(node);
+      return judge('conditionHierarchyOperator', metadata.columns(table), columns => {
+        const type = typeOf(columns, column);
+        if (!type) {
+          return OK;
+        }
+        const verdict = (hierarchyKeys?: readonly string[]) => suitsColumn(definition, { type, name: column, hierarchyKeys })
+          ? OK
+          : error(`Operator '${operator}' works only on the primary key of a table with a hierarchy. '${column}' is not one.`,
+            AttributeNames.conditionOperator);
+        // The keys decide only for an id: any other type is told by its type alone
+        return type === AttributeType.UNIQUE_IDENTIFIER
+          ? judge('conditionHierarchyOperator', metadata.hierarchyKeys(table), verdict)
+          : verdict();
+      });
+    });
+  },
+
+  conditionColumnComparison: (node, context) => {
     if (attributeValue(node, AttributeNames.conditionValueOf) === undefined) {
       return OK;
     }
+    const field = AttributeNames.conditionValueOf;
     const operator = valueOf(node, AttributeNames.conditionOperator).toLowerCase();
-    if (!operator || comparesColumns(operator) || FilterStaticData.isValuelessOperator(operator)) {
+    if (operator && !comparesColumns(operator) && !FilterStaticData.isValuelessOperator(operator)) {
+      return error('Only Equal, Not Equal, Greater Than, Greater Equal, Less Than and Less Equal can compare with a column. '
+        + 'Change the operator, or clear the column to type a value.', field);
+    }
+    const reference = valueOf(node, field);
+    const column = valueOf(node, AttributeNames.conditionAttribute);
+    if (!reference || !column) {
       return OK;
     }
-    return error('Only Equal, Not Equal, Greater Than, Greater Equal, Less Than and Less Equal can compare with a column. '
-      + 'Change the operator, or clear the column to type a value.', AttributeNames.conditionValueOf);
+
+    return withColumnTable(node, context, ownTable => {
+      if (!context.hasEnvironment) {
+        return OK;
+      }
+      const { alias, column: otherColumn } = parseColumnReference(reference);
+      let target: ModelNode | undefined;
+      if (alias) {
+        const reach = context.reachOf(node);
+        const main = context.index.main;
+        // The alias of a link-entity first, then the name of the main entity
+        target = reach.linkByAlias(alias)
+          ?? (main && alias === (attributeValue(main, AttributeNames.entityName) ?? '') ? main : undefined);
+        if (!target) {
+          if (reach.hasUnreachableLink(alias)) {
+            return error(`'${alias}' cannot be reached from inside this link-entity. Use the alias of a link-entity around it, or the name of the main entity.`, field);
+          }
+          const hint = reach.hasUnnamedLink(alias) ? ' Give the link-entity an alias to compare with its columns.' : '';
+          return error(`No link-entity with alias '${alias}'.${hint}`, field);
+        }
+      }
+
+      const otherTable = target ? tableOf(target, context) : { name: ownTable };
+      // Both lists are asked for at once, so that they load side by side
+      const metadata = context.metadataFor(node);
+      const ownColumns = metadata.columns(ownTable);
+      const otherColumns = otherTable && otherTable !== 'checking' ? metadata.columns(otherTable.name) : undefined;
+
+      return judge('conditionColumnComparison', ownColumns, own => {
+        if (otherTable === 'checking') {
+          return CHECKING;
+        }
+        if (!otherTable || !otherColumns) {
+          return OK;
+        }
+        return judge('conditionColumnComparison', otherColumns, others => {
+          const first = findByName(own, column);
+          if (!first) {
+            return OK;
+          }
+          const second = findByName(others, otherColumn);
+          if (!second) {
+            return error(`'${otherColumn}' is not a column of ${otherTable.name}${alias ? ` (${alias})` : ''}.`, field);
+          }
+          return sameColumnType(first.attributeType, second.attributeType)
+            ? OK
+            : error(`'${reference}' is a ${second.attributeType} column, '${first.logicalName}' is a ${first.attributeType} column. Compare columns of the same type.`, field);
+        });
+      });
+    });
   },
 
   orderRequiredAttribute: (node, context) => {
@@ -136,9 +294,19 @@ export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
       : OK;
   },
 
-  orderColumnType: needsMetadata,
+  // Dataverse cannot sort by a multi-select choice column (checked on an environment, PER-215)
+  orderColumnType: (node, context) => {
+    const column = valueOf(node, AttributeNames.orderAttribute);
+    if (context.aggregateQuery || !column) {
+      return OK;
+    }
+    return withColumnTable(node, context, table =>
+      judge('orderColumnType', context.metadataFor(node).columns(table), columns =>
+        typeOf(columns, column) === AttributeType.MULTI_SELECT_PICKLIST
+          ? error(`Dataverse cannot sort by the multi-select choice column '${column}'.`, AttributeNames.orderAttribute)
+          : OK));
+  },
 
-  // Without the primary key of the main entity, which needs metadata
   aliasCollision: (node, context) => {
     const message = context.collisions().get(node.id);
     if (!message) {
