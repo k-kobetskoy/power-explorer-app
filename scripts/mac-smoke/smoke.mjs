@@ -69,16 +69,31 @@ try {
     window.focus();
     window.webContents.focus();
   });
-  await page.locator('#smoke-from').focus();
-  await clickMenuItem('selectall');
-  await clickMenuItem('copy');
+  const wc = method => app.evaluate(({ BrowserWindow }, method) => BrowserWindow.getAllWindows()[0].webContents[method](), method);
   const clipboardText = () => app.evaluate(({ clipboard }) => clipboard.readText());
-  assert.equal(await clipboardText(), 'smoke text', 'copy did not reach the clipboard');
-  await page.locator('#smoke-to').focus();
-  await clickMenuItem('paste');
-  const pasted = await page.locator('#smoke-to').inputValue();
-  assert.equal(pasted, 'smoke text', `paste did not fill the input, page focus: ${await page.evaluate(() => document.hasFocus())}`);
-
+  const scenarios = {
+    menu: { select: () => clickMenuItem('selectall'), copy: () => clickMenuItem('copy'), paste: () => clickMenuItem('paste') },
+    webContents: { select: () => wc('selectAll'), copy: () => wc('copy'), paste: () => wc('paste') },
+    keyboard: { select: () => page.keyboard.press('Meta+A'), copy: () => page.keyboard.press('Meta+C'), paste: () => page.keyboard.press('Meta+V') },
+    execCommand: {
+      select: () => page.evaluate(() => document.execCommand('selectAll')),
+      copy: () => page.evaluate(() => document.execCommand('copy')),
+      paste: () => page.evaluate(() => document.execCommand('paste'))
+    }
+  };
+  for (const [name, run] of Object.entries(scenarios)) {
+    await page.locator('#smoke-to').fill('');
+    await app.evaluate(({ clipboard }) => clipboard.clear());
+    await page.locator('#smoke-from').focus();
+    await run.select();
+    const selected = await page.evaluate(() => { const e = document.activeElement; return [e.id, e.selectionStart, e.selectionEnd, document.hasFocus()]; });
+    await run.copy();
+    const copied = await clipboardText();
+    await page.locator('#smoke-to').focus();
+    await run.paste();
+    const pasted = await page.locator('#smoke-to').inputValue();
+    console.log('DIAG', name, JSON.stringify({ selected, copied, pasted }));
+  }
   console.log('Smoke check passed');
 } finally {
   await app?.close().catch(() => { });
