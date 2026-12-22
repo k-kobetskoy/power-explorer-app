@@ -3,6 +3,7 @@ import { fakeAsync } from '@angular/core/testing';
 import { ActionDriver } from './action-driver';
 import { ActionCase, State, Step } from './action-types';
 import { attributeCases } from './cases/attribute.cases';
+import { conditionCases } from './cases/condition.cases';
 import { filterOrderCases } from './cases/filter-order.cases';
 import { rootEntityCases } from './cases/root-entity.cases';
 import { selectionCases } from './cases/selection.cases';
@@ -14,6 +15,7 @@ const groups: [string, ActionCase[]][] = [
   ['fetch and entity', rootEntityCases],
   ['attribute', attributeCases],
   ['filter and order', filterOrderCases],
+  ['condition', conditionCases],
 ];
 
 export function runActionCase(testCase: ActionCase): void {

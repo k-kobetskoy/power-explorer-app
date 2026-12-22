@@ -57,6 +57,8 @@ export type Action =
   | { pastePair: string; on: NodePath }
   /** Leaves the pair of Between. */
   | { leavePair: true; on: NodePath }
+  /** Empties the first value of the pair and leaves the pair. */
+  | { emptyPair: true; on: NodePath }
   | { pickRelation: string; on: NodePath }
   | { addTargetLink: true; on: NodePath }
   | { restoreRelation: true; on: NodePath }

@@ -240,6 +240,10 @@ export class ActionDriver {
       const input = this.find(this.panel, '#multi-value-first');
       input.focus();
       input.blur();
+    } else if ('emptyPair' in action) {
+      const input = this.find(this.panel, '#multi-value-first') as HTMLInputElement;
+      this.type(input, '');
+      input.blur();
     } else if ('pickRelation' in action) {
       this.pickRelation(action.pickRelation);
     } else if ('addTargetLink' in action) {
@@ -351,7 +355,9 @@ export class ActionDriver {
     if (document.activeElement !== input) {
       throw new Error(`The field ${input.id} did not take the focus`);
     }
-    const prefixes = text ? [...text].map((_, index) => text.slice(0, index + 1)) : [''];
+    // A date comes from the calendar as a whole
+    const atOnce = !text || input.type.startsWith('date');
+    const prefixes = atOnce ? [text] : [...text].map((_, index) => text.slice(0, index + 1));
     for (const prefix of prefixes) {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: prefix.slice(-1) || 'Backspace', bubbles: true }));
       input.value = prefix;
