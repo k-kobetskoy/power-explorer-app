@@ -82,7 +82,8 @@ const electronAPI: ElectronAPI = {
     },
     openExternal: (url: string) =>
         ipcRenderer.invoke(IpcChannels.OPEN_EXTERNAL, url),
-    isElectron: true
+    isElectron: true,
+    platform: process.platform
 };
 
 contextBridge.exposeInMainWorld('electron', electronAPI);
