@@ -1,0 +1,263 @@
+/** Rules of conditions and orders: the parts of a condition, its values, and what a column allows. */
+import { RuleCases } from '../case-types';
+import { account, aggregateAccount, at, attribute, condition, contactLink, entityOf, filter, link, order, values, where } from './case-xml';
+
+const NEEDS_VALUE = (operator: string) => `Operator '${operator}' needs a value.`;
+const ONLY_PRIMARY_KEY = (operator: string, column: string) =>
+  `Operator '${operator}' works only on the primary key of a table with a hierarchy. '${column}' is not one.`;
+const CANNOT_COMPARE = 'Only Equal, Not Equal, Greater Than, Greater Equal, Less Than and Less Equal can compare with a column. '
+  + 'Change the operator, or clear the column to type a value.';
+const CANNOT_REACH = (alias: string) =>
+  `'${alias}' cannot be reached from inside this link-entity. Use the alias of a link-entity around it, or the name of the main entity.`;
+const ONLY_NUMBERS = (fn: string, column: string) => `${fn} works only on number columns, and '${column}' is not one.`;
+const DATE_GROUPING_REQUIRED = 'Choose a date grouping. Group by on a date column needs one.';
+const SORTED_TWICE = (alias: string) => `The alias '${alias}' is already used in another order of this entity.`;
+
+const valid = { canExecute: true };
+const invalid = (path: string, field: string, message: string) => ({ canExecute: false, errors: { [path]: [at(field, message)] } });
+
+const node = 'entity/filter/condition';
+const conditionError = (field: string, message: string) => invalid(node, field, message);
+const is = (column: string, operator: string, value: string) => where(condition(`attribute="${column}" operator="${operator}" value="${value}"`));
+const compare = (column: string, valueOf: string, operator = 'eq') => condition(`attribute="${column}" operator="${operator}" valueof="${valueOf}"`);
+
+const grouped = attribute('name="name" alias="n" groupby="true"');
+
+export const CONDITION_RULES: RuleCases[] = [
+  {
+    rule: 'conditionRequiredParts',
+    valid: [
+      { name: 'a column, an operator and a value', xml: is('name', 'eq', 'a'), expected: valid },
+      { name: 'an operator without a value', xml: where(condition('attribute="name" operator="null"')), expected: valid },
+      { name: 'several values', xml: where(condition('attribute="name" operator="in"', values('a', 'b'))), expected: valid },
+      { name: 'two values', xml: where(condition('attribute="numberofemployees" operator="between"', values('1', '2'))), expected: valid },
+      { name: 'a column to compare with', xml: where(compare('name', 'description')), expected: valid },
+    ],
+    error: [
+      { name: 'no column', xml: where(condition('operator="eq" value="a"')), expected: conditionError('attribute', 'Attribute \'attribute\' is required.') },
+      { name: 'no value', xml: where(condition('attribute="name" operator="eq"')), expected: conditionError('value', NEEDS_VALUE('eq')) },
+      { name: 'In without values', xml: where(condition('attribute="name" operator="in"')), expected: conditionError('values', 'Operator \'in\' needs at least one value.') },
+      {
+        name: 'Between with one value', xml: where(condition('attribute="numberofemployees" operator="between"', values('1'))),
+        expected: conditionError('values', 'Operator \'between\' needs exactly two values.')
+      },
+      {
+        name: 'value elements under an operator with one value', xml: where(condition('attribute="name" operator="eq"', values('a'))),
+        expected: conditionError('value', 'Operator \'eq\' takes one value in the \'value\' attribute, not <value> elements.')
+      },
+      {
+        name: 'no column to compare with', xml: where(compare('name', '')),
+        expected: conditionError('valueof', 'Operator \'eq\' needs a column to compare with.')
+      },
+    ],
+    boundary: [
+      {
+        name: 'Between with three values', xml: where(condition('attribute="numberofemployees" operator="between"', values('1', '2', '3'))),
+        expected: conditionError('values', 'Operator \'between\' needs exactly two values.')
+      },
+      {
+        name: 'Between with an empty third value', xml: where(condition('attribute="numberofemployees" operator="between"', values('1', '2', ''))),
+        expected: conditionError('values', 'Operator \'between\' needs exactly two values.')
+      },
+      { name: 'In with only an empty value', xml: where(condition('attribute="name" operator="in"', values(''))), expected: conditionError('values', 'Operator \'in\' needs at least one value.') },
+      { name: 'a value of spaces is no value', xml: is('name', 'eq', '   '), expected: conditionError('value', NEEDS_VALUE('eq')) },
+      {
+        name: 'no operator and no value', xml: where(condition('attribute="name"')),
+        quirk: 'the message names an empty operator: "Operator \'\' needs a value."',
+        expected: conditionError('operator', NEEDS_VALUE(''))
+      },
+      {
+        name: 'an empty condition', xml: where('<condition />'),
+        quirk: 'the message names an empty operator: "Operator \'\' needs a value."',
+        expected: { canExecute: false, errors: { [node]: [at('attribute', 'Attribute \'attribute\' is required.'), at('operator', NEEDS_VALUE(''))] } }
+      },
+    ],
+  },
+  {
+    rule: 'conditionValueFormat',
+    valid: [
+      { name: 'a whole number', xml: is('numberofemployees', 'eq', '-5'), expected: valid },
+      { name: 'a GUID', xml: is('accountid', 'eq', '{00000000-0000-0000-0000-000000000001}'), expected: valid },
+      { name: 'a date', xml: is('createdon', 'on', '2026-01-31'), expected: valid },
+      { name: 'a number and a Boolean', xml: where(condition('attribute="revenue" operator="gt" value=".5"') + condition('attribute="donotemail" operator="eq" value="TRUE"')), expected: valid },
+    ],
+    error: [
+      { name: 'text in a whole number column', xml: is('numberofemployees', 'eq', 'abc'), expected: conditionError('value', '\'abc\' is not a whole number.') },
+      { name: 'a broken GUID', xml: is('accountid', 'eq', '123'), expected: conditionError('value', '\'123\' is not a valid GUID.') },
+      {
+        name: 'one wrong value of several', xml: where(condition('attribute="numberofemployees" operator="in"', values('1', 'x'))),
+        expected: conditionError('values', '\'x\' is not a whole number.')
+      },
+      {
+        name: 'a count of days below 1', xml: is('createdon', 'last-x-days', '0'),
+        expected: conditionError('value', '\'0\' is not a whole number of 1 or more.')
+      },
+    ],
+    boundary: [
+      { name: 'the largest whole number', xml: is('numberofemployees', 'eq', '2147483647'), expected: valid },
+      { name: 'one above it', xml: is('numberofemployees', 'eq', '2147483648'), expected: conditionError('value', '\'2147483648\' is not a whole number.') },
+      { name: 'a day that does not exist', xml: is('createdon', 'on', '2026-02-30'), expected: conditionError('value', '\'2026-02-30\' is not a valid date.') },
+      { name: 'an operator that the type does not offer', xml: is('numberofemployees', 'like', 'abc'), expected: valid },
+      { name: 'an unknown column is told only by the name check', xml: is('nosuch', 'eq', 'abc'), expected: conditionError('attribute', '\'nosuch\' is not a valid attribute.') },
+    ],
+  },
+  {
+    rule: 'conditionHierarchyOperator',
+    valid: [
+      {
+        name: 'the primary key of a table with a hierarchy', xml: is('accountid', 'under', '00000000-0000-0000-0000-000000000001'),
+        expected: { canExecute: true, requests: ['columns:account', 'entities', 'hierarchyKeys:account'] }
+      },
+    ],
+    error: [
+      {
+        name: 'the primary key of a table without a hierarchy',
+        xml: entityOf('contact', filter(condition('attribute="contactid" operator="under" value="00000000-0000-0000-0000-000000000001"'))),
+        expected: conditionError('operator', ONLY_PRIMARY_KEY('under', 'contactid'))
+      },
+      { name: 'a lookup', xml: is('parentaccountid', 'above', '00000000-0000-0000-0000-000000000001'), expected: conditionError('operator', ONLY_PRIMARY_KEY('above', 'parentaccountid')) },
+    ],
+    boundary: [
+      { name: 'a text column', xml: is('name', 'under', 'a'), expected: conditionError('operator', ONLY_PRIMARY_KEY('under', 'name')) },
+      { name: 'an unknown column is told only by the name check', xml: is('nosuch', 'under', 'a'), expected: conditionError('attribute', '\'nosuch\' is not a valid attribute.') },
+    ],
+  },
+  {
+    rule: 'conditionColumnComparison',
+    valid: [
+      { name: 'two number columns of one kind', xml: where(compare('numberofemployees', 'industrycode', 'gt')), expected: valid },
+      { name: 'a column of a link by its alias', xml: account(contactLink('alias="c"') + filter(compare('name', 'c.fullname'))), expected: valid },
+      { name: 'a column of the main entity by its name', xml: where(compare('name', 'account.description')), expected: valid },
+    ],
+    error: [
+      { name: 'an operator that cannot compare', xml: where(compare('name', 'description', 'like')), expected: conditionError('valueof', CANNOT_COMPARE) },
+      { name: 'an unknown column', xml: where(compare('name', 'nosuch')), expected: conditionError('valueof', '\'nosuch\' is not a column of account.') },
+      {
+        name: 'columns of two kinds', xml: where(compare('name', 'revenue')),
+        expected: conditionError('valueof', '\'revenue\' is a Money column, \'name\' is a String column. Compare columns of the same type.')
+      },
+      { name: 'an unknown alias', xml: where(compare('name', 'zz.fullname')), expected: conditionError('valueof', 'No link-entity with alias \'zz\'.') },
+      {
+        name: 'the table name of a link without an alias', xml: account(contactLink() + filter(compare('name', 'contact.fullname'))),
+        expected: conditionError('valueof', 'No link-entity with alias \'contact\'. Give the link-entity an alias to compare with its columns.')
+      },
+      {
+        name: 'a link beside the link of the condition',
+        xml: account(contactLink('alias="a"', filter(compare('fullname', 'b.fullname'))) + contactLink('alias="b"')),
+        expected: invalid('entity/link-entity/filter/condition', 'valueof', CANNOT_REACH('b'))
+      },
+    ],
+    boundary: [
+      { name: 'an unknown column of a link', xml: account(contactLink('alias="c"') + filter(compare('name', 'c.nosuch'))),
+        expected: conditionError('valueof', '\'nosuch\' is not a column of contact (c).') },
+      {
+        name: 'a link that is turned off, named from outside the links',
+        xml: account(`<!-- off: ${contactLink('alias="c"')} -->` + filter(compare('name', 'c.fullname'))),
+        quirk: 'says "cannot be reached from inside this link-entity" about a condition that is in no link-entity',
+        expected: conditionError('valueof', CANNOT_REACH('c'))
+      },
+      {
+        name: 'a link that only filters, named from outside the links',
+        xml: account(filter(link('name="contact" from="contactid" to="primarycontactid" alias="c" link-type="any"') + compare('name', 'c.fullname'))),
+        quirk: 'says "cannot be reached from inside this link-entity" about a condition that is in no link-entity',
+        expected: conditionError('valueof', CANNOT_REACH('c'))
+      },
+      {
+        name: 'a valueof next to an operator without values', xml: where(compare('name', 'revenue', 'null')),
+        quirk: 'the columns of valueof are compared although the operator takes no value',
+        expected: conditionError('valueof', '\'revenue\' is a Money column, \'name\' is a String column. Compare columns of the same type.')
+      },
+    ],
+  },
+  {
+    rule: 'orderRequiredAttribute',
+    valid: [
+      { name: 'a column in an ordinary query', xml: account(order('attribute="name"')), expected: valid },
+      { name: 'an alias in an aggregate query', xml: aggregateAccount(grouped + order('alias="n"')), expected: valid },
+    ],
+    error: [
+      {
+        name: 'no column', xml: account('<order />'),
+        expected: { canExecute: false, errors: { 'entity/order': [at('attribute', 'Order needs an attribute.', { afterLeave: true })] } }
+      },
+      {
+        name: 'an alias in an ordinary query', xml: account(order('alias="n"')),
+        expected: invalid('entity/order', 'attribute', 'Sorting by the alias \'n\' works only in an aggregate query. Choose a column.')
+      },
+      {
+        name: 'a column in an aggregate query', xml: aggregateAccount(grouped + order('attribute="name"')),
+        expected: invalid('entity/order', 'alias', 'An aggregate query sorts by an alias. Choose one to replace the column \'name\'.')
+      },
+      {
+        name: 'an unknown alias', xml: aggregateAccount(grouped + order('alias="zz"')),
+        expected: invalid('entity/order', 'alias', 'No attribute with Group by or a function has the alias \'zz\'.')
+      },
+      {
+        name: 'two orders by one alias', xml: aggregateAccount(grouped + order('alias="n"') + order('alias="n" descending="true"')),
+        expected: {
+          canExecute: false,
+          errors: { 'entity/order': [at('alias', SORTED_TWICE('n'))], 'entity/order[1]': [at('alias', SORTED_TWICE('n'))] }
+        }
+      },
+    ],
+    boundary: [
+      { name: 'the case of an alias does not count', xml: aggregateAccount(grouped + order('alias="N"')), expected: valid },
+      {
+        name: 'no alias in an aggregate query', xml: aggregateAccount(grouped + '<order />'),
+        expected: { canExecute: false, errors: { 'entity/order': [at('alias', 'Choose an alias to sort by.', { afterLeave: true })] } }
+      },
+    ],
+  },
+  {
+    rule: 'orderColumnType',
+    valid: [
+      { name: 'a sortable column', xml: account(order('attribute="industrycode"')), expected: valid },
+    ],
+    error: [
+      {
+        name: 'a multi-select choice column', xml: account(order('attribute="tags"')),
+        expected: invalid('entity/order', 'attribute', 'Dataverse cannot sort by the multi-select choice column \'tags\'.')
+      },
+    ],
+    boundary: [
+      { name: 'an unknown column is told only by the name check', xml: account(order('attribute="nosuch"')), expected: invalid('entity/order', 'attribute', '\'nosuch\' is not a valid attribute.') },
+    ],
+  },
+  {
+    rule: 'attributeAggregateColumnType',
+    valid: [
+      {
+        name: 'functions that suit their columns',
+        xml: aggregateAccount(attribute('name="revenue" alias="s" aggregate="sum"') + attribute('name="createdon" alias="f" aggregate="min"')
+          + attribute('name="name" alias="c" aggregate="count"')),
+        expected: valid
+      },
+      { name: 'Group by on a date with a date grouping', xml: aggregateAccount(attribute('name="createdon" alias="m" groupby="true" dategrouping="month"')), expected: valid },
+    ],
+    error: [
+      {
+        name: 'Sum of text', xml: aggregateAccount(attribute('name="name" alias="s" aggregate="sum"')),
+        expected: invalid('entity/attribute', 'aggregate', ONLY_NUMBERS('Sum', 'name'))
+      },
+      {
+        name: 'Group by on a date without a date grouping', xml: aggregateAccount(attribute('name="createdon" alias="m" groupby="true"')),
+        expected: { canExecute: false, errors: { 'entity/attribute': [at('dategrouping', DATE_GROUPING_REQUIRED, { afterLeave: true })] } }
+      },
+      {
+        name: 'Group by on a multi-select choice column', xml: aggregateAccount(attribute('name="tags" alias="t" groupby="true"')),
+        expected: invalid('entity/attribute', 'groupby', 'Dataverse cannot group by the multi-select choice column \'tags\'.')
+      },
+    ],
+    boundary: [
+      { name: 'Average of a date', xml: aggregateAccount(attribute('name="createdon" alias="a" aggregate="avg"')), expected: invalid('entity/attribute', 'aggregate', ONLY_NUMBERS('Average', 'createdon')) },
+      {
+        name: 'Maximum of text', xml: aggregateAccount(attribute('name="name" alias="m" aggregate="max"')),
+        expected: invalid('entity/attribute', 'aggregate', 'Maximum works only on number and date columns, and \'name\' is not one.')
+      },
+      {
+        name: 'an unknown column is told only by the name check', xml: aggregateAccount(attribute('name="nosuch" alias="s" aggregate="sum"')),
+        expected: invalid('entity/attribute', 'name', '\'nosuch\' is not a valid attribute.')
+      },
+    ],
+  },
+];
