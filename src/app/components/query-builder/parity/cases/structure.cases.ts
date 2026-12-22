@@ -1,7 +1,7 @@
 /** Actions that change what nodes the query has and where they are. */
 import { ActionCase } from '../action-types';
 import { REDO_SELECTION, STALE_SELECTION } from './quirks';
-import { accountQuery, attr, condition, el, entity, fetch, filter, link, off, offBlock, order, value } from './rendered-xml';
+import { accountQuery, attr, condition, el, entity, fetch, filter, link, off, offBlock, value } from './rendered-xml';
 
 const name = attr('name');
 const revenue = attr('revenue');

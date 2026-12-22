@@ -11,6 +11,7 @@ import {
 } from '@ng-icons/lucide';
 import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 import { distinctUntilChanged, map } from 'rxjs/operators';
+import { vi } from 'vitest';
 import { STATUS_ICONS } from '../../shared/status-icons';
 import { CodeEditorComponent } from '../code-editor/code-editor.component';
 import { ControlPanelComponent } from '../control-panel/control-panel.component';
@@ -162,7 +163,7 @@ export class ActionDriver {
 
   /** The text of the XML editor, without line breaks and indent. */
   editorXml(): string {
-    return compact(EditorView.findFromDOM(this.find(this.editor, '.cm-editor')).state.doc.toString());
+    return compact(this.editorView().state.doc.toString());
   }
 
   private xml(): string {
@@ -193,7 +194,7 @@ export class ActionDriver {
 
   /** Types into the XML editor without Parse. */
   editXml(text: string): void {
-    const view = EditorView.findFromDOM(this.find(this.editor, '.cm-editor'));
+    const view = this.editorView();
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
     this.settle();
   }
@@ -281,7 +282,7 @@ export class ActionDriver {
     } else if ('check' in action) {
       this.press(this.field(action.on, action.check));
     } else if ('clear' in action) {
-      const field = this.field(action.on, action.clear).closest<HTMLElement>('app-float-field');
+      const field = this.field(action.on, action.clear).closest<HTMLElement>('app-float-field')!;
       this.press(this.find(field, 'button[aria-label^="Clear"]'));
     } else if ('compareWith' in action) {
       this.press(this.find(this.panel, `app-compare-mode-toggle button[value="${action.compareWith}"]`));
@@ -404,7 +405,7 @@ export class ActionDriver {
   private pickRelation(schemaName: string): void {
     this.showList('relationships');
     this.press(this.find(this.panel, '#link-entity-name'));
-    const option = this.all(document.body, '[data-link-option]').find(item => item.dataset['linkOption'].split(':')[2] === schemaName);
+    const option = this.all(document.body, '[data-link-option]').find(item => item.dataset['linkOption']!.split(':')[2] === schemaName);
     if (!option) {
       throw new Error(`No relationship ${schemaName} in the list`);
     }
@@ -507,11 +508,15 @@ export class ActionDriver {
 
   // By the accessible name or by the text: Restore and "Add link" have a longer name than their text
   private button(root: HTMLElement, ...names: string[]): HTMLElement {
-    const found = this.all(root, 'button').find(button => names.includes(button.getAttribute('aria-label')) || names.includes(button.textContent.trim()));
+    const found = this.all(root, 'button').find(button => names.includes(button.getAttribute('aria-label') ?? '') || names.includes(button.textContent.trim()));
     if (!found) {
       throw new Error(`No button ${names.join(' or ')}`);
     }
     return found;
+  }
+
+  private editorView(): EditorView {
+    return EditorView.findFromDOM(this.find(this.editor, '.cm-editor'))!;
   }
 
   private find(root: HTMLElement, selector: string): HTMLElement {

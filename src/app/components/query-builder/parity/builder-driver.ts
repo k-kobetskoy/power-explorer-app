@@ -166,7 +166,7 @@ export class BuilderDriver {
   }
 
   selectedPath(): NodePath {
-    return this.paths().get(TestBed.inject(NodeTreeService).selectedNode);
+    return this.paths().get(TestBed.inject(NodeTreeService).selectedNode)!;
   }
 
   /** Answers the requests that wait. */

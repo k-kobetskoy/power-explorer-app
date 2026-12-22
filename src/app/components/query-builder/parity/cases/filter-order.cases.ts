@@ -1,6 +1,6 @@
 /** The fields of a filter and of an order. */
 import { ActionCase, Field } from '../action-types';
-import { accountQuery, attr, condition, el, entity, link, order } from './rendered-xml';
+import { accountQuery, condition, el, entity, link, order } from './rendered-xml';
 
 const FILTER = 'entity/filter';
 const ORDER = 'entity/order';

@@ -1,4 +1,5 @@
 /** Runs an action case on the real builder, for the specs that use the action tables. */
+import { expect } from 'vitest';
 import { ActionDriver } from './action-driver';
 import { ActionCase, State, Step } from './action-types';
 import { attributeCases } from './cases/attribute.cases';

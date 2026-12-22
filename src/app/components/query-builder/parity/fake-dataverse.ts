@@ -126,7 +126,7 @@ function bodyFor(url: string, kind: RequestKind, tableName: string): object | un
     return relationshipsOf(table.logicalName, schema);
   }
   if (kind === 'options') {
-    const name = /Attributes\(LogicalName='([^']*)'\)/.exec(url)[1];
+    const name = /Attributes\(LogicalName='([^']*)'\)/.exec(url)![1];
     const options = table.columns.find(column => column.logicalName === name)?.options;
     return options && optionsBody(url, options);
   }
