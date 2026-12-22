@@ -28,6 +28,7 @@ const account: FakeTable = {
     column('name', 'String'),
     column('description', 'Memo'),
     column('numberofemployees', 'Integer'),
+    column('versionnumber', 'BigInt'),
     column('revenue', 'Money'),
     column('exchangerate', 'Decimal'),
     column('address1_latitude', 'Double'),
@@ -60,7 +61,10 @@ const contact: FakeTable = {
   ],
 };
 
-export const MAIN_SCHEMA: FakeTable[] = [account, contact];
+/** A table whose list of columns comes back empty. */
+const emptytable: FakeTable = { logicalName: 'emptytable', entitySetName: 'emptytables', primaryId: 'emptytableid', hierarchyKeys: [], columns: [] };
+
+export const MAIN_SCHEMA: FakeTable[] = [account, contact, emptytable];
 
 /** Another environment: no contact table, and `account` has other columns. */
 export const OTHER_SCHEMA: FakeTable[] = [

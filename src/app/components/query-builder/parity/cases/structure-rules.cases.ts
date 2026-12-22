@@ -23,6 +23,10 @@ const notAllowed = (path: string, node: string, table = 'contact') => ({
 });
 
 const anyLink = (body = '') => link('name="contact" from="contactid" to="primarycontactid" link-type="any"', body);
+const OTHER_FILTER_TYPES = ['not any', 'all', 'not all'];
+const NOT_UNDER_LINK = (type: string) =>
+  `Link type '${type}' does not work under another link-entity. Pick another type, or add the link under a Filter.`;
+const numbered = (path: string, index: number) => index ? `${path}[${index}]` : path;
 
 export const STRUCTURE_RULES: RuleCases[] = [
   {
@@ -134,6 +138,10 @@ export const STRUCTURE_RULES: RuleCases[] = [
       },
     ],
     boundary: [
+      {
+        name: 'a total record count written as 1', xml: fetchOf('top="5" returntotalrecordcount="1"', '<entity name="account" />'),
+        expected: invalid('fetch', 'top', TOP_WITH_PAGING)
+      },
       { name: 'the total record count off', xml: fetchOf('top="5" returntotalrecordcount="false"', '<entity name="account" />'), expected: valid },
       { name: 'empty paging fields', xml: fetchOf('top="5" count="" page=""', '<entity name="account" />'), expected: valid },
     ],
@@ -144,8 +152,23 @@ export const STRUCTURE_RULES: RuleCases[] = [
       { name: 'any inside a filter', xml: account(filter(anyLink())), expected: valid },
       { name: 'inner under an entity', xml: account(contactLink('link-type="inner"')), expected: valid },
       { name: 'any directly under an entity', xml: account(anyLink()), expected: valid },
+      {
+        name: 'the other filtering types inside a filter',
+        xml: account(filter(OTHER_FILTER_TYPES.map(type => contactLink(`link-type="${type}"`)).join(''))),
+        expected: valid
+      },
     ],
     error: [
+      {
+        name: 'the other filtering types under a link-entity',
+        xml: account(contactLink('', OTHER_FILTER_TYPES
+          .map(type => link(`name="account" from="accountid" to="parentcustomerid" link-type="${type}"`)).join(''))),
+        expected: {
+          canExecute: false,
+          errors: Object.fromEntries(OTHER_FILTER_TYPES.map((type, index) =>
+            [numbered('entity/link-entity/link-entity', index), [at('link-type', NOT_UNDER_LINK(type))]]))
+        }
+      },
       {
         name: 'no type inside a filter', xml: account(filter(contactLink())),
         expected: invalid('entity/filter/link-entity', 'link-type', NEEDS_TYPE_IN_FILTER)
@@ -186,6 +209,15 @@ export const STRUCTURE_RULES: RuleCases[] = [
         name: 'an order in a filtering link', xml: account(anyLink(order('attribute="fullname"'))),
         expected: notAllowed('entity/link-entity/order', 'Order')
       },
+      {
+        name: 'an attribute in a link of each other filtering type',
+        xml: account(OTHER_FILTER_TYPES.map(type => contactLink(`link-type="${type}"`, attribute('name="fullname"'))).join('')),
+        expected: {
+          canExecute: false,
+          errors: Object.fromEntries(OTHER_FILTER_TYPES.flatMap((_, index) =>
+            Object.entries(notAllowed(`${numbered('entity/link-entity', index)}/attribute`, 'Attribute').errors)))
+        }
+      },
     ],
     boundary: [
       {
@@ -202,8 +234,43 @@ export const STRUCTURE_RULES: RuleCases[] = [
     valid: [
       { name: 'different link aliases', xml: account(contactLink('alias="a"') + contactLink('alias="b"')), expected: valid },
       { name: 'the same column twice without an alias is only a warning', xml: account(attribute('name="name"') + attribute('name="name"')), expected: valid },
+      {
+        name: 'one column name in the entity and in a link',
+        xml: account(attribute('name="createdon"') + contactLink('', attribute('name="createdon"'))), expected: valid
+      },
+      {
+        name: 'the primary key from a cross apply link of a distinct query',
+        xml: fetchOf('distinct="true"', `<entity name="account">${link(
+          'name="account" from="accountid" to="parentaccountid" link-type="matchfirstrowusingcrossapply"', attribute('name="accountid"'))}</entity>`),
+        expected: valid
+      },
+      {
+        name: 'an alias of a count on a column of a cross apply link',
+        xml: aggregateAccount(contactLink('link-type="matchfirstrowusingcrossapply"', attribute('name="fullname" alias="n" aggregate="count"'))),
+        expected: valid
+      },
     ],
     error: [
+      {
+        name: 'one alias in the entity and in a link',
+        xml: account(attribute('name="name" alias="x"') + contactLink('', attribute('name="fullname" alias="x"'))),
+        expected: {
+          canExecute: false,
+          errors: { 'entity/attribute': [at('alias', COLUMN_TAKEN('x'))], 'entity/link-entity/attribute': [at('alias', COLUMN_TAKEN('x'))] }
+        }
+      },
+      {
+        name: 'one column name from two cross apply links',
+        xml: account(contactLink('link-type="matchfirstrowusingcrossapply"', attribute('name="fullname"'))
+          + contactLink('link-type="matchfirstrowusingcrossapply"', attribute('name="fullname"'))),
+        expected: {
+          canExecute: false,
+          errors: {
+            'entity/link-entity/attribute': [at('name', COLUMN_TAKEN('fullname'))],
+            'entity/link-entity[1]/attribute': [at('name', COLUMN_TAKEN('fullname'))],
+          }
+        }
+      },
       {
         name: 'two link-entities with one alias', xml: account(contactLink('alias="c"') + contactLink('alias="C"')),
         expected: {

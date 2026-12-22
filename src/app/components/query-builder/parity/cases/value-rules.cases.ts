@@ -43,6 +43,12 @@ export const VALUE_RULES: RuleCases[] = [
     rule: 'aggregateFunction',
     valid: [
       { name: 'a known function', xml: aggregateAccount(attribute('name="revenue" alias="s" aggregate="sum"')), expected: valid },
+      {
+        name: 'every function',
+        xml: aggregateAccount(['count', 'countcolumn', 'sum', 'avg', 'min', 'max']
+          .map(fn => attribute(`name="revenue" alias="${fn}_of_revenue" aggregate="${fn}"`)).join('')),
+        expected: valid
+      },
     ],
     error: [
       {
@@ -134,6 +140,12 @@ export const VALUE_RULES: RuleCases[] = [
     rule: 'dateGrouping',
     valid: [
       { name: 'a known date grouping', xml: aggregateAccount(attribute('name="createdon" alias="m" groupby="true" dategrouping="fiscal-year"')), expected: valid },
+      {
+        name: 'every date grouping',
+        xml: aggregateAccount(['day', 'week', 'month', 'quarter', 'year', 'fiscal-period', 'fiscal-year']
+          .map((grouping, index) => attribute(`name="createdon" alias="d${index}" groupby="true" dategrouping="${grouping}"`)).join('')),
+        expected: valid
+      },
     ],
     error: [
       {
@@ -163,6 +175,16 @@ export const VALUE_RULES: RuleCases[] = [
       { name: 'intersect on a link-entity', xml: account(contactLink('intersect="yes"')), expected: invalid(linkNode, 'intersect', BOOLEAN_RULE) },
       { name: 'a quick find flag of a filter', xml: account('<filter isquickfindfields="yes" />'), expected: invalid('entity/filter', 'isquickfindfields', BOOLEAN_RULE) },
       { name: 'usertimezone', xml: account(attribute('name="createdon" usertimezone="no"')), expected: invalid(attributeNode, 'usertimezone', BOOLEAN_RULE) },
+      { name: 'groupby="yes"', xml: account(attribute('name="name" groupby="yes"')), expected: invalid(attributeNode, 'groupby', BOOLEAN_RULE) },
+      { name: 'visible on a link-entity', xml: account(contactLink('visible="yes"')), expected: invalid(linkNode, 'visible', BOOLEAN_RULE) },
+      {
+        name: 'the flag that enables the quick find record limit', xml: account('<filter overridequickfindrecordlimitenabled="yes" />'),
+        expected: invalid('entity/filter', 'overridequickfindrecordlimitenabled', BOOLEAN_RULE)
+      },
+      {
+        name: 'the flag that disables the quick find record limit', xml: account('<filter overridequickfindrecordlimitdisabled="yes" />'),
+        expected: invalid('entity/filter', 'overridequickfindrecordlimitdisabled', BOOLEAN_RULE)
+      },
     ],
     boundary: [
       { name: 'upper case is not a boolean', xml: account(attribute('name="name" distinct="TRUE"')), expected: invalid(attributeNode, 'distinct', BOOLEAN_RULE) },
@@ -213,6 +235,12 @@ export const VALUE_RULES: RuleCases[] = [
     rule: 'linkType',
     valid: [
       { name: 'outer', xml: account(contactLink('link-type="outer"')), expected: valid },
+      {
+        name: 'every link type, directly under the entity',
+        xml: account(['inner', 'outer', 'any', 'not any', 'all', 'not all', 'exists', 'in', 'matchfirstrowusingcrossapply']
+          .map(type => contactLink(`link-type="${type}"`)).join('')),
+        expected: valid
+      },
     ],
     error: [
       { name: 'an unknown type', xml: account(contactLink('link-type="left"')), expected: invalid(linkNode, 'link-type', 'Invalid link type.') },

@@ -145,6 +145,17 @@ export const SCENARIOS: Scenarios[] = [
         ]
       },
       {
+        name: 'a table that answers without columns: no name of it is taken as valid',
+        xml: '<fetch><entity name="emptytable"><attribute name="name" /><link-entity name="emptytable" from="name" /></entity></fetch>',
+        expected: {
+          canExecute: false,
+          errors: {
+            'entity/attribute': [at('name', 'No columns loaded')],
+            'entity/link-entity': [at('from', 'No columns loaded')],
+          }
+        }
+      },
+      {
         name: 'of the columns of a join: told on from and to', xml: account(contactLink()), server: { joinColumns: 'fail' },
         expected: { canExecute: false, errors: { 'entity/link-entity': [at('from', COULD_NOT_CHECK), at('to', COULD_NOT_CHECK)] } }
       },

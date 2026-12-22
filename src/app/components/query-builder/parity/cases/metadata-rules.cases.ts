@@ -102,6 +102,19 @@ export const NAME_RULES: RuleCases[] = [
       },
       { name: 'an empty column of an order is told by the order rule', xml: account(order('attribute=""')),
         expected: { canExecute: false, errors: { 'entity/order': [at('attribute', 'Order needs an attribute.', { afterLeave: true })] } } },
+      {
+        name: 'the columns of a condition and an order under an entity without a name attribute',
+        xml: `<fetch><entity>${order('attribute="name"')}${filter(equals('name'))}</entity></fetch>`,
+        quirk: 'a missing entity name is counted again on each column: "Please setup a parent entity" is not a consequence error',
+        expected: {
+          canExecute: false,
+          errors: {
+            'entity': [at('name', 'Entity name is required.')],
+            'entity/order': [at('attribute', 'Please setup a parent entity')],
+            [conditionNode]: [at('attribute', 'Please setup a parent entity')],
+          }
+        }
+      },
     ],
   },
   {
@@ -111,6 +124,10 @@ export const NAME_RULES: RuleCases[] = [
       { name: 'the name of a link without an alias', xml: account(contactLink() + filter(equals('fullname', 'entityname="contact"'))), expected: valid },
       { name: 'the name of the main entity', xml: where(equals('name', 'entityname="account"')), expected: valid },
       { name: 'an empty entityname', xml: where(equals('name', 'entityname=""')), expected: valid },
+      {
+        name: 'the name of a link that has an alias',
+        xml: account(contactLink('alias="c"') + filter(equals('fullname', 'entityname="contact"'))), expected: valid
+      },
     ],
     error: [
       { name: 'a name that no link has', xml: where(equals('name', 'entityname="zz"')), expected: invalid(conditionNode, 'entityname', NO_SUCH_LINK('zz')) },
@@ -143,6 +160,19 @@ export const NAME_RULES: RuleCases[] = [
         name: 'an order cannot name an "in" link, a condition can',
         xml: account(contactLink('alias="c" link-type="in"') + order('entityname="c" attribute="fullname"') + filter(equals('fullname', 'entityname="c"'))),
         expected: invalid('entity/order', 'entityname', NO_SUCH_LINK('c'))
+      },
+      {
+        name: 'an order cannot name an "exists" or a cross apply link',
+        xml: account(contactLink('alias="e" link-type="exists"') + contactLink('alias="m" link-type="matchfirstrowusingcrossapply"')
+          + order('entityname="e" attribute="fullname"') + order('entityname="m" attribute="fullname"')),
+        expected: {
+          canExecute: false,
+          errors: { 'entity/order': [at('entityname', NO_SUCH_LINK('e'))], 'entity/order[1]': [at('entityname', NO_SUCH_LINK('m'))] }
+        }
+      },
+      {
+        name: 'the case of an alias counts', xml: account(contactLink('alias="c"') + filter(equals('fullname', 'entityname="C"'))),
+        expected: invalid(conditionNode, 'entityname', NO_SUCH_LINK('C'))
       },
       {
         name: 'a link that is turned off', xml: account(off(contactLink('alias="c"')) + filter(equals('fullname', 'entityname="c"'))),
@@ -193,6 +223,12 @@ export const NAME_RULES: RuleCases[] = [
         name: 'a column of the link above',
         xml: account(contactLink('', link('name="account" from="accountid" to="parentcustomerid"'))), expected: valid
       },
+      {
+        name: 'columns of other types that a join supports',
+        xml: account(['name', 'tags', 'ownerid', 'revenue', 'createdon']
+          .map(column => link(`name="account" from="${column}" to="${column}"`)).join('')),
+        expected: valid
+      },
     ],
     error: [
       {
@@ -202,6 +238,10 @@ export const NAME_RULES: RuleCases[] = [
     ],
     boundary: [
       { name: 'an empty to is optional', xml: account(link('name="contact" from="contactid" to=""')), expected: valid },
+      {
+        name: 'a column of a type that cannot be joined', xml: account(link('name="contact" from="contactid" to="entityimage"')),
+        expected: invalid('entity/link-entity', 'to', '\'entityimage\' is a column of account, but this app does not support joins on its type.')
+      },
       {
         name: 'to under an unknown entity only follows it', xml: entityOf('nosuchtable', contactLink()),
         expected: {
