@@ -1,7 +1,6 @@
 /**
  * Alias and column name collisions, by node id. The rules are those of findAliasCollisions in
- * services/query-warnings.ts, where they are explained. The primary key of the main entity is not checked here:
- * it comes from the entity list.
+ * services/query-warnings.ts, where they are explained.
  */
 import { AttributeNames } from '../models/constants/attribute-names';
 import { CROSS_APPLY_LINK_TYPE } from '../models/constants/ui/link-type-options';
@@ -14,11 +13,15 @@ interface Column {
   name: string;
   /** Set for a column without an alias: the same one twice in one entity is a warning, not a collision. */
   bareKey: string | null;
+  crossApply: boolean;
 }
 
 const valueOf = (node: ModelNode, name: string): string => (attributeValue(node, name) ?? '').trim();
 
-export function findCollisions(index: TreeIndex): ReadonlyMap<string, string> {
+/** `primaryKeyOf` is asked only when some columns could collide with the key. Without an answer it is not checked. */
+export function findCollisions(
+  index: TreeIndex, primaryKeyOf: (columns: readonly ModelNode[]) => string | undefined
+): ReadonlyMap<string, string> {
   const root = index.nodes[0];
   const aggregateQuery = isFetchXmlTrue(valueOf(root, AttributeNames.rootAggregate));
   const linkAliases = new Map<string, ModelNode[]>();
@@ -43,7 +46,7 @@ export function findCollisions(index: TreeIndex): ReadonlyMap<string, string> {
       }
       const column = parent.tag === 'link-entity' && !crossApply ? alias : alias || name;
       if (!name || !column) continue;
-      add(columns, column.toLowerCase(), { node, name: column, bareKey: alias ? null : `${parent.id}|${name.toLowerCase()}` });
+      add(columns, column.toLowerCase(), { node, name: column, bareKey: alias ? null : `${parent.id}|${name.toLowerCase()}`, crossApply });
     }
   }
 
@@ -62,6 +65,16 @@ export function findCollisions(index: TreeIndex): ReadonlyMap<string, string> {
     group.forEach(({ node, name }) => collisions.set(node.id,
       `The column name '${name}' is used by another attribute; column names must be unique in the query`));
   });
+
+  // Dataverse does not add the key to a `distinct` or an `aggregate` query
+  if (!aggregateQuery && !isFetchXmlTrue(valueOf(root, AttributeNames.rootDistinct))) {
+    const candidates = [...columns.values()].flat().filter(column => column.crossApply && !collisions.has(column.node.id));
+    const key = candidates.length ? primaryKeyOf(candidates.map(column => column.node))?.toLowerCase() : undefined;
+    if (key) {
+      candidates.filter(column => column.name.toLowerCase() === key).forEach(({ node, name }) => collisions.set(node.id,
+        `The column name '${name}' is the primary key of the main entity, which Dataverse returns on its own; column names must be unique in the query`));
+    }
+  }
 
   aliasedCrossApplyColumns.forEach(node => collisions.set(node.id,
     `A link-entity of type '${CROSS_APPLY_LINK_TYPE}' does not accept an alias on its columns: Dataverse rejects the query`));

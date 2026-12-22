@@ -1,7 +1,4 @@
-/**
- * The rules of one attribute value, by the ids of the node type registry. The rules about names are done in part:
- * whether an entity or a column of that name exists is not checked, it needs metadata.
- */
+/** The rules of one attribute value, by the ids of the node type registry. */
 import { AttributeData } from '../models/constants/attribute-data';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { LinkTypeOptions } from '../models/constants/ui/link-type-options';
@@ -16,30 +13,65 @@ import {
   PARENT_ENTITY_COULD_NOT_BE_CHECKED,
   PARENT_ENTITY_NOT_VALID
 } from './consequence-errors';
-import { ModelNode, attributeValue } from './model-node';
+import { findByName } from './metadata';
+import { CHECKING, MetadataRuleId, OK, judge } from './metadata-rules';
+import { ModelNode, attributeValue, hasName } from './model-node';
 import { Finding, RuleContext } from './rule-context';
 
 export type AttributeRule = (value: string, node: ModelNode, context: RuleContext) => readonly Finding[];
 
-const OK: readonly Finding[] = [];
-
 const error = (message: string): Finding[] => [{ message }];
 
 const NO_PARENT_ENTITY = 'Please setup a parent entity';
+/** The entity answered with no columns at all: the list did not load, which says nothing about the name. */
+const NO_COLUMNS_LOADED = 'No columns loaded';
 
 const ALIAS_PATTERN = /^[A-Za-z_][A-Za-z0-9_.]*$/;
 
 const FILTER_TYPES: readonly string[] = ['and', 'or'];
 
-const hasName = (node: ModelNode | undefined): boolean => !!node && attributeValue(node, AttributeNames.entityName) !== undefined;
+const nameOf = (entity: ModelNode): string => attributeValue(entity, AttributeNames.entityName)!;
 
-/** The error that follows from a name of an entity that is not valid, or none. */
-function followsFrom(entity: ModelNode, context: RuleContext, notValid: string, notChecked: string): readonly Finding[] {
-  const verdict = context.nameVerdict(entity);
-  if (verdict === 'valid') {
-    return OK;
+/** What a name that is not yet, or not, valid means for what depends on it. Null when it is valid. */
+function followsFrom(entity: ModelNode, context: RuleContext, notValid: string, notChecked: string): readonly Finding[] | null {
+  switch (context.nameVerdict(entity)) {
+    case 'valid':
+      return null;
+    case 'checking':
+      return CHECKING;
+    case 'couldNotCheck':
+      return error(notChecked);
+    case 'invalid':
+      return error(notValid);
   }
-  return error(verdict === 'couldNotCheck' ? notChecked : notValid);
+}
+
+/** Whether the table has a column of this name, compared exactly, as Dataverse does. */
+function columnOf(rule: MetadataRuleId, node: ModelNode, context: RuleContext, table: string, column: string): readonly Finding[] {
+  return judge(rule, context.metadataFor(node).columns(table), columns => {
+    if (columns.length === 0) {
+      return error(NO_COLUMNS_LOADED);
+    }
+    return findByName(columns, column) ? OK : error(`'${column}' is not a valid attribute.`);
+  });
+}
+
+/**
+ * The same for the `from` or `to` of a link-entity. A column the table has but a join does not support gets its
+ * own text: the name is right, the type is the problem.
+ */
+function joinColumnOf(rule: MetadataRuleId, node: ModelNode, context: RuleContext, table: string, column: string): readonly Finding[] {
+  return judge(rule, context.metadataFor(node).joinColumns(table), ({ usable, unsupported }) => {
+    if (usable.length === 0 && unsupported.length === 0) {
+      return error(NO_COLUMNS_LOADED);
+    }
+    if (findByName(usable, column)) {
+      return OK;
+    }
+    return error(findByName(unsupported, column)
+      ? `'${column}' is a column of ${table}, but this app does not support joins on its type.`
+      : `'${column}' is not a column of ${table}.`);
+  });
 }
 
 function wholeNumber(max?: number): AttributeRule {
@@ -55,7 +87,13 @@ function wholeNumber(max?: number): AttributeRule {
 }
 
 export const ATTRIBUTE_RULES: Record<AttributeValidatorId, AttributeRule> = {
-  entityName: value => value ? OK : error('Entity name is required'),
+  entityName: (value, node, context) => {
+    if (!value) {
+      return error('Entity name is required');
+    }
+    return judge('entityName', context.metadataFor(node).entities(),
+      entities => findByName(entities, value) ? OK : error(`Entity '${value}' not found.`));
+  },
 
   alias: value => !value || ALIAS_PATTERN.test(value)
     ? OK
@@ -69,7 +107,8 @@ export const ATTRIBUTE_RULES: Record<AttributeValidatorId, AttributeRule> = {
     if (!value) {
       return error('Please enter an attribute name');
     }
-    return followsFrom(parent!, context, PARENT_ENTITY_NOT_VALID, PARENT_ENTITY_COULD_NOT_BE_CHECKED);
+    return followsFrom(parent!, context, PARENT_ENTITY_NOT_VALID, PARENT_ENTITY_COULD_NOT_BE_CHECKED)
+      ?? columnOf('attributeName', node, context, nameOf(parent!), value);
   },
 
   nodeColumnName: (value, node, context) => {
@@ -77,16 +116,16 @@ export const ATTRIBUTE_RULES: Record<AttributeValidatorId, AttributeRule> = {
     if (!value.trim()) {
       return OK;
     }
-    const entityName = attributeValue(node, AttributeNames.conditionEntity);
-    const owner = entityName ? context.names.find(node, entityName) : context.index.ownerOf.get(node.id);
+    const owner = context.columnOwner(node);
     // The error of a name that nothing answers to is on `entityname`
-    if (entityName && !owner) {
+    if (owner === null) {
       return OK;
     }
-    if (!hasName(owner ?? undefined)) {
+    if (!hasName(owner)) {
       return error(NO_PARENT_ENTITY);
     }
-    return followsFrom(owner!, context, COLUMN_ENTITY_NOT_VALID, COLUMN_ENTITY_COULD_NOT_BE_CHECKED);
+    return followsFrom(owner!, context, COLUMN_ENTITY_NOT_VALID, COLUMN_ENTITY_COULD_NOT_BE_CHECKED)
+      ?? columnOf('nodeColumnName', node, context, nameOf(owner!), value);
   },
 
   nodeEntityName: (value, node, context) => {
@@ -127,9 +166,14 @@ export const ATTRIBUTE_RULES: Record<AttributeValidatorId, AttributeRule> = {
 
   positiveInteger: wholeNumber(),
 
-  linkFromAttribute: (_value, node, context) => hasName(node)
-    ? followsFrom(node, context, LINK_ENTITY_NAME_NOT_VALID, LINK_ENTITY_COULD_NOT_BE_CHECKED)
-    : error('Link entity name is required'),
+  linkFromAttribute: (value, node, context) => {
+    if (!hasName(node)) {
+      return error('Link entity name is required');
+    }
+    const follows = followsFrom(node, context, LINK_ENTITY_NAME_NOT_VALID, LINK_ENTITY_COULD_NOT_BE_CHECKED);
+    // `from` is optional in FetchXML
+    return follows ?? (value ? joinColumnOf('linkFromAttribute', node, context, nameOf(node), value) : OK);
+  },
 
   linkToAttribute: (value, node, context) => {
     const parent = context.index.ownerOf.get(node.id);
@@ -137,7 +181,11 @@ export const ATTRIBUTE_RULES: Record<AttributeValidatorId, AttributeRule> = {
       return error(NO_PARENT_ENTITY);
     }
     // `to` is optional in FetchXML
-    return value ? followsFrom(parent!, context, PARENT_ENTITY_NOT_VALID, PARENT_ENTITY_COULD_NOT_BE_CHECKED) : OK;
+    if (!value) {
+      return OK;
+    }
+    return followsFrom(parent!, context, PARENT_ENTITY_NOT_VALID, PARENT_ENTITY_COULD_NOT_BE_CHECKED)
+      ?? joinColumnOf('linkToAttribute', node, context, nameOf(parent!), value);
   },
 
   linkType: value => !value.trim() || LinkTypeOptions.includes(value) ? OK : error('Invalid link type.'),

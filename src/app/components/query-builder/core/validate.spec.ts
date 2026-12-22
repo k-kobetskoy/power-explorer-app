@@ -5,7 +5,7 @@ import {
 } from '../services/attribute-services/validators/consequence-errors';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
 import { ATTRIBUTE_RULES } from './attribute-rules';
-import { NO_METADATA } from './metadata';
+import { Lookup, Metadata, NO_METADATA } from './metadata';
 import { IdSource, ModelNode, createNode } from './model-node';
 import { NODE_RULES } from './node-rules';
 import { parse } from './parse';
@@ -36,7 +36,73 @@ const boom = () => {
   throw new Error('boom');
 };
 
+/** Every list in one state. */
+function metadataIn(lookup: Lookup<never>): Metadata {
+  return { entities: () => lookup, columns: () => lookup, joinColumns: () => lookup, hierarchyKeys: () => lookup };
+}
+
+/** Each rule that reads metadata has something to read. */
+const NEEDS_METADATA = '<fetch aggregate="true"><entity name="account">'
+  + '<attribute name="revenue" alias="a" aggregate="sum" />'
+  + '<link-entity name="contact" from="contactid" to="primarycontactid" />'
+  + '<!-- off: <attribute name="name" alias="b" groupby="true" /> -->'
+  + '<filter><condition attribute="accountid" operator="under" value="x" />'
+  + '<condition attribute="name" operator="eq" valueof="account.name" /></filter></entity></fetch>';
+
 describe('validate', () => {
+  it('lists each missing list once, with the nodes that asked, the turned-off ones too', () => {
+    const tree = treeOf(NEEDS_METADATA);
+    const column = { state: 'missing' } as const;
+
+    const { needs } = validate(tree, {
+      ...metadataIn(column),
+      entities: () => ({
+        state: 'loaded',
+        data: ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: '', primaryIdAttribute: '' }))
+      })
+    });
+
+    expect(needs.map(need => need.kind === 'entities' ? need.kind : `${need.kind}:${need.entityName}`))
+      .toEqual(['columns:account', 'joinColumns:contact', 'joinColumns:account']);
+    expect(needs[0].nodeIds.length).toBe(4);
+    for (const need of needs) {
+      expect(new Set(need.nodeIds).size).toBe(need.nodeIds.length);
+    }
+  });
+
+  it('reports a check that waits and gives no error for it, turned off with its node', () => {
+    const { problems, checking } = validate(treeOf(NEEDS_METADATA), metadataIn({ state: 'loading' }));
+
+    expect(problems).toEqual([]);
+    expect(checking).toContainEqual({ nodeId: 'n2', field: 'name' });
+    expect(checking.filter(check => check.off).map(check => check.field)).toEqual([null, 'name']);
+    expect(new Set(checking.map(check => `${check.nodeId} ${check.field}`)).size).toBe(checking.length);
+  });
+
+  it('says that names, From and To could not be checked, while the other rules pass', () => {
+    const tree = treeOf('<fetch><entity name="account"><attribute name="name" /><link-entity name="contact" from="a" to="b" />'
+      + '<filter><condition attribute="name" operator="under" value="x" valueof="name" /></filter></entity></fetch>');
+    const failed = { state: 'failed', message: 'Could not check: offline' } as const;
+
+    const { problems, checking } = validate(tree, {
+      ...metadataIn(failed),
+      entities: () => ({
+        state: 'loaded',
+        data: ['account', 'contact'].map(logicalName => ({ logicalName, displayName: '', entitySetName: '', primaryIdAttribute: '' }))
+      })
+    });
+
+    expect(checking).toEqual([]);
+    expect(problems.map(({ field, message, kind }) => [field, message.replace('Only Equal', 'Operator'), kind]))
+      .toEqual([
+        ['name', failed.message, 'couldNotCheck'],
+        ['from', failed.message, 'couldNotCheck'],
+        ['to', failed.message, 'couldNotCheck'],
+        ['valueof', expect.stringContaining('Operator'), 'error'],
+        ['attribute', failed.message, 'couldNotCheck']
+      ]);
+  });
+
   it('writes nothing to the tree', () => {
     const tree = frozen(treeOf(generateFetchXml(200).text));
 

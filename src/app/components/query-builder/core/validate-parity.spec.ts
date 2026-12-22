@@ -1,13 +1,15 @@
 /**
- * `validate` against the validation the app runs today, without an active environment: the same query goes both
- * ways and must give the same errors in the same order, the same Execute list and the same state of Execute.
+ * `validate` against the validation the app runs today: the same query goes both ways and must give the same errors
+ * in the same order, the same Execute list and the same state of Execute. Without an active environment, and with
+ * one once every request is answered.
  */
+import { TestBed } from '@angular/core/testing';
 import { isConsequenceError } from '../services/attribute-services/validators/consequence-errors';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
 import { BuilderDriver } from '../parity/builder-driver';
-import { ErrorsByNode, ParityCase, QUERY, ReportedError } from '../parity/case-types';
+import { EnvironmentName, ParityCase } from '../parity/case-types';
 import {
-  account, aggregateAccount, attribute, condition, contactLink, filter, link, off, order, values, where
+  account, aggregateAccount, attribute, condition, contactLink, entityOf, filter, link, off, order, values, where
 } from '../parity/cases/case-xml';
 import { SCENARIOS } from '../parity/cases/checking-scenarios.cases';
 import { CONDITION_RULES } from '../parity/cases/condition-rules.cases';
@@ -16,13 +18,13 @@ import { ROUND_TRIP_CASES } from '../parity/cases/round-trip.cases';
 import { STRUCTURE_RULES } from '../parity/cases/structure-rules.cases';
 import { VALUE_RULES } from '../parity/cases/value-rules.cases';
 import { NODE_TYPES, NodeTag, canBeTurnedOff } from '../models/node-types';
+import { NewDriver, Outcome, oldOutcomeOf, outcomeOf, treeOf } from '../services/tree-validation-testing';
 import { NO_METADATA } from './metadata';
 import { IdSource, ModelAttribute, ModelNode, createNode } from './model-node';
-import { parse } from './parse';
 import { render } from './render';
 import { indexOf } from './tree-index';
 import { setDisabled } from './tree-operations';
-import { Problem, validate } from './validate';
+import { Validation, validate } from './validate';
 
 type Query = [name: string, xml: string];
 
@@ -87,23 +89,16 @@ const MORE_QUERIES: Query[] = ([
     + condition('attribute="x" operator="Null" valueof="y"') + condition('valueof="y"') + condition('operator="like"', values('1')))]
 ] as Query[]);
 
-const PRODUCED = new Set<NodeTag>(['fetch', 'entity', 'value']);
+const POOLED_NAMES = ['account', 'contact', 'task', 'c', 'name', '', ' '];
 
-/** The same queries on every run: a small generator with a fixed seed. */
-function randomQueries(count: number): Query[] {
-  let seed = 242;
-  const random = (below: number): number => {
-    seed = (seed * 48271) % 2147483647;
-    return seed % below;
-  };
-  const oneOf = <T>(items: readonly T[]): T => items[random(items.length)];
-
-  const names = ['account', 'contact', 'task', 'c', 'name', '', ' '];
-  const texts = ['', ' ', 'a', 'A', 'c', 'account', 'contact', 'name', '1', '0', '5001', '-1', 'true', 'false', 'x y', '1.5', 'a.b', 'account.name'];
-  const pools: Record<string, readonly string[]> = {
-    name: names,
+const RANDOM_NAMES: RandomNames = {
+  seed: 242,
+  entities: POOLED_NAMES,
+  texts: ['', ' ', 'a', 'A', 'c', 'account', 'contact', 'name', '1', '0', '5001', '-1', 'true', 'false', 'x y', '1.5', 'a.b', 'account.name'],
+  pools: {
+    name: POOLED_NAMES,
     entityname: ['', ' ', 'a', 'A', 'c', 'account', 'contact', 'task', 'gone'],
-    attribute: names,
+    attribute: POOLED_NAMES,
     alias: ['', ' ', 'a', 'A', 'c', 'name', 'contact', '1a', 'a.b', 'x-y'],
     operator: ['', 'eq', 'EQ', 'ne', 'in', 'not-in', 'between', 'not-between', 'like', 'null', 'not-null', 'contain-values', 'neq', 'nonsense', ' eq '],
     aggregate: ['', 'true', 'false', '1', 'count', 'countcolumn', 'sum', 'total', ' '],
@@ -111,7 +106,76 @@ function randomQueries(count: number): Query[] {
     type: ['', 'and', 'or', 'AND', 'xor'],
     dategrouping: ['', 'day', 'month', 'decade'],
     top: ['', '1', '5000', '5001', '0', 'x']
+  },
+  often: []
+};
+
+/** Columns of the made-up tables of parity/dataverse-schemas.ts, one of each type, and a few that are not there. */
+const COLUMNS = [
+  'accountid', 'name', 'description', 'numberofemployees', 'versionnumber', 'revenue', 'exchangerate', 'address1_latitude',
+  'donotemail', 'industrycode', 'statecode', 'statuscode', 'tags', 'entityimage', 'createdon', 'primarycontactid',
+  'parentaccountid', 'ownerid', 'contactid', 'fullname', 'parentcustomerid', 'legacycode', 'nosuch', 'Name', ' name ', ''
+];
+const TABLES = ['account', 'account', 'account', 'contact', 'contact', 'emptytable', 'nosuch', 'Account', ''];
+const VALUE_TEXTS = [
+  '', ' ', 'abc', '0', '1', '-1', '101', '1.5', '1e3', '99999999999', 'true', 'yes', '2024-01-31', '2024-02-30', '1700-01-01',
+  '00000000-0000-0000-0000-000000000001', '{00000000000000000000000000000001}', ' 5 '
+];
+const COLUMN_REFERENCES = [
+  ...COLUMNS, 'a.fullname', 'a.name', 'c.createdon', 'c.nosuch', 'c.accountid', 'account.name', 'account.numberofemployees',
+  'contact.fullname', 'gone.name', 'a.', '.name', 'emptytable.name'
+];
+
+const SCHEMA_NAMES: RandomNames = {
+  seed: 243,
+  entities: TABLES,
+  texts: VALUE_TEXTS,
+  pools: {
+    ...RANDOM_NAMES.pools,
+    // `name` of a link-entity and of a column is one pool
+    name: [...TABLES, ...COLUMNS, ...TABLES, ...TABLES],
+    attribute: COLUMNS,
+    from: COLUMNS,
+    to: COLUMNS,
+    valueof: COLUMN_REFERENCES,
+    alias: ['', 'a', 'c', 'contact', 'account', 'accountid', 'fullname', '1a'],
+    entityname: ['', '', 'a', 'c', 'account', 'contact', 'gone'],
+    operator: [
+      'eq', 'eq', 'eq', 'ne', 'gt', 'EQ', ' eq ', 'in', 'not-in', 'between', 'like', 'null', 'under', 'eq-or-above', 'UNDER',
+      'on', 'last-x-days', 'in-fiscal-year', 'in-fiscal-period-and-year', 'last-x-fiscal-years', 'contain-values', 'eq-userid', 'nonsense', ''
+    ],
+    aggregate: ['', 'sum', 'avg', 'min', 'max', 'count', 'countcolumn'],
+    groupby: ['', 'true', '1', 'false'],
+    top: ['', '1'],
+    distinct: ['', 'true', 'false'],
+    descending: ['true', 'false']
+  },
+  often: ['name', 'attribute', 'operator', 'value', 'from', 'to', 'alias']
+};
+
+const PRODUCED = new Set<NodeTag>(['fetch', 'entity', 'value']);
+
+interface RandomNames {
+  seed: number;
+  /** The names of the entity of the query. */
+  entities: readonly string[];
+  /** The values of an attribute by its name. The others take one of `texts`. */
+  pools: Record<string, readonly string[]>;
+  texts: readonly string[];
+  /** The attributes a node gets more often than the others. */
+  often: readonly string[];
+}
+
+/** The same queries on every run: a small generator with a fixed seed. */
+function randomQueries(count: number, names: RandomNames): Query[] {
+  let seed = names.seed;
+  const random = (below: number): number => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % below;
   };
+  const oneOf = <T>(items: readonly T[]): T => items[random(items.length)];
+
+  const { entities, pools, texts, often } = names;
   const newId: IdSource = (() => {
     let last = 0;
     return () => `r${++last}`;
@@ -119,7 +183,7 @@ function randomQueries(count: number): Query[] {
 
   const attributesOf = (tag: NodeTag): ModelAttribute[] => NODE_TYPES[tag].attributes
     .filter(({ name, validators, text }) => text || validators || ['aggregate', 'returntotalrecordcount', 'distinct', 'value', 'valueof', 'alias', 'attribute'].includes(name))
-    .filter(({ text }) => text || random(100) < 45)
+    .filter(({ name, text }) => text || random(100) < (often.includes(name) ? 85 : 45))
     .map(({ name }) => ({ name, value: oneOf(pools[name] ?? texts) }));
 
   const nodeOf = (tag: NodeTag, depth: number): ModelNode => {
@@ -133,95 +197,58 @@ function randomQueries(count: number): Query[] {
   };
 
   return Array.from({ length: count }, (_, number): Query => {
-    const entity = createNode(newId(), 'entity', { ...nodeOf('entity', 1), attributes: random(10) ? [{ name: 'name', value: oneOf(names) }] : [] });
+    const entity = createNode(newId(), 'entity', { ...nodeOf('entity', 1), attributes: random(10) ? [{ name: 'name', value: oneOf(entities) }] : [] });
     const attributes = attributesOf('fetch').filter(({ name }) => name !== 'aggregate');
     if (random(2)) attributes.push({ name: 'aggregate', value: 'true' });
     return [`random query ${number}`, render(createNode(newId(), 'fetch', { attributes, children: [entity] })).text];
   });
 }
 
-interface Outcome {
-  errors: [string, ReportedError[]][];
-  executeErrors: [string, ReportedError[]][];
-  checking: string[];
-  canExecute: boolean;
-}
-
-const ids = (): IdSource => {
-  let last = 0;
-  return () => `n${++last}`;
-};
-
-function treeOf(name: string, xml: string): ModelNode {
-  const parsed = parse(xml, { newId: ids() });
-  if ('errors' in parsed) {
-    throw new Error(`${name}: ${parsed.errors.map(error => error.message).join(' ')}`);
-  }
-  return parsed.tree;
-}
-
-/** Nodes by their place, as the parity driver names them. */
-function pathsOf(tree: ModelNode): Map<string, string> {
-  const { nodes, parentOf } = indexOf(tree);
-  const paths = new Map<string, string>();
-  const siblings = new Map<string, number>();
-
-  for (const node of nodes) {
-    const parent = parentOf.get(node.id);
-    if (!parent) {
-      paths.set(node.id, node.tag);
-      continue;
-    }
-    const path = `${parentOf.has(parent.id) ? `${paths.get(parent.id)}/` : ''}${node.tag}`;
-    const number = siblings.get(path) ?? 0;
-    siblings.set(path, number + 1);
-    paths.set(node.id, number ? `${path}[${number}]` : path);
-  }
-
-  return paths;
-}
-
-function oldOutcome(driver: BuilderDriver, name: string, xml: string): Outcome {
-  expect(driver.load(xml).errors, name).toEqual([]);
-  const entries = (errors: ErrorsByNode) => Object.entries(errors);
-
-  return {
-    errors: entries(driver.errors()),
-    executeErrors: entries(driver.executeErrors()),
-    checking: driver.checking(),
-    canExecute: driver.canExecute()
-  };
-}
-
-function newOutcome(name: string, xml: string): Outcome {
-  const tree = treeOf(name, xml);
-  const paths = pathsOf(tree);
-  const { problems, checking, needs } = validate(tree, NO_METADATA);
-
-  const byNode = (listed: readonly Problem[]): [string, ReportedError[]][] => {
-    const groups = new Map<string, ReportedError[]>();
-    for (const { nodeId, field, message, afterLeave, remedy } of listed) {
-      const path = nodeId === null ? QUERY : paths.get(nodeId)!;
-      const group = groups.get(path) ?? [];
-      group.push({ message, ...(field && { field }), ...(afterLeave && { afterLeave }), ...(remedy && { remedy }) });
-      groups.set(path, group);
-    }
-    return [...groups];
-  };
-
-  expect(needs, name).toEqual([]);
-  for (const problem of problems) {
-    expect(!!problem.consequence, `${name}: ${problem.message}`).toBe(isConsequenceError(problem.message));
-    expect(problem.kind, name).toBe('error');
-  }
-
-  return {
-    errors: byNode(problems),
-    executeErrors: byNode(problems.filter(problem => !problem.off && !problem.consequence)),
-    checking: checking.map(({ nodeId }) => paths.get(nodeId)!),
-    canExecute: problems.every(problem => problem.off) && checking.length === 0
-  };
-}
+/** The cases above do not reach every branch of the rules that read metadata. */
+const METADATA_QUERIES: Query[] = ([
+  ['columns a join does not support or find', account(link('name="account" from="entityimage" to="nosuch"')
+    + link('name="contact" from="nosuch" to="entityimage"') + link('name="emptytable" from="name" to="name"'))],
+  ['a table without columns', entityOf('emptytable', attribute('name="name"') + order('attribute="name"')
+    + filter(condition('attribute="name" operator="eq" value="x"')) + link('name="account" from="name" to="name"'))],
+  ['aggregates on columns of the wrong type', aggregateAccount(attribute('name="name" alias="a" aggregate="sum"')
+    + attribute('name="name" alias="b" aggregate="avg"') + attribute('name="name" alias="c" aggregate="min"')
+    + attribute('name="name" alias="d" aggregate="max"') + attribute('name="tags" alias="e" groupby="true"')
+    + attribute('name="createdon" alias="f" groupby="true"') + attribute('name="createdon" alias="g" groupby="true" dategrouping="day"')
+    + attribute('name="createdon" alias="h" aggregate="min"') + attribute('name=" revenue " alias="i" aggregate="sum"'))],
+  ['orders by columns', account(order('attribute="tags"') + order('attribute="name"') + order('attribute=" tags "')
+    + link('name="account" from="name" to="name" alias="c"') + order('entityname="c" attribute="tags"'))],
+  ['values of each kind', where([
+    ['numberofemployees', 'eq'], ['revenue', 'eq'], ['address1_latitude', 'eq'], ['accountid', 'eq'], ['donotemail', 'eq'],
+    ['industrycode', 'eq'], ['createdon', 'on'], ['createdon', 'eq'], ['createdon', 'last-x-days'], ['createdon', 'last-x-fiscal-years'],
+    ['createdon', 'in-fiscal-year']
+  ].map(([column, operator]) => condition(`attribute="${column}" operator="${operator}" value="abc"`)).join('')
+    + condition('attribute="numberofemployees" operator="in"', values('1', 'a', '', 'b'))
+    + condition('attribute="numberofemployees" operator="IN" value="c"', values('a'))
+    + condition('attribute="createdon" operator="between"', values('2024-01-31', 'later'))
+    + condition('attribute="numberofemployees" operator="eq" value="abc" valueof=""')
+    + condition('attribute="numberofemployees" operator="eq" value="abc" valueof="revenue"'))],
+  ['hierarchy operators', where(['accountid', 'name', 'primarycontactid', 'nosuch']
+    .map(column => condition(`attribute="${column}" operator="under" value="00000000-0000-0000-0000-000000000001"`)).join(''))],
+  ['a hierarchy operator on a table without keys', entityOf('contact',
+    filter(condition('attribute="contactid" operator="above" value="00000000-0000-0000-0000-000000000001"')))],
+  ['columns compared', account(aliased('c') + link('name="account" from="name" to="name"')
+    + link('name="nosuch" from="a" to="b" alias="bad"') + filter(
+      ['name', 'c.fullname', 'account.name', 'revenue', 'c.createdon', 'nosuch', 'c.nosuch', 'account.nosuch', 'contact.fullname',
+        'x.name', 'bad.name', 'c.', 'revenue '].map(reference => condition(`attribute="name" operator="eq" valueof="${reference}"`)).join('')
+      + condition('attribute="nosuch" operator="eq" valueof="name"') + condition('entityname="c" attribute="fullname" operator="eq" valueof="name"')
+      + condition('entityname="bad" attribute="fullname" operator="eq" valueof="name"')))],
+  ['columns compared inside links', account(aliased('c', '', contactLink('alias="d"', filter(
+    ['c.fullname', 'd.fullname', 'e.fullname', 'account.name', 'contact.fullname']
+      .map(reference => condition(`attribute="fullname" operator="eq" valueof="${reference}"`)).join(''))))
+    + contactLink('alias="e"') + off(contactLink('alias="t"', filter(condition('attribute="fullname" operator="eq" valueof="t.fullname"'))))
+    + filter(condition('attribute="name" operator="eq" valueof="t.fullname"') + condition('attribute="name" operator="eq" valueof="d.fullname"')))],
+  ['the primary key in a cross apply link', account(aliased('m', 'link-type="matchfirstrowusingcrossapply"',
+    attribute('name="accountid"') + attribute('name="fullname"')))],
+  ['the primary key of an entity name with spaces', entityOf(' account ', aliased('m', 'link-type="matchfirstrowusingcrossapply"',
+    attribute('name="accountid"')))],
+  ['the primary key in a distinct query', '<fetch distinct="true"><entity name="account">'
+    + aliased('m', 'link-type="matchfirstrowusingcrossapply"', attribute('name="accountid"')) + '</entity></fetch>']
+] as Query[]);
 
 /** The query as it is, then once with each of its nodes turned off. */
 function withNodesTurnedOff([name, xml]: Query): Query[] {
@@ -233,32 +260,71 @@ function withNodesTurnedOff([name, xml]: Query): Query[] {
   return [[name, xml], ...variants];
 }
 
-/** One builder loads all of them. Stops at the first few differences: more say nothing new. */
-function expectSameOutcome(queries: Query[]): void {
-  const driver = BuilderDriver.start({ environment: 'none' });
+/** The outcome without an environment, where no list is ever asked for. */
+function pureOutcome(name: string, xml: string): Outcome {
+  const tree = treeOf(name, xml);
+  const validation = validate(tree, NO_METADATA);
+
+  expect(validation.needs, name).toEqual([]);
+  expectKnownKinds(name, validation);
+  return outcomeOf(tree, validation);
+}
+
+function expectKnownKinds(name: string, { problems }: Validation): void {
+  for (const problem of problems) {
+    expect(!!problem.consequence, `${name}: ${problem.message}`).toBe(isConsequenceError(problem.message));
+    expect(problem.kind, name).toBe('error');
+  }
+}
+
+/** Stops at the first few differences: more say nothing new. */
+function compare(queries: Query[], old: Outcome[], current: (name: string, xml: string) => Outcome): void {
   let different = 0;
 
-  for (const [name, xml] of queries) {
-    const old = oldOutcome(driver, name, xml);
-    const current = newOutcome(name, xml);
-    if (JSON.stringify(current) !== JSON.stringify(old)) {
-      expect.soft(current, `${name}\n${xml}`).toEqual(old);
+  for (const [number, [name, xml]] of queries.entries()) {
+    const outcome = current(name, xml);
+    if (JSON.stringify(outcome) !== JSON.stringify(old[number])) {
+      expect.soft(outcome, `${name}\n${xml}`).toEqual(old[number]);
       if (++different === 5) break;
     }
   }
 }
 
+/** One builder loads all of them. With an environment, each side has its own TestBed and so its own requests. */
+function expectSameOutcome(queries: Query[], environment: EnvironmentName = 'none'): void {
+  const driver = BuilderDriver.start({ environment });
+  const old = queries.map(([name, xml]) => {
+    expect(driver.load(xml).errors, name).toEqual([]);
+    return oldOutcomeOf(driver);
+  });
+
+  if (environment === 'none') {
+    compare(queries, old, pureOutcome);
+    return;
+  }
+
+  TestBed.resetTestingModule();
+  const current = NewDriver.start({ environment });
+  compare(queries, old, (name, xml) => {
+    current.load(xml);
+    expect(current.result().needs, name).toEqual([]);
+    expectKnownKinds(name, current.result());
+    return current.outcome();
+  });
+}
+
 const TIMEOUT = 300_000;
 
-describe('validate against the validation of the app', () => {
-  const sets: [string, Query[]][] = [
-    ['the rule cases', RULE_QUERIES],
-    ['the scenario cases', SCENARIO_QUERIES],
-    ['the round trip cases', ROUND_TRIP_QUERIES],
-    ['queries for the other branches', MORE_QUERIES]
-  ];
+const SETS: [string, Query[]][] = [
+  ['the rule cases', RULE_QUERIES],
+  ['the scenario cases', SCENARIO_QUERIES],
+  ['the round trip cases', ROUND_TRIP_QUERIES],
+  ['queries for the other branches', MORE_QUERIES],
+  ['queries for the branches that read metadata', METADATA_QUERIES]
+];
 
-  for (const [name, queries] of sets) {
+describe('validate against the validation of the app', () => {
+  for (const [name, queries] of SETS) {
     it(`says the same about ${name}, also with each node turned off`, () => {
       expectSameOutcome(queries.flatMap(withNodesTurnedOff));
     }, TIMEOUT);
@@ -275,12 +341,34 @@ describe('validate against the validation of the app', () => {
   }
 
   it('says the same about random queries', () => {
-    expectSameOutcome(randomQueries(1500));
+    expectSameOutcome(randomQueries(1500, RANDOM_NAMES));
   }, TIMEOUT);
+
+  for (const environment of ['main', 'other'] as const) {
+    describe(`with the environment '${environment}' and every request answered`, () => {
+      for (const [name, queries] of SETS) {
+        it(`says the same about ${name}, also with each node turned off`, () => {
+          expectSameOutcome(queries.flatMap(withNodesTurnedOff), environment);
+        }, TIMEOUT);
+      }
+
+      it('says the same about generated queries', () => {
+        expectSameOutcome([
+          ...withNodesTurnedOff(['50 nodes', generateFetchXml(50).text]),
+          ['200 nodes', generateFetchXml(200).text],
+          ['1000 nodes', generateFetchXml(1000).text]
+        ], environment);
+      }, TIMEOUT);
+
+      it('says the same about random queries with the names of the tables', () => {
+        expectSameOutcome(randomQueries(1500, SCHEMA_NAMES), environment);
+      }, TIMEOUT);
+    });
+  }
 
   // A text nothing produces is a text nothing compares
   it('compares every text the rules can give without an environment', () => {
-    const said = new Set([...RULE_QUERIES, ...SCENARIO_QUERIES, ...ROUND_TRIP_QUERIES, ...MORE_QUERIES]
+    const said = new Set(SETS.flatMap(([, queries]) => queries)
       .flatMap(withNodesTurnedOff)
       .flatMap(([name, xml]) => validate(treeOf(name, xml), NO_METADATA).problems.map(problem => problem.message)));
     const texts = [
@@ -303,6 +391,30 @@ describe('validate against the validation of the app', () => {
       /is not a valid date grouping name/, /^The value must be a boolean/,
       /^Must be a whole number from 1 to 5000/, /^Must be a whole number of 1 or more/,
       /^Invalid link type/, /^Invalid filter type/
+    ];
+
+    expect(texts.filter(text => ![...said].some(message => text.test(message)))).toEqual([]);
+  }, TIMEOUT);
+
+  it('compares every text the rules can give with loaded metadata', () => {
+    const current = NewDriver.start();
+    const said = new Set([...SETS.flatMap(([, queries]) => queries), ...randomQueries(1500, SCHEMA_NAMES)].flatMap(([, xml]) => {
+      current.load(xml);
+      return current.result().problems.map(problem => problem.message);
+    }));
+    const texts = [
+      /^Entity '.*' not found\.$/, /is not a valid attribute\.$/, /^No columns loaded$/,
+      /^'\w+' is not a column of \w+\.$/, /does not support joins on its type/,
+      /^Sum works only on number columns/, /^Average works only on number columns/,
+      /^Minimum works only on number and date columns/, /^Maximum works only on number and date columns/,
+      /^Dataverse cannot group by the multi-select/, /^Choose a date grouping/, /^Dataverse cannot sort by the multi-select/,
+      /is not a whole number\.$/, /is not a number\.$/, /is not a valid GUID\.$/, /is not a Boolean/, /is not the number of an option/,
+      /is not a valid date\.$/, /is not a whole number of 1 or more\.$/, /is not a whole number from 1 to 100\.$/,
+      /is not a valid fiscal year\.$/,
+      /works only on the primary key of a table with a hierarchy/,
+      /cannot be reached from inside this link-entity/, /^No link-entity with alias '[^']*'\.$/, /Give the link-entity an alias/,
+      /is not a column of \w+ \(\w+\)\.$/, /Compare columns of the same type/,
+      /is the primary key of the main entity/
     ];
 
     expect(texts.filter(text => ![...said].some(message => text.test(message)))).toEqual([]);
