@@ -67,6 +67,10 @@ The app runs in the e2e mode when the environment variable `POWER_EXPLORER_E2E` 
 
 Without the variable the app behaves as before.
 
+## The size of the window
+
+`launchApp` (`e2e/support/fixtures.ts`) sets every test window to 1536x816, the work area of a 1920x1080 screen at 125% with the Windows taskbar. The app itself opens at 1600x1000 (`electron/main.ts`). Lists and tooltips open on the side where they have room, so the size decides what they cover: in a larger window the same scenario can find an element covered that is free in a smaller one. A run whose window got another size prints an `[e2e] The window is ...` warning. A scenario that needs another size sets it itself.
+
 ## Three layers against the wrong environment
 
 1. **Guard in the main process** (`electron/e2e-mode.ts`, rules in `shared/e2e-guard.ts`). `session.webRequest` cancels every request to a `*.dynamics.com` host except the sandbox and the second environment of the config (the web and API address of each) and, for the list of environments only (`/api/discovery/`), the discovery service. The `fetch` the main process uses for discovery and the connection check goes through the same rules. `auth-handler` refuses a token, silent or interactive, for any other resource. Unit tests: `src/app/services/e2e-guard.spec.ts`.
