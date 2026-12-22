@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Input, WebContents } from 'electron';
+import { zoomCommandFor } from '../shared/desktop-platform';
 
 const ZOOM_STEP = 0.5;
 const MIN_ZOOM_LEVEL = -3;
@@ -12,9 +13,9 @@ export function registerWindowShortcuts(window: BrowserWindow): void {
   const contents = window.webContents;
 
   contents.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown' || input.meta) return;
+    if (input.type !== 'keyDown') return;
 
-    const action = zoomAction(contents, input) ?? (app.isPackaged ? undefined : devAction(contents, input));
+    const action = zoomAction(contents, input) ?? (app.isPackaged || input.meta ? undefined : devAction(contents, input));
     if (action) {
       event.preventDefault();
       action();
@@ -23,19 +24,17 @@ export function registerWindowShortcuts(window: BrowserWindow): void {
 }
 
 function zoomAction(contents: WebContents, input: Input): (() => void) | undefined {
-  // Alt is excluded because AltGr arrives as Ctrl+Alt and types characters on many layouts
-  if (!input.control || input.alt) return undefined;
-
   const zoomBy = (step: number) => () => {
     const level = contents.getZoomLevel() + step;
     contents.setZoomLevel(Math.min(MAX_ZOOM_LEVEL, Math.max(MIN_ZOOM_LEVEL, level)));
   };
 
-  // The numpad keys report the same '+', '-' and '0'
-  if (input.key === '+' || input.key === '=') return zoomBy(ZOOM_STEP);
-  if (input.key === '-') return zoomBy(-ZOOM_STEP);
-  if (input.key === '0') return () => contents.setZoomLevel(0);
-  return undefined;
+  switch (zoomCommandFor(input, process.platform)) {
+    case 'in': return zoomBy(ZOOM_STEP);
+    case 'out': return zoomBy(-ZOOM_STEP);
+    case 'reset': return () => contents.setZoomLevel(0);
+    default: return undefined;
+  }
 }
 
 function devAction(contents: WebContents, input: Input): (() => void) | undefined {

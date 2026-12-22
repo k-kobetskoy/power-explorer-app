@@ -3,9 +3,11 @@ import { RouterOutlet } from '@angular/router';
 import { HlmToasterImports } from '@spartan-ng/helm/sonner';
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { SessionService } from './services/session.service';
+import { ExternalLinks } from './platform/external-links';
 import { PlatformInfo } from './platform/platform-info';
 import { Updater } from './platform/updater';
 import { ThemeService } from './services/theme.service';
+import { RELEASES_PAGE_URL } from '../../shared/desktop-platform';
 
 @Component({
     selector: 'app-root',
@@ -30,6 +32,7 @@ export class AppComponent implements OnInit, OnDestroy {
     private electronAuthService: SessionService,
     private platformInfo: PlatformInfo,
     private updater: Updater,
+    private externalLinks: ExternalLinks,
     private cdr: ChangeDetectorRef,
     // Injected so the saved or system theme is applied as soon as the app starts
     public readonly themeService: ThemeService,
@@ -81,6 +84,14 @@ export class AppComponent implements OnInit, OnDestroy {
       .catch(err => console.error('[APP] Error checking for updates:', err));
   }
   
+  get manualUpdates(): boolean {
+    return this.platformInfo.manualUpdates;
+  }
+
+  openReleasePage(): void {
+    this.externalLinks.open(RELEASES_PAGE_URL);
+  }
+
   /**
    * Dismiss the update notification
    */

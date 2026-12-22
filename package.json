@@ -12,6 +12,7 @@
     "build:extension": "node scripts/e2e/heavy.mjs ng build --configuration production,extension && node scripts/copy-extension-files.js",
     "build:electron": "npx tsc -p electron/tsconfig.electron.json",
     "package": "npm run build && npm run build:electron && electron-builder build --win --publish never",
+    "package:mac": "electron-builder build --mac --publish never",
     "lint": "node scripts/e2e/heavy.mjs ng lint",
     "check:strict": "node scripts/check-strict.js",
     "test:ci": "node scripts/e2e/heavy.mjs ng test --no-watch",
@@ -111,6 +112,29 @@
         "nsis"
       ],
       "icon": "src/assets/icons/icon.ico"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "Power-Explorer-${version}-mac-${arch}.${ext}",
+      "category": "public.app-category.developer-tools",
+      "identity": "-",
+      "hardenedRuntime": false
     }
   }
 }
