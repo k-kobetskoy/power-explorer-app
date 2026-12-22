@@ -1,5 +1,5 @@
 import { TestBed, fakeAsync } from '@angular/core/testing';
-import { setAttribute } from '../core/field-commands';
+import { removeAttribute, setAttribute } from '../core/field-commands';
 import { addValues, setOperator } from '../core/condition-commands';
 import { addTargetLink, pickManyToMany } from '../core/link-commands';
 import { addNode, duplicateNode, moveNode, removeNode, setDisabled } from '../core/structure-commands';
@@ -61,6 +61,18 @@ describe('QueryStore', () => {
 
       expect(driver.builder.node(ATTRIBUTE)).toBe(attribute);
       expect(driver.builder.node(CONDITION)).toBe(condition);
+      driver.destroy();
+    }));
+
+    it('takes a removed attribute away from the old node', fakeAsync(() => {
+      const driver = startLoaded();
+      const node = driver.builder.node(SECOND);
+
+      driver.store.dispatch(removeAttribute(node.id, 'alias'));
+      driver.settle();
+
+      expect(node.findAttribute('alias')).toBeUndefined();
+      expect(driver.builder.xml()).not.toContain('total');
       driver.destroy();
     }));
 
