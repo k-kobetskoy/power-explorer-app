@@ -24,8 +24,12 @@ export const COMMAND_CASES: [string, ActionCase[]][] = [
 
 export const ALL_CASES: [string, ActionCase[]][] = [...COMMAND_CASES, ['only in a field', fieldCases]];
 
-export interface Arranged {
-  driver: ActionDriver;
+/** What a case needs from a way of doing its actions. */
+export type CaseDriver = Pick<ActionDriver,
+  'load' | 'perform' | 'state' | 'undo' | 'redo' | 'editXml' | 'editorXml' | 'destroy' | 'questions' | 'previousXml'>;
+
+export interface Arranged<T extends CaseDriver = CaseDriver> {
+  driver: T;
   /** The state right before the action. */
   before: State;
   /** The XML one step before that. */
@@ -33,8 +37,8 @@ export interface Arranged {
 }
 
 /** The builder where the case starts. */
-export function arrange(testCase: ActionCase): Arranged {
-  const driver = ActionDriver.start();
+export function arrange(testCase: ActionCase, start: () => CaseDriver = () => ActionDriver.start()): Arranged {
+  const driver = start();
   const startXml = driver.state().xml;
   driver.load(testCase.xml);
   testCase.before?.forEach(action => driver.perform(action));
