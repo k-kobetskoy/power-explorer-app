@@ -20,10 +20,17 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
+import { QueryActionsService } from '../services/shortcuts/query-actions.service';
+import { ShortcutOutcome } from '../services/shortcuts/shortcut-registry.service';
+import { tooltipWithKeys } from '../services/shortcuts/shortcut-table';
+import { ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
+import { ATTRIBUTE_WRITE_DEBOUNCE_MS } from '../control-panel/query-forms/helpers/attribute-binding';
 /** How long Parse and execute waits for the names of the new tree to be checked. */
 export const NAMES_CHECK_LIMIT_MS = 10000;
 /** The spinner is for a wait that is noticed: a check that ends sooner does not flash it. */
 const SPINNER_DELAY_MS = 200;
+/** After a field of the form is left, the time its text needs to reach the query tree. */
+export const FORM_WRITES_SETTLE_MS = ATTRIBUTE_WRITE_DEBOUNCE_MS + 30;
 
 // Define a safer event type
 export interface XmlRequestEvent {
@@ -81,6 +88,11 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   private readonly executeSourceService = inject(SkipValidationExecuteSourceService);
   private readonly editorTextService = inject(EditorTextService);
   private readonly unparsedEdits = inject(UnparsedEditsService);
+  private readonly queryActions = inject(QueryActionsService);
+  private unregisterExecute: (() => void) | undefined;
+
+  /** The tooltip of an open button: its name, and the key as the user has it now. */
+  readonly executeKeysTip$ = inject(ShortcutKeysService).keys$('execute').pipe(map(keys => tooltipWithKeys('Execute', keys)));
 
   constructor(
     private nodeTreeProcessor: NodeTreeService,
@@ -126,6 +138,8 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.unregisterExecute = this.queryActions.register('execute', { run: () => this.executeFromShortcut() });
+
     this.skipValidationControl.valueChanges
       .pipe(takeUntil(this.destroy$))
       .subscribe(skip => this.skipValidationService.set(!!skip));
@@ -141,6 +155,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.unregisterExecute?.();
     this.namesWait?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
@@ -164,6 +179,41 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     }
 
     void this.executeAfterAnswer();
+  }
+
+  /**
+   * The Execute key. It goes the way of a click, with two differences. A click takes the focus out of a field of the
+   * form, and the field applies its text as the focus leaves: the key does the same first. And the reason that Execute
+   * is off is told, not shown in the tooltip, which the key cannot close again.
+   */
+  private executeFromShortcut(): ShortcutOutcome | Promise<ShortcutOutcome> {
+    const field = this.focusedFormField();
+    if (!field) {
+      return this.executeNow(null);
+    }
+    field.blur();
+    return new Promise(resolve => setTimeout(() => resolve(this.executeNow(field)), FORM_WRITES_SETTLE_MS));
+  }
+
+  private executeNow(field: HTMLElement | null): ShortcutOutcome {
+    if (!canRun(this.currentState())) {
+      field?.focus();
+      return { text: this.whyOff(), muted: true };
+    }
+    this.onExecuteClick();
+    return { text: 'Execute' };
+  }
+
+  private focusedFormField(): HTMLElement | null {
+    const active = document.activeElement;
+    const isField = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable);
+    return isField && active.closest('app-control-panel') ? active : null;
+  }
+
+  private whyOff(): string {
+    let reason = '';
+    this.hint$.pipe(take(1)).subscribe(hint => reason = hint?.unparsed?.title ?? hint?.title ?? hint?.note ?? '');
+    return reason ? `Execute is off. ${reason}` : 'Execute is off';
   }
 
   /** With "Skip validation" and the editor as the source, the text is what runs: nothing of it is lost. */

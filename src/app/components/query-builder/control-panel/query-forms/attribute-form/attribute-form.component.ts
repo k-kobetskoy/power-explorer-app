@@ -20,7 +20,7 @@ import {
   DATE_GROUPING_CHOICES, FUNCTION_CHOICES, TIME_ZONE_DEFAULT, TIME_ZONE_UTC, applyDateGrouping, applyDistinct, applyRole,
   applyTimeZone, functionOf, isGrouped, roleOf, roleText, suggestAlias, timeZoneOf
 } from '../helpers/aggregate-role';
-import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { ATTRIBUTE_WRITE_DEBOUNCE_MS, bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -149,7 +149,7 @@ export class AttributeFormComponent implements OnInit {
     [this.nameAttributeData, this.aliasAttributeData].forEach(attributeData => {
       const control = this.attributeForm.get(attributeData.EditorName)!;
 
-      bindControlToAttribute(control, this.selectedNode(), attributeData, this.destroyRef, { debounce: 50, changeDetector: this.cdr });
+      bindControlToAttribute(control, this.selectedNode(), attributeData, this.destroyRef, { debounce: ATTRIBUTE_WRITE_DEBOUNCE_MS, changeDetector: this.cdr });
     });
   }
 
