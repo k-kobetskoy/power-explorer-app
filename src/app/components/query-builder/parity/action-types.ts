@@ -2,7 +2,7 @@
  * The shape of the action cases: what the user means to do, on which node, and what must come out. Nothing here
  * knows the query model or the markup, so the cases can be run against any implementation of the builder.
  */
-import { NodePath } from './case-types';
+import { Expectation, NodePath } from './case-types';
 
 /** A field of a node form, named after the FetchXML attribute it writes. `role` is Group by or an aggregate function. */
 export type Field =
@@ -83,6 +83,12 @@ export interface State {
   /** The nodes the user sees closed. Absent when all are open. */
   collapsed?: NodePath[];
 }
+
+/** What the checks say after an action. */
+export type ActionVerdicts = Required<Pick<Expectation, 'canExecute' | 'errors' | 'checking' | 'requests'>> & {
+  /** Each time Execute turned on (`true`) or off since the action. */
+  executableChanges: boolean[];
+};
 
 /** A state that Undo or Redo goes to. A path alone stands for the XML of the state before or after the action. */
 export type Step = NodePath | State;

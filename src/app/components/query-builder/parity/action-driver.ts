@@ -10,16 +10,18 @@ import {
   lucideEllipsis, lucideFunnel, lucideLink2, lucidePanelRight, lucidePlus, lucideRefreshCw, lucideSettings2, lucideTrash2, lucideX
 } from '@ng-icons/lucide';
 import { provideSpartanHlm } from '@spartan-ng/helm/utils';
+import { distinctUntilChanged, map } from 'rxjs/operators';
 import { STATUS_ICONS } from '../../shared/status-icons';
 import { CodeEditorComponent } from '../code-editor/code-editor.component';
 import { ControlPanelComponent } from '../control-panel/control-panel.component';
 import { BuilderCommandsService } from '../services/builder-commands.service';
+import { NodeTreeService } from '../services/node-tree.service';
 import { ShortcutDispatcherService } from '../services/shortcuts/shortcut-dispatcher.service';
 import { UnparsedEditsChoice, UnparsedEditsService } from '../services/unparsed-edits.service';
 import { TreePanelComponent } from '../tree-panel/tree-panel.component';
-import { Action, Field, State, Via } from './action-types';
+import { Action, ActionVerdicts, Field, State, Via } from './action-types';
 import { BuilderDriver, DriverOptions } from './builder-driver';
-import { NodePath } from './case-types';
+import { NodePath, ServerBehaviour } from './case-types';
 
 const ICONS = {
   lucideArrowLeftRight, lucideArrowUpDown, lucideBox, lucideChevronDown, lucideChevronRight, lucideChevronsUpDown, lucideCopy, lucideDot,
@@ -69,6 +71,9 @@ export class ActionDriver {
   /** The XML before the last load or action that changed it. */
   previousXml: string;
 
+  /** Each time the query becomes, or stops being, ready to run. */
+  private executableChanges: boolean[] = [];
+
   private choice: UnparsedEditsChoice | undefined;
 
   private constructor(
@@ -101,6 +106,8 @@ export class ActionDriver {
 
     const driver = new ActionDriver(builder, panes.map(([fixture]) => fixture), page, tree, panel, editor);
     TestBed.inject(UnparsedEditsService).questionOpened$.subscribe(() => driver.questions++);
+    TestBed.inject(NodeTreeService).validationResult$.pipe(map(result => result.isValid), distinctUntilChanged())
+      .subscribe(executable => driver.executableChanges.push(executable));
     driver.settle();
 
     return driver;
@@ -120,6 +127,25 @@ export class ActionDriver {
   state(): State {
     const collapsed = this.builder.collapsedPaths();
     return { xml: this.xml(), selected: this.builder.selectedPath(), ...(collapsed.length && { collapsed }) };
+  }
+
+  /** From now on the server answers like this. Forgets the requests that were sent before. */
+  answerFromNow(server: ServerBehaviour): void {
+    this.builder.apply({ server });
+    this.settle();
+    this.builder.takeRequests();
+    this.executableChanges = [];
+  }
+
+  /** What the checks say now, and what happened since the last call. */
+  verdicts(): ActionVerdicts {
+    return {
+      executableChanges: this.executableChanges.splice(0),
+      canExecute: this.builder.canExecute(),
+      errors: this.builder.errors(),
+      checking: this.builder.checking(),
+      requests: this.builder.takeRequests()
+    };
   }
 
   /** The text of the XML editor, without line breaks and indent. */
