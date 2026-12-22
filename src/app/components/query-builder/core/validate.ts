@@ -1,13 +1,12 @@
 /**
- * The validation of a query as one pure function. It does not replace the validation of the app yet: the rules
- * that need metadata are missing or done in part, and whatever `metadata` holds, the answer is the one of an app
- * with no active environment.
+ * The validation of a query as one pure function. It does not replace the validation of the app yet.
+ * A caller loads what `needs` lists and runs it again with the new metadata.
  */
 import { findAttributeType, NODE_TYPES } from '../models/node-types';
 import { couldNotCheck } from '../models/validation-result';
 import { ATTRIBUTE_RULES } from './attribute-rules';
 import { isConsequenceError } from './consequence-errors';
-import { Metadata, MetadataKey } from './metadata';
+import { Metadata, MetadataNeed } from './metadata';
 import { ModelAttribute, ModelNode } from './model-node';
 import { NODE_RULES } from './node-rules';
 import { Finding, RuleContext, ruleContext } from './rule-context';
@@ -30,11 +29,20 @@ export interface Problem {
   readonly off?: true;
 }
 
+export interface Checking {
+  readonly nodeId: string;
+  /** The attribute whose input the answer is about, or null when no input is. */
+  readonly field: string | null;
+  /** The node is in a turned-off branch: the check does not keep the query from running. */
+  readonly off?: true;
+}
+
 export interface Validation {
   /** The query as a whole first, then the nodes in document order. Of one node: its rules, then those of its attributes. */
   readonly problems: readonly Problem[];
-  readonly checking: readonly { readonly nodeId: string; readonly field: string | null }[];
-  readonly needs: readonly MetadataKey[];
+  /** The checks that wait for metadata, one for each node and field. */
+  readonly checking: readonly Checking[];
+  readonly needs: readonly MetadataNeed[];
 }
 
 export function validate(tree: ModelNode, metadata: Metadata): Validation {
@@ -51,12 +59,18 @@ export function validate(tree: ModelNode, metadata: Metadata): Validation {
   }
 
   const problems: Problem[] = run(() => requiredNodes(tree)).map(finding => problemOf(finding, null, null, false));
+  const checking = new Map<string, Checking>();
 
   for (const node of index.nodes) {
     const off = index.off.has(node.id);
     const report = (findings: readonly Finding[], field: string | null) => {
       for (const finding of findings) {
-        problems.push(problemOf(finding, node.id, finding.field ?? field, off));
+        const shownBy = finding.field ?? field;
+        if (finding.checking) {
+          checking.set(JSON.stringify([node.id, shownBy]), { nodeId: node.id, field: shownBy, ...(off && { off: true as const }) });
+        } else {
+          problems.push(problemOf(finding, node.id, shownBy, off));
+        }
       }
     };
 
@@ -70,7 +84,7 @@ export function validate(tree: ModelNode, metadata: Metadata): Validation {
     }
   }
 
-  return { problems, checking: [], needs: [] };
+  return { problems, checking: [...checking.values()], needs: context.needs() };
 }
 
 function ruleIdsOf(node: ModelNode, attribute: ModelAttribute) {

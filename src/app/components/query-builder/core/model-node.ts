@@ -2,6 +2,7 @@
  * The query as plain readonly data. The contract: the doc "New query model: contract (PER-7)".
  * Attributes are in registry order and children in type order: createNode and the tree operations keep that.
  */
+import { AttributeNames } from '../models/constants/attribute-names';
 import { NODE_TYPES, NodeTag, findAttributeType } from '../models/node-types';
 
 export interface ModelAttribute {
@@ -62,4 +63,9 @@ export function sortedByType(nodes: readonly ModelNode[]): ModelNode[] {
 
 export function attributeValue(node: ModelNode, name: string): string | undefined {
   return node.attributes.find(attribute => attribute.name === name)?.value;
+}
+
+/** Whether an entity or a link-entity has a `name` attribute, empty or not. */
+export function hasName(node: ModelNode | undefined): boolean {
+  return !!node && attributeValue(node, AttributeNames.entityName) !== undefined;
 }

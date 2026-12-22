@@ -24,7 +24,7 @@ class TransientEntry<T> extends BehaviorSubject<T | null> {
 }
 
 /** No account yet counts as the same: there is nothing loaded for it to drop. */
-function isSameAccount(previous: AccountInfo | null, next: AccountInfo | null): boolean {
+export function isSameAccount(previous: AccountInfo | null, next: AccountInfo | null): boolean {
   if (!previous || !next) {
     return !previous;
   }
