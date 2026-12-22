@@ -1,8 +1,8 @@
 // Starts the packaged macOS app once and checks the basics. Run by .github/workflows/macos-build.yml.
 // Usage: node scripts/mac-smoke/smoke.mjs "<path to the app binary inside the .app bundle>"
 // It needs no sign-in and makes no Dataverse calls. Not part of the sandbox e2e (e2e/).
-// Key presses sent by Playwright (Meta+C, Meta+V) did not reach the focused input on the runner, so the
-// clipboard is checked through the menu items. Real Cmd key presses stay a manual check on a real Mac.
+// Playwright adds the editing commands itself to Meta+A, Meta+C and Meta+V, so the clipboard step does not
+// prove that the menu works: the menu step does. Real Cmd key presses stay a manual check on a real Mac.
 import { _electron as electron } from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -46,54 +46,19 @@ try {
     assert.ok(menu.map(r => r.toLowerCase()).includes(role), `menu role "${role}" is missing, found: ${menu.join(', ')}`);
   }
 
-  step('copy and paste through the menu items work between two inputs');
+  step('Cmd+A, Cmd+C and Cmd+V copy text between two inputs');
   await page.evaluate(() => {
     document.body.insertAdjacentHTML('beforeend',
       '<input id="smoke-from" value="smoke text" style="position:fixed;top:0;left:0;z-index:99999">'
       + '<input id="smoke-to" style="position:fixed;top:40px;left:0;z-index:99999">');
   });
-  const clickMenuItem = role => app.evaluate(({ Menu, BrowserWindow }, role) => {
-    const find = items => {
-      for (const item of items) {
-        if (String(item.role).toLowerCase() === role) return item;
-        const inner = item.submenu && find(item.submenu.items);
-        if (inner) return inner;
-      }
-    };
-    const window = BrowserWindow.getAllWindows()[0];
-    find(Menu.getApplicationMenu().items).click(undefined, window, window.webContents);
-  }, role);
-  await app.evaluate(({ BrowserWindow }) => {
-    const window = BrowserWindow.getAllWindows()[0];
-    window.show();
-    window.focus();
-    window.webContents.focus();
-  });
-  const wc = method => app.evaluate(({ BrowserWindow }, method) => BrowserWindow.getAllWindows()[0].webContents[method](), method);
-  const clipboardText = () => app.evaluate(({ clipboard }) => clipboard.readText());
-  const scenarios = {
-    menu: { select: () => clickMenuItem('selectall'), copy: () => clickMenuItem('copy'), paste: () => clickMenuItem('paste') },
-    webContents: { select: () => wc('selectAll'), copy: () => wc('copy'), paste: () => wc('paste') },
-    keyboard: { select: () => page.keyboard.press('Meta+A'), copy: () => page.keyboard.press('Meta+C'), paste: () => page.keyboard.press('Meta+V') },
-    execCommand: {
-      select: () => page.evaluate(() => document.execCommand('selectAll')),
-      copy: () => page.evaluate(() => document.execCommand('copy')),
-      paste: () => page.evaluate(() => document.execCommand('paste'))
-    }
-  };
-  for (const [name, run] of Object.entries(scenarios)) {
-    await page.locator('#smoke-to').fill('');
-    await app.evaluate(({ clipboard }) => clipboard.clear());
-    await page.locator('#smoke-from').focus();
-    await run.select();
-    const selected = await page.evaluate(() => { const e = document.activeElement; return [e.id, e.selectionStart, e.selectionEnd, document.hasFocus()]; });
-    await run.copy();
-    const copied = await clipboardText();
-    await page.locator('#smoke-to').focus();
-    await run.paste();
-    const pasted = await page.locator('#smoke-to').inputValue();
-    console.log('DIAG', name, JSON.stringify({ selected, copied, pasted }));
-  }
+  await page.locator('#smoke-from').focus();
+  await page.keyboard.press('Meta+A');
+  await page.keyboard.press('Meta+C');
+  await page.locator('#smoke-to').focus();
+  await page.keyboard.press('Meta+V');
+  assert.equal(await page.locator('#smoke-to').inputValue(), 'smoke text');
+
   console.log('Smoke check passed');
 } finally {
   await app?.close().catch(() => { });
