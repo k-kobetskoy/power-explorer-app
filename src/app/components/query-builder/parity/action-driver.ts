@@ -246,6 +246,8 @@ export class ActionDriver {
       input.blur();
     } else if ('pickRelation' in action) {
       this.pickRelation(action.pickRelation);
+    } else if ('listEntities' in action) {
+      this.showList(action.listEntities);
     } else if ('addTargetLink' in action) {
       this.press(this.button(this.find(this.panel, '#link-join-status'), 'Add link'));
     } else if ('restoreRelation' in action) {

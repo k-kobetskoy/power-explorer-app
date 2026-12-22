@@ -1,5 +1,6 @@
 /** The fields of a condition and of its values: column, entity, operator, value, list of values and pair. */
 import { Action, ActionCase } from '../action-types';
+import { REDO_SELECTION } from './quirks';
 import { accountQuery, condition, filter, link, value } from './rendered-xml';
 
 const AT = 'entity/filter/condition';
@@ -23,10 +24,10 @@ const changeBringingBack = (name: string, xml: string, action: Action, expected:
   ({ ...change(name, xml, action, expected), undo: [VALUE] });
 
 const changeAdding = (name: string, xml: string, action: Action, expected: string): ActionCase =>
-  ({ ...change(name, xml, action, expected), redo: [VALUE] });
+  ({ ...change(name, xml, action, expected), redo: [VALUE], quirk: REDO_SELECTION });
 
 const changeValues = (name: string, xml: string, action: Action, expected: string, undone: string, redone: string): ActionCase =>
-  ({ ...change(name, xml, action, expected), undo: [undone], redo: [redone] });
+  ({ ...change(name, xml, action, expected), undo: [undone], redo: [redone], quirk: REDO_SELECTION });
 
 const unchanged = (name: string, xml: string, action: Action): ActionCase => ({
   name,
@@ -184,6 +185,7 @@ export const conditionCases: ActionCase[] = [
     expected: { xml: query(between, ...list('1')), selected: AT },
     undo: [`${VALUE}[1]`],
     redo: [VALUE],
+    quirk: REDO_SELECTION,
   },
   unchanged('keeps an empty value of a pair that nobody edited', query(between, ...list('1', '')), { leavePair: true, on: AT }),
   changeAdding('pastes both values of Between in one step', query(between), { pastePair: '1\n9', on: AT }, query(between, ...list('1', '9'))),

@@ -60,6 +60,8 @@ export type Action =
   /** Empties the first value of the pair and leaves the pair. */
   | { emptyPair: true; on: NodePath }
   | { pickRelation: string; on: NodePath }
+  /** Switches what the Entity list of a link offers. */
+  | { listEntities: 'all' | 'relationships'; on: NodePath }
   | { addTargetLink: true; on: NodePath }
   | { restoreRelation: true; on: NodePath }
   | { useSuggestedAlias: true; on: NodePath };

@@ -5,6 +5,7 @@ import { ActionCase, State, Step } from './action-types';
 import { attributeCases } from './cases/attribute.cases';
 import { conditionCases } from './cases/condition.cases';
 import { filterOrderCases } from './cases/filter-order.cases';
+import { linkCases } from './cases/link.cases';
 import { rootEntityCases } from './cases/root-entity.cases';
 import { selectionCases } from './cases/selection.cases';
 import { structureCases } from './cases/structure.cases';
@@ -16,6 +17,7 @@ const groups: [string, ActionCase[]][] = [
   ['attribute', attributeCases],
   ['filter and order', filterOrderCases],
   ['condition', conditionCases],
+  ['link-entity', linkCases],
 ];
 
 export function runActionCase(testCase: ActionCase): void {
@@ -62,6 +64,16 @@ function stateOf(step: Step, xml: string): State {
 }
 
 describe('actions', () => {
+  it('explains every case with more than one undo step, or with another selection after Redo', () => {
+    const unexplained = groups.flatMap(([, cases]) => cases).filter(({ undo = [], redo, expected, quirk }) => {
+      const last = redo?.[redo.length - 1];
+      const moved = last !== undefined && (typeof last === 'string' ? last : last.selected) !== expected.selected;
+      return (undo.length > 1 && !/^D[67]$/.test(quirk ?? '')) || (moved && !quirk);
+    });
+
+    expect(unexplained.map(testCase => testCase.name)).toEqual([]);
+  });
+
   for (const [group, cases] of groups) {
     describe(group, () => {
       for (const testCase of cases) {
