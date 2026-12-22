@@ -5,4 +5,5 @@ import { PlatformInfo } from '../platform-info';
 export class ExtensionPlatformInfo extends PlatformInfo {
   readonly kind = 'extension';
   readonly supportsUpdates = false;
+  readonly manualUpdates = false;
 }

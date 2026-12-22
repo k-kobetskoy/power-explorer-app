@@ -96,4 +96,6 @@ export interface ElectronAPI {
     updater: ElectronUpdaterAPI;
     openExternal: (url: string) => Promise<boolean>;
     isElectron: boolean;
+    /** `process.platform` of the main process, for example `win32` or `darwin` */
+    platform: string;
 }

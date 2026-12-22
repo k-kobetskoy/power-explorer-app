@@ -5,6 +5,7 @@ import * as url from 'url';
 import * as fs from 'fs';
 import { APP_ENTRY_URL, APP_PROTOCOL, registerAppScheme, serveAppScheme } from './app-protocol';
 import IpcChannels from '../shared/ipc-channels';
+import { applicationMenuRolesFor, updateModeFor } from '../shared/desktop-platform';
 import type { RendererEvent } from '../shared/bridge';
 import AuthHandler from './auth-handler';
 import { openExternalLink } from './external-links';
@@ -27,8 +28,10 @@ const APP_NAME = "Power Explorer";
 // The dev server URL is honoured only when running unpackaged
 const devServerUrl = app.isPackaged ? undefined : process.env.ELECTRON_START_URL;
 
-autoUpdater.autoInstallOnAppQuit = true;
-autoUpdater.autoDownload = true;
+// On macOS the app is ad-hoc signed and cannot install an update: it only reports that a new version exists
+const manualUpdates = updateModeFor(process.platform) === 'manual';
+autoUpdater.autoInstallOnAppQuit = !manualUpdates;
+autoUpdater.autoDownload = !manualUpdates;
 
 // Set application name
 app.name = APP_NAME;
@@ -116,7 +119,7 @@ if (!gotTheLock) {
       });
     }
 
-    // There is no application menu, so the window handles its own shortcuts
+    // The application menu has no zoom or reload, so the window handles those shortcuts itself
     registerWindowShortcuts(mainWindow);
 
     // Open DevTools in development
@@ -196,8 +199,9 @@ if (!gotTheLock) {
   app.on('ready', () => {
     installE2eRequestGuard(session.defaultSession);
 
-    // Remove the application menu; the app has its own menu in the toolbar
-    Menu.setApplicationMenu(null);
+    // The app has its own menu in the toolbar. Only macOS keeps a minimal one: without an Edit menu Cmd+C and Cmd+V do nothing
+    const menuRoles = applicationMenuRolesFor(process.platform);
+    Menu.setApplicationMenu(menuRoles ? Menu.buildFromTemplate(menuRoles.map(role => ({ role }))) : null);
     
     // Set up custom protocol before creating window
     if (!devServerUrl) {
@@ -301,6 +305,9 @@ if (!gotTheLock) {
   });
 
   handleTrusted(IpcChannels.UPDATE_DOWNLOAD, async () => {
+    if (manualUpdates) {
+      return { error: 'Updates are not installed automatically on this system' };
+    }
     try {
       return await autoUpdater.downloadUpdate();
     } catch (error) {

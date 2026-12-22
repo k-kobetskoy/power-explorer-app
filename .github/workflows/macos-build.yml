@@ -1,0 +1,65 @@
+name: macOS build
+
+# Builds the macOS app (ad-hoc signed, no Apple certificate) and starts it once as a smoke check.
+# It publishes nothing: the owner uploads the artifacts to the releases repository by hand.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - 'release/**'
+    paths:
+      - 'electron/**'
+      - 'shared/**'
+      - 'build/**'
+      - 'scripts/mac-smoke/**'
+      - 'package.json'
+      - '.github/workflows/macos-build.yml'
+  # TEMPORARY-PUSH-TRIGGER-START
+  push:
+    branches:
+      - 'agent/developer/per-231'
+  # TEMPORARY-PUSH-TRIGGER-END
+
+concurrency:
+  group: macos-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build renderer
+        run: npm run build
+
+      - name: Build electron
+        run: npm run build:electron
+
+      - name: Package arm64 and x64
+        run: npm run package:mac
+
+      - name: List the output
+        run: ls -l release
+
+      - name: Upload the installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: power-explorer-macos
+          if-no-files-found: error
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/latest-mac.yml
+
+      - name: Smoke check (arm64 app)
+        run: node scripts/mac-smoke/smoke.mjs "release/mac-arm64/Power Explorer.app/Contents/MacOS/Power Explorer"
