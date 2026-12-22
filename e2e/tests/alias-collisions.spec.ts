@@ -1,8 +1,10 @@
 import { Locator, Page } from '@playwright/test';
 import { expectError, loadQuery, setSkipValidation } from '../support/builder';
 import { expect, test } from '../support/fixtures';
+import { QUERY_REQUEST } from '../support/requests';
 
 const METADATA_WAIT = 60_000;
+const RESULT_WAIT = 60_000;
 const execute = (window: Page): Locator => window.getByRole('button', { name: 'Execute' });
 const attributeRows = (window: Page): Locator =>
   window.locator('.tree-row', { has: window.locator('button[aria-label="Add another attribute"]') });
@@ -194,6 +196,46 @@ test.describe('PER-209 (PER-190) columns of a matchfirstrowusingcrossapply link'
     await window.locator('#link-type').click();
     await window.getByRole('option', { name: /^matchfirstrowusingcrossapply\b/ }).first().click();
     await expect(window.locator('.tree-row .error-icon')).toHaveCount(3);
+    await expect(execute(window)).toBeDisabled();
+  });
+});
+
+// Dataverse adds the primary key of the main entity only to an ordinary query (sandbox, PER-223)
+test.describe('PER-223 a cross-apply column named like the primary key in a distinct or an aggregate query', () => {
+  const businessUnit = (fetchAttributes: string, children: string) =>
+    `<fetch${fetchAttributes}><entity name="businessunit">${children}</entity></fetch>`;
+  const crossApplyLink = (columns: string) =>
+    `<link-entity name="systemuser" from="businessunitid" to="businessunitid" link-type="matchfirstrowusingcrossapply">${columns}</link-entity>`;
+
+  async function expectRuns(window: Page): Promise<void> {
+    const answer = window.waitForResponse(response => QUERY_REQUEST.test(response.url()), { timeout: RESULT_WAIT });
+    await execute(window).click();
+    expect((await answer).ok()).toBe(true);
+    await window.locator('button.view-tab', { hasText: 'Xml' }).click();
+  }
+
+  test('the key column is an error in an ordinary query and is not marked in a distinct one, which runs', async ({ app, window }) => {
+    const children = `<attribute name="name"/>${crossApplyLink('<attribute name="businessunitid"/>')}`;
+
+    await loadQuery(app, window, businessUnit(' top="2"', children));
+    await expectError(window, attributeRows(window).nth(1), "The column name 'businessunitid' is the primary key of the main entity");
+    await expect(execute(window)).toBeDisabled();
+
+    await loadQuery(app, window, businessUnit(' distinct="true" top="2"', children));
+    await expectNoMark(window);
+    await expectRuns(window);
+  });
+
+  test('a count column with an alias is not marked in an aggregate query and runs, any other aliased column still is', async ({ app, window }) => {
+    const group = '<attribute name="name" alias="n" groupby="true"/>';
+
+    await loadQuery(app, window, businessUnit(' aggregate="true"', group + crossApplyLink('<attribute name="businessunitid" alias="c" aggregate="count"/>')));
+    await expectNoMark(window);
+    await expectRuns(window);
+
+    await loadQuery(app, window, businessUnit(' aggregate="true"', group + crossApplyLink('<attribute name="fullname" alias="f" groupby="true"/>')));
+    await expectError(window, attributeRows(window).nth(1),
+      "A link-entity of type 'matchfirstrowusingcrossapply' does not accept an alias on its columns: Dataverse rejects the query");
     await expect(execute(window)).toBeDisabled();
   });
 });

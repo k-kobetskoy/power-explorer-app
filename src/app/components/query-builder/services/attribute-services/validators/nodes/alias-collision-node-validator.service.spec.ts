@@ -217,6 +217,82 @@ describe('AliasCollisionNodeValidatorService (PER-167)', () => {
       flush();
     }));
 
+    describe('in a distinct or an aggregate query (PER-223)', () => {
+      it('does not check the primary key of the main entity in a distinct query, where Dataverse does not add it', fakeAsync(() => {
+        parse(query('<attribute name="name" />' + crossApply('<attribute name="accountid" />'), ' distinct="true"'));
+        expect(messages(primaryKeyOf)).toEqual([null, null]);
+        flush();
+      }));
+
+      it('reads distinct "1" as true, like the rest of the app', fakeAsync(() => {
+        parse(query(crossApply('<attribute name="accountid" />'), ' distinct="1"'));
+        expect(messages(primaryKeyOf)).toEqual([null]);
+        flush();
+      }));
+
+      it('still checks the primary key when distinct is false', fakeAsync(() => {
+        parse(query(crossApply('<attribute name="accountid" />'), ' distinct="false"'));
+        expect(messages(primaryKeyOf)).toEqual([keyMessage('accountid')]);
+        flush();
+      }));
+
+      it('does not check the primary key in an aggregate query', fakeAsync(() => {
+        parse(query('<attribute name="name" alias="n" groupby="true" />' + crossApply('<attribute name="accountid" groupby="true" />'), ' aggregate="true"'));
+        expect(messages(primaryKeyOf)).toEqual([null, null]);
+        flush();
+      }));
+
+      it('does not check the primary key when the query is both distinct and aggregate', fakeAsync(() => {
+        parse(query(crossApply('<attribute name="accountid" groupby="true" />'), ' aggregate="true" distinct="true"'));
+        expect(messages(primaryKeyOf)).toEqual([null]);
+        flush();
+      }));
+
+      it('still flags a column named like a selected column of the main entity in a distinct query', fakeAsync(() => {
+        parse(query('<attribute name="accountid" />' + crossApply('<attribute name="accountid" />'), ' distinct="true"'));
+        expect(messages(primaryKeyOf)).toEqual([bareMessage('accountid'), bareMessage('accountid')]);
+        flush();
+      }));
+
+      it('still flags the same column of two cross apply links in a distinct query', fakeAsync(() => {
+        parse(query(crossApply('<attribute name="fullname" />') + crossApply('<attribute name="fullname" />'), ' distinct="true"'));
+        expect(messages(primaryKeyOf)).toEqual([bareMessage('fullname'), bareMessage('fullname')]);
+        flush();
+      }));
+
+      it('still flags an alias on a column of the link in a distinct query', fakeAsync(() => {
+        parse(query(crossApply('<attribute name="fullname" alias="x" />'), ' distinct="true"'));
+        expect(messages(primaryKeyOf)).toEqual([aliasOnColumnMessage]);
+        flush();
+      }));
+
+      it('accepts an alias on a count column of the link in an aggregate query', fakeAsync(() => {
+        parse(query('<attribute name="name" alias="n" groupby="true" />' + crossApply('<attribute name="accountid" alias="c" aggregate="count" />'), ' aggregate="true"'));
+        expect(messages(primaryKeyOf)).toEqual([null, null]);
+        flush();
+      }));
+
+      it('flags an alias on any other column of the link in an aggregate query', fakeAsync(() => {
+        parse(query('<attribute name="name" alias="n" groupby="true" />' + crossApply(
+          '<attribute name="fullname" alias="a" groupby="true" /><attribute name="createdon" alias="b" aggregate="max" />' +
+          '<attribute name="fullname" alias="c" aggregate="countcolumn" />'), ' aggregate="true"'));
+        expect(messages(primaryKeyOf)).toEqual([null, aliasOnColumnMessage, aliasOnColumnMessage, aliasOnColumnMessage]);
+        flush();
+      }));
+
+      it('flags an alias on a count column when the query is not an aggregate one', fakeAsync(() => {
+        parse(query(crossApply('<attribute name="fullname" alias="c" aggregate="count" />')));
+        expect(messages(primaryKeyOf)).toEqual([aliasOnColumnMessage]);
+        flush();
+      }));
+
+      it('treats the alias of an accepted count column as its column name', fakeAsync(() => {
+        parse(query('<attribute name="name" alias="c" groupby="true" />' + crossApply('<attribute name="fullname" alias="C" aggregate="count" />'), ' aggregate="true"'));
+        expect(messages(primaryKeyOf)).toEqual([bareMessage('c'), bareMessage('C')]);
+        flush();
+      }));
+    });
+
     it('flags an alias on a column of the link, whatever the case of the type', fakeAsync(() => {
       parse(query(crossApply('<attribute name="fullname" alias="x" />', 'MatchFirstRowUsingCrossApply')));
       expect(messages()).toEqual([aliasOnColumnMessage]);
