@@ -161,6 +161,13 @@ export class NewDriver {
     this.server.answer();
   }
 
+  /** A change of the tree, as a command of the user would make it. */
+  edit(change: (tree: ModelNode) => ModelNode): void {
+    this.tree = change(this.tree);
+    this.trees.next(this.tree);
+    this.server.answer();
+  }
+
   apply(event: ParityEvent): void {
     if ('server' in event) {
       this.server.behaviour = event.server;
