@@ -186,6 +186,12 @@ The scenarios for PER-198:
 |---|---|---|
 | `quick-actions.spec.ts`: the quick actions of an entity and of a link-entity are Attribute, Filter, Order and Link, with no All Attributes, and every button of the toolbar, also the copy and delete buttons on the right, lies inside the left panel at its minimum width of 392 px (the boxes are compared, because a cut-off button still counts as visible); `<all-attributes/>` from the XML is still parsed, shown in the tree and rendered back | PER-198 | nothing from the sandbox data |
 
+The scenarios for PER-223:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `alias-collisions.spec.ts`: a `matchfirstrowusingcrossapply` column named like the primary key of the main entity is an error in an ordinary query and has no mark in a `distinct` one, which runs (Dataverse does not add the key there); in an aggregate query a column with `aggregate="count"` and an alias has no mark and runs, a `groupby` column with an alias is still an error | PER-223 | metadata of `businessunit` and `systemuser`, rows of `businessunit` |
+
 The scenarios for PER-177 and PER-186:
 
 | Spec | Tasks | Needs |

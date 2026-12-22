@@ -93,8 +93,10 @@ export function findNodeWarnings(root: QueryNode): NodeWarnings {
  * A link-entity of type `matchfirstrowusingcrossapply` returns its columns without a prefix, so a column of it
  * without an alias is named by its `name` and joins the group of the main entity's columns. That also holds
  * for the primary key of the main entity, which Dataverse returns on its own: `primaryKeyOf` gives it by entity
- * name, and without it the key is not checked. An alias on such a column is an error of its own: Dataverse
- * rejects the query (sandbox, PER-149).
+ * name, and without it the key is not checked. Dataverse does not add the key to a `distinct` or an `aggregate`
+ * query, so the key is not checked there (sandbox, PER-223). An alias on such a column is an error of its own:
+ * Dataverse rejects the query (sandbox, PER-149). The exception is `aggregate="count"` in an aggregate query,
+ * which Dataverse accepts with an alias (sandbox, PER-223); the alias is then the column name as usual.
  */
 export function findAliasCollisions(root: QueryNode, primaryKeyOf?: (entityName: string) => string | undefined): ReadonlyMap<QueryNode, string> {
   const linkAliases = new Map<string, QueryNode[]>();
@@ -103,6 +105,7 @@ export function findAliasCollisions(root: QueryNode, primaryKeyOf?: (entityName:
   const bareDuplicateKeys = new Map<QueryNode, string | null>();
   const crossApplyColumns: QueryNode[] = [];
   const aliasedCrossApplyColumns: QueryNode[] = [];
+  const aggregateQuery = isAggregateQuery(root);
   let primaryEntity: QueryNode | undefined;
 
   for (const node of activeDescendants(root)) {
@@ -117,7 +120,8 @@ export function findAliasCollisions(root: QueryNode, primaryKeyOf?: (entityName:
       const name = valueOf(node, AttributeNames.attributeName);
       const alias = valueOf(node, AttributeNames.attributeAlias);
       const crossApply = isCrossApplyLink(node.parent);
-      if (name && alias && crossApply) {
+      const countInAggregateQuery = aggregateQuery && valueOf(node, AttributeNames.attributeAggregate) === 'count';
+      if (name && alias && crossApply && !countInAggregateQuery) {
         aliasedCrossApplyColumns.push(node);
         continue;
       }
@@ -147,7 +151,8 @@ export function findAliasCollisions(root: QueryNode, primaryKeyOf?: (entityName:
       `The column name '${columnNames.get(node)}' is used by another attribute; column names must be unique in the query`));
   });
 
-  const primaryKey = primaryKeyOf?.(valueOf(primaryEntity, AttributeNames.entityName))?.toLowerCase();
+  const keyIsAdded = !aggregateQuery && !isFetchXmlTrue(valueOf(root, AttributeNames.rootDistinct));
+  const primaryKey = keyIsAdded ? primaryKeyOf?.(valueOf(primaryEntity, AttributeNames.entityName))?.toLowerCase() : undefined;
   if (primaryKey) {
     crossApplyColumns.filter(node => !collisions.has(node) && columnNames.get(node)!.toLowerCase() === primaryKey).forEach(node =>
       collisions.set(node, `The column name '${columnNames.get(node)}' is the primary key of the main entity, which Dataverse returns on its own; column names must be unique in the query`));
