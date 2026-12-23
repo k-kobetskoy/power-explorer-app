@@ -6,7 +6,6 @@ import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { lintFetchXml } from './linter-provider.service';
 import { readFetchXml } from './fetch-xml-reader';
-import { QueryRenderService } from '../query-render.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 
@@ -42,7 +41,6 @@ describe('Errors for a tag that is not closed or has a lost quote (PER-124)', ()
       providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }]
     });
     parseService = TestBed.inject(XmlParseService);
-    TestBed.inject(QueryRenderService);
   });
 
   afterEach(() => view?.destroy());

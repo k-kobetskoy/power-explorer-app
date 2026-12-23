@@ -1,13 +1,15 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Injector, ViewChild, afterNextRender, effect, inject, input, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Injector, OnInit, ViewChild, afterNextRender, effect, inject, input, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { Observable } from 'rxjs';
-import { map, startWith } from 'rxjs/operators';
-import { QueryNode } from '../../../../models/query-node';
-import { AddValuesResult, MultiValueNodesService, isPastedList, splitPastedList } from '../../../../services/multi-value-nodes.service';
-import { NodeTreeService } from '../../../../services/node-tree.service';
+import { Observable, defer } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs/operators';
+import { addValues, removeValues, setPairValue, setPairValues, textOf, trimPair, valueNodesOf } from '../../../../core/condition-commands';
+import { ModelNode } from '../../../../core/model-node';
+import { QueryStore } from '../../../../store/query-store';
+import { NodeBinding } from '../../helpers/node-binding';
+import { AddValuesResult, isPastedList, splitPastedList, splitTypedValues } from '../../../../services/multi-value-nodes.service';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
@@ -18,7 +20,6 @@ import { FormErrors } from '../../shared/form-errors';
 import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
 import { FilterStaticData } from '../../../../models/constants/ui/filter-static-data';
 import { VALUES_FIELD } from '../../../../models/node-errors';
-import { ValueAttributeData } from '../../../../models/constants/attribute-data';
 import { clearAndFocus, returnFocusToAfterQuestion } from '../../helpers/clear-field';
 import { ChipRemoval, ValueChip, ValueChipsComponent } from './value-chips.component';
 
@@ -55,15 +56,15 @@ const PAIR_SIZE = 2;
     styleUrls: ['./multi-value-form.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class MultiValueFormComponent {
-    private multiValueNodesService = inject(MultiValueNodesService);
-    private nodeTree = inject(NodeTreeService);
+export class MultiValueFormComponent implements OnInit {
+    private store = inject(QueryStore);
     private unparsedEdits = inject(UnparsedEditsService);
     private cdr = inject(ChangeDetectorRef);
     private injector = inject(Injector);
     private destroyRef = inject(DestroyRef);
 
-    readonly selectedNode = input.required<QueryNode>();
+    /** The id of the condition. */
+    readonly nodeId = input.required<string>();
     readonly errors = input.required<FormErrors>();
     readonly operator = input<string | null>();
     /** Replaces the hint under the field and stays when an error shows: the reason the values are typed. */
@@ -85,16 +86,20 @@ export class MultiValueFormComponent {
     /** Read by screen readers: the live region is always in the page. */
     announcement = '';
 
-    /** The values of the condition, as the tree has them now. */
-    readonly rows$: Observable<ValueRows> = this.nodeTree.treeChanged$.pipe(
-        startWith(undefined),
-        map(() => {
-            const chips = this.multiValueNodesService.getValueNodes(this.selectedNode())
-                .map(node => ({ id: node, text: this.multiValueNodesService.valueOf(node) }));
+    /** The value nodes of the condition, as the state has them now. */
+    private readonly values$: Observable<ModelNode[]> = defer(() => this.store.node$(this.nodeId())).pipe(
+        map(node => node.children.filter(child => child.tag === 'value')),
+        distinctUntilChanged((previous, next) => previous.length === next.length && previous.every((value, index) => value === next[index]))
+    );
+
+    readonly rows$: Observable<ValueRows> = this.values$.pipe(
+        map(values => {
+            const chips = values.map(value => ({ id: value.id, text: textOf(value) }));
             return { chips, extras: chips.slice(PAIR_SIZE) };
         })
     );
 
+    private node: NodeBinding;
     /** Set by a change in a field of the pair; the empty values at the end go when the user leaves the group. */
     private pairEdited = false;
 
@@ -104,13 +109,16 @@ export class MultiValueFormComponent {
         this.firstControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(text => this.write(0, text ?? ''));
         this.secondControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(text => this.write(1, text ?? ''));
 
-        // The fields follow the tree, also when the operator becomes one with two values
-        this.nodeTree.treeChanged$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.showPair());
+        // The fields of a pair appear when the operator becomes one with two values
         effect(() => {
             this.operator();
-            this.selectedNode();
-            untracked(() => this.showPair());
+            untracked(() => this.showPair(this.values()));
         });
+    }
+
+    ngOnInit(): void {
+        this.node = new NodeBinding(this.store, this.nodeId(), this.destroyRef);
+        this.values$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(values => this.showPair(values));
     }
 
     /** The labels of the two fields: the fiscal operators take a period and a year. */
@@ -144,18 +152,20 @@ export class MultiValueFormComponent {
         }
 
         event.preventDefault();
-        this.unparsedEdits.run(() => this.reportAdded(this.multiValueNodesService.processPastedList(this.selectedNode(), text)));
+        this.unparsedEdits.run(() => this.reportAdded(this.add(splitPastedList(text))));
     }
 
     onRemoved(removal: ChipRemoval): void {
-        const node = removal.id as QueryNode;
-        const text = this.multiValueNodesService.valueOf(node);
-        const left = this.rowCount() - 1;
+        const id = removal.id as string;
+        const values = this.values();
+        const removed = values.find(value => value.id === id);
+        const text = removed ? textOf(removed) : '';
+        const left = values.length - 1;
         // The mouse leaves the focus where it is. From the keyboard it goes to the next chip, or to the field when there is none
         const focusTarget = removal.viaKeyboard ? removal.focusNext ?? this.fieldElement() : null;
 
         this.change(focusTarget, () => {
-            this.nodeTree.removeNodes([node]);
+            this.node.dispatch(removeValues(this.nodeId(), [id]));
             this.announce(`Removed ${text === '' ? 'empty value' : text}. ${left} ${left === 1 ? 'value' : 'values'} left.`);
         });
     }
@@ -177,22 +187,23 @@ export class MultiValueFormComponent {
 
         this.pasteRefused = false;
         this.unparsedEdits.run(() => {
-            lines.forEach((line, index) => this.write(index, line));
+            this.node.dispatch(setPairValues(this.nodeId(), lines));
+            this.pairEdited = true;
             this.announce('2 values pasted.');
         });
     }
 
     removeAll(): void {
-        this.removeNodes(this.multiValueNodesService.getValueNodes(this.selectedNode()), 'All values removed.');
+        this.removeValueNodes(this.values(), 'All values removed.');
     }
 
     removeExtras(): void {
-        this.removeNodes(this.multiValueNodesService.getValueNodes(this.selectedNode()).slice(PAIR_SIZE), 'Extra values removed.');
+        this.removeValueNodes(this.values().slice(PAIR_SIZE), 'Extra values removed.');
     }
 
-    private removeNodes(nodes: QueryNode[], message: string): void {
+    private removeValueNodes(values: ModelNode[], message: string): void {
         this.change(this.fieldElement(), () => {
-            this.nodeTree.removeNodes(nodes);
+            this.node.dispatch(removeValues(this.nodeId(), values.map(value => value.id)));
             this.announce(message);
         });
     }
@@ -211,18 +222,9 @@ export class MultiValueFormComponent {
         this.errors().field(VALUES_FIELD).leave(event);
     }
 
-    /** The value of one field goes into its value node. A value after the first needs the ones before it, empty if they are. */
+    /** The value of one field goes into its value node. */
     private write(index: number, text: string): void {
-        const nodes = this.multiValueNodesService.getValueNodes(this.selectedNode());
-        const node = nodes[index];
-
-        if (node) {
-            if (text !== '' || this.multiValueNodesService.valueOf(node) !== '') {
-                node.setAttribute(ValueAttributeData.InnerText, text);
-            }
-        } else if (text !== '') {
-            this.nodeTree.addValueNodes(this.selectedNode(), [...new Array<string>(index - nodes.length).fill(''), text]);
-        }
+        this.node.dispatch(setPairValue(this.nodeId(), index, text));
         this.pairEdited = true;
     }
 
@@ -232,30 +234,16 @@ export class MultiValueFormComponent {
             return;
         }
 
-        this.unparsedEdits.run(() => {
-            this.pairEdited = false;
-            const nodes = this.multiValueNodesService.getValueNodes(this.selectedNode());
-            if (nodes.length > PAIR_SIZE) {
-                return;
-            }
-
-            let keep = nodes.length;
-            while (keep > 0 && this.multiValueNodesService.valueOf(nodes[keep - 1]) === '') {
-                keep--;
-            }
-            if (keep < nodes.length) {
-                this.nodeTree.removeNodes(nodes.slice(keep));
-            }
-        });
+        this.pairEdited = false;
+        this.node.dispatch(trimPair(this.nodeId()));
     }
 
-    private showPair(): void {
+    private showPair(values: ModelNode[]): void {
         if (this.showsChips()) {
             return;
         }
 
-        const nodes = this.multiValueNodesService.getValueNodes(this.selectedNode());
-        const texts = [0, 1].map(index => nodes[index] ? this.multiValueNodesService.valueOf(nodes[index]) : '');
+        const texts = [0, 1].map(index => values[index] ? textOf(values[index]) : '');
         [this.firstControl, this.secondControl].forEach((control, index) => {
             if (control.value !== texts[index]) {
                 control.setValue(texts[index], { emitEvent: false });
@@ -277,10 +265,18 @@ export class MultiValueFormComponent {
                 return;
             }
 
-            const result = this.multiValueNodesService.processMultiValues(this.selectedNode(), text);
+            const result = this.add(splitTypedValues(text));
             this.multiValueControl.setValue('', { emitEvent: false });
             this.reportAdded(result);
         });
+    }
+
+    // Counted from the state: `after` of a command does not run when all values were in the list already
+    private add(values: string[]): AddValuesResult {
+        const before = this.rowCount();
+        this.node.dispatch(addValues(this.nodeId(), values));
+        const added = this.rowCount() - before;
+        return { added, duplicates: values.length - added };
     }
 
     /** A removal: the error waits for the user to leave the group, unless the user is not in it. */
@@ -320,8 +316,12 @@ export class MultiValueFormComponent {
         this.cdr.markForCheck();
     }
 
+    private values(): ModelNode[] {
+        return valueNodesOf(this.store.state, this.nodeId());
+    }
+
     private rowCount(): number {
-        return this.multiValueNodesService.getValueNodes(this.selectedNode()).length;
+        return this.values().length;
     }
 
     private fieldElement(): HTMLElement | null {
