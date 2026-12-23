@@ -2,7 +2,8 @@ import { ElectronApplication, Page } from '@playwright/test';
 import { chooseOption, field, loadQuery, nodeRow, treeRow } from '../support/builder';
 import { expect, test } from '../support/fixtures';
 import {
-  METADATA_WAIT, STEP_WAIT, executedQuery, expectSameFocusedElement, expectXml, parseByMouse, stepUntil, typeAndExpectKept, watchView
+  METADATA_WAIT, STEP_WAIT, executedQuery, expectSameFocusedElement, expectXml, parseByMouse, replaceByKeys, stepUntil,
+  typeAndExpectKept, watchView
 } from '../support/form-state';
 
 const link = '<link-entity name="contact" from="parentcustomerid" to="accountid" alias="c"><attribute name="fullname"/></link-entity>';
@@ -222,5 +223,30 @@ test.describe('PER-250 a pick of another column is one change', () => {
 
     await window.getByTestId('redo').click();
     await expectXml(window, picked);
+  });
+});
+
+test.describe('PER-252 a typed column is one change', () => {
+  test('one Undo brings back the column, the operator and the value', async ({ app, window }) => {
+    const before = '<condition attribute="name" operator="ne" value="x"/>';
+    const typed = '<condition attribute="tickersymbol" operator="eq"/>';
+    const operator = field(window, 'string-operator');
+
+    await openCondition(app, window, before);
+    await expect(value(window)).toHaveValue('x', { timeout: METADATA_WAIT });
+    await replaceByKeys(column(window), 'tickersymbol');
+    await column(window).press('Enter');
+    await expectXml(window, typed);
+    await expect(value(window)).toHaveValue('');
+
+    await window.getByTestId('undo').click();
+
+    await expectXml(window, before);
+    await expect(column(window)).toHaveValue('name');
+    await expect(operator).toHaveText('Not Equal');
+    await expect(value(window)).toHaveValue('x');
+
+    await window.getByTestId('redo').click();
+    await expectXml(window, typed);
   });
 });

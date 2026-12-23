@@ -333,6 +333,12 @@ The scenarios for PER-251:
 |---|---|---|
 | `many-to-many.spec.ts`: a link to `team` with a column becomes the N:N pair through the relationship list: one click on Undo brings back the query as it was | PER-251 | metadata of `systemuser` and `team` |
 
+The scenarios for PER-252:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `form-state-condition.spec.ts`: another column is typed key by key over a Not Equal condition with a value and taken with Enter: one click on Undo brings back the column, the operator and the value, and Redo takes the new column again | PER-252 | metadata of `account` |
+
 ### Spec files per step of the epic
 
 Run the files of the step on the branch of its task. A form that moves to another step takes its `form-state-*` file with it. Names are without `.spec.ts`.
