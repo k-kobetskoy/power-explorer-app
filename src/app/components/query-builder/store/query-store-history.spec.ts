@@ -3,6 +3,7 @@ import { TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { Command } from '../core/command';
 import { setAttribute } from '../core/field-commands';
 import { pickRelation } from '../core/link-commands';
+import { createNode } from '../core/model-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { queryText } from '../services/query-model-testing';
@@ -168,6 +169,48 @@ describe('History of the query store', () => {
       flush();
     }));
 
+    // Sent the way a form sends it
+    const write = (name: string, value: string) => store.dispatch(setAttribute(attribute.id, name, value), { epoch: store.state.epoch });
+
+    it('takes in what the field writes when it is left', fakeAsync(() => {
+      input.focus();
+      type('a');
+      // As the group around a pair does, which hears the focus leave after the field
+      input.addEventListener('focusout', () => write('alias', 'left'), { once: true });
+      input.blur();
+
+      store.undo();
+
+      expect(entity().next!.attributes.length).toBe(0);
+      flush();
+    }));
+
+    it('takes in one write that is not typing, and no second one', fakeAsync(() => {
+      input.focus();
+      type('a');
+      write('name', 'picked');
+      write('name', 'picked again');
+
+      store.undo();
+
+      expect(nameOf(entity().next!)).toBe('picked');
+      store.undo();
+      expect(entity().next!.attributes.length).toBe(0);
+      flush();
+    }));
+
+    it('does not take in a command on the structure', fakeAsync(() => {
+      input.focus();
+      type('a');
+      add(QueryNodeData.Order.NodeName);
+
+      store.undo();
+
+      expect(entity().next!.id).toBe(attribute.id);
+      expect(nameOf(entity().next!)).toBe('a');
+      flush();
+    }));
+
     it('is a step per change when nothing has the focus', fakeAsync(() => {
       attribute.setAttribute('name', 'a');
       attribute.setAttribute('name', 'ab');
@@ -214,6 +257,29 @@ describe('History of the query store', () => {
       flush();
     }));
 
+    it('goes to what was selected at the last change, not right before the command', fakeAsync(() => {
+      const attribute = add(QueryNodeData.Attribute.NodeName);
+      query.selectedNode = entity();
+      store.replaceTree(createNode('other', 'fetch', { children: [createNode('other-entity', 'entity')] }));
+
+      store.undo();
+
+      expect(query.selectedNode.id).toBe(attribute.id);
+      flush();
+    }));
+
+    it('brings a node back open or closed as it was at the last change', fakeAsync(() => {
+      const filter = add(QueryNodeData.Filter.NodeName);
+      query.toggleNode(filter);
+      add(QueryNodeData.Attribute.NodeName);
+      query.removeNode(filter);
+
+      store.undo();
+
+      expect(store.state.collapsedIds.has(filter.id)).toBe(true);
+      flush();
+    }));
+
     it('keeps the nodes open or closed as the user left them', fakeAsync(() => {
       const filter = add(QueryNodeData.Filter.NodeName);
       add(QueryNodeData.Attribute.NodeName);
@@ -226,6 +292,26 @@ describe('History of the query store', () => {
       expect(same.id).toBe(filter.id);
       expect(same.isExpanded).toBe(false);
       expect(same.next!.visible).toBe(false);
+      flush();
+    }));
+  });
+
+  describe('a change that leaves the query as it was', () => {
+    it('is not a step and keeps Redo: two equal nodes that swap places', fakeAsync(() => {
+      const first = add(QueryNodeData.Attribute.NodeName);
+      add(QueryNodeData.Attribute.NodeName);
+      add(QueryNodeData.Order.NodeName);
+      store.undo();
+      let undone = 0;
+
+      query.moveNode(first, 1);
+
+      expect(store.canRedo).toBe(true);
+      while (store.canUndo) {
+        store.undo();
+        undone++;
+      }
+      expect(undone).toBe(2);
       flush();
     }));
   });
