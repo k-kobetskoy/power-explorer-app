@@ -6,8 +6,8 @@ import { BuilderState, Command, CommandResult } from '../core/command';
 import { ModelNode, attributeValue, createNode } from '../core/model-node';
 import { indexOf } from '../core/tree-index';
 import { AttributeNames } from '../models/constants/attribute-names';
-import { newNodeId } from '../models/query-snapshot';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
+import { newNodeId } from './node-id';
 import { ChangeOrigin, QueryHistory } from './query-history';
 
 export interface DispatchOptions {

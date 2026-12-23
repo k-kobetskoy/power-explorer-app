@@ -8,7 +8,6 @@ import { AttributeData } from '../models/constants/attribute-data';
 import { AttributeType } from '../models/constants/dataverse/attribute-types';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
-import { NodeAttribute } from '../models/node-attribute';
 import { QueryChecksService } from '../services/query-checks.service';
 import { TreeValidationService } from '../services/tree-validation.service';
 import { BuilderDriver } from './builder-driver';
@@ -16,7 +15,6 @@ import { ErrorsByNode, Expectation, ExpectedError, ParityCase, ReportedError } f
 import { account, aggregateAccount, at, attribute, condition, contactLink, entityOf, filter, link, order, where } from './cases/case-xml';
 import { MOVED_TREE_RULES } from './cases/moved-tree-rules.cases';
 import { entitySetName } from '../services/query-model-testing';
-import { NodeTreeService } from '../services/node-tree.service';
 import { NODE_TYPES } from '../models/node-types';
 import { TestQuery, testQuery } from '../services/query-testing';
 
@@ -207,21 +205,6 @@ describe('Rules moved from the validator specs', () => {
     rename('account');
     driver.apply({ environment: 'none' });
     expect(entitySetName()).toBeNull();
-  });
-
-  it('emits a new array of attributes on every change, with the value of a new attribute already set', () => {
-    BuilderDriver.start({ environment: 'none' });
-    const entity = TestBed.inject(NodeTreeService).getNodeTree().value.root.next!;
-    const emissions: { array: NodeAttribute[], values: string[] }[] = [];
-    entity.attributes$.subscribe(array => emissions.push({ array, values: array.map(one => one.value$.value) }));
-
-    entity.setAttribute(AttributeData.Entity.Alias, 'a');
-    entity.setAttribute(AttributeData.Entity.Name, 'account');
-    entity.removeAttribute(AttributeData.Entity.Alias.EditorName);
-
-    expect(emissions.map(emission => emission.values)).toEqual([[], ['a'], ['account', 'a'], ['account']]);
-    expect(emissions.map(emission => emission.array.length)).toEqual([0, 1, 2, 1]);
-    expect(new Set(emissions.map(emission => emission.array)).size).toBe(4);
   });
 
   it('accepts every operator that a form offers', () => {

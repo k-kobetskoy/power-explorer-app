@@ -62,7 +62,7 @@ describe('Tree panel on the store (PER-247)', () => {
   const text = (): string => queryText(root());
   const nodes = (): TestNode[] => nodeTree.nodes();
   const selected = (): TestNode => nodeTree.selectedNode;
-  /** The values as the old tree holds them: a number is not its text. */
+  /** The values as the query holds them: a number is not its text. */
   const written = () => nodes().map(node => node.attributes.map(attribute => [attribute.name, attribute.value]));
 
   function parse(query: string): void {

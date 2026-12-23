@@ -22,7 +22,6 @@ describe('Quick actions', () => {
 
   function actionsOf(node: TestNode): string[] {
     fixture.componentRef.setInput('nodeId', node.id);
-    // The store reads a change of the old tree in a microtask
     flushMicrotasks();
     fixture.detectChanges();
     return fixture.debugElement.queryAll(By.css('.quick-actions button')).map(button => button.nativeElement.textContent.trim());

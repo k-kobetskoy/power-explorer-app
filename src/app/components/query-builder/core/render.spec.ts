@@ -50,7 +50,7 @@ describe('render', () => {
     expect(queryText()).toBe([
       '<fetch top="10">',
       '  <entity name="account">',
-      // Order (node order 2) is placed before Attribute (node order 3) by NodeTreeService.
+      // Order sorts before Attribute, whatever was added first
       '    <order attribute="createdon" descending="true" />',
       '    <attribute name="name" />',
       '  </entity>',

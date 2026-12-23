@@ -452,7 +452,7 @@ describe('Note about columns an entity does not have', () => {
       expect(note.value()).not.toBeNull();
 
       nodeTree.removeNode(first('attribute'));
-      // No time passes: the store only reads the change of the old tree
+      // No time passes: the change of the query is only read, in a microtask
       flushMicrotasks();
 
       expect(note.value()).toBeNull();

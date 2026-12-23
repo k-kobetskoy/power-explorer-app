@@ -1,8 +1,8 @@
 /** Reads the verdicts of the query in specs. */
 import { TestBed } from '@angular/core/testing';
 import { NodeError } from '../models/node-errors';
-import { QueryNode } from '../models/query-node';
 import { NodeChecks, QueryChecks, QueryChecksService, nodeErrorOf } from './query-checks.service';
+import type { TestNode } from './query-testing';
 
 /** The checks of the query as it is now: reads a change that still waits for its microtask. */
 export function currentChecks(): QueryChecks {
@@ -11,7 +11,7 @@ export function currentChecks(): QueryChecks {
   return checks;
 }
 
-type CheckedNode = Pick<QueryNode, 'id' | 'nodeName'>;
+type CheckedNode = Pick<TestNode, 'id' | 'nodeName'>;
 
 function checksOfNode(node: CheckedNode): NodeChecks {
   const checks = currentChecks().byNode.get(node.id);

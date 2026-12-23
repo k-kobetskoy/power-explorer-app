@@ -216,7 +216,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     // The new tree is read now: the streams below would start with the result of the tree before Parse
     this.checks.current();
     this.namesWait = this.checks.checks$.pipe(
-      // A list that failed for the old tree is asked for again for the new one: its answer is awaited too
+      // A list that failed for the previous query is asked for again for the new one: its answer is awaited too
       filter(checks => !checks.retrying && !isStillChecking(checks.canExecute, checks.problems.filter(isListedByExecute).length)),
       map(checks => checks.canExecute),
       take(1),

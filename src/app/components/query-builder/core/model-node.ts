@@ -10,7 +10,10 @@ export interface ModelAttribute {
   readonly value: string;
 }
 
-/** XML comments of an element, as written between the markers (see NodeComments of the old model). */
+/**
+ * XML comments of an element, as written between `<!--` and `-->`. `before` and `after` are the comments next to
+ * the element, `inside` the ones after its last child (or in an element without children).
+ */
 export interface ModelComments {
   readonly before: readonly string[];
   readonly after: readonly string[];
