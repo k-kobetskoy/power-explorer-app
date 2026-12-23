@@ -22,13 +22,13 @@ import { EntityEntityService } from '../services/entity-services/entity-entity.s
 import { LinkEntityService } from '../services/entity-services/link-entity.service';
 import { PicklistEntityService } from '../services/entity-services/picklist-entity.service';
 import { StatusEntityService } from '../services/entity-services/status-entity.service';
-import { NodeTreeService } from '../services/node-tree.service';
 import { QueryChecksService } from '../services/query-checks.service';
 import { BuilderDriver, DriverOptions } from './builder-driver';
 import { Expectation, ErrorsByNode, ExpectedError, ParityCase, ReportedError } from './case-types';
 import { account, at, attribute, condition, contactLink, filter, order } from './cases/case-xml';
 import { MOVED_NAME_CHECKS } from './cases/moved-name-checks.cases';
 import { entitySetName } from '../services/query-model-testing';
+import { testQuery } from '../services/query-testing';
 
 function listedByExecute(errors: ErrorsByNode<ExpectedError>): ErrorsByNode {
   return Object.fromEntries(Object.entries(errors)
@@ -273,7 +273,7 @@ describe('Moved name checks: recovery after a required sign-in', () => {
   };
 
   it('checks the entity name after the sign-in and fills the entity list', fakeAsync(() => {
-    const entity = TestBed.inject(NodeTreeService).getNodeTree().value.root.next!;
+    const entity = testQuery().root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     const checks = TestBed.inject(QueryChecksService);
     const ofEntity = () => checks.current()!.byNode.get(entity.id)!;

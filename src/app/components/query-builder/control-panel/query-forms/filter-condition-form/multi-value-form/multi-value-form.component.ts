@@ -316,7 +316,6 @@ export class MultiValueFormComponent implements OnInit {
         this.cdr.markForCheck();
     }
 
-    /** Reading the state first brings in a change of the old tree that is still waiting. */
     private values(): ModelNode[] {
         return valueNodesOf(this.store.state, this.nodeId());
     }

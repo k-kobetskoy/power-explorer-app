@@ -11,16 +11,18 @@ export function currentChecks(): QueryChecks {
   return checks;
 }
 
-function checksOfNode(node: QueryNode): NodeChecks {
+type CheckedNode = Pick<QueryNode, 'id' | 'nodeName'>;
+
+function checksOfNode(node: CheckedNode): NodeChecks {
   const checks = currentChecks().byNode.get(node.id);
   if (!checks) throw new Error(`The node '${node.nodeName}' is not checked`);
   return checks;
 }
 
-export function errorsOfNode(node: QueryNode): readonly string[] {
+export function errorsOfNode(node: CheckedNode): readonly string[] {
   return checksOfNode(node).errors;
 }
 
-export function errorDetailsOfNode(node: QueryNode): NodeError[] {
+export function errorDetailsOfNode(node: CheckedNode): NodeError[] {
   return checksOfNode(node).problems.map(nodeErrorOf);
 }

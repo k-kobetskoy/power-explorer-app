@@ -1,4 +1,4 @@
-import { QueryNode } from './query-node';
+import { ModelNode, attributeValue } from '../core/model-node';
 
 /** One error of a node, tied to the input of an attribute. */
 export interface NodeError {
@@ -13,7 +13,7 @@ export interface NodeError {
 
 /** The errors of one node. A node of null is the query as a whole. */
 export interface NodeErrors {
-    node: QueryNode | null;
+    node: ModelNode | null;
     /** The label of the node as the tree shows it; '' for the query as a whole. */
     label: string;
     errors: NodeError[];
@@ -28,8 +28,8 @@ export const NO_FIELD_NOTE = 'No field for it here, edit it in the XML.';
 const SELF_EXPLAINING_ATTRIBUTES = new Set(['name', 'attribute', 'operator', 'alias', 'type', 'link-type', 'from', 'to']);
 
 /** The message with the attribute it is about in front, as in `groupby="yes": The value must be a boolean.` */
-export function describeError(node: QueryNode | null, error: NodeError): string {
-    const attribute = node && error.field && !SELF_EXPLAINING_ATTRIBUTES.has(error.field) ? node.findAttribute(error.field) : undefined;
+export function describeError(node: ModelNode | null | undefined, error: NodeError): string {
+    const value = node && error.field && !SELF_EXPLAINING_ATTRIBUTES.has(error.field) ? attributeValue(node, error.field) : undefined;
 
-    return attribute ? `${attribute.editorName}="${attribute.value$.value ?? ''}": ${error.message}` : error.message;
+    return value !== undefined ? `${error.field}="${value}": ${error.message}` : error.message;
 }

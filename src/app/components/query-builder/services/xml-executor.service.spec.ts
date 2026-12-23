@@ -10,10 +10,10 @@ import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { MetadataSnapshotService } from './metadata-snapshot.service';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
-import { NodeTreeService } from './node-tree.service';
 import { modelOf, queryText } from './query-model-testing';
 import { ColumnPlan, PlannedAttribute, PlannedEntity } from './result-table/column-plan';
 import { ExecutionState, RowsState, XmlExecutorService } from './xml-executor.service';
+import { testQuery } from './query-testing';
 
 describe('XmlExecutorService execution pipeline', () => {
   const XML = '<fetch><entity name="account" /></fetch>';
@@ -201,7 +201,7 @@ describe('XmlExecutorService execution pipeline', () => {
   });
 
   it('sends a query that has comments without them (PER-123)', () => {
-    const fetch = TestBed.inject(NodeTreeService).getNodeTree().value.root;
+    const fetch = testQuery().root;
     fetch.comments = { before: [' top '], after: [' after fetch '], inside: [] };
     fetch.next!.comments = { before: [' entity '], after: [' on the line '], inside: [] };
     const commented = queryText(fetch);
@@ -235,8 +235,8 @@ describe('XmlExecutorService and the tree of the execution (PER-246)', () => {
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(), { provide: MetadataSnapshotService, useValue: { current: { entities: () => entities } } }]
     });
-    const nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next!;
+    const nodeTree = testQuery();
+    const entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
     attribute.setAttribute(AttributeData.Attribute.Name, 'name');

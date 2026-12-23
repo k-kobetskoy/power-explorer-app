@@ -6,11 +6,10 @@ import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { ParsedElement, readFetchXml } from './fetch-xml-reader';
 import { lintFetchXml } from './linter-provider.service';
-import { NodeTreeService } from '../node-tree.service';
-import { QueryNode } from '../../models/query-node';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { queryText } from '../query-model-testing';
+import { TestNode, TestQuery, testQuery } from '../query-testing';
 
 const stateOf = (text: string) => EditorState.create({ doc: text, extensions: [xml()] });
 
@@ -157,7 +156,7 @@ describe('Comments in the query (PER-123)', () => {
 
   describe('Parse and the render', () => {
     let parseService: XmlParseService;
-    let nodeTreeService: NodeTreeService;
+    let nodeTreeService: TestQuery;
     let notifications: MockedObject<NotificationService>;
     let view: EditorView;
 
@@ -172,15 +171,15 @@ describe('Comments in the query (PER-123)', () => {
       return queryText();
     }
 
-    function nodeAt(...tags: string[]): QueryNode {
-      return tags.reduce<QueryNode>((found, tag) => {
+    function nodeAt(...tags: string[]): TestNode {
+      return tags.reduce<TestNode>((found, tag) => {
         for (let node = found.next; node; node = node.next) {
           if (node.parent === found && node.tagName === tag) {
             return node;
           }
         }
         throw new Error(`Node <${tag}> not found`);
-      }, nodeTreeService.getNodeTree().value.root);
+      }, nodeTreeService.root);
     }
 
     beforeEach(() => {
@@ -194,7 +193,7 @@ describe('Comments in the query (PER-123)', () => {
         providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }]
       });
       parseService = TestBed.inject(XmlParseService);
-      nodeTreeService = TestBed.inject(NodeTreeService);
+      nodeTreeService = testQuery();
     });
 
     afterEach(() => view?.destroy());
@@ -300,7 +299,7 @@ describe('Comments in the query (PER-123)', () => {
 
       expect(nodeAt('entity').comments).toEqual({ before: [' about the entity '], after: [], inside: [' last in the entity '] });
       expect(nodeAt('entity', 'attribute').comments!.after).toEqual([' same line ']);
-      expect(nodeTreeService.getNodeTree().value.root.comments).toEqual({ before: [' top '], after: [' after fetch ', ' the end '], inside: [] });
+      expect(nodeTreeService.root.comments).toEqual({ before: [' top '], after: [' after fetch ', ' the end '], inside: [] });
       flush();
     }));
 

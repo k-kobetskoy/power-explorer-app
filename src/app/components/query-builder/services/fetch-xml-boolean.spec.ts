@@ -5,17 +5,16 @@ import { NODE_TYPES } from '../models/node-types';
 import { usedSiblingNames } from '../control-panel/query-forms/helpers/hidden-suggestions';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
-import { QueryNode } from '../models/query-node';
-import { NodeTreeService } from './node-tree.service';
 import { modelOf } from './query-model-testing';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
+import { TestNode, testQuery } from './query-testing';
 
 describe('FetchXML boolean flags', () => {
-  let root: QueryNode;
+  let root: TestNode;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    root = TestBed.inject(NodeTreeService).getNodeTree().value.root;
+    root = testQuery().root;
   });
 
   // These two rules read the value alone
@@ -45,7 +44,7 @@ describe('FetchXML boolean flags', () => {
   });
 
   it('treats aggregate="1" as an aggregate query, where no column is hidden from the suggestions', () => {
-    const nodeTree = TestBed.inject(NodeTreeService);
+    const nodeTree = testQuery();
     const [first, second] = [1, 2].map(() => nodeTree.addNode(QueryNodeData.Attribute.NodeName, root.next));
     first.setAttribute(AttributeData.Attribute.Name, 'name');
     expect([...usedSiblingNames(modelOf(root), second.id)]).toEqual(['name']);

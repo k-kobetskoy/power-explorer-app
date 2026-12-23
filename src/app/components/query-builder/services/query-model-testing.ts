@@ -4,19 +4,21 @@ import { ModelNode } from '../core/model-node';
 import { render } from '../core/render';
 import { QueryNode } from '../models/query-node';
 import { readOldTree } from '../store/old-tree-reader';
+import { QueryStore } from '../store/query-store';
 import { MetadataSnapshotService } from './metadata-snapshot.service';
-import { NodeTreeService } from './node-tree.service';
+import { TestNode } from './query-testing';
 
-/** The old tree as it is now in the new model, without waiting for the store to read it. */
-export function modelOf(root: QueryNode = TestBed.inject(NodeTreeService).getNodeTree().value.root): ModelNode {
-  return readOldTree(root).tree;
+/** The query of the store, or what hangs under `root`: a node of the store, or of the old tree in a spec of the old model. */
+export function modelOf(root?: TestNode | QueryNode): ModelNode {
+  if (!root) return TestBed.inject(QueryStore).state.tree;
+  return root instanceof TestNode ? root.model : readOldTree(root).tree;
 }
 
-export function queryText(root?: QueryNode): string {
+export function queryText(root?: TestNode | QueryNode): string {
   return render(modelOf(root)).text;
 }
 
-/** What Execute would address the query of the old tree to. */
+/** What Execute would address the query to. */
 export function entitySetName(): string | null {
   return entitySetNameOf(modelOf(), TestBed.inject(MetadataSnapshotService).current);
 }

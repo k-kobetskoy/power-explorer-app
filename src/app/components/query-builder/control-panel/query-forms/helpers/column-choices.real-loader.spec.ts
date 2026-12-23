@@ -6,14 +6,13 @@ import { xml } from '@codemirror/lang-xml';
 import { Subscription } from 'rxjs';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { SessionStore } from 'src/app/services/session-store';
-import { QueryNode } from '../../../models/query-node';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { QueryStore } from '../../../store/query-store';
 import { ColumnChoices, columnChoices$ } from './column-choices';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
 
 // The stubs of the spec next to this one answer at once. Here the loader, the entity list and the validators
 // are real, and only the HTTP answers are scripted: a link-entity whose columns are slow or fail must still show its group.
@@ -21,7 +20,7 @@ describe('columnChoices$ with the real metadata loader (PER-173)', () => {
   const environment: EnvironmentModel = { url: 'https://env-a.crm.dynamics.com', apiUrl: 'https://env-a.crm.dynamics.com', friendlyName: 'A', urlName: 'env-a' };
 
   let http: HttpTestingController;
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
   let subscriptions: Subscription[];
@@ -46,7 +45,7 @@ describe('columnChoices$ with the real metadata loader (PER-173)', () => {
     });
     expect(parseService.parseXmlManually(view).success).toBe(true);
 
-    const condition: QueryNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'condition')!;
+    const condition: TestNode = nodeTree.nodes().find(node => node.tagName === 'condition')!;
     const attributes = TestBed.inject(AttributeEntityService);
     const load = (entity: string) => attributes.getAttributes(entity);
     subscriptions.push(columnChoices$(TestBed.inject(QueryChecksService), TestBed.inject(QueryStore).tree$, condition.id, 'name', 'String', load, attributes.changes$)
@@ -60,7 +59,7 @@ describe('columnChoices$ with the real metadata loader (PER-173)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     http = TestBed.inject(HttpTestingController);
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
     subscriptions = [];
     choices = undefined!;

@@ -221,8 +221,6 @@ export class CodeEditorComponent implements AfterViewInit, OnDestroy {
     this.watchSelectedNode();
     // The same tree is not rendered again: a selection or a closed node changes nothing in the text
     this.treeSubscription = this.store.tree$.subscribe(tree => this.renderFromTree(render(tree)));
-    // The store may still have to read the last change
-    this.showTree();
 
     this.unregisterParse = this.queryActions.register('parse', {
       // The button is on the Xml tab only: a hidden tab has no size
@@ -276,10 +274,7 @@ export class CodeEditorComponent implements AfterViewInit, OnDestroy {
     })));
   }
 
-  /**
-   * Shows the text of the tree now: brings in a change that is still waiting, and gives the editor the text
-   * also when the tree did not change, which a discard needs.
-   */
+  /** Gives the editor the text of the tree also when the tree did not change, which a discard needs. */
   private showTree() {
     this.renderFromTree(render(this.store.state.tree));
   }
@@ -409,13 +404,8 @@ export class CodeEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   private parse(options: { queryNotRun: boolean }): XmlParseResult {
-    return this.runReplacingEdits(() => {
-      const result = this.xmlParseService.parseXmlManually(this.editorView, options);
-      if (result.success) {
-        this.showTree();
-      }
-      return result;
-    });
+    // The new tree is rendered by the subscription, while the edits may still be replaced
+    return this.runReplacingEdits(() => this.xmlParseService.parseXmlManually(this.editorView, options));
   }
 
   private runReplacingEdits<T>(action: () => T): T {

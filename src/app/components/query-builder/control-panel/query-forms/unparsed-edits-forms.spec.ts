@@ -5,12 +5,10 @@ import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../services/entity-services/link-entity.service';
 import { EditorTextService } from '../../services/editor-text.service';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { queryText } from '../../services/query-model-testing';
 import { UnparsedEditsService } from '../../services/unparsed-edits.service';
@@ -18,14 +16,15 @@ import { FakeDialogService, registerFakeEditor } from '../../services/unparsed-e
 import { ControlPanelComponent } from '../control-panel.component';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
 import { StringFormComponent } from './filter-condition-form/string-form/string-form.component';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 // PER-121: with edits in the XML editor that the tree does not have, nothing in a form may change the tree before the user answers
 describe('Query forms with unparsed edits in the XML editor', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let editorText: EditorTextService;
   let dialog: FakeDialogService;
-  let entity: QueryNode;
+  let entity: TestNode;
   let editor: ReturnType<typeof registerFakeEditor>['editor'];
 
   const column = (logicalName: string): AttributeModel => ({ logicalName, displayName: '', attributeType: 'String' });
@@ -45,9 +44,9 @@ describe('Query forms with unparsed edits in the XML editor', () => {
     vi.spyOn(attributeService, 'getJoinAttributes').mockReturnValue(of([column('name'), column('city')]));
     vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     editorText = TestBed.inject(EditorTextService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -64,8 +63,8 @@ describe('Query forms with unparsed edits in the XML editor', () => {
     discardPeriodicTasks();
   }
 
-  function select(node: QueryNode): void {
-    nodeTree.selectedNode$ = node;
+  function select(node: TestNode): void {
+    nodeTree.selectedNode = node;
     settle();
   }
 
@@ -78,7 +77,7 @@ describe('Query forms with unparsed edits in the XML editor', () => {
   }
 
   const input = (id: string) => fixture.nativeElement.querySelector('#' + id) as HTMLInputElement;
-  const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
+  const value = (node: TestNode, name: string) => node.value(name);
   const xml = () => queryText();
 
   function type(id: string, text: string): void {
@@ -94,7 +93,7 @@ describe('Query forms with unparsed edits in the XML editor', () => {
   }
 
   /** What the question does for a change in a form: the tree and the field stay, then Discard applies the change once. */
-  function expectAskedBeforeChange(attributeName: string, node: QueryNode, id: string, typed: string): void {
+  function expectAskedBeforeChange(attributeName: string, node: TestNode, id: string, typed: string): void {
     const treeBefore = xml();
     const before = value(node, attributeName);
     const shownBefore = input(id).value;
@@ -117,10 +116,10 @@ describe('Query forms with unparsed edits in the XML editor', () => {
   }
 
   it('root form: a typed value is not written to the fetch node before the answer', fakeAsync(() => {
-    select(nodeTree.getNodeTree().value.root);
+    select(nodeTree.root);
     editInEditor();
 
-    expectAskedBeforeChange('top', nodeTree.getNodeTree().value.root, 'root-top', '25');
+    expectAskedBeforeChange('top', nodeTree.root, 'root-top', '25');
     finish();
   }));
 
@@ -274,7 +273,7 @@ describe('Query forms with unparsed edits in the XML editor', () => {
   }));
 
   describe('the Link type of a link-entity', () => {
-    function pickLinkType(link: QueryNode, type: string): void {
+    function pickLinkType(link: TestNode, type: string): void {
       const control = fixture.debugElement.query(By.directive(LinkEntityFormComponent)).componentInstance.linkTypeFormControl;
       // The select writes its pick as a change that comes from the view
       control.setValue(type, { emitModelToViewChange: false });
@@ -327,7 +326,7 @@ describe('Query forms with unparsed edits in the XML editor', () => {
 
     cases.forEach(({ form, data, id, button, nodeName }) => {
       const attribute = 'alias';
-      function showWithAlias(): QueryNode {
+      function showWithAlias(): TestNode {
         const node = nodeTree.addNode(nodeName, entity);
         node.setAttribute(data, 'kept');
         select(node);

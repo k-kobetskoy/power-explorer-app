@@ -6,16 +6,13 @@ import { xml } from '@codemirror/lang-xml';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { of } from 'rxjs';
 import { ControlPanelComponent } from '../control-panel/control-panel.component';
-import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { AttributeData } from '../models/constants/attribute-data';
 import { BuilderCommandsService } from '../services/builder-commands.service';
 import { BuilderUiEventsService } from '../services/builder-ui-events.service';
 import { EditorTextService } from '../services/editor-text.service';
 import { EntityEntityService } from '../services/entity-services/entity-entity.service';
-import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { HISTORY_SETTLE_MS, QueryHistoryService } from '../services/query-history.service';
 import { queryText } from '../services/query-model-testing';
 import { ShortcutRegistryService } from '../services/shortcuts/shortcut-registry.service';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
@@ -23,6 +20,7 @@ import { FakeDialogService, registerFakeEditor } from '../services/unparsed-edit
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
 import { QueryStore } from '../store/query-store';
 import { TreePanelComponent } from './tree-panel.component';
+import { TestNode, TestQuery, testQuery } from '../services/query-testing';
 
 const QUERY = `
 <fetch top="10" distinct="true">
@@ -46,27 +44,26 @@ class BuilderPanesComponent { }
 
 describe('Tree panel on the store (PER-247)', () => {
   let dialog: FakeDialogService;
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let store: QueryStore;
 
   beforeEach(() => {
     dialog = new FakeDialogService();
     TestBed.configureTestingModule({
       imports: [BuilderPanesComponent],
-      providers: [...provideQueryBuilderTesting(), { provide: HISTORY_SETTLE_MS, useValue: 0 }, { provide: HlmDialogService, useValue: dialog }]
+      providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
     vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([]));
-    nodeTree = TestBed.inject(NodeTreeService);
-    TestBed.inject(QueryHistoryService);
+    nodeTree = testQuery();
     store = TestBed.inject(QueryStore);
   });
 
-  const root = (): QueryNode => nodeTree.getNodeTree().value.root;
+  const root = (): TestNode => nodeTree.root;
   const text = (): string => queryText(root());
-  const nodes = (): QueryNode[] => [...nodeTree.getNodeTree().value];
-  const selected = (): QueryNode => nodeTree.selectedNode;
+  const nodes = (): TestNode[] => nodeTree.nodes();
+  const selected = (): TestNode => nodeTree.selectedNode;
   /** The values as the old tree holds them: a number is not its text. */
-  const written = () => nodes().map(node => node.attributes$.value.map(attribute => [attribute.editorName, attribute.value$.value]));
+  const written = () => nodes().map(node => node.attributes.map(attribute => [attribute.name, attribute.value]));
 
   function parse(query: string): void {
     const view = new EditorView({ state: EditorState.create({ doc: query.trim(), extensions: [xml()] }) });
@@ -75,7 +72,7 @@ describe('Tree panel on the store (PER-247)', () => {
     flushMicrotasks();
   }
 
-  function addAttributes(...names: string[]): QueryNode[] {
+  function addAttributes(...names: string[]): TestNode[] {
     return names.map(name => {
       const node = nodeTree.addNode(QueryNodeData.Attribute.NodeName, root().next!);
       node.setAttribute(AttributeData.Attribute.Name, name);
@@ -137,7 +134,7 @@ describe('Tree panel on the store (PER-247)', () => {
     it('keeps the number that a form wrote, so one Undo takes it back', fakeAsync(() => {
       const fixture = render();
       const before = text();
-      nodeTree.selectedNode$ = root();
+      nodeTree.selectedNode = root();
       settle(fixture);
       const input = fixture.nativeElement.querySelector('#root-top') as HTMLInputElement;
       input.value = '7';
@@ -159,7 +156,7 @@ describe('Tree panel on the store (PER-247)', () => {
   describe('scrolling to the selected row', () => {
     it('happens when the selection or the whole query changes, not at an edit', fakeAsync(() => {
       const [first, second] = addAttributes('a', 'b');
-      nodeTree.selectedNode$ = first;
+      nodeTree.selectedNode = first;
       const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
       const fixture = render();
       flushMicrotasks();
@@ -169,7 +166,7 @@ describe('Tree panel on the store (PER-247)', () => {
       settle(fixture);
       expect(scrolled).not.toHaveBeenCalled();
 
-      nodeTree.selectedNode$ = second;
+      nodeTree.selectedNode = second;
       settle(fixture);
       expect(scrolled).toHaveBeenCalledTimes(1);
 
@@ -184,7 +181,7 @@ describe('Tree panel on the store (PER-247)', () => {
   describe('keys', () => {
     it('say what Ctrl+/ did', fakeAsync(() => {
       const [attribute] = addAttributes('a');
-      nodeTree.selectedNode$ = attribute;
+      nodeTree.selectedNode = attribute;
       const toggle = TestBed.inject(ShortcutRegistryService).handlerFor('toggle-off')!;
 
       expect(toggle.run()).toEqual({ text: 'Turn off' });
@@ -197,12 +194,12 @@ describe('Tree panel on the store (PER-247)', () => {
     it('select the next node after Delete, while a button selects the previous one', fakeAsync(() => {
       const [, middle, last] = addAttributes('a', 'b', 'c');
       const panel = TestBed.createComponent(TreePanelComponent).componentInstance;
-      nodeTree.selectedNode$ = middle;
+      nodeTree.selectedNode = middle;
       TestBed.inject(ShortcutRegistryService).handlerFor('delete-node')!.run();
       expect(selected()).toBe(last);
 
       panel.removeNode(last.id);
-      expect(selected().findAttribute('name')!.value$.value).toBe('a');
+      expect(selected().value('name')).toBe('a');
       finish();
     }));
   });

@@ -11,14 +11,12 @@ import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-mode
 import { ManyToManyModel, RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { QueryNode } from '../../../models/query-node';
 import { NodeError } from '../../../models/node-errors';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../../services/entity-services/link-entity.service';
 import { SessionStore } from 'src/app/services/session-store';
 import { LinkRelationMemory } from './link-relation-memory';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { queryText } from '../../../services/query-model-testing';
@@ -32,11 +30,12 @@ import { setTyping } from '../helpers/suggestions';
 import { AttributeFormComponent } from '../attribute-form/attribute-form.component';
 import { FilteredRelations, LinkEntityFormComponent } from './link-entity-form.component';
 import { JoinCard, RelationOption, defaultMode, describeJoin, findMatch, offeredRelation, relationOptions } from './link-join';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
 
 const linkTypeError: NodeError = { message: 'The link type is not valid.', field: AttributeData.Link.Type.EditorName, afterLeave: false };
 
 /** The errors the form of one node is given, in place of those of the validation. */
-function errorsOfNode(node: QueryNode, errors: NodeError[]): BehaviorSubject<NodeError[]> {
+function errorsOfNode(node: TestNode, errors: NodeError[]): BehaviorSubject<NodeError[]> {
   const errors$ = new BehaviorSubject(errors);
   const checks = TestBed.inject(QueryChecksService);
   const real = checks.nodeErrors$.bind(checks);
@@ -46,8 +45,8 @@ function errorsOfNode(node: QueryNode, errors: NodeError[]): BehaviorSubject<Nod
 
 describe('Link entity form', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
   let getJoinAttributes: Mock;
 
   const column = (logicalName: string): AttributeModel => ({ logicalName, displayName: '', attributeType: 'String' });
@@ -91,8 +90,8 @@ describe('Link entity form', () => {
       attributeService.getJoinAttributes(name, loading).pipe(map(usable => ({ usable, unsupported: [] }))));
     vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of(linkEntities));
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -103,8 +102,8 @@ describe('Link entity form', () => {
     fixture.detectChanges();
   }
 
-  function select(node: QueryNode): LinkEntityFormComponent {
-    nodeTree.selectedNode$ = node;
+  function select(node: TestNode): LinkEntityFormComponent {
+    nodeTree.selectedNode = node;
     settle();
     return form();
   }
@@ -119,7 +118,7 @@ describe('Link entity form', () => {
     discardPeriodicTasks();
   }
 
-  function addLink(values: { [name: string]: string } = {}): QueryNode {
+  function addLink(values: { [name: string]: string } = {}): TestNode {
     const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
     const attributes: { [name: string]: IAttributeData } = {
       name: AttributeData.Link.Entity, from: AttributeData.Link.From, to: AttributeData.Link.To,
@@ -132,7 +131,7 @@ describe('Link entity form', () => {
   }
 
   const xmlText = () => queryText();
-  const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
+  const value = (node: TestNode, name: string) => node.value(name);
   const card = (link: LinkEntityFormComponent) => {
     let latest!: JoinCard;
     link.card$.pipe(take(1)).subscribe(result => latest = result);
@@ -646,7 +645,7 @@ describe('Link entity form', () => {
   });
 
   describe('a relationship the user left (PER-96)', () => {
-    function breakTo(link: QueryNode, linkForm: LinkEntityFormComponent) {
+    function breakTo(link: TestNode, linkForm: LinkEntityFormComponent) {
       linkForm.toAttributeFormControl.setValue('name');
       settle();
       expect(value(link, 'to')).toBe('name');
@@ -782,7 +781,7 @@ describe('Link entity form', () => {
         doc: '<fetch><entity name="account"><link-entity name="contact" from="parentcustomerid" to="name" /></entity></fetch>' }) });
       TestBed.inject(XmlParseService).parseXmlManually(view);
       tick(50);
-      const parsed = nodeTree.getNodeTree().value.root.next!.next;
+      const parsed = nodeTree.root.next!.next;
 
       const linkForm = select(parsed!);
 
@@ -1413,7 +1412,7 @@ describe('Link entity form', () => {
 
     const flat = () => xmlText().replace(/\s+/g, ' ');
     const selected = () => {
-      let node!: QueryNode;
+      let node!: TestNode;
       nodeTree.selectedNode$.pipe(take(1)).subscribe(current => node = current);
       return node;
     };
@@ -1523,7 +1522,7 @@ describe('Link entity form', () => {
       expect(value(target, 'link-type')).toBeUndefined();
       expect(note()).toBe('Returns no columns of this table, only filters the parent rows. Link type of this N:N pair: any, set on accountleads');
 
-      nodeTree.selectedNode$ = target.parent!;
+      nodeTree.selectedNode = target.parent!;
       settle();
       expect(note()).toBe('Returns no columns of this table, only filters the parent rows');
       expect(fixture.nativeElement.querySelector('#error-link-type')).toBeNull();
@@ -1546,7 +1545,7 @@ describe('Link entity form', () => {
       tick(50);
 
       expect(queryText()).toBe(built);
-      const intersect = nodeTree.getNodeTree().value.root.next!.next;
+      const intersect = nodeTree.root.next!.next;
       const target = intersect!.next;
       expect(value(intersect!, 'name')).toBe('accountleads');
       expect(value(target!, 'name')).toBe('lead');
@@ -1564,7 +1563,7 @@ describe('Link entity form', () => {
       TestBed.inject(XmlParseService).parseXmlManually(view);
       tick(50);
 
-      const intersect = nodeTree.getNodeTree().value.root.next!.next;
+      const intersect = nodeTree.root.next!.next;
       expect(card(select(intersect!)).text).toBe('accountleads_association · N:N · intersect table of account and lead');
       expect(card(select(intersect!.next!)).text).toBe('accountleads_association · N:N via accountleads');
       view.destroy();
@@ -1778,7 +1777,7 @@ describe('Link entity form', () => {
 
         expect(flat()).toContain(leadPair);
         expect(card(linkForm).text).toBe('accountleads_association · N:N via accountleads · restored From and To');
-        expect(link.parent!.findAttribute('intersect')!.value$.value).toBe('true');
+        expect(link.parent!.value('intersect')).toBe('true');
         finish();
       }));
 
@@ -1801,7 +1800,7 @@ describe('Link entity form', () => {
     describe('on the query store (PER-251)', () => {
       const element = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
       const input = () => element('#link-entity-name') as HTMLInputElement;
-      const memory = (node: QueryNode) => TestBed.inject(LinkRelationMemory).get(node.id)?.relation.SchemaName;
+      const memory = (node: TestNode) => TestBed.inject(LinkRelationMemory).get(node.id)?.relation.SchemaName;
 
       function search(text: string): void {
         input().focus();
@@ -1935,7 +1934,7 @@ describe('Link entity form', () => {
     const note = () => element('#entity-columns-note')?.textContent?.replace(/\s+/g, ' ').trim();
     const describedBy = () => element('#link-entity-name').getAttribute('aria-describedby')?.split(' ');
 
-    function addChild(link: QueryNode, column: string): void {
+    function addChild(link: TestNode, column: string): void {
       nodeTree.addNode(QueryNodeData.Attribute.NodeName, link).setAttribute(AttributeData.Attribute.Name, column);
     }
 
@@ -2006,10 +2005,10 @@ describe('Link entity form', () => {
       link.setAttribute(AttributeData.Link.Entity, 'contact');
       link.setAttribute(AttributeData.Link.From, 'contactid');
       link.setAttribute(AttributeData.Link.To, 'nope');
-      nodeTree.selectedNode$ = entity;
+      nodeTree.selectedNode = entity;
       settleNote();
 
-      expect(link.getParentEntity()).toBe(entity);
+      expect(link.parent!.parent).toBe(entity);
       expect(fixture.nativeElement.querySelector('app-entity-form')).not.toBeNull();
       expect(note()).toBe('1 node uses a column that account does not have. It is marked as an error in the tree.');
       finish();

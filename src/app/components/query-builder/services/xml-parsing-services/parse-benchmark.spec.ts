@@ -3,21 +3,21 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
-import { NodeTreeService } from '../node-tree.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { generateFetchXml } from './generate-fetch-xml';
 import { queryText } from '../query-model-testing';
 import { QueryStore } from '../../store/query-store';
+import { TestQuery, testQuery } from '../query-testing';
 
 describe('Parse / render benchmark', () => {
   let parseService: XmlParseService;
-  let nodeTreeService: NodeTreeService;
+  let nodeTreeService: TestQuery;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     parseService = TestBed.inject(XmlParseService);
-    nodeTreeService = TestBed.inject(NodeTreeService);
+    nodeTreeService = testQuery();
   });
 
   afterEach(() => view?.destroy());
@@ -45,7 +45,7 @@ describe('Parse / render benchmark', () => {
 
         let treeCount = 0;
         let xmlCount = 0;
-        const treeSub = nodeTreeService.getNodeTree().subscribe(() => treeCount++);
+        const treeSub = nodeTreeService.store.tree$.subscribe(() => treeCount++);
         const xmlSub = TestBed.inject(QueryStore).tree$.subscribe(() => xmlCount++);
         treeCount = 0;
         xmlCount = 0;
@@ -70,7 +70,7 @@ describe('Parse / render benchmark', () => {
         xmlSub.unsubscribe();
       }
 
-      const parsedNodes = [...nodeTreeService.getNodeTree().value].length;
+      const parsedNodes = nodeTreeService.nodes().length;
 
       console.log(`[benchmark] nodes=${nodeCount} runs=${RUNS} parse median=${median(parseTimes).toFixed(1)}ms ` +
         `render median=${median(renderTimes).toFixed(1)}ms ` +

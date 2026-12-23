@@ -1,22 +1,11 @@
 /**
  * The action cases done with commands of the store: the same XML, selection, undo steps and question about unparsed
- * edits as the forms give (`actions.spec.ts`, `actions-unparsed.spec.ts`). After every action the old tree and the
- * store hold the same.
+ * edits as the forms give (`actions.spec.ts`, `actions-unparsed.spec.ts`).
  */
 import { fakeAsync } from '@angular/core/testing';
 import { COMMAND_CASES, arrange, checkHistory } from './action-runner';
 import { ActionCase } from './action-types';
 import { CommandDriver } from './command-driver';
-
-/**
- * D6 (design note of PER-236): a command is one undo step, where a field makes two. The step left is the last one
- * of the table. Emptying a pair stays two commands, as in the table.
- */
-const ONE_STEP = [
-  'takes the alias away when a column is written',
-  'starts over when another column is typed',
-  'writes the first word of an empty Between',
-];
 
 /** Actions that do not change the query. */
 const LOOKING: string[] = ['select', 'toggle', 'expandAll', 'collapseAll', 'treeKey', 'listEntities'];
@@ -27,22 +16,12 @@ const looks = ({ action }: ActionCase): boolean => LOOKING.some(key => key in ac
 
 const changes = (testCase: ActionCase): boolean => !looks(testCase) && !('parse' in testCase.action) && testCase.undo?.length !== 0;
 
-const withCommandSteps = (testCase: ActionCase): ActionCase => ONE_STEP.includes(testCase.name)
-  ? { ...testCase, undo: testCase.undo!.slice(-1), redo: testCase.redo?.slice(-1) }
-  : testCase;
-
 const start = () => CommandDriver.start();
 
 describe('actions done with commands', () => {
-  it('has every case it gives one step', () => {
-    const names = COMMAND_CASES.flatMap(([, cases]) => cases).map(testCase => testCase.name);
-
-    expect(ONE_STEP.filter(name => !names.includes(name))).toEqual([]);
-  });
-
   for (const [group, cases] of COMMAND_CASES) {
     describe(group, () => {
-      for (const testCase of cases.map(withCommandSteps)) {
+      for (const testCase of cases) {
         it(testCase.name, fakeAsync(() => {
           const arranged = arrange(testCase, start);
           const { driver } = arranged;
@@ -69,7 +48,7 @@ describe('actions done with commands, with unparsed text in the editor', () => {
 
   for (const [group, cases] of COMMAND_CASES) {
     describe(group, () => {
-      for (const testCase of cases.filter(changes).map(withCommandSteps)) {
+      for (const testCase of cases.filter(changes)) {
         it(`${testCase.name}: Discard does it once`, fakeAsync(() => {
           const arranged = arrangeWithUnparsedText(testCase);
           const { driver } = arranged;

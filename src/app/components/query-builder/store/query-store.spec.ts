@@ -6,12 +6,9 @@ import { addNode, duplicateNode, moveNode, removeNode, setDisabled } from '../co
 import { indexOf } from '../core/tree-index';
 import { collapseAll, select, toggleExpanded } from '../core/view-commands';
 import { IAttributeData } from '../models/constants/attribute-data';
-import { NODE_TAGS } from '../models/node-types';
 import { ActionDriver } from '../parity/action-driver';
 import { NodePath } from '../parity/case-types';
 import { CommandDriver } from '../parity/command-driver';
-import { NodeTreeService } from '../services/node-tree.service';
-import { MIGRATED_FORM_TAGS } from './old-tree-patcher';
 import { QueryStore } from './query-store';
 
 const XML = '<fetch top="50"><entity name="account"><attribute name="name" /><attribute name="revenue" alias="total" />'
@@ -34,122 +31,16 @@ function startLoaded(): CommandDriver {
 
 const idOf = (driver: CommandDriver | ActionDriver, path: NodePath) => driver.builder.node(path).id;
 
-/** Counts the events of the old tree from now on. */
-function countEvents() {
-  const nodeTree = TestBed.inject(NodeTreeService);
-  const counts = { nodeTree: 0, treeChanged: 0 };
-  nodeTree.getNodeTree().subscribe(() => counts.nodeTree++);
-  nodeTree.treeChanged$.subscribe(() => counts.treeChanged++);
-  counts.nodeTree = 0;
-  return counts;
-}
-
 function answer(driver: CommandDriver, choice: 'discard' | 'cancel' | 'parse'): void {
   document.querySelector<HTMLElement>(`[data-testid="unparsed-${choice}"]`)!.click();
   driver.settle();
 }
 
 describe('QueryStore', () => {
-  describe('the old tree', () => {
-    it('keeps the objects of the nodes through commands', fakeAsync(() => {
-      const driver = startLoaded();
-      const attribute = driver.builder.node(SECOND);
-      const condition = driver.builder.node(CONDITION);
-
-      driver.store.dispatch(setAttribute(attribute.id, 'alias', 'sum'));
-      driver.store.dispatch(moveNode(attribute.id, -1));
-      driver.store.dispatch(addNode(idOf(driver, 'entity'), 'order'));
-      driver.settle();
-
-      expect(driver.builder.node(ATTRIBUTE)).toBe(attribute);
-      expect(driver.builder.node(CONDITION)).toBe(condition);
-      driver.destroy();
-    }));
-
-    it('takes a removed attribute away from the old node', fakeAsync(() => {
-      const driver = startLoaded();
-      const node = driver.builder.node(SECOND);
-
-      driver.store.dispatch(removeAttribute(node.id, 'alias'));
-      driver.settle();
-
-      expect(node.findAttribute('alias')).toBeUndefined();
-      expect(driver.builder.xml()).not.toContain('total');
-      driver.destroy();
-    }));
-
-    it('keeps a node closed that was closed by a click', fakeAsync(() => {
-      const driver = startLoaded();
-      // Closing a node reports nothing
-      TestBed.inject(NodeTreeService).toggleNode(driver.builder.node('entity/filter'));
-
-      driver.store.dispatch(setAttribute(idOf(driver, ATTRIBUTE), 'alias', 'x'));
-      driver.settle();
-
-      expect(driver.builder.collapsedPaths()).toEqual(['entity/filter']);
-      driver.destroy();
-    }));
-
-    it('keeps a write of a form that the store has not read yet', fakeAsync(() => {
-      const driver = startLoaded();
-      const second = idOf(driver, SECOND);
-      driver.builder.node(ATTRIBUTE).setAttribute(alias, 'direct');
-
-      driver.store.dispatch(setAttribute(second, 'alias', 'command'));
-      driver.settle();
-
-      expect(driver.builder.xml()).toContain('alias="direct"');
-      expect(driver.builder.xml()).toContain('alias="command"');
-      driver.destroy();
-    }));
-
-    it('reports a change of a field once, without a new list of nodes', fakeAsync(() => {
-      const driver = startLoaded();
-      const id = idOf(driver, ATTRIBUTE);
-      const counts = countEvents();
-
-      driver.store.dispatch(setAttribute(id, 'alias', 'x'));
-
-      expect(counts).toEqual({ nodeTree: 0, treeChanged: 1 });
-      driver.destroy();
-    }));
-
-    it('reports a change of the structure once on each stream', fakeAsync(() => {
-      const driver = startLoaded();
-      const [entity, filter, second] = [idOf(driver, 'entity'), idOf(driver, 'entity/filter'), idOf(driver, SECOND)];
-      const counts = countEvents();
-
-      for (const command of [addNode(entity, 'filter'), moveNode(second, -1), setDisabled(filter, true), removeNode(second)]) {
-        counts.nodeTree = counts.treeChanged = 0;
-
-        driver.store.dispatch(command);
-
-        expect(counts).toEqual({ nodeTree: 1, treeChanged: 1 });
-      }
-      driver.destroy();
-    }));
-
-    it('is drawn again after a view command, with no change of the query', fakeAsync(() => {
-      const driver = startLoaded();
-      const filter = idOf(driver, 'entity/filter');
-      const counts = countEvents();
-
-      driver.store.dispatch(toggleExpanded(filter));
-
-      expect(counts).toEqual({ nodeTree: 1, treeChanged: 0 });
-      expect(driver.builder.node(CONDITION).visible).toBe(false);
-
-      counts.nodeTree = 0;
-      driver.store.dispatch(select(filter));
-
-      expect(counts).toEqual({ nodeTree: 0, treeChanged: 0 });
-      driver.destroy();
-    }));
-
+  describe('new nodes', () => {
     it('marks as new what "add" made, so that its form does not show errors yet', fakeAsync(() => {
       const driver = startLoaded();
-      const nodeTree = TestBed.inject(NodeTreeService);
-      const isNew = (path: NodePath) => nodeTree.isNewNode(driver.builder.node(path));
+      const isNew = (path: NodePath) => driver.store.isNewNode(idOf(driver, path));
 
       driver.store.dispatch(addNode(idOf(driver, 'entity'), 'filter'));
       driver.store.dispatch(duplicateNode(idOf(driver, ATTRIBUTE)));
@@ -162,7 +53,6 @@ describe('QueryStore', () => {
 
     it('marks a new link to the target of a pair, and not the intersect link', fakeAsync(() => {
       const driver = startLoaded();
-      const nodeTree = TestBed.inject(NodeTreeService);
       const link = idOf(driver, 'entity/link-entity');
       driver.store.dispatch(pickManyToMany(link, {
         intersect: { entity: 'accountlead', from: 'accountid', to: 'accountid' },
@@ -172,8 +62,8 @@ describe('QueryStore', () => {
 
       driver.store.dispatch(addTargetLink(intersect.id, { entity: 'campaign', from: 'campaignid', to: 'campaignid' }));
 
-      expect(nodeTree.isNewNode(intersect)).toBe(false);
-      expect(nodeTree.isNewNode(driver.builder.node('entity/link-entity/link-entity[1]'))).toBe(true);
+      expect(driver.store.isNewNode(intersect.id)).toBe(false);
+      expect(driver.store.isNewNode(idOf(driver, 'entity/link-entity/link-entity[1]'))).toBe(true);
       driver.destroy();
     }));
   });
@@ -264,10 +154,6 @@ describe('QueryStore', () => {
           refused.push(from);
         }
       };
-      const changes = TestBed.inject(NodeTreeService).treeChanged$.subscribe(() => tryDispatch('old tree'));
-      driver.store.dispatch(setAttribute(id, 'alias', 'x'));
-      changes.unsubscribe();
-
       let first = true;
       const states = driver.store.state$.subscribe(() => {
         if (!first) tryDispatch('state');
@@ -277,20 +163,7 @@ describe('QueryStore', () => {
       states.unsubscribe();
       driver.settle();
 
-      expect(refused).toEqual(['old tree', 'state']);
-      driver.destroy();
-    }));
-
-    it('gives the new state to who reads it from an event of the old tree', fakeAsync(() => {
-      const driver = startLoaded();
-      const id = idOf(driver, ATTRIBUTE);
-      const seen: string[] = [];
-      TestBed.inject(NodeTreeService).treeChanged$.subscribe(() =>
-        seen.push(indexOf(driver.store.state.tree).byId.get(id)!.attributes.map(attribute => attribute.value).join()));
-
-      driver.store.dispatch(setAttribute(id, 'alias', 'x'));
-
-      expect(seen).toEqual(['name,x']);
+      expect(refused).toEqual(['state']);
       driver.destroy();
     }));
   });
@@ -354,63 +227,28 @@ describe('QueryStore', () => {
     }));
   });
 
-  // Every form has moved, so one tag is taken out to stand for a form that has not
-  describe('with the old forms', () => {
-    const migrated = new Set(NODE_TAGS.filter(tag => tag !== 'link-entity'));
-
-    function startWithForms() {
-      const driver = ActionDriver.start({ providers: [{ provide: MIGRATED_FORM_TAGS, useValue: migrated }] });
+  describe('with the forms', () => {
+    it('keeps the form, the focus and the cursor through commands on the structure', fakeAsync(() => {
+      const driver = ActionDriver.start();
       driver.load(XML);
       const store = TestBed.inject(QueryStore);
       const settle = () => driver.perform({ select: driver.builder.selectedPath() });
-      return { driver, store, settle };
-    }
-
-    it('refuses to change the attributes of the selected node, before anything is written', fakeAsync(() => {
-      const { driver, store, settle } = startWithForms();
-      driver.perform({ select: 'entity/link-entity' });
-      const id = idOf(driver, 'entity/link-entity');
-      const xml = driver.state().xml;
-      const state = store.state;
-      const counts = countEvents();
-
-      expect(() => store.dispatch(setAttribute(id, 'alias', 'x'))).toThrowError(/has not moved to the store/);
-      settle();
-
-      expect(counts).toEqual({ nodeTree: 0, treeChanged: 0 });
-      expect(driver.state().xml).toBe(xml);
-      expect(store.state).toBe(state);
-      driver.destroy();
-    }));
-
-    it('changes a node that is not selected', fakeAsync(() => {
-      const { driver, store, settle } = startWithForms();
-      driver.perform({ select: ATTRIBUTE });
-
-      store.dispatch(setAttribute(idOf(driver, SECOND), 'alias', 'other'));
-      settle();
-
-      expect(driver.state().xml).toContain('alias="other"');
-      driver.destroy();
-    }));
-
-    it('keeps the form, the focus and the cursor through commands on the structure', fakeAsync(() => {
-      const { driver, store, settle } = startWithForms();
       driver.perform({ select: SECOND });
       const selected = idOf(driver, SECOND);
       const [first, link, filter] = [idOf(driver, ATTRIBUTE), idOf(driver, 'entity/link-entity'), idOf(driver, 'entity/filter')];
       const input = document.querySelector<HTMLInputElement>('#attribute-alias')!;
       input.focus();
       input.setSelectionRange(2, 2);
-      const counts = countEvents();
+      let trees = 0;
+      store.tree$.subscribe(() => trees++);
 
       for (const command of [moveNode(selected, -1), setDisabled(filter, true), removeNode(first), setDisabled(selected, true), removeNode(link)]) {
-        counts.nodeTree = counts.treeChanged = 0;
+        trees = 0;
 
         store.dispatch(command);
         settle();
 
-        expect(counts).toEqual({ nodeTree: 1, treeChanged: 1 });
+        expect(trees).toBe(1);
         expect(document.querySelector('#attribute-alias')).toBe(input);
         expect(document.activeElement).toBe(input);
         expect([input.value, input.selectionStart]).toEqual(['total', 2]);

@@ -1,7 +1,6 @@
 import { Component, EventEmitter, OnInit, Output, OnDestroy, ChangeDetectionStrategy, inject, viewChild } from '@angular/core';
 import { Observable, Subject, Subscription, map, takeUntil, BehaviorSubject, combineLatest, distinctUntilChanged, filter, finalize, merge, of, shareReplay, skip, startWith, switchMap, take, timeout, timer } from 'rxjs';
 import { BrnTooltip } from '@spartan-ng/brain/tooltip';
-import { NodeTreeService } from '../services/node-tree.service';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { QueryChecksService, isListedByExecute } from '../services/query-checks.service';
@@ -15,6 +14,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { describeError } from '../models/node-errors';
+import { NODE_TYPES } from '../models/node-types';
 import { ExecuteHint, ExecuteState, HintGroup, buildHint, canRun, isStillChecking, label } from './execute-hint';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmLabel } from '@spartan-ng/helm/label';
@@ -91,7 +91,6 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   readonly executeKeysTip$ = inject(ShortcutKeysService).keys$('execute').pipe(map(keys => tooltipWithKeys('Execute', keys)));
 
   constructor(
-    private nodeTreeProcessor: NodeTreeService,
     private xmlExecutorService: XmlExecutorService,
     private skipValidationService: SkipValidationService
   ) {
@@ -100,7 +99,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     const state$: Observable<ExecuteState> = combineLatest([
       this.checks.checks$.pipe(map(checks => checks.canExecute), startWith(false)),
       this.skipValidationService.changes$,
-      this.nodeTreeProcessor.getNodeTree().pipe(map(tree => !!tree?.root?.next)),
+      this.store.tree$.pipe(map(tree => !!tree.children.length)),
       this.executeSourceService.source$,
       this.editorTextService.text$,
       this.unparsedEdits.hasEdits$
@@ -119,7 +118,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   /** The errors per node, with what the tree shows for the node. */
   private hintGroups$(): Observable<HintGroup[]> {
     return this.checks.executeErrors$.pipe(map(groups => groups.map((group): HintGroup => ({
-      type: group.node?.nodeName ?? 'Query',
+      type: group.node ? NODE_TYPES[group.node.tag].label : 'Query',
       text: group.label.trim(),
       errors: group.errors.map(error => describeError(group.node, error))
     }))));
@@ -211,8 +210,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
 
     const edited$ = merge(
       this.editorTextService.text$.pipe(skip(1)),
-      this.nodeTreeProcessor.treeChanged$,
-      this.nodeTreeProcessor.getNodeTree().pipe(skip(1))
+      this.store.tree$.pipe(skip(1))
     );
 
     // The new tree is read now: the streams below would start with the result of the tree before Parse
@@ -240,7 +238,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     return {
       isValid: !!this.checks.current()?.canExecute,
       skipValidation: this.skipValidationService.value,
-      hasEntity: !!this.nodeTreeProcessor.getNodeTree().value?.root?.next,
+      hasEntity: !!this.store.state.tree.children.length,
       source: this.executeSourceService.source,
       editorText: this.editorTextService.text,
       unparsedEdits: this.unparsedEdits.hasEdits

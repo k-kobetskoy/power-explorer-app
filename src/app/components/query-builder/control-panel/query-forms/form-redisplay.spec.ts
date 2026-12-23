@@ -3,23 +3,22 @@ import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { AttributeData, IAttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
 import { BooleanEntityService } from '../../services/entity-services/boolean-entity.service';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../services/entity-services/link-entity.service';
 import { PicklistEntityService } from '../../services/entity-services/picklist-entity.service';
 import { StatusEntityService } from '../../services/entity-services/status-entity.service';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { TreePanelComponent } from '../../tree-panel/tree-panel.component';
 import { ControlPanelComponent } from '../control-panel.component';
 import { RootFormComponent } from './root-form/root-form.component';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 describe('Query forms: a node selected again shows its values', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
 
   const column = (logicalName: string, attributeType: string) => ({ logicalName, displayName: '', attributeType });
   const options = [{ value: 1, label: 'Active' }, { value: 2, label: 'Inactive' }];
@@ -42,8 +41,8 @@ describe('Query forms: a node selected again shows its values', () => {
     vi.spyOn(TestBed.inject(BooleanEntityService), 'getBooleanValues').mockReturnValue(of(
       { true: { value: 1, label: 'Yes' }, false: { value: 0, label: 'No' } } as never));
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -56,8 +55,8 @@ describe('Query forms: a node selected again shows its values', () => {
     fixture.detectChanges();
   }
 
-  function select(node: QueryNode): void {
-    nodeTree.selectedNode$ = node;
+  function select(node: TestNode): void {
+    nodeTree.selectedNode = node;
     settle();
   }
 
@@ -74,7 +73,7 @@ describe('Query forms: a node selected again shows its values', () => {
   }
 
   /** Selects the node, another one of a different kind, then the node again, and reads its fields. */
-  function expectFields(node: QueryNode, expected: { [id: string]: string }): void {
+  function expectFields(node: TestNode, expected: { [id: string]: string }): void {
     const other = node === entity ? nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity) : entity;
     const read = () => Object.keys(expected).reduce((values, id) => ({ ...values, [id]: shown(id) }), {});
 
@@ -89,7 +88,7 @@ describe('Query forms: a node selected again shows its values', () => {
     discardPeriodicTasks();
   }
 
-  function add(nodeName: string, attributes: [IAttributeData, string][], parent = entity): QueryNode {
+  function add(nodeName: string, attributes: [IAttributeData, string][], parent = entity): TestNode {
     const node = nodeTree.addNode(nodeName, parent);
     for (const [attribute, value] of attributes) {
       node.setAttribute(attribute, value);
@@ -101,7 +100,7 @@ describe('Query forms: a node selected again shows its values', () => {
     [AttributeData.Condition.Attribute, attribute], [AttributeData.Condition.Operator, operator], [AttributeData.Condition.Value, value]]);
 
   it('fetch shows the error of an invalid top under the field', fakeAsync(() => {
-    const fetch = nodeTree.getNodeTree().value.root;
+    const fetch = nodeTree.root;
     fetch.setAttribute(AttributeData.Root.Top, 'abc');
     select(entity);
     select(fetch);
@@ -118,7 +117,7 @@ describe('Query forms: a node selected again shows its values', () => {
   }));
 
   it('fetch does not erase a number that is not complete (PER-248)', fakeAsync(() => {
-    select(nodeTree.getNodeTree().value.root);
+    select(nodeTree.root);
     const form: RootFormComponent = fixture.debugElement.query(By.directive(RootFormComponent)).componentInstance;
     form.topFormControl.setValue('10');
     const setValue = vi.spyOn(form.topFormControl, 'setValue');
@@ -178,7 +177,7 @@ describe('Query forms: a node selected again shows its values', () => {
       const node = condition('donotemail', 'eq', value);
       select(node);
       expect(shown('boolean-value'), value).toBe(label);
-      expect(node.findAttribute(AttributeData.Condition.Value.EditorName)!.value$.value, value).toBe(value);
+      expect(node.value(AttributeData.Condition.Value.EditorName), value).toBe(value);
       nodeTree.removeNode(node);
     }
     fixture.destroy();
@@ -197,7 +196,7 @@ describe('Query forms: a node selected again shows its values', () => {
       const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#scalar-value');
       expect(input!.type, operator).toBe('date');
       expect(input!.value, operator).toBe('2026-01-05');
-      expect(node.findAttribute(AttributeData.Condition.Value.EditorName)!.value$.value, operator).toBe('2026-01-05T10:30:00');
+      expect(node.value(AttributeData.Condition.Value.EditorName), operator).toBe('2026-01-05T10:30:00');
       nodeTree.removeNode(node);
     }
     fixture.destroy();
@@ -212,7 +211,7 @@ describe('Query forms: a node selected again shows its values', () => {
     input!.value = '2026-02-03';
     input!.dispatchEvent(new Event('input'));
     settle();
-    expect(node.findAttribute(AttributeData.Condition.Value.EditorName)!.value$.value).toBe('2026-02-03');
+    expect(node.value(AttributeData.Condition.Value.EditorName)).toBe('2026-02-03');
     fixture.destroy();
     flush();
     discardPeriodicTasks();
@@ -224,7 +223,7 @@ describe('Query forms: a node selected again shows its values', () => {
       const node = condition('createdon', 'eq', value);
       select(node);
       expect(shown('scalar-value'), value).toBe(shownValue);
-      expect(node.findAttribute(AttributeData.Condition.Value.EditorName)!.value$.value, value).toBe(value);
+      expect(node.value(AttributeData.Condition.Value.EditorName), value).toBe(value);
       nodeTree.removeNode(node);
     }
     fixture.destroy();
@@ -239,7 +238,7 @@ describe('Query forms: a node selected again shows its values', () => {
     input!.value = '2026-02-03T04:05';
     input!.dispatchEvent(new Event('input'));
     settle();
-    expect(node.findAttribute(AttributeData.Condition.Value.EditorName)!.value$.value).toBe('2026-02-03T04:05');
+    expect(node.value(AttributeData.Condition.Value.EditorName)).toBe('2026-02-03T04:05');
     fixture.destroy();
     flush();
     discardPeriodicTasks();
@@ -256,14 +255,14 @@ describe('Query forms: a node selected again shows its values', () => {
   }));
 
   it('root', fakeAsync(() => {
-    const root = nodeTree.getNodeTree().value.root;
+    const root = nodeTree.root;
     root.setAttribute(AttributeData.Root.Top, '10');
     root.setAttribute(AttributeData.Root.DataSource, 'retained');
     expectFields(root, { 'root-top': '10', 'root-data-source': 'Retained (long-term retention)' });
   }));
 
   it('root with data source bin', fakeAsync(() => {
-    const root = nodeTree.getNodeTree().value.root;
+    const root = nodeTree.root;
     root.setAttribute(AttributeData.Root.DataSource, 'bin');
     expectFields(root, { 'root-data-source': 'Deleted (recycle bin)' });
   }));

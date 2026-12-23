@@ -2,12 +2,11 @@ import { Subject } from 'rxjs';
 import { TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
-import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { QueryNode } from '../models/query-node';
 import { QueryChecks, QueryChecksService } from '../services/query-checks.service';
 import { TreePanelComponent } from './tree-panel.component';
 import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
+import { TestNode, testQuery } from '../services/query-testing';
 
 describe('Tree panel: the keys of the row menu and of Delete (PER-126)', () => {
   beforeEach(() => localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY));
@@ -49,8 +48,8 @@ describe('Tree panel: Add another on a value node', () => {
 
   it('is offered under a multi-value operator only', fakeAsync(() => {
     TestBed.configureTestingModule({ imports: [TreePanelComponent], providers: [...provideQueryBuilderTesting()] });
-    const nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next;
+    const nodeTree = testQuery();
+    const entity = nodeTree.root.next;
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     const condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, 'name');
@@ -79,14 +78,14 @@ describe('Tree panel: the marks of a node', () => {
 
   function setup() {
     TestBed.configureTestingModule({ imports: [TreePanelComponent], providers: [...provideQueryBuilderTesting()] });
-    const nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next;
+    const nodeTree = testQuery();
+    const entity = nodeTree.root.next;
     const results$ = new Subject<QueryChecks>();
     Object.defineProperty(TestBed.inject(QueryChecksService), 'checks$', { value: results$ });
     const fixture = TestBed.createComponent(TreePanelComponent);
     const render = () => { fixture.detectChanges(); tick(100); fixture.detectChanges(); };
     /** The same answer for each of the nodes. */
-    const answer = (nodes: QueryNode[], errors: string[], waiting = false) => results$.next({
+    const answer = (nodes: TestNode[], errors: string[], waiting = false) => results$.next({
       byNode: new Map(nodes.map(node => [node.id, { problems: [], errors, checkingFields: new Set(waiting ? ['name'] : []) }]))
     } as unknown as QueryChecks);
     return { nodeTree, entity: entity!, answer, fixture, render };

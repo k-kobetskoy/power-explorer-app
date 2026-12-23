@@ -7,23 +7,22 @@ import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { QueryNode } from '../../../models/query-node';
 import { AttributeEntityService, DateColumns } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { EditorTextService } from '../../../services/editor-text.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { queryText } from '../../../services/query-model-testing';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../../services/unparsed-edits-testing';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { ScalarValueFormComponent } from './scalar-value-form/scalar-value-form.component';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
 
 // PER-175: a column that holds only a day has no operators of hours and minutes, and its value is a day
 describe('Date operators and the value field follow what a date column holds', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let condition: QueryNode;
+  let nodeTree: TestQuery;
+  let condition: TestNode;
   let getDateColumns: Mock;
   let dialog: FakeDialogService;
 
@@ -47,8 +46,8 @@ describe('Date operators and the value field follow what a date column holds', (
     vi.spyOn(attributeService, 'getAttributes').mockReturnValue(of([attribute]));
     getDateColumns = vi.spyOn(attributeService, 'getDateColumns').mockReturnValue(columns);
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next;
+    nodeTree = testQuery();
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
@@ -56,7 +55,7 @@ describe('Date operators and the value field follow what a date column holds', (
     condition.setAttribute(AttributeData.Condition.Operator, operator);
     if (value) condition.setAttribute(AttributeData.Condition.Value, value);
     fixture = TestBed.createComponent(ControlPanelComponent);
-    nodeTree.selectedNode$ = condition;
+    nodeTree.selectedNode = condition;
     settle();
   }
 
@@ -189,14 +188,14 @@ describe('Date operators and the value field follow what a date column holds', (
       const treeBefore = xml();
 
       expect(valueInput().value).toBe('1990-01-01');
-      expect(condition.findAttribute('value')!.value$.value).toBe('1990-01-01T10:30:00');
+      expect(condition.value('value')).toBe('1990-01-01T10:30:00');
       expect(xml()).toBe(treeBefore);
 
       valueInput().value = '1991-02-03';
       valueInput().dispatchEvent(new Event('input'));
       settle();
 
-      expect(condition.findAttribute('value')!.value$.value).toBe('1991-02-03');
+      expect(condition.value('value')).toBe('1991-02-03');
       finish();
     }));
   });
@@ -212,8 +211,8 @@ describe('Date operators and the value field follow what a date column holds', (
     expect(offered()).not.toContain('last-x-hours');
     expect(form().operatorFormControl.value).toBe('last-x-hours');
     expect(form().valueFormControl.value).toBe('5');
-    expect(condition.findAttribute('operator')!.value$.value).toBe('last-x-hours');
-    expect(condition.findAttribute('value')!.value$.value).toBe('5');
+    expect(condition.value('operator')).toBe('last-x-hours');
+    expect(condition.value('value')).toBe('5');
     expect(xml()).toBe(treeBefore);
     finish();
   }));
@@ -235,7 +234,7 @@ describe('Date operators and the value field follow what a date column holds', (
       expect(offered()).not.toContain('last-x-hours');
       expect(dialog.questions).toEqual([]);
       expect(xml()).toBe(treeBefore);
-      expect(condition.findAttribute('operator')!.value$.value).toBe('last-x-hours');
+      expect(condition.value('operator')).toBe('last-x-hours');
       expect(editorText.text).toBe('<fetch top="99" />');
       finish();
     }));

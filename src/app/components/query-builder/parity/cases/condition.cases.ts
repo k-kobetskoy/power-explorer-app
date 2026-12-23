@@ -42,7 +42,6 @@ const number = 'attribute="numberofemployees"';
 const industry = 'attribute="industrycode"';
 const between = `${number} operator="between"`;
 /** A value node whose text was erased. A value node that never had a text is `<value />`. */
-const emptied = '<value></value>';
 
 export const conditionCases: ActionCase[] = [
   // ---- Column ----
@@ -70,9 +69,8 @@ export const conditionCases: ActionCase[] = [
     xml: query('attribute="name" operator="ne" value="a"'),
     action: { write: 'attribute', on: AT, text: 'description' },
     expected: { xml: query('attribute="description" operator="eq"'), selected: AT },
-    // The letters are one step, operator and value go in a second step when the field is left
-    undo: [{ xml: query('attribute="description" operator="ne" value="a"'), selected: AT }, AT],
-    redo: [{ xml: query('attribute="description" operator="ne" value="a"'), selected: AT }, AT],
+    // The letters and what leaving the field takes away are one step
+    undo: [AT],
     quirk: 'D6',
   },
 
@@ -165,9 +163,9 @@ export const conditionCases: ActionCase[] = [
     xml: query(between),
     action: { writeFirst: '100', on: AT },
     expected: { xml: query(between, ...list('100')), selected: AT },
-    // The first letter makes the value node, the other letters are a second step
-    undo: [{ xml: query(between, ...list('1')), selected: VALUE }, AT],
-    redo: [{ xml: query(between, ...list('1')), selected: VALUE }, VALUE],
+    // The first letter makes the value node, and the word is still one step
+    undo: [AT],
+    redo: [VALUE],
     quirk: 'D6',
   },
   {
@@ -175,9 +173,8 @@ export const conditionCases: ActionCase[] = [
     xml: query(between, ...list('1')),
     action: { emptyPair: true, on: AT },
     expected: { xml: query(between), selected: AT },
-    // The text goes first, the empty value node goes when the pair is left
-    undo: [{ xml: query(between, emptied), selected: VALUE }, VALUE],
-    redo: [{ xml: query(between, emptied), selected: VALUE }, AT],
+    // Emptying the text and leaving the pair are one step
+    undo: [VALUE],
     quirk: 'D6',
   },
   {

@@ -4,10 +4,8 @@ import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { AttributeData } from '../../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../../models/constants/query-node-data';
 import { VALUES_FIELD } from '../../../../models/node-errors';
-import { QueryNode } from '../../../../models/query-node';
 import { EditorTextService } from '../../../../services/editor-text.service';
 import { valueNodes, valueText } from '../../../../services/value-nodes-testing';
-import { NodeTreeService } from '../../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../../services/query-builder-test-providers';
 import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../../../services/unparsed-edits-testing';
@@ -16,6 +14,7 @@ import { FormErrors, FormErrorsFactory } from '../../shared/form-errors';
 import { OptionMultiSelectComponent } from './option-multi-select.component';
 import { OptionSource } from './option-value-form.component';
 import { queryText } from '../../../../services/query-model-testing';
+import { TestNode, TestQuery, testQuery } from '../../../../services/query-testing';
 
 describe('OptionMultiSelectComponent', () => {
   const industries: SelectOption[] = [
@@ -28,8 +27,8 @@ describe('OptionMultiSelectComponent', () => {
   let dialog: FakeDialogService;
   let fixture: ComponentFixture<OptionMultiSelectComponent>;
   let el: HTMLElement;
-  let condition: QueryNode;
-  let tree: NodeTreeService;
+  let condition: TestNode;
+  let tree: TestQuery;
   let errors: FormErrors;
 
   function setup(initial: string[], options: SelectOption[] = industries, source: OptionSource = 'picklist', loading = false) {
@@ -38,8 +37,8 @@ describe('OptionMultiSelectComponent', () => {
       imports: [OptionMultiSelectComponent],
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
-    tree = TestBed.inject(NodeTreeService);
-    const entity = tree.getNodeTree().value.root.next;
+    tree = testQuery();
+    const entity = tree.root.next;
     condition = tree.addNode(QueryNodeData.Filter.NodeName, entity).next!;
     condition.setAttribute(AttributeData.Condition.Attribute, 'pet_priority');
     condition.setAttribute(AttributeData.Condition.Operator, 'in');
@@ -169,7 +168,7 @@ describe('OptionMultiSelectComponent', () => {
       expect(shown()).toEqual(['7']);
       expect(chips()).toEqual(['Consulting 7']);
 
-      valueNodes(condition)[0].attributes$.value[0].value$.next('2');
+      valueNodes(condition)[0].setAttribute(AttributeData.Value.InnerText, '2');
       tree.addValueNodes(condition, ['1']);
       settle();
       expect(shown()).toEqual(['1', '2']);

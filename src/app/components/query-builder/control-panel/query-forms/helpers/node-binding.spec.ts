@@ -8,20 +8,20 @@ import { setAttribute } from '../../../core/field-commands';
 import { removeNode } from '../../../core/structure-commands';
 import { indexOf } from '../../../core/tree-index';
 import { BuilderCommandsService } from '../../../services/builder-commands.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { QueryStore } from '../../../store/query-store';
 import { NodeBinding } from './node-binding';
+import { TestQuery, testQuery } from '../../../services/query-testing';
 
 describe('Binding of a form to its node (PER-248)', () => {
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let store: QueryStore;
   let commands: BuilderCommandsService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     store = TestBed.inject(QueryStore);
     commands = TestBed.inject(BuilderCommandsService);
   });
@@ -81,7 +81,7 @@ describe('Binding of a form to its node (PER-248)', () => {
     const view = new EditorView({ state: EditorState.create({
       doc: '<fetch><entity name="account"><filter /></entity></fetch>', extensions: [xml()] }) });
     expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
-    const filter = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'filter')!;
+    const filter = nodeTree.nodes().find(node => node.tagName === 'filter')!;
 
     const binding = bindingOf(filter.id);
     binding.dispatch(setAttribute(filter.id, 'type', 'or'));
@@ -108,14 +108,14 @@ describe('Binding of a form to its node (PER-248)', () => {
 
   it('leaves no new-node mark after Undo, though the node keeps its id', fakeAsync(() => {
     const id = addFilter();
-    expect(nodeTree.isNewNode(nodeTree.findNode(id)!)).toBe(true);
+    expect(nodeTree.isNewNode(nodeTree.node(id))).toBe(true);
     store.dispatch(setAttribute(id, 'type', 'or'));
     tick();
 
     commands.undo();
     void store.state;
 
-    expect(nodeTree.isNewNode(nodeTree.findNode(id)!)).toBe(false);
+    expect(nodeTree.isNewNode(nodeTree.node(id))).toBe(false);
     flush();
   }));
 });

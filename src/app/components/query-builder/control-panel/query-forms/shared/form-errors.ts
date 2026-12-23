@@ -3,7 +3,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
 import { distinctUntilChanged, map, shareReplay } from 'rxjs/operators';
 import { NO_FIELD_NOTE, NodeError, describeError } from '../../../models/node-errors';
-import { NodeTreeService } from '../../../services/node-tree.service';
+import { QueryStore } from '../../../store/query-store';
+import { indexOf } from '../../../core/tree-index';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { NodeWarning } from '../../../core/warnings';
 
@@ -90,17 +91,14 @@ export class FormErrors {
   constructor(
     nodeId: string,
     private readonly layout: FormLayout,
-    nodeTree: NodeTreeService,
+    store: QueryStore,
     checks: QueryChecksService,
     private readonly destroyRef: DestroyRef
   ) {
-    // The mark of a new node is held by its object, not by its id: Undo keeps the id, makes a new object, and the
-    // rebuilt form shows its errors at once
-    const node = nodeTree.findNode(nodeId);
     const fields = Object.keys(layout);
-    this.revealed$ = new BehaviorSubject<ReadonlySet<string>>(new Set(node && nodeTree.isNewNode(node) ? [] : fields));
+    this.revealed$ = new BehaviorSubject<ReadonlySet<string>>(new Set(store.isNewNode(nodeId) ? [] : fields));
     this.placed$ = new BehaviorSubject<ReadonlySet<string>>(new Set(fields));
-    destroyRef.onDestroy(() => node && nodeTree.releaseNewNode(node));
+    destroyRef.onDestroy(() => store.releaseNewNode(nodeId));
 
     this.all$ = checks.nodeErrors$(nodeId).pipe(
       takeUntilDestroyed(destroyRef),
@@ -116,7 +114,7 @@ export class FormErrors {
     this.unplaced$ = combineLatest([this.all$, this.placed$, this.held$]).pipe(
       map(([errors, placed, held]) => errors
         .filter(error => (!error.field || !placed.has(error.field)) && !held.has(error.field))
-        .map(error => `${describeError(node, error)} ${error.remedy ?? NO_FIELD_NOTE}`)),
+        .map(error => `${describeError(indexOf(store.state.tree).byId.get(nodeId), error)} ${error.remedy ?? NO_FIELD_NOTE}`)),
       distinctUntilChanged((a, b) => a.length === b.length && a.every((message, index) => message === b[index]))
     );
   }
@@ -190,10 +188,10 @@ export class FormErrors {
 
 @Injectable({ providedIn: 'root' })
 export class FormErrorsFactory {
-  private readonly nodeTree = inject(NodeTreeService);
+  private readonly store = inject(QueryStore);
   private readonly checks = inject(QueryChecksService);
 
   create(nodeId: string, layout: FormLayout, destroyRef: DestroyRef): FormErrors {
-    return new FormErrors(nodeId, layout, this.nodeTree, this.checks, destroyRef);
+    return new FormErrors(nodeId, layout, this.store, this.checks, destroyRef);
   }
 }

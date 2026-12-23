@@ -27,10 +27,7 @@ import { collapseAll, expandAll, select, toggleExpanded } from '../core/view-com
 import { comparesColumns } from '../models/constants/column-comparison';
 import { NODE_TAGS, NodeTag } from '../models/node-types';
 import { splitPastedList, splitTypedValues } from '../services/multi-value-nodes.service';
-import { NodeTreeService } from '../services/node-tree.service';
 import { UnparsedEditsChoice, UnparsedEditsService } from '../services/unparsed-edits.service';
-import { MIGRATED_FORM_TAGS } from '../store/old-tree-patcher';
-import { readOldTree } from '../store/old-tree-reader';
 import { QueryStore } from '../store/query-store';
 import { CaseDriver } from './action-runner';
 import { Action, Field, State } from './action-types';
@@ -93,7 +90,7 @@ export class CommandDriver implements CaseDriver {
   /** Must be called inside `fakeAsync`, and the test must end with `destroy`. */
   static start(): CommandDriver {
     const builder = BuilderDriver.start({
-      providers: [provideSpartanHlm(), provideIcons({ lucideArrowLeftRight }), { provide: MIGRATED_FORM_TAGS, useValue: new Set(NODE_TAGS) }]
+      providers: [provideSpartanHlm(), provideIcons({ lucideArrowLeftRight })]
     });
     const fixture = TestBed.createComponent(CodeEditorComponent);
     const page = document.body.appendChild(document.createElement('div'));
@@ -140,17 +137,14 @@ export class CommandDriver implements CaseDriver {
       this.answerQuestion();
     });
     this.choice = undefined;
-    this.expectSameTrees();
   }
 
   undo(): void {
     this.command(() => this.store.undo());
-    this.expectSameTrees();
   }
 
   redo(): void {
     this.command(() => this.store.redo());
-    this.expectSameTrees();
   }
 
   private run(action: Action): void {
@@ -238,7 +232,10 @@ export class CommandDriver implements CaseDriver {
     } else if ('leavePair' in action) {
       if (this.editedPairs.has(id)) this.dispatch(trimPair(id));
     } else if ('emptyPair' in action) {
-      if (this.writePair(id, 0, '')) this.dispatch(trimPair(id));
+      // The form joins both writes into the step of its typing: here one event stands for that
+      this.inOneEvent(() => {
+        if (this.writePair(id, 0, '')) this.dispatch(trimPair(id));
+      });
     } else if ('pickRelation' in action) {
       this.pickRelationship(id, action.pickRelation);
     } else if ('addTargetLink' in action) {
@@ -457,14 +454,18 @@ export class CommandDriver implements CaseDriver {
     return this.byId(id).children.filter(child => child.tag === 'value');
   }
 
+  private inOneEvent(run: () => void): void {
+    const source = document.createElement('div');
+    source.addEventListener('one-action', run);
+    source.dispatchEvent(new Event('one-action'));
+  }
+
   private dispatch(command: Command): boolean {
     return this.command(() => this.store.dispatch(command));
   }
 
   /** False when a question stays open, or was answered with something else than Discard. */
   private command(run: () => void): boolean {
-    // The history of the app counts a change soon after Undo only when the user did something
-    document.dispatchEvent(new PointerEvent('pointerdown'));
     run();
     this.settle();
     return this.answerQuestion();
@@ -504,17 +505,6 @@ export class CommandDriver implements CaseDriver {
     if (this.xml() !== xml) {
       this.previousXml = xml;
     }
-  }
-
-  /** The old tree holds what the store has: nodes, attributes, closed nodes and selection. */
-  expectSameTrees(): void {
-    const nodeTree = TestBed.inject(NodeTreeService);
-    const old = readOldTree(nodeTree.getNodeTree().value.root);
-    const state: BuilderState = this.store.state;
-
-    expect(reconcile(state.tree, old.tree)).toBe(state.tree);
-    expect(new Set(old.collapsedIds)).toEqual(new Set(state.collapsedIds));
-    expect(nodeTree.selectedNode.id).toBe(state.selectedId);
   }
 
   private xml(): string {

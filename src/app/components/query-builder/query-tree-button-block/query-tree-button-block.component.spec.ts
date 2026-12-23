@@ -15,10 +15,10 @@ import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from '../services/shor
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../services/unparsed-edits-testing';
 import { XmlExecutorService } from '../services/xml-executor.service';
-import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { QueryChecks, QueryChecksService } from '../services/query-checks.service';
 import { NodeErrors } from '../models/node-errors';
+import { testQuery } from '../services/query-testing';
 
 describe('QueryTreeButtonBlockComponent', () => {
   beforeEach(() => localStorage.removeItem('power-explorer.skip-validation-execute-source'));
@@ -33,9 +33,10 @@ describe('QueryTreeButtonBlockComponent', () => {
   const QUERY_XML = renderModel(QUERY).text;
 
   /** The store as the button uses it, with a spy on every read of the query. */
-  const fakeStore = () => {
-    const readState = vi.fn(() => ({ tree: QUERY }));
-    return { readState, store: { get state() { return readState(); } } };
+  const fakeStore = (tree = QUERY) => {
+    const tree$ = new BehaviorSubject(tree);
+    const readState = vi.fn(() => ({ tree: tree$.value }));
+    return { readState, tree$, store: { tree$, get state() { return readState(); } } };
   };
 
   /** The checks as the test decides them. `validation$` is what the button reads, `errors$` what its hint lists. */
@@ -47,17 +48,14 @@ describe('QueryTreeButtonBlockComponent', () => {
       execute: vi.fn().mockName('XmlExecutorService.execute'),
       executeText: vi.fn().mockName('XmlExecutorService.executeText')
     } as unknown as MockedObject<XmlExecutorService>;
-    const { readState, store } = fakeStore();
+    const { readState, store } = fakeStore(options.entity === false ? createNode('1', 'fetch') : QUERY);
     const checks = fakeChecks(options.validation ? of(options.validation) : NEVER, () => options.validation ?? null);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [{ provide: QueryChecksService, useValue: checks }, { provide: QueryStore, useValue: store }] });
-    const tree = {
-      getNodeTree: () => new BehaviorSubject({ root: { next: options.entity === false ? null : {} } })
-    };
     const skipValidation = new SkipValidationService();
     const executeSource = TestBed.inject(SkipValidationExecuteSourceService);
     const editorText = TestBed.inject(EditorTextService);
-    const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(tree as any, executor, skipValidation));
+    const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(executor, skipValidation));
     component.ngOnInit();
     const canExecute: boolean[] = [];
     component.canExecute$.subscribe(value => canExecute.push(value));
@@ -182,7 +180,7 @@ describe('QueryTreeButtonBlockComponent', () => {
       TestBed.configureTestingModule({ imports: [QueryTreeButtonBlockComponent], providers: provideQueryBuilderTesting() });
       const executor = TestBed.inject(XmlExecutorService);
       vi.spyOn(executor, 'execute').mockReturnValue(undefined);
-      const tree = TestBed.inject(NodeTreeService);
+      const tree = testQuery();
       const fixture = TestBed.createComponent(QueryTreeButtonBlockComponent);
       fixture.detectChanges();
       const button = (fixture.nativeElement as HTMLElement).querySelector('button.execute-button') as HTMLButtonElement;
@@ -356,7 +354,7 @@ describe('QueryTreeButtonBlockComponent', () => {
       validation$ = new BehaviorSubject(valid);
       errorGroups$ = new BehaviorSubject<NodeErrors[]>([]);
       const checks = fakeChecks(validation$, () => validation$.value, errorGroups$);
-      const { readState, store } = fakeStore();
+      const { readState, store, tree$ } = fakeStore();
       TestBed.configureTestingModule({
         providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }, { provide: QueryChecksService, useValue: checks },
           { provide: QueryStore, useValue: store }]
@@ -365,20 +363,18 @@ describe('QueryTreeButtonBlockComponent', () => {
         execute: vi.fn().mockName('XmlExecutorService.execute'),
         executeText: vi.fn().mockName('XmlExecutorService.executeText')
       } as unknown as MockedObject<XmlExecutorService>;
-      const nodeTree = new BehaviorSubject({ root: { next: {} } });
-      const tree = { treeChanged$: new Subject<void>(), getNodeTree: () => nodeTree };
       const skipValidation = TestBed.inject(SkipValidationService);
       const editorText = TestBed.inject(EditorTextService);
       editorText.giveTreeText(TREE_XML);
       editorText.publish(TREE_XML);
       editor = registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText).editor;
 
-      const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(tree as unknown as NodeTreeService, executor, skipValidation));
+      const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(executor, skipValidation));
       component.ngOnInit();
       const showHint = vi.spyOn(component, 'showHint').mockReturnValue(undefined);
       editorText.publish(EDITED_XML);
 
-      return { component, executor, readState, showHint, skipValidation, editorText, nodeTree, treeChanged$: tree.treeChanged$, executeSource: TestBed.inject(SkipValidationExecuteSourceService) };
+      return { component, executor, readState, showHint, skipValidation, editorText, tree$, executeSource: TestBed.inject(SkipValidationExecuteSourceService) };
     }
 
     /** Parse replaces the tree: until the names are checked the query is not valid, with no error to list. */
@@ -511,13 +507,13 @@ describe('QueryTreeButtonBlockComponent', () => {
     }));
 
     it('stops waiting when the tree changes', fakeAsync(() => {
-      const { component, executor, treeChanged$ } = createWithEdits();
+      const { component, executor, tree$ } = createWithEdits();
       parseStartsChecking();
 
       component.onExecuteClick();
       dialog.answer('parse');
       flushMicrotasks();
-      treeChanged$.next();
+      tree$.next(createNode('3', 'fetch', { children: [createNode('4', 'entity')] }));
       validation$.next(valid);
 
       expect(executor.execute).not.toHaveBeenCalled();

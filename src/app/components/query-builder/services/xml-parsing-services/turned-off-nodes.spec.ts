@@ -5,19 +5,17 @@ import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { ParsedElement, readFetchXml } from './fetch-xml-reader';
 import { escapeCommentText, unescapeCommentText } from './turned-off-comment';
-import { NodeTreeService } from '../node-tree.service';
-import { QueryHistoryService, HISTORY_SETTLE_MS } from '../query-history.service';
+import { QueryStore } from '../../store/query-store';
 import { buildColumnPlan } from '../result-table/column-plan';
 import { findWarnings } from '../../core/warnings';
 import { sanitizeForTransmission } from '../fetch-xml-request';
-import { activeNodes } from '../../models/active-nodes';
 import { LinkAttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { currentChecks, errorsOfNode } from '../query-checks-testing';
 import { modelOf, queryText } from '../query-model-testing';
+import { TestNode, TestQuery, testQuery } from '../query-testing';
 
 const stateOf = (text: string) => EditorState.create({ doc: text, extensions: [xml()] });
 
@@ -134,7 +132,7 @@ describe('Turned-off nodes (PER-177)', () => {
 
   describe('Parse and the render', () => {
     let parseService: XmlParseService;
-    let tree: NodeTreeService;
+    let tree: TestQuery;
     let view: EditorView;
 
     function parse(text: string) {
@@ -143,15 +141,15 @@ describe('Turned-off nodes (PER-177)', () => {
       return parseService.parseXmlManually(view);
     }
 
-    const root = () => tree.getNodeTree().value.root;
+    const root = () => tree.root;
 
     function rendered(): string {
       tick(50);
       return queryText();
     }
 
-    function nodeAt(...tags: string[]): QueryNode {
-      return tags.reduce<QueryNode>((found, tag) => {
+    function nodeAt(...tags: string[]): TestNode {
+      return tags.reduce<TestNode>((found, tag) => {
         for (let node = found.next; node; node = node.next) {
           if (node.parent === found && node.tagName === tag) {
             return node;
@@ -169,10 +167,10 @@ describe('Turned-off nodes (PER-177)', () => {
         showWarning: vi.fn().mockName('NotificationService.showWarning')
       };
       TestBed.configureTestingModule({
-        providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }, { provide: HISTORY_SETTLE_MS, useValue: 0 }]
+        providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }]
       });
       parseService = TestBed.inject(XmlParseService);
-      tree = TestBed.inject(NodeTreeService);
+      tree = testQuery();
     });
 
     afterEach(() => view?.destroy());
@@ -288,7 +286,8 @@ describe('Turned-off nodes (PER-177)', () => {
       it('gives no result columns and no warnings, and leaves them out of the walk', fakeAsync(() => {
         parse('<fetch>\n  <entity name="account">\n    <attribute name="name" />\n    <attribute name="name" />\n    <!-- off: <attribute name="revenue" /> -->\n    <!-- off:\n      <link-entity name="contact" from="a" to="b" alias="c">\n        <attribute name="lastname" />\n      </link-entity>\n    -->\n  </entity>\n</fetch>');
 
-        expect([...activeNodes(root())].map(node => node.tagName)).toEqual(['fetch', 'entity', 'attribute', 'attribute']);
+        const isOn = (node: TestNode): boolean => !node.disabled && (!node.parent || isOn(node.parent));
+        expect(testQuery().nodes().filter(isOn).map(node => node.tagName)).toEqual(['fetch', 'entity', 'attribute', 'attribute']);
         expect(buildColumnPlan(modelOf()).entities.length).toBe(1);
         expect(buildColumnPlan(modelOf()).entities[0].attributes.map(attribute => attribute.name)).toEqual(['name', 'name']);
         // Only the two plain attributes can be told to repeat
@@ -351,7 +350,7 @@ describe('Turned-off nodes (PER-177)', () => {
       }));
 
       it('is a step of its own that can be undone, and the node is the same one after it', fakeAsync(() => {
-        const history = TestBed.inject(QueryHistoryService);
+        const history = TestBed.inject(QueryStore);
         parse('<fetch>\n  <entity name="account">\n    <attribute name="a" />\n  </entity>\n</fetch>');
         const id = nodeAt('entity', 'attribute').id;
         flushMicrotasks();

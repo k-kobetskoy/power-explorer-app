@@ -6,20 +6,19 @@ import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-mode
 import { RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import { AttributeData, IAttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../services/entity-services/link-entity.service';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { ControlPanelComponent } from '../control-panel.component';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 // PER-152: a filled field opens a full list; typing filters it, best match first; a pick or a close makes it full again
 describe('Suggestion lists of the forms', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
 
   const column = (logicalName: string): AttributeModel => ({ logicalName, displayName: '', attributeType: 'String' });
   // The order of the API is not alphabetical
@@ -54,8 +53,8 @@ describe('Suggestion lists of the forms', () => {
       ]
     }));
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -72,7 +71,7 @@ describe('Suggestion lists of the forms', () => {
     discardPeriodicTasks();
   }
 
-  function child(tag: string, values: [IAttributeData, string][]): QueryNode {
+  function child(tag: string, values: [IAttributeData, string][]): TestNode {
     const node = nodeTree.addNode(tag, entity);
     values.forEach(([attribute, text]) => node.setAttribute(attribute, text));
     return node;
@@ -120,7 +119,7 @@ describe('Suggestion lists of the forms', () => {
   }
 
   it('Entity form: opens full with the entity first, filters, and is full again after a pick', fakeAsync(() => {
-    nodeTree.selectedNode$ = entity;
+    nodeTree.selectedNode = entity;
     settle();
 
     listBehavesLikeThis(() => input('entity-name'), {
@@ -132,7 +131,7 @@ describe('Suggestion lists of the forms', () => {
   }));
 
   it('Attribute form: opens full with the column first, also after a pick', fakeAsync(() => {
-    nodeTree.selectedNode$ = child(QueryNodeData.Attribute.NodeName, [[AttributeData.Attribute.Name, 'name2']]);
+    nodeTree.selectedNode = child(QueryNodeData.Attribute.NodeName, [[AttributeData.Attribute.Name, 'name2']]);
     settle();
 
     listBehavesLikeThis(() => input('attribute-name'), {
@@ -144,7 +143,7 @@ describe('Suggestion lists of the forms', () => {
   }));
 
   it('Order form: opens full with the column first, also after a pick', fakeAsync(() => {
-    nodeTree.selectedNode$ = child(QueryNodeData.Order.NodeName, [[AttributeData.Order.Attribute, 'name2']]);
+    nodeTree.selectedNode = child(QueryNodeData.Order.NodeName, [[AttributeData.Order.Attribute, 'name2']]);
     settle();
 
     listBehavesLikeThis(() => input('order-attribute'), {
@@ -156,7 +155,7 @@ describe('Suggestion lists of the forms', () => {
   }));
 
   it('Condition form: opens full with the column first, also after a pick', fakeAsync(() => {
-    nodeTree.selectedNode$ = child(QueryNodeData.Condition.NodeName, [
+    nodeTree.selectedNode = child(QueryNodeData.Condition.NodeName, [
       [AttributeData.Condition.Attribute, 'name2'], [AttributeData.Condition.Operator, 'eq'], [AttributeData.Condition.Value, 'x']
     ]);
     settle();
@@ -170,14 +169,14 @@ describe('Suggestion lists of the forms', () => {
   }));
 
   describe('what a full list commits', () => {
-    const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
+    const value = (node: TestNode, name: string) => node.value(name);
     const enter = (field: HTMLInputElement) => {
       field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true }));
       settle();
     };
 
     it('Entity form: Enter with nothing highlighted keeps the entity, a click on another option takes it', fakeAsync(() => {
-      nodeTree.selectedNode$ = entity;
+      nodeTree.selectedNode = entity;
       settle();
       const field = input('entity-name');
       open(field);
@@ -197,7 +196,7 @@ describe('Suggestion lists of the forms', () => {
       const condition = child(QueryNodeData.Condition.NodeName, [
         [AttributeData.Condition.Attribute, 'name2'], [AttributeData.Condition.Operator, 'like'], [AttributeData.Condition.Value, 'x%']
       ]);
-      nodeTree.selectedNode$ = condition;
+      nodeTree.selectedNode = condition;
       settle();
       const field = input('condition-attribute');
       open(field);
@@ -223,7 +222,7 @@ describe('Suggestion lists of the forms', () => {
     const form = () => fixture.debugElement.query(By.directive(LinkEntityFormComponent)).componentInstance as LinkEntityFormComponent;
 
     it('Entity, all entities: opens full with the entity first, filters, and is full again after a pick', fakeAsync(() => {
-      nodeTree.selectedNode$ = link();
+      nodeTree.selectedNode = link();
       settle();
       form().onModeChange('all');
       settle();
@@ -237,7 +236,7 @@ describe('Suggestion lists of the forms', () => {
     }));
 
     it('Entity, relationships: the relationship of the node is first in its group, and the search ranks by entity', fakeAsync(() => {
-      nodeTree.selectedNode$ = child(QueryNodeData.Link.NodeName, [
+      nodeTree.selectedNode = child(QueryNodeData.Link.NodeName, [
         [AttributeData.Link.Entity, 'systemuser'], [AttributeData.Link.From, 'systemuserid'], [AttributeData.Link.To, 'createdby']
       ]);
       settle();
@@ -254,7 +253,7 @@ describe('Suggestion lists of the forms', () => {
     }));
 
     it('From: opens full with the column first, also after a pick', fakeAsync(() => {
-      nodeTree.selectedNode$ = link();
+      nodeTree.selectedNode = link();
       settle();
 
       listBehavesLikeThis(() => input('link-from-attribute'), {
@@ -266,7 +265,7 @@ describe('Suggestion lists of the forms', () => {
     }));
 
     it('To: opens full with the column first, also after a pick', fakeAsync(() => {
-      nodeTree.selectedNode$ = link();
+      nodeTree.selectedNode = link();
       settle();
 
       listBehavesLikeThis(() => input('link-to-attribute'), {
@@ -280,7 +279,7 @@ describe('Suggestion lists of the forms', () => {
 
   describe('closing the list without a pick', () => {
     it('Escape ends the filter: the next opening is full, and typing filters from the first letter', fakeAsync(() => {
-      nodeTree.selectedNode$ = child(QueryNodeData.Attribute.NodeName, [[AttributeData.Attribute.Name, 'name2']]);
+      nodeTree.selectedNode = child(QueryNodeData.Attribute.NodeName, [[AttributeData.Attribute.Name, 'name2']]);
       settle();
       const field = input('attribute-name');
       open(field);
@@ -302,7 +301,7 @@ describe('Suggestion lists of the forms', () => {
     }));
 
     it('a field whose text is erased lists everything, ranked by name', fakeAsync(() => {
-      nodeTree.selectedNode$ = child(QueryNodeData.Attribute.NodeName, [[AttributeData.Attribute.Name, 'name2']]);
+      nodeTree.selectedNode = child(QueryNodeData.Attribute.NodeName, [[AttributeData.Attribute.Name, 'name2']]);
       settle();
       const field = input('attribute-name');
       open(field);

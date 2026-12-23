@@ -53,9 +53,8 @@ export const filterOrderCases: ActionCase[] = [
     xml: ordered('alias="total"'),
     action: { write: 'attribute', on: ORDER, text: 'name' },
     expected: { xml: ordered('attribute="name"'), selected: ORDER },
-    // The first letter takes the alias away, the other letters are a second step
-    undo: [{ xml: ordered('attribute="n"'), selected: ORDER }, ORDER],
-    redo: [{ xml: ordered('attribute="n"'), selected: ORDER }, ORDER],
+    // The first letter takes the alias away, and the word is still one step
+    undo: [ORDER],
     quirk: 'D6',
   },
   {

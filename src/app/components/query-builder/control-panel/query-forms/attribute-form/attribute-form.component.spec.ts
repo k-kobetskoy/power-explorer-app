@@ -8,17 +8,15 @@ import { attributeValue } from '../../../core/model-node';
 import { render } from '../../../core/render';
 import { removeNode } from '../../../core/structure-commands';
 import { indexOf } from '../../../core/tree-index';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
-import { QueryHistoryService } from '../../../services/query-history.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { QueryStore } from '../../../store/query-store';
 import { AttributeFormComponent } from './attribute-form.component';
+import { TestQuery, testQuery } from '../../../services/query-testing';
 
 describe('The attribute form on the store (PER-249)', () => {
   let store: QueryStore;
-  let history: QueryHistoryService;
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let fixture: ComponentFixture<AttributeFormComponent>;
   let form: AttributeFormComponent;
   let view: EditorView;
@@ -26,8 +24,7 @@ describe('The attribute form on the store (PER-249)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     store = TestBed.inject(QueryStore);
-    history = TestBed.inject(QueryHistoryService);
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
   });
 
   afterEach(() => view?.destroy());
@@ -35,7 +32,7 @@ describe('The attribute form on the store (PER-249)', () => {
   const attributeIds = () => indexOf(store.state.tree).nodes.filter(node => node.tag === 'attribute').map(node => node.id);
   const valueOf = (id: string, name: string) => attributeValue(indexOf(store.state.tree).byId.get(id)!, name);
   const queryText = () => render(store.state.tree).text;
-  const undoSteps = () => history['undoSteps'].length;
+  const undoSteps = () => store['history']['undoSteps'].length;
 
   /** Loads the query and opens the form of its first attribute, which gets selected. */
   function open(columns: string): string {
@@ -45,7 +42,7 @@ describe('The attribute form on the store (PER-249)', () => {
     tick();
 
     const id = attributeIds()[0];
-    nodeTree.selectedNode$ = nodeTree.findNode(id)!;
+    nodeTree.selectedNode = nodeTree.node(id);
     fixture = TestBed.createComponent(AttributeFormComponent);
     form = fixture.componentInstance;
     fixture.componentRef.setInput('nodeId', id);
@@ -81,7 +78,7 @@ describe('The attribute form on the store (PER-249)', () => {
     const texts: string[] = [];
     store.tree$.pipe(map(tree => render(tree).text), distinctUntilChanged(), skip(1)).subscribe(text => texts.push(text));
     let treeChanges = 0;
-    nodeTree.treeChanged$.subscribe(() => treeChanges++);
+    nodeTree.changes$.subscribe(() => treeChanges++);
 
     form.roleControl.setValue('sum');
     settle();
@@ -142,7 +139,7 @@ describe('The attribute form on the store (PER-249)', () => {
 
   it('writes nothing when it opens a column with both roles, and keeps one after a pick', fakeAsync(() => {
     let treeChanges = 0;
-    nodeTree.treeChanged$.subscribe(() => treeChanges++);
+    nodeTree.changes$.subscribe(() => treeChanges++);
     const id = open('<attribute name="name" alias="n" groupby="true" aggregate="count" />');
     const steps = undoSteps();
 

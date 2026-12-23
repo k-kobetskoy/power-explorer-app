@@ -11,12 +11,12 @@ import { lucideArrowLeftRight } from '@ng-icons/lucide';
 import { filter, firstValueFrom } from 'rxjs';
 import { AttributeData } from '../models/constants/attribute-data';
 import { EditorTextService } from '../services/editor-text.service';
-import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { QueryChecksService } from '../services/query-checks.service';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
 import { CodeEditorComponent } from './code-editor.component';
+import { testQuery } from '../services/query-testing';
 
 const WARMUP = 5;
 const SAMPLES = 30;
@@ -44,8 +44,8 @@ describe('Benchmark: one edit from a form to the editor', () => {
       fixture.nativeElement.style.cssText = 'display:block;width:800px';
       fixture.detectChanges();
 
-      const nodes = [...TestBed.inject(NodeTreeService).getNodeTree().value];
-      const conditions = nodes.filter(node => node.tagName === 'condition' && node.findAttribute('value'));
+      const nodes = testQuery().nodes();
+      const conditions = nodes.filter(node => node.tagName === 'condition' && node.value('value') !== undefined);
       const target = conditions[Math.floor(conditions.length / 2)];
       const text$ = TestBed.inject(EditorTextService).text$;
       const write: number[] = [];

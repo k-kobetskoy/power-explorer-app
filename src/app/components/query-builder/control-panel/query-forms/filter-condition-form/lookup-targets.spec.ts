@@ -7,23 +7,22 @@ import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { QueryNode } from '../../../models/query-node';
 import { AttributeEntityService, LookupTargets } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { EditorTextService } from '../../../services/editor-text.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { queryText } from '../../../services/query-model-testing';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../../services/unparsed-edits-testing';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { ScalarValueFormComponent } from './scalar-value-form/scalar-value-form.component';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
 
 // PER-172: the user and business unit operators of a lookup follow the tables it points to
 describe('Operators of a lookup column follow its targets', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let condition: QueryNode;
+  let nodeTree: TestQuery;
+  let condition: TestNode;
   let getLookupTargets: Mock;
   let dialog: FakeDialogService;
 
@@ -45,15 +44,15 @@ describe('Operators of a lookup column follow its targets', () => {
     vi.spyOn(attributeService, 'getAttributes').mockReturnValue(of([attribute]));
     getLookupTargets = vi.spyOn(attributeService, 'getLookupTargets').mockReturnValue(targets);
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next;
+    nodeTree = testQuery();
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, attribute.logicalName);
     condition.setAttribute(AttributeData.Condition.Operator, operator);
     fixture = TestBed.createComponent(ControlPanelComponent);
-    nodeTree.selectedNode$ = condition;
+    nodeTree.selectedNode = condition;
     settle();
   }
 
@@ -144,7 +143,7 @@ describe('Operators of a lookup column follow its targets', () => {
 
     expect(offered()).not.toContain('eq-userid');
     expect(form().operatorFormControl.value).toBe('eq-userid');
-    expect(condition.findAttribute('operator')!.value$.value).toBe('eq-userid');
+    expect(condition.value('operator')).toBe('eq-userid');
     expect(xml()).toBe(treeBefore);
     finish();
   }));
@@ -204,7 +203,7 @@ describe('Operators of a lookup column follow its targets', () => {
       expect(offered()).not.toContain('eq-userid');
       expect(dialog.questions).toEqual([]);
       expect(xml()).toBe(treeBefore);
-      expect(condition.findAttribute('operator')!.value$.value).toBe('eq-userid');
+      expect(condition.value('operator')).toBe('eq-userid');
       expect(editorText.text).toBe('<fetch top="99" />');
       finish();
     }));

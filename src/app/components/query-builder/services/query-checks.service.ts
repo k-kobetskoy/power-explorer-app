@@ -11,7 +11,6 @@ import { AttributeNames } from '../models/constants/attribute-names';
 import { NodeError, NodeErrors } from '../models/node-errors';
 import { QueryStore } from '../store/query-store';
 import { MetadataSnapshotService } from './metadata-snapshot.service';
-import { NodeTreeService } from './node-tree.service';
 import { TreeValidation, TreeValidationService } from './tree-validation.service';
 
 export interface NodeChecks {
@@ -48,14 +47,10 @@ export interface QueryChecks {
   readonly joinWarnings: QueryWarnings;
 }
 
-/**
- * The validation and the warnings of the query. It sits above the store, which depends on NodeTreeService, so
- * NodeTreeService cannot hold them.
- */
+/** The validation and the warnings of the query. */
 @Injectable({ providedIn: 'root' })
 export class QueryChecksService implements OnDestroy {
   private readonly store = inject(QueryStore);
-  private readonly nodeTree = inject(NodeTreeService);
   private readonly metadata = inject(MetadataSnapshotService);
 
   /** Names that had a verdict: when they are checked again they are not valid, not unknown. */
@@ -64,10 +59,7 @@ export class QueryChecksService implements OnDestroy {
   private readonly subscription = inject(TreeValidationService).validate$(this.store.tree$)
     .subscribe(validation => this.latest$.next(this.checksOf(validation)));
 
-  /**
-   * The latest result, then each new one. It comes a microtask after a write of a form: a handler that decides
-   * something about the query of this moment calls `current()`.
-   */
+  /** The latest result, then each new one. A handler that decides something about the query of this moment calls `current()`. */
   readonly checks$: Observable<QueryChecks> = this.latest$.pipe(filter((checks): checks is QueryChecks => !!checks));
 
   /** The errors that keep the query from running, per node, in tree order. Consequence errors are left out. */
@@ -85,10 +77,7 @@ export class QueryChecksService implements OnDestroy {
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
-  /**
-   * The result for the query as it is now, or null when there is none. Reads a waiting change of the tree first,
-   * which emits on the streams: call it from event handlers, never from a template.
-   */
+  /** The result for the query as it is now, or null when there is none. */
   current(): QueryChecks | null {
     const { tree } = this.store.state;
     const latest = this.latest$.value;
@@ -169,16 +158,12 @@ export class QueryChecksService implements OnDestroy {
 
     if (!byNodeId.size) return [];
 
-    const nodes = new Map([...this.nodeTree.getNodeTree().value].map(node => [node.id, node] as const));
     const { byId } = indexOf(tree);
-    return [...byNodeId].flatMap(([id, errors]) => {
-      const node = id === null ? null : nodes.get(id);
-      const label = id === null ? '' : labelOf(byId.get(id)!).text;
-      // A node removed just now: the result of the new tree is on its way
-      return node === undefined ? [] : [{ node, label, errors }];
+    return [...byNodeId].map(([id, errors]) => {
+      const node = id === null ? null : byId.get(id)!;
+      return { node, label: node ? labelOf(node).text : '', errors };
     });
   }
-
 }
 
 /** Execute leaves out a turned-off node and an error that only follows from another one. */

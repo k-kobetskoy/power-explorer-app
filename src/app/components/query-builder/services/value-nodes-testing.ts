@@ -1,15 +1,11 @@
-/** The value nodes of a condition of the old tree, for specs. */
+/** The value nodes of a condition, for specs. */
 import { ValueAttributeData } from '../models/constants/attribute-data';
-import { QueryNode } from '../models/query-node';
+import { TestNode } from './query-testing';
 
-export function valueNodes(condition: QueryNode): QueryNode[] {
-  const nodes: QueryNode[] = [];
-  for (let node = condition.next; node && node.level > condition.level; node = node.next) {
-    if (node.parent === condition) nodes.push(node);
-  }
-  return nodes;
+export function valueNodes(condition: TestNode): TestNode[] {
+  return condition.children.filter(child => child.tagName === 'value');
 }
 
-export function valueText(node: QueryNode): string {
-  return node.findAttribute(ValueAttributeData.InnerText.EditorName)?.value$.value ?? '';
+export function valueText(node: TestNode): string {
+  return node.value(ValueAttributeData.InnerText.EditorName) ?? '';
 }

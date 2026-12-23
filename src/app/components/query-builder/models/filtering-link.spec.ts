@@ -2,20 +2,19 @@ import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
-import { QueryNode } from './query-node';
 import { LinkAttributeData } from './constants/attribute-data';
 import { canAddAnotherOf } from '../core/add-another';
 import { isFilteringLink, pairTypeOf } from '../core/link-place';
 import { indexOf } from '../core/tree-index';
-import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { currentChecks, errorDetailsOfNode, errorsOfNode } from '../services/query-checks-testing';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
 import { QueryStore } from '../store/query-store';
 import { treeRowsOf } from '../tree-panel/tree-rows';
+import { TestNode, TestQuery, testQuery } from '../services/query-testing';
 
 describe('a link that only filters the parent rows (PER-70)', () => {
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
 
@@ -27,13 +26,13 @@ describe('a link that only filters the parent rows (PER-70)', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
   });
 
   afterEach(() => view?.destroy());
 
-  const root = () => nodeTree.getNodeTree().value.root;
+  const root = () => nodeTree.root;
 
   function parse(text: string): void {
     view?.destroy();
@@ -43,7 +42,7 @@ describe('a link that only filters the parent rows (PER-70)', () => {
   }
 
   const nodes = (tag: string) => {
-    const result: QueryNode[] = [];
+    const result: TestNode[] = [];
     for (let node = root().next; node; node = node.next) {
       if (node.tagName === tag) result.push(node);
     }
@@ -51,14 +50,14 @@ describe('a link that only filters the parent rows (PER-70)', () => {
   };
   const links = () => nodes('link-entity');
   const index = () => indexOf(TestBed.inject(QueryStore).state.tree);
-  const isFiltering = (node: QueryNode) => isFilteringLink(index(), node.id);
-  const pairType = (node: QueryNode) => pairTypeOf(index(), node.id);
+  const isFiltering = (node: TestNode) => isFilteringLink(index(), node.id);
+  const pairType = (node: TestNode) => pairTypeOf(index(), node.id);
   /** The error of the type at the place of the link, as the checks report it. */
-  const linkTypeError = (node: QueryNode) => errorDetailsOfNode(node)
+  const linkTypeError = (node: TestNode) => errorDetailsOfNode(node)
     .find(error => error.field === 'link-type' && error.message !== 'Invalid link type.')?.message ?? null;
-  const columnInFilteringLinkError = (node: QueryNode) => errorsOfNode(node)
+  const columnInFilteringLinkError = (node: TestNode) => errorsOfNode(node)
     .find(message => message.includes('is not allowed here')) ?? null;
-  const canAddSiblingNode = (node: QueryNode) => canAddAnotherOf(indexOf(TestBed.inject(QueryStore).state.tree))(node.id);
+  const canAddSiblingNode = (node: TestNode) => canAddAnotherOf(indexOf(TestBed.inject(QueryStore).state.tree))(node.id);
   const typeMessage = (type: string) => `Link type '${type}' does not work under another link-entity. Pick another type, or add the link under a Filter.`;
   const insideFilterMessage = (type: string) => `Link type '${type}' does not work inside a filter. Use any, not any, all or not all.`;
   const NEEDS_TYPE = 'A link inside a filter needs a type: any, not any, all or not all.';
@@ -209,7 +208,7 @@ describe('a link that only filters the parent rows (PER-70)', () => {
       parse(query(link('any', columns + filter(condition)) + filter(link('all', columns)) + link('outer', columns)));
 
       expect(treeRowsOf(TestBed.inject(QueryStore).state).map(row => row.canAddAnother))
-        .toEqual([...nodeTree.getNodeTree().value].map(canAddSiblingNode));
+        .toEqual(nodeTree.nodes().map(canAddSiblingNode));
       flush();
     }));
   });
@@ -288,7 +287,7 @@ describe('a link that only filters the parent rows (PER-70)', () => {
       const added = nodeTree.addNode('Filter', entity);
       const linkNode = nodeTree.addNode('Link', added);
 
-      expect(linkNode.findAttribute('link-type')!.value$.value).toBe('any');
+      expect(linkNode.value('link-type')).toBe('any');
       expect(isFiltering(linkNode)).toBe(true);
       flush();
     }));
@@ -299,8 +298,8 @@ describe('a link that only filters the parent rows (PER-70)', () => {
       const first = nodeTree.addNode('Link', entity);
       const second = nodeTree.addNode('Link', first);
 
-      expect(first.findAttribute('link-type')).toBeUndefined();
-      expect(second.findAttribute('link-type')).toBeUndefined();
+      expect(first.value('link-type')).toBeUndefined();
+      expect(second.value('link-type')).toBeUndefined();
       flush();
     }));
 
@@ -310,7 +309,7 @@ describe('a link that only filters the parent rows (PER-70)', () => {
       const another = nodeTree.addNode(existing.nodeName, existing.parent);
 
       expect(another.parent).toBe(existing.parent);
-      expect(another.findAttribute('link-type')!.value$.value).toBe('any');
+      expect(another.value('link-type')).toBe('any');
       flush();
     }));
 

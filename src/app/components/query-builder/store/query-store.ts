@@ -1,14 +1,14 @@
-import { Injectable, OnDestroy, inject, isDevMode } from '@angular/core';
+import { Injectable, OnDestroy, inject } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { distinctUntilChanged, filter, map } from 'rxjs/operators';
+import { DefaultTopService } from 'src/app/services/default-top.service';
 import { BuilderState, Command, CommandResult } from '../core/command';
-import { ModelNode, attributeValue } from '../core/model-node';
+import { ModelNode, attributeValue, createNode } from '../core/model-node';
 import { indexOf } from '../core/tree-index';
+import { AttributeNames } from '../models/constants/attribute-names';
 import { newNodeId } from '../models/query-snapshot';
-import { QueryHistoryService } from '../services/query-history.service';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
-import { OldTreeBridge } from './old-tree-bridge';
-import { OldTreePatcher } from './old-tree-patcher';
+import { ChangeOrigin, QueryHistory } from './query-history';
 
 export interface DispatchOptions {
   /** The epoch the form of the command was built in. The command is dropped when the query was replaced since. */
@@ -22,33 +22,33 @@ interface Step {
   result: CommandResult;
 }
 
-/**
- * The one place to read and change the query. Until NDM 4.1 the old tree is the source: the bridge reads it into
- * the state, and the patcher writes the result of a command back.
- */
+/** The query: the one place to read and change it. */
 @Injectable({ providedIn: 'root' })
 export class QueryStore implements OnDestroy {
-  private readonly bridge = inject(OldTreeBridge);
-  private readonly patcher = inject(OldTreePatcher);
-  private readonly history = inject(QueryHistoryService);
   private readonly unparsedEdits = inject(UnparsedEditsService);
+  private readonly defaultTop = inject(DefaultTopService);
 
-  private current = this.bridge.read(null)!;
+  private current = this.initialState();
+  /** Nodes made by "add" whose form was not closed yet: the form does not show their missing values. */
+  private readonly newNodes = new Set([this.current.selectedId]);
+  private readonly history = new QueryHistory(this.current);
   private readonly subject = new BehaviorSubject<BuilderState>(this.current);
-  private readScheduled = false;
-  private patching = false;
+  private readonly availability$ = new BehaviorSubject({ canUndo: false, canRedo: false });
   private publishing = false;
-
-  private readonly subscription = this.bridge.changes$.subscribe(() => {
-    if (!this.patching) this.scheduleRead();
-  });
 
   readonly state$: Observable<BuilderState> = this.subject.asObservable();
   readonly tree$ = this.select(state => state.tree);
   readonly selectedNode$ = this.select(state => indexOf(state.tree).byId.get(state.selectedId)!);
   readonly epoch$ = this.select(state => state.epoch);
-  readonly canUndo$ = this.history.canUndo$;
-  readonly canRedo$ = this.history.canRedo$;
+  readonly canUndo$: Observable<boolean> = this.availability$.pipe(map(state => state.canUndo), distinctUntilChanged());
+  readonly canRedo$: Observable<boolean> = this.availability$.pipe(map(state => state.canRedo), distinctUntilChanged());
+
+  private readonly leaveField = (event: Event) => this.history.leave(event.target);
+
+  constructor() {
+    // Bubble phase: the handlers of the field run first, and what they write is still part of its typing
+    document.addEventListener('focusout', this.leaveField);
+  }
 
   get canUndo(): boolean {
     return this.history.canUndo;
@@ -58,9 +58,7 @@ export class QueryStore implements OnDestroy {
     return this.history.canRedo;
   }
 
-  /** Reads the old tree first when a change of it is waiting. */
   get state(): BuilderState {
-    if (this.readScheduled) this.read();
     return this.current;
   }
 
@@ -82,128 +80,129 @@ export class QueryStore implements OnDestroy {
     return this.node$(id).pipe(map(node => attributeValue(node, name)), distinctUntilChanged());
   }
 
+  isNewNode(id: string): boolean {
+    return this.newNodes.has(id);
+  }
+
+  /** The form of the node was closed: it is a node like any other from now on. */
+  releaseNewNode(id: string): void {
+    this.newNodes.delete(id);
+  }
+
   /**
    * One command is one change and one undo step. A command that changes the query asks first when the XML editor
    * holds text that was not parsed; after "Discard edits" it is computed again from the state of that moment.
    */
   dispatch(command: Command, { epoch, after }: DispatchOptions = {}): void {
     this.assertIdle();
+    const fromForm = epoch !== undefined;
+    const origin: ChangeOrigin = { event: this.unparsedEdits.heldEvent ?? window.event, fromForm };
     const step = this.compute(command, epoch);
     if (!step) return;
 
+    if (step.result.state === step.before) {
+      this.history.record(step.before, step.before, origin);
+      return;
+    }
+
     if (step.result.state.tree === step.before.tree) {
-      this.commit(step, after);
+      this.commit(step, origin, after);
       return;
     }
 
     let computed: Step | null = step;
     this.unparsedEdits.run(() => {
+      // The action waited for the answer: the state can be another one
       const current = computed ?? this.compute(command, epoch);
-      if (current) this.commit(current, after);
+      if (current && current.result.state !== current.before) this.commit(current, origin, after);
     });
-    // The action waits for the answer: by then the state can be another one
     computed = null;
   }
 
-  undo(): void {
-    this.travel(() => this.history.undo());
-  }
-
-  redo(): void {
-    this.travel(() => this.history.redo());
-  }
-
-  reset(): void {
-    this.travel(() => this.history.reset());
-  }
-
-  ngOnDestroy(): void {
-    this.subscription.unsubscribe();
-  }
-
-  private travel(move: () => void): void {
+  /** Puts a query read from text in place of this one. Does not ask: the text is what the user wants. */
+  replaceTree(tree: ModelNode): void {
     this.assertIdle();
-    this.unparsedEdits.run(() => {
-      move();
-      this.read();
+    this.publish(this.history.replace(this.current, tree));
+  }
+
+  undo(): void {
+    this.travel(() => {
+      const state = this.history.undo(this.current);
+      return state && { state };
     });
   }
 
-  // The old tree is read every time: a node that was opened or closed by a click reports nothing
+  redo(): void {
+    this.travel(() => {
+      const state = this.history.redo(this.current);
+      return state && { state };
+    });
+  }
+
+  reset(): void {
+    this.travel(() => {
+      const initial = this.initialState();
+      const state = this.history.reset(this.current, initial);
+      return state && { state, added: [initial.selectedId] };
+    });
+  }
+
+  ngOnDestroy(): void {
+    document.removeEventListener('focusout', this.leaveField);
+  }
+
+  /** A fetch with the default top and an empty entity, which is selected. */
+  private initialState(): BuilderState {
+    const rootId = newNodeId();
+    const entity = createNode(newNodeId(), 'entity');
+    const top = this.defaultTop.top;
+    const tree = createNode(rootId, 'fetch', {
+      attributes: top === null ? [] : [{ name: AttributeNames.rootTop, value: String(top) }],
+      children: [entity]
+    });
+
+    return { tree, selectedId: entity.id, collapsedIds: new Set(), epoch: 0 };
+  }
+
+  private travel(move: () => CommandResult | null): void {
+    this.assertIdle();
+    this.unparsedEdits.run(() => {
+      const result = move();
+      if (result) this.publish(result.state, result.added);
+    });
+  }
+
   private compute(command: Command, epoch: number | undefined): Step | null {
-    if (!this.read()) {
-      throw new Error('A command cannot run while the tree is being replaced.');
-    }
     if (epoch !== undefined && epoch !== this.current.epoch) return null;
 
     const before = this.current;
-    const result = command(before, newNodeId);
-    return result.state === before ? null : { before, result };
+    return { before, result: command(before, newNodeId) };
   }
 
-  private commit({ before, result }: Step, after: (() => void) | undefined): void {
-    const next = result.state;
-    this.patcher.check(before, next);
-
-    let foreignWrites = 0;
-    const patch = () => foreignWrites = this.patcher.apply(before, next, result.added);
-
-    // Set before the events of the old tree: who reads the state from one of them gets the new one
-    this.current = next;
-    this.patching = true;
-    let patched = false;
-    try {
-      if (next.tree === before.tree) patch();
-      else this.history.transaction(patch);
-      patched = true;
-    } finally {
-      this.patching = false;
-      if (!patched || foreignWrites) this.scheduleRead();
-    }
-
-    this.publish();
-    if (foreignWrites && isDevMode()) {
-      throw new Error('The query was written while a command was being applied to it.');
-    }
+  private commit({ before, result }: Step, origin: ChangeOrigin, after: (() => void) | undefined): void {
+    this.history.record(before, result.state, origin);
+    this.publish(result.state, result.added);
     after?.();
   }
 
   private assertIdle(): void {
-    if (this.patching || this.publishing) {
+    if (this.publishing) {
       throw new Error('A command cannot be dispatched while the state is being changed.');
     }
   }
 
-  private scheduleRead(): void {
-    if (this.readScheduled) return;
-    this.readScheduled = true;
-    queueMicrotask(() => {
-      if (this.readScheduled) this.read();
-    });
-  }
-
-  /** False when the old tree cannot be read right now; the state then stays as it was. */
-  private read(): boolean {
-    if (this.patching) return true;
-
-    this.readScheduled = false;
-    const next = this.bridge.read(this.current);
-    if (!next) return false;
-
+  private publish(next: BuilderState, added: readonly string[] = []): void {
+    // Before the forms of the new query are made: after Undo and Redo they show their errors at once
+    if (next.epoch !== this.current.epoch) this.newNodes.clear();
+    added.forEach(id => this.newNodes.add(id));
     this.current = next;
-    this.publish();
-    return true;
-  }
 
-  private publish(): void {
-    if (this.current === this.subject.value) return;
-
-    const outer = this.publishing;
     this.publishing = true;
     try {
-      this.subject.next(this.current);
+      this.availability$.next({ canUndo: this.history.canUndo, canRedo: this.history.canRedo });
+      this.subject.next(next);
     } finally {
-      this.publishing = outer;
+      this.publishing = false;
     }
   }
 }

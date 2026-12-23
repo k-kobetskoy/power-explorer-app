@@ -4,10 +4,10 @@ import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { ParsedElement, readFetchXml } from './fetch-xml-reader';
-import { NodeTreeService } from '../node-tree.service';
 import { ValueAttributeData } from '../../models/constants/attribute-data';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { queryText } from '../query-model-testing';
+import { TestQuery, testQuery } from '../query-testing';
 
 const NBSP = '\u00a0';
 
@@ -54,7 +54,7 @@ describe('Text of <value>', () => {
 
   describe('the round trip tree, XML, Parse', () => {
     let parseService: XmlParseService;
-    let nodeTreeService: NodeTreeService;
+    let nodeTreeService: TestQuery;
     let view: EditorView;
 
     const parse = (text: string) => {
@@ -64,14 +64,14 @@ describe('Text of <value>', () => {
       tick(50);
     };
 
-    const treeValues = () => [...nodeTreeService.getNodeTree().value]
+    const treeValues = () => nodeTreeService.nodes()
       .filter(node => node.tagName === 'value')
-      .map(node => node.attributes$.value.find(a => a.editorName === ValueAttributeData.InnerText.EditorName)?.value$.value);
+      .map(node => node.value(ValueAttributeData.InnerText.EditorName));
 
     beforeEach(() => {
       TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
       parseService = TestBed.inject(XmlParseService);
-      nodeTreeService = TestBed.inject(NodeTreeService);
+      nodeTreeService = testQuery();
     });
 
     afterEach(() => view?.destroy());

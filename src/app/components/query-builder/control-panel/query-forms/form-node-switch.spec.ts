@@ -4,11 +4,9 @@ import { firstValueFrom, of } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../services/entity-services/link-entity.service';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { queryText } from '../../services/query-model-testing';
 import { ControlPanelComponent } from '../control-panel.component';
@@ -19,11 +17,12 @@ import { StringFormComponent } from './filter-condition-form/string-form/string-
 import { FilterFormComponent } from './filter-form/filter-form.component';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
 import { setTyping } from './helpers/suggestions';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 describe('Query forms when the selected node changes', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
 
   const column = (logicalName: string): AttributeModel => ({ logicalName, displayName: '', attributeType: 'String' });
   const columns: { [entity: string]: AttributeModel[] } = {
@@ -46,8 +45,8 @@ describe('Query forms when the selected node changes', () => {
     vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
     vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -58,8 +57,8 @@ describe('Query forms when the selected node changes', () => {
     fixture.detectChanges();
   }
 
-  function select(node: QueryNode): void {
-    nodeTree.selectedNode$ = node;
+  function select(node: TestNode): void {
+    nodeTree.selectedNode = node;
     settle();
   }
 
@@ -74,9 +73,9 @@ describe('Query forms when the selected node changes', () => {
   }
 
   const xml = () => queryText();
-  const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
+  const value = (node: TestNode, name: string) => node.value(name);
 
-  function addCondition(parent: QueryNode, attribute?: string, operator?: string, text?: string): QueryNode {
+  function addCondition(parent: TestNode, attribute?: string, operator?: string, text?: string): TestNode {
     const condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, parent);
     if (attribute) {
       condition.setAttribute(AttributeData.Condition.Attribute, attribute);
@@ -358,8 +357,8 @@ describe('Query forms when the selected node changes', () => {
 
         expect(value(condition, 'attribute')).toBe('');
         expect(value(condition, 'operator')).toBe('eq');
-        expect(condition.findAttribute('value')).toBeUndefined();
-        expect(condition.findAttribute('valueof')).toBeUndefined();
+        expect(condition.value('value')).toBeUndefined();
+        expect(condition.value('valueof')).toBeUndefined();
         expect(find(StringFormComponent)).toBeUndefined();
         finish();
       }));
@@ -371,7 +370,7 @@ describe('Query forms when the selected node changes', () => {
         confirmAttribute('');
 
         expect(value(condition, 'operator')).toBe('eq');
-        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(condition.value('value')).toBeUndefined();
         expect(find(StringFormComponent)).toBeUndefined();
         finish();
       }));
@@ -411,7 +410,7 @@ describe('Query forms when the selected node changes', () => {
         confirmAttribute('city');
 
         expect(value(condition, 'operator')).toBe('eq');
-        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(condition.value('value')).toBeUndefined();
         finish();
       }));
     });
@@ -432,7 +431,7 @@ describe('Query forms when the selected node changes', () => {
     expect(next).not.toBe(form);
     expect(next.filterTypeFormControl.value).toBe('and');
     expect(next.isQuickFindFieldsFormControl.value).toBe(false);
-    expect(empty.attributes$.value).toEqual([]);
+    expect(empty.attributes).toEqual([]);
     finish();
   }));
 
@@ -528,7 +527,7 @@ describe('Query forms when the selected node changes', () => {
 
     it('offers suggestions again when the node is selected again', fakeAsync(() => {
       select(entity);
-      select(nodeTree.getNodeTree().value.root);
+      select(nodeTree.root);
       select(entity);
 
       expect(find(EntityFormComponent).entityForm.get('name')!.value).toBe('account');

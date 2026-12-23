@@ -26,7 +26,6 @@ export class NodeBinding {
   private readonly epoch: number;
 
   constructor(private readonly store: QueryStore, readonly nodeId: string, private readonly destroyRef: DestroyRef) {
-    // Not `epoch$`: reading `state` first brings in a change that is still waiting
     this.epoch = store.state.epoch;
   }
 
