@@ -120,7 +120,7 @@ The hook reads the sandbox from `%USERPROFILE%\.power-explorer-e2e\config.json` 
 | `connection.spec.ts`: the toolbar shows an environment and the picker lists the sandbox as active | the profile connected to the sandbox |
 | `network-guard.spec.ts`: another environment and discovery outside the list are blocked in the app; a test that provokes a block without declaring it fails | nothing from the sandbox |
 | `fetchxml-round-trip.spec.ts`: FetchXML pasted into the editor is parsed into the tree and rendered back | nothing from the sandbox data |
-| `execute-query.spec.ts`: a query on `systemuser` runs and the result table shows rows | any environment has system users |
+| `execute-query.spec.ts`: a query on `systemuser` runs and the result table shows rows; another query loaded while the answer is held does not change the columns (PER-246) | any environment has system users |
 | `attribute-validation.spec.ts`: an unknown attribute gets an error icon from the metadata validator, a known one does not | metadata of `systemuser` |
 | `disposable-profile.spec.ts` (PER-170): the copy of the profile is signed in and runs a query, only the copy of the test is on the disk, the app refuses a profile outside `profile-copies` | the profile connected to the sandbox |
 | `environment-switching.spec.ts` (PER-170): switching to the second environment and back with a `systemuser` query in each and a check of where the requests went; logout, then a restart on the same copy shows no sign-in, and the main profile is unchanged | `secondEnvironmentUrl` that the account can open; the switching test is skipped with a reason without it |
