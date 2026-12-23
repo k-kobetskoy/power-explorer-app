@@ -1,15 +1,21 @@
 import { AsyncPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideInfo } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { Observable, merge } from 'rxjs';
-import { distinctUntilChanged, map, startWith } from 'rxjs/operators';
-import { QueryNode } from '../../../models/query-node';
-import { AggregateMismatches, findAggregateMismatches, firstMismatch, mismatchText } from '../../../services/aggregate-aliases';
-import { NodeTreeService } from '../../../services/node-tree.service';
+import { Observable } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs/operators';
+import { findAggregateMismatches, firstMismatch, mismatchText } from '../../../services/aggregate-aliases';
+import { BuilderCommandsService } from '../../../services/builder-commands.service';
+import { QueryStore } from '../../../store/query-store';
 
 const FOCUS_TRIES = 20;
+
+/** The first node to fix and the field to change in its form. */
+interface Target {
+  id: string;
+  focusId: string;
+}
 
 /**
  * Under the checkboxes of the Fetch form: after Aggregate is switched, how many attributes and orders no longer fit
@@ -26,40 +32,35 @@ const FOCUS_TRIES = 20;
       <div role="status" class="flex items-start gap-1.5 rounded-md border border-transparent bg-muted/50 px-2.5 py-2 text-xs text-pretty text-muted-foreground">
         <ng-icon name="lucideInfo" class="mt-px shrink-0 text-sm" aria-hidden="true" />
         <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{{ state.text }}</span>
-        <button hlmBtn variant="outline" size="xs" type="button" class="shrink-0" (click)="showFirst(state.mismatches)">Show first</button>
+        <button hlmBtn variant="outline" size="xs" type="button" class="shrink-0" (click)="showFirst(state.target)">Show first</button>
       </div>
     }`,
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AggregateMismatchCardComponent implements OnInit {
-  private readonly nodeTree = inject(NodeTreeService);
+  private readonly store = inject(QueryStore);
+  private readonly commands = inject(BuilderCommandsService);
 
-  readonly node = input.required<QueryNode>();
-
-  state$: Observable<{ text: string; mismatches: AggregateMismatches }>;
+  state$: Observable<{ text: string; target: Target | null }>;
 
   ngOnInit(): void {
-    const root = this.node();
-    // The nodes to fix are other nodes: only the tree reports that one is added, removed or edited
-    this.state$ = merge(this.nodeTree.treeChanged$, root.attributes$).pipe(
-      startWith(null),
-      map(() => findAggregateMismatches(root)),
-      map(mismatches => ({ text: mismatchText(mismatches), mismatches })),
-      distinctUntilChanged((a, b) => a.text === b.text && firstMismatch(a.mismatches)?.node === firstMismatch(b.mismatches)?.node)
+    this.state$ = this.store.tree$.pipe(
+      map(tree => findAggregateMismatches(tree)),
+      map(mismatches => {
+        const first = firstMismatch(mismatches);
+        return { text: mismatchText(mismatches), target: first && { id: first.node.id, focusId: first.focusId } };
+      }),
+      distinctUntilChanged((a, b) => a.text === b.text && a.target?.id === b.target?.id)
     );
   }
 
   /** Selects the first node to fix, shows it in the tree and puts the focus in the field to change; the form is made after the selection. */
-  showFirst(mismatches: AggregateMismatches): void {
-    const target = firstMismatch(mismatches);
+  showFirst(target: Target | null): void {
     if (!target) {
       return;
     }
 
-    for (let parent = target.node.parent; parent; parent = parent.parent) {
-      this.nodeTree.expandNode(parent);
-    }
-    this.nodeTree.selectedNode$ = target.node;
+    this.commands.reveal(target.id);
 
     let tries = 0;
     const focus = () => {
@@ -67,9 +68,11 @@ export class AggregateMismatchCardComponent implements OnInit {
       if (field) {
         field.focus();
       } else if (++tries < FOCUS_TRIES) {
+        // eslint-disable-next-line no-restricted-globals -- waits for the field to be drawn
         setTimeout(focus, 50);
       }
     };
+    // eslint-disable-next-line no-restricted-globals -- waits for the form to be drawn
     setTimeout(focus);
   }
 }

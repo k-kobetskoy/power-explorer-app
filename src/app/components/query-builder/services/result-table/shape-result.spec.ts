@@ -3,13 +3,13 @@ import { xml } from '@codemirror/lang-xml';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
-import { NodeTreeService } from '../node-tree.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { XmlParseService } from '../xml-parsing-services/xml-parse.service';
 import { MatTableRawData } from '../xml-executor.service';
-import { ColumnPlan } from './column-plan';
+import { ColumnPlan, buildColumnPlan } from './column-plan';
 import { aggregate, aliasedLink, outerJoin, twoAliasesAndUnaliased } from './result-columns.fixtures';
 import { EntityMetadata, entitiesNeedingMetadata, shapeResult } from './shape-result';
+import { TestQuery, testQuery } from '../query-testing';
 
 describe('result columns', () => {
   const URL = 'https://org.example.com';
@@ -25,13 +25,13 @@ describe('result columns', () => {
   ]);
 
   let parseService: XmlParseService;
-  let nodeTreeService: NodeTreeService;
+  let nodeTree: TestQuery;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     parseService = TestBed.inject(XmlParseService);
-    nodeTreeService = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
   });
 
   afterEach(() => view?.destroy());
@@ -40,7 +40,7 @@ describe('result columns', () => {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
-    const columnPlan = nodeTreeService.getColumnPlan();
+    const columnPlan = buildColumnPlan(nodeTree.state.tree);
     flush();
     return columnPlan;
   }

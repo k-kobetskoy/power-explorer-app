@@ -20,9 +20,15 @@ const accountWithLink = (link: string) =>
   `<fetch top="3"><entity name="account"><attribute name="name"/>${link}</entity></fetch>`;
 const contactLink = '<link-entity name="contact" from="parentcustomerid" to="accountid"/>';
 
-/** The click that picks a mode comes after the click that closes the open list: the first one would only close it. */
+/** The open list of Entity covers the card under the field, so it is closed before the next step. */
+async function closeEntityList(window: Page): Promise<void> {
+  const entity = window.locator('#link-entity-name');
+  await entity.press('Escape');
+  await expect(entity).toHaveAttribute('aria-expanded', 'false');
+  await expect(entityList(window)).toBeHidden();
+}
+
 async function switchMode(window: Page, label: 'Relationships' | 'All entities'): Promise<void> {
-  await card(window).click();
   const button = window.getByRole('button', { name: label });
   await button.click();
   await expect(button).toHaveAttribute('data-state', 'on');
@@ -112,6 +118,7 @@ test.describe('PER-153 the messages say the real reason', () => {
     await expect(entityList(window)).toBeVisible();
     await expect(entityList(window)).toHaveText('No relationship matches "zzzz". Switch to All entities to pick any entity.');
 
+    await closeEntityList(window);
     await switchMode(window, 'All entities');
     await entity.fill('zzzz');
     await expect(entityList(window)).toBeVisible();
@@ -130,6 +137,7 @@ test.describe('PER-153 the messages say the real reason', () => {
     await expect(entityList(window)).toContainText('The parent entity could not be checked, so there are no relationships to offer.');
     await expect(card(window)).toContainText('The parent entity could not be checked');
 
+    await closeEntityList(window);
     await switchMode(window, 'All entities');
     await entity.fill('zzzz');
     await expect(entityList(window)).toHaveText('Could not load the entities. Use Reload metadata at the top of the panel to try again.');

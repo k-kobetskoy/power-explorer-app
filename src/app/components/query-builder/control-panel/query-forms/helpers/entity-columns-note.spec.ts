@@ -1,4 +1,4 @@
-import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
+import { TestBed, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -7,16 +7,21 @@ import { Observable, Subject, Subscription, map, of } from 'rxjs';
 import { SessionStore } from 'src/app/services/session-store';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../../models/constants/attribute-data';
-import { QueryNode } from '../../../models/query-node';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
+import { QueryStore } from '../../../store/query-store';
 import {
-  ColumnListSource, ColumnLists, EntityColumnsNote, columnListSourceOf, columnUsageOf, countMissingColumns, countNodesWithMissingColumns,
-  entityColumnsNote$, entityColumnsNoteText
+  ColumnListSource, ColumnLists, EntityColumnsNote, columnListSourceOf, columnUsageOf as usageIn, countMissingColumns,
+  countNodesWithMissingColumns as countIn, entityColumnsNote$, entityColumnsNoteText
 } from './entity-columns-note';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
+
+const tree = () => TestBed.inject(QueryStore).state.tree;
+const columnUsageOf = (entity: TestNode) => usageIn(tree(), entity.id);
+const countNodesWithMissingColumns = (entity: TestNode, lists: ColumnLists) => countIn(tree(), entity.id, lists);
 
 const column = (logicalName: string): AttributeModel => ({ logicalName, displayName: '', attributeType: 'String' });
 const COLUMNS: { [entity: string]: string[] } = {
@@ -27,7 +32,7 @@ const listOf = (entity: string) => (COLUMNS[entity] ?? []).map(column);
 const lists = (columns: string, joinColumns = columns): ColumnLists => ({ columns: listOf(columns), joinColumns: listOf(joinColumns) });
 
 describe('Note about columns an entity does not have', () => {
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
   let subscriptions: Subscription[];
@@ -45,21 +50,22 @@ describe('Note about columns an entity does not have', () => {
     expect(parseService.parseXmlManually(view).success).toBe(true);
   }
 
-  const nodes = (tagName: string) => [...nodeTree.getNodeTree().value].filter(node => node.tagName === tagName);
-  const first = (tagName: string): QueryNode => nodes(tagName)[0];
+  const nodes = (tagName: string) => nodeTree.nodes().filter(node => node.tagName === tagName);
+  const first = (tagName: string): TestNode => nodes(tagName)[0];
   const query = (inner: string, name = 'account') => `<fetch><entity name="${name}">${inner}</entity></fetch>`;
   const link = (attributes: string, inner = '') => `<link-entity name="contact" from="contactid" ${attributes}>${inner}</link-entity>`;
   const condition = (attributes: string) => `<condition ${attributes} operator="eq" value="x"/>`;
 
   /** The last value of the note of a node, and every value it went through. */
-  function watch(node: QueryNode): { value: () => EntityColumnsNote | null; seen: (EntityColumnsNote | null)[] } {
+  function watch(node: TestNode): { value: () => EntityColumnsNote | null; seen: (EntityColumnsNote | null)[] } {
     const seen: (EntityColumnsNote | null)[] = [];
     const source: ColumnListSource = {
       loadColumns: entity => { columnLoads.push(entity); return columnAnswer(entity); },
       loadJoinColumns: entity => { joinLoads.push(entity); return joinAnswer(entity); },
       retryOn$: changes$
     };
-    subscriptions.push(entityColumnsNote$(node, nodeTree, source).subscribe(value => seen.push(value)));
+    const name$ = TestBed.inject(QueryChecksService).entityName$(node.id);
+    subscriptions.push(entityColumnsNote$(node.id, TestBed.inject(QueryStore), name$, source).subscribe(value => seen.push(value)));
     return { value: () => seen[seen.length - 1], seen };
   }
 
@@ -89,7 +95,7 @@ describe('Note about columns an entity does not have', () => {
         { provide: EntityEntityService, useValue: entityService },
       ]
     });
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
   });
 
@@ -99,7 +105,7 @@ describe('Note about columns an entity does not have', () => {
   });
 
   describe('counting the nodes', () => {
-    const count = (node: QueryNode, columns = lists('account')) => countNodesWithMissingColumns(node, columns);
+    const count = (node: TestNode, columns = lists('account')) => countNodesWithMissingColumns(node, columns);
 
     it('counts an attribute, an order, a condition and the To of a link under the entity', () => {
       parse(query(`<attribute name="nope"/><order attribute="nope"/><filter>${condition('attribute="nope"')}</filter>${link('to="nope"')}`));
@@ -123,7 +129,7 @@ describe('Note about columns an entity does not have', () => {
       parse(query(`<filter type="and">${link('to="nope"')}</filter>`));
       const [filter] = nodes('filter');
       expect(filter.next!.nodeName).toBe('Link Entity');
-      expect(filter.next!.getParentEntity()).toBe(first('entity'));
+      expect(filter.next!.parent!.parent).toBe(first('entity'));
 
       expect(count(first('entity'))).toBe(1);
     });
@@ -446,6 +452,8 @@ describe('Note about columns an entity does not have', () => {
       expect(note.value()).not.toBeNull();
 
       nodeTree.removeNode(first('attribute'));
+      // No time passes: the change of the query is only read, in a microtask
+      flushMicrotasks();
 
       expect(note.value()).toBeNull();
       flush();
@@ -473,26 +481,27 @@ describe('Requests of the note about columns', () => {
   });
 
   it('asks for no list that the validators of the nodes already ask for', fakeAsync(() => {
-    const nodeTree = TestBed.inject(NodeTreeService);
+    const nodeTree = testQuery();
     const view = new EditorView({ state: EditorState.create({
       doc: '<fetch><entity name="account"><attribute name="nope"/><order attribute="nope"/></entity></fetch>', extensions: [xml()] }) });
     TestBed.inject(XmlParseService).parseXmlManually(view);
-    const account = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'entity');
-    const validation = nodeTree.validationResult$.subscribe();
+    const account = nodeTree.nodes().find(node => node.tagName === 'entity');
+    const checks = TestBed.inject(QueryChecksService);
     const attributeRequests = () => httpMock.match(request => request.url.includes('/Attributes?'));
 
     httpMock.match(request => request.url.includes('EntityDefinitions?')).forEach(request => request.flush({ value: [{ LogicalName: 'account' }] }));
+    checks.current();
     tick(200);
     // The validators ask once for both nodes
     expect(attributeRequests().length).toBe(1);
 
-    const note = entityColumnsNote$(account!, nodeTree, columnListSourceOf(TestBed.inject(AttributeEntityService))).subscribe();
+    const note = entityColumnsNote$(account!.id, TestBed.inject(QueryStore), checks.entityName$(account!.id), columnListSourceOf(TestBed.inject(AttributeEntityService)))
+      .subscribe();
     tick(200);
 
     expect(attributeRequests().length).toBe(0);
 
     note.unsubscribe();
-    validation.unsubscribe();
     view.destroy();
     flush();
   }));
