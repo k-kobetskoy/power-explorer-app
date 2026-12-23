@@ -7,6 +7,7 @@ import { QueryChecks, QueryChecksService } from '../services/query-checks.servic
 import { TreePanelComponent } from './tree-panel.component';
 import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
 import { TestNode, testQuery } from '../services/query-testing';
+import { treeRowsOf } from './tree-rows';
 
 describe('Tree panel: the keys of the row menu and of Delete (PER-126)', () => {
   beforeEach(() => localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY));
@@ -38,6 +39,16 @@ describe('Tree panel: the keys of the row menu and of Delete (PER-126)', () => {
     expect(component.keyHint('duplicate')).toMatch(/^(Ctrl|Cmd)\+K$/);
     expect(component.keyHint('toggle-off')).toBe('');
     expect(deleteTips.at(-1)).toBe('Delete node (F2)');
+  });
+});
+
+describe('Tree panel: Add another on the fetch (PER-267)', () => {
+  it('is offered neither by the row of the fetch nor by that of the entity', () => {
+    TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting()] });
+
+    const rows = treeRowsOf(testQuery().state);
+
+    expect(rows.map(row => [row.node.tag, row.canAddAnother])).toEqual([['fetch', false], ['entity', false]]);
   });
 });
 

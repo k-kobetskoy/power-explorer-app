@@ -201,6 +201,7 @@ The scenarios for PER-177 and PER-186:
 | Spec | Tasks | Needs |
 |---|---|---|
 | `builder-actions.spec.ts`: a turned-off filter changes the result, shows as an `off:` comment and can be turned on again; Dataverse accepts a filter whose conditions are all turned off; Ctrl+/ turns the selected node off and on and refuses the entity; Undo and Redo after a delete (strip and keyboard); Ctrl+Z in the editor goes to the builder history when the editor has no text history; Reset and its Undo; Move up changes the order in the XML and the order of the result columns; Move at the end of the list; the row menu from Shift+F10; Ctrl+D; the tree roles, arrows, Home, End, collapse, expand and Delete; Enter and Esc between the tree and the form; Expand all and Collapse all; the focus goes to the first empty field of the form after Add link and Add another (row and form), to the tree after Duplicate (keys and row menu), and stays on the tree after a click on a row; Ctrl+Z in a field erases text that is not applied yet and keeps the node and the focus, an applied value is a builder step and the focus returns to the field with the same id, and goes to the tree when the field is gone; the ⋯ button opens the row menu and the row buttons take no room at rest; a comment in the editor has the muted color and the hint is at least a line of code high; the hint shows the pressed keys (Ctrl+Shift+Z); Ctrl+Z in the editor keeps the redo of typed text; the dot follows the focus; a hint with a repeat count; the Shortcut hints setting; Ctrl+, from the tree and from the editor; Copy XML | PER-177, PER-186 | rows and metadata of `systemuser` |
+| `builder-actions.spec.ts`: the Fetch row keeps the label `Fetch` after Distinct and Total record count are unchecked with an empty Top; its row menu does not offer Add another | PER-275 (PER-267, PER-268) | nothing from the sandbox data |
 
 The scenarios for PER-150:
 
@@ -244,6 +245,7 @@ The scenarios for PER-121:
 | Spec | Task | Needs |
 |---|---|---|
 | `unparsed-edits.spec.ts`: the mark "Unparsed edits" at Parse shows while the editor text differs from the tree and goes with Undo and with Parse; Execute over such text asks first (Cancel, Esc, Discard and execute, Parse and execute, a text that does not parse says "Query not run." and shows the Xml tab); a disabled Execute shows the reason with the unparsed edits first and asks nothing; a character typed in a form field, in the Entity field (its list closes), a delete and an add of a node ask first, and Cancel, Discard edits and Parse edits do what the dialog says; the clear button of a field asks first (Cancel keeps the value and the focus on the button, Discard edits clears it and focuses the field with its list closed); a click, Tab and selecting a node ask nothing | PER-121 | rows of `systemuser`; metadata of `systemuser` |
+| `unparsed-edits.spec.ts`: a shortcut that asks first shows no hint while the question is open and none after Cancel (Delete); after Discard edits the hint says what was done (Ctrl+/ says "Turn off") | PER-275 (PER-261) | metadata of `systemuser` |
 
 The scenarios for PER-68:
 

@@ -59,7 +59,7 @@ function buildLabel(node: ModelNode): NodeLabel {
     }
   }
 
-  const text = texts.join(' ') || defaultLabelOf(node.tag);
+  const text = texts.filter(Boolean).join(' ') || defaultLabelOf(node.tag);
   return owner && text.startsWith(owner)
     ? { text, parts: [{ text: owner, kind: 'owner' }, { text: text.slice(owner.length), kind: 'rest' }] }
     : plain(text);
