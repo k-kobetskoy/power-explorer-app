@@ -12,7 +12,7 @@ import { TestNode, TestQuery, testQuery } from '../query-testing';
 
 describe('XmlParseService', () => {
   let parseService: XmlParseService;
-  let nodeTreeService: TestQuery;
+  let nodeTree: TestQuery;
   let view: EditorView;
 
   function parse(text: string): void {
@@ -22,7 +22,7 @@ describe('XmlParseService', () => {
   }
 
   function nodes(): TestNode[] {
-    return nodeTreeService.nodes();
+    return nodeTree.nodes();
   }
 
   function attributesOf(node: TestNode): { [name: string]: string } {
@@ -36,7 +36,7 @@ describe('XmlParseService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     parseService = TestBed.inject(XmlParseService);
-    nodeTreeService = testQuery();
+    nodeTree = testQuery();
     // Instantiated as in the app: it re-renders the XML when the tree changes.
   });
 
@@ -172,7 +172,7 @@ describe('XmlParseService', () => {
       function fetchValidity(text: string): boolean {
         parse(text);
         tick(50);
-        return errorsOfNode(nodeTreeService.root).length === 0;
+        return errorsOfNode(nodeTree.root).length === 0;
       }
 
       it('keeps 0 through Parse and render, and marks the fetch node invalid', fakeAsync(() => {
@@ -202,16 +202,16 @@ describe('XmlParseService', () => {
     });
 
     it('keeps a query built in the tree with two levels of nested filters unchanged (PER-140)', fakeAsync(() => {
-      const entity = nodeTreeService.root.next;
+      const entity = nodeTree.root.next;
       entity!.setAttribute(AttributeData.Entity.Name, 'account');
-      const outer = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+      const outer = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
       outer.setAttribute(AttributeData.Filter.Type, 'or');
       outer.next!.setAttribute(AttributeData.Condition.Attribute, 'name');
       outer.next!.setAttribute(AttributeData.Condition.Value, 'a');
-      const middle = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, outer);
+      const middle = nodeTree.addNode(QueryNodeData.Filter.NodeName, outer);
       middle.next!.setAttribute(AttributeData.Condition.Attribute, 'statecode');
       middle.next!.setAttribute(AttributeData.Condition.Value, '0');
-      const inner = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, middle);
+      const inner = nodeTree.addNode(QueryNodeData.Filter.NodeName, middle);
       inner.setAttribute(AttributeData.Filter.Type, 'or');
       inner.next!.setAttribute(AttributeData.Condition.Attribute, 'accountnumber');
       inner.next!.setAttribute(AttributeData.Condition.Value, 'b');

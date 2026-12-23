@@ -9,22 +9,22 @@ import { nodeByPath, selectionPathIn } from './selection-path';
 import { TestNode, TestQuery, testQuery } from './query-testing';
 
 describe('Where the selection goes (PER-151)', () => {
-  let nodeTreeService: TestQuery;
+  let nodeTree: TestQuery;
   let selected: TestNode;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTreeService = testQuery();
-    nodeTreeService.selectedNode$.subscribe(node => selected = node);
+    nodeTree = testQuery();
+    nodeTree.selectedNode$.subscribe(node => selected = node);
   });
 
   afterEach(() => view?.destroy());
 
-  const root = () => nodeTreeService.root;
+  const root = () => nodeTree.root;
   const entity = () => root().next;
   const attributeValue = (node: TestNode, name: string) => node.value(name);
-  const select = (node: TestNode) => nodeTreeService.selectedNode = node;
+  const select = (node: TestNode) => nodeTree.selectedNode = node;
 
   function parse(text: string): void {
     view?.destroy();
@@ -36,13 +36,13 @@ describe('Where the selection goes (PER-151)', () => {
   describe('after a node is removed', () => {
     /** entity: attribute a1, attribute a2, link-entity (attribute inner), filter (condition c1, condition c2) */
     function build() {
-      const a1 = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity());
-      const a2 = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity());
-      const link = nodeTreeService.addNode(QueryNodeData.Link.NodeName, entity());
-      const inner = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, link);
-      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity());
+      const a1 = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      const a2 = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity());
+      const inner = nodeTree.addNode(QueryNodeData.Attribute.NodeName, link);
+      const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity());
       const c1 = filter.next;
-      const c2 = nodeTreeService.addNode(QueryNodeData.Condition.NodeName, filter);
+      const c2 = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
       return { a1, a2, link, inner, filter, c1, c2 };
     }
 
@@ -50,7 +50,7 @@ describe('Where the selection goes (PER-151)', () => {
       const { link, filter } = build();
       select(filter);
 
-      nodeTreeService.removeNode(filter);
+      nodeTree.removeNode(filter);
 
       expect(selected).toBe(link);
       flush();
@@ -58,10 +58,10 @@ describe('Where the selection goes (PER-151)', () => {
 
     it('selects a collapsed link-entity, not a node hidden in it, when the node below it is removed', fakeAsync(() => {
       const { link, inner, filter } = build();
-      nodeTreeService.toggleNode(link);
+      nodeTree.toggleNode(link);
       select(filter);
 
-      nodeTreeService.removeNode(filter);
+      nodeTree.removeNode(filter);
 
       expect(selected).toBe(link);
       expect(inner.visible).toBe(false);
@@ -72,7 +72,7 @@ describe('Where the selection goes (PER-151)', () => {
       const { a1 } = build();
       select(a1);
 
-      nodeTreeService.removeNode(a1);
+      nodeTree.removeNode(a1);
 
       expect(selected).toBe(entity());
       flush();
@@ -82,7 +82,7 @@ describe('Where the selection goes (PER-151)', () => {
       const { link, filter, c2 } = build();
       select(c2);
 
-      nodeTreeService.removeNode(filter);
+      nodeTree.removeNode(filter);
 
       expect(selected).toBe(link);
       flush();
@@ -92,7 +92,7 @@ describe('Where the selection goes (PER-151)', () => {
       const { c1, c2 } = build();
       select(c2);
 
-      nodeTreeService.removeNode(c2);
+      nodeTree.removeNode(c2);
 
       expect(selected).toBe(c1);
       flush();
@@ -102,10 +102,10 @@ describe('Where the selection goes (PER-151)', () => {
       const { a1, a2, filter } = build();
       select(a2);
 
-      nodeTreeService.removeNode(a1);
+      nodeTree.removeNode(a1);
       expect(selected).toBe(a2);
 
-      nodeTreeService.removeNode(filter);
+      nodeTree.removeNode(filter);
       expect(selected).toBe(a2);
       flush();
     }));
@@ -114,22 +114,22 @@ describe('Where the selection goes (PER-151)', () => {
       const { a2, link, filter, c2 } = build();
       select(c2);
 
-      nodeTreeService.removeNodes([filter, link]);
+      nodeTree.removeNodes([filter, link]);
 
       expect(selected).toBe(a2);
-      expect(nodeTreeService.nodes()).toContain(selected);
+      expect(nodeTree.nodes()).toContain(selected);
       flush();
     }));
 
     it('ends on a live node when a batch removes the previous sibling and the selected node in either order', fakeAsync(() => {
       for (const reversed of [false, true]) {
-        const first = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity());
-        const second = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity());
+        const first = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity());
+        const second = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity());
         select(second);
 
-        nodeTreeService.removeNodes(reversed ? [second, first] : [first, second]);
+        nodeTree.removeNodes(reversed ? [second, first] : [first, second]);
 
-        expect(nodeTreeService.nodes()).toContain(selected);
+        expect(nodeTree.nodes()).toContain(selected);
         expect(selected).toBe(entity());
       }
       flush();
@@ -154,7 +154,7 @@ describe('Where the selection goes (PER-151)', () => {
     ].join('\n');
 
     function nodesOf(tagName: string): TestNode[] {
-      return nodeTreeService.nodes().filter(node => node.tagName === tagName);
+      return nodeTree.nodes().filter(node => node.tagName === tagName);
     }
 
     it('selects the node at the same path in the new tree', fakeAsync(() => {
@@ -215,9 +215,9 @@ describe('Where the selection goes (PER-151)', () => {
 
   describe('when a node is collapsed', () => {
     function build() {
-      const link = nodeTreeService.addNode(QueryNodeData.Link.NodeName, entity());
-      const inner = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, link);
-      const other = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity());
+      const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity());
+      const inner = nodeTree.addNode(QueryNodeData.Attribute.NodeName, link);
+      const other = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity());
       return { link, inner, other };
     }
 
@@ -225,7 +225,7 @@ describe('Where the selection goes (PER-151)', () => {
       const { link, inner } = build();
       select(inner);
 
-      nodeTreeService.toggleNode(link);
+      nodeTree.toggleNode(link);
 
       expect(inner.visible).toBe(false);
       expect(selected).toBe(link);
@@ -233,10 +233,10 @@ describe('Where the selection goes (PER-151)', () => {
     }));
 
     it('selects the collapsed node when the selected node is deeper than its children', fakeAsync(() => {
-      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity());
+      const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity());
       select(filter.next!);
 
-      nodeTreeService.toggleNode(entity()!);
+      nodeTree.toggleNode(entity()!);
 
       expect(selected).toBe(entity());
       flush();
@@ -246,7 +246,7 @@ describe('Where the selection goes (PER-151)', () => {
       const { link, other } = build();
       select(other);
 
-      nodeTreeService.toggleNode(link);
+      nodeTree.toggleNode(link);
 
       expect(selected).toBe(other);
       flush();
@@ -256,7 +256,7 @@ describe('Where the selection goes (PER-151)', () => {
       const { link } = build();
       select(link);
 
-      nodeTreeService.toggleNode(link);
+      nodeTree.toggleNode(link);
 
       expect(selected).toBe(link);
       flush();
@@ -265,9 +265,9 @@ describe('Where the selection goes (PER-151)', () => {
     it('keeps the selection when a branch is expanded again', fakeAsync(() => {
       const { link, inner } = build();
       select(inner);
-      nodeTreeService.toggleNode(link);
+      nodeTree.toggleNode(link);
 
-      nodeTreeService.toggleNode(link);
+      nodeTree.toggleNode(link);
 
       expect(selected).toBe(link);
       flush();
@@ -275,14 +275,14 @@ describe('Where the selection goes (PER-151)', () => {
   });
 
   describe('the path of a node', () => {
-    const tree = () => nodeTreeService.state.tree;
+    const tree = () => nodeTree.state.tree;
     const pathOf = (node: TestNode) => selectionPathIn(tree(), node.id);
 
     it('is empty for the root and counts the siblings that share the tag', fakeAsync(() => {
-      const a1 = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity());
-      const a2 = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity());
-      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity());
-      const c2 = nodeTreeService.addNode(QueryNodeData.Condition.NodeName, filter);
+      const a1 = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      const a2 = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity());
+      const c2 = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
 
       expect(pathOf(root())).toEqual([]);
       expect(pathOf(a1)).toEqual([{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 0 }]);
@@ -294,7 +294,7 @@ describe('Where the selection goes (PER-151)', () => {
     }));
 
     it('finds the node, and the last node found when the path breaks off', fakeAsync(() => {
-      const a2 = (nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity()), nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity()));
+      const a2 = (nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity()), nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity()));
 
       expect(nodeByPath(tree(), pathOf(a2))).toBe(a2.model);
       expect(nodeByPath(tree(), [])).toBe(tree());

@@ -40,7 +40,7 @@ const misplaced: { name: string, text: string, line: number, message: string }[]
 
 describe('Parse: where an element may stand', () => {
   let parseService: XmlParseService;
-  let nodeTreeService: TestQuery;
+  let nodeTree: TestQuery;
   let skipValidation: SkipValidationService;
   let view: EditorView;
 
@@ -65,7 +65,7 @@ describe('Parse: where an element may stand', () => {
           } }]
     });
     parseService = TestBed.inject(XmlParseService);
-    nodeTreeService = testQuery();
+    nodeTree = testQuery();
     skipValidation = TestBed.inject(SkipValidationService);
   });
 
@@ -75,13 +75,13 @@ describe('Parse: where an element may stand', () => {
     for (const { name, text, line, message } of misplaced) {
       it(`${name} is refused by Parse, which changes nothing`, fakeAsync(() => {
         parse('<fetch top="3">\n  <entity name="account" />\n</fetch>');
-        const before = nodeTreeService.state.tree;
+        const before = nodeTree.state.tree;
 
         const result = parse(text);
 
         expect(result.success).toBe(false);
         expect(result.errors).toEqual([`Line ${line}: ${message}`]);
-        expect(nodeTreeService.state.tree).toBe(before);
+        expect(nodeTree.state.tree).toBe(before);
         flush();
       }));
 

@@ -23,14 +23,14 @@ import { of, throwError } from 'rxjs';
 import { TestNode, TestQuery, testQuery } from './query-testing';
 
 describe('query warnings', () => {
-  let nodeTreeService: TestQuery;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
 
   beforeEach(() => {
     localStorage.removeItem(DUPLICATE_ATTRIBUTES_STORAGE_KEY);
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTreeService = testQuery();
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
   });
 
@@ -39,7 +39,7 @@ describe('query warnings', () => {
     localStorage.removeItem(DUPLICATE_ATTRIBUTES_STORAGE_KEY);
   });
 
-  const root = () => nodeTreeService.root;
+  const root = () => nodeTree.root;
 
   function parse(text: string): TestNode {
     view?.destroy();
@@ -180,8 +180,8 @@ describe('query warnings', () => {
 
     it('follows edits, removal and Parse', fakeAsync(() => {
       const entity = root().next;
-      const first = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
-      const second = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+      const first = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+      const second = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
       first.setAttribute(AttributeData.Attribute.Name, 'name');
       second.setAttribute(AttributeData.Attribute.Name, 'city');
       tick();
@@ -191,7 +191,7 @@ describe('query warnings', () => {
       tick();
       expect(latest.has(first.id) && latest.has(second.id)).toBe(true);
 
-      nodeTreeService.removeNode(second);
+      nodeTree.removeNode(second);
       tick();
       expect(latest.size).toBe(0);
 
@@ -445,11 +445,11 @@ describe('query warnings', () => {
         tick();
         expect(latest.has(all[15].id)).toBe(true);
 
-        nodeTreeService.removeNode(all[3]);
+        nodeTree.removeNode(all[3]);
         tick();
         expect(latest.size).toBe(0);
 
-        nodeTreeService.addNode(QueryNodeData.Link.NodeName, root().next);
+        nodeTree.addNode(QueryNodeData.Link.NodeName, root().next);
         tick();
         expect(latest.size).toBe(1);
         flush();
@@ -515,7 +515,7 @@ describe('query warnings', () => {
       expect(latest.get(root().id)).toEqual([MESSAGE]);
       expect(currentChecks().canExecute).toBe(true);
 
-      const order = nodeTreeService.addNode(QueryNodeData.Order.NodeName, root().next);
+      const order = nodeTree.addNode(QueryNodeData.Order.NodeName, root().next);
       tick();
       expect(latest.has(root().id)).toBe(true);
 

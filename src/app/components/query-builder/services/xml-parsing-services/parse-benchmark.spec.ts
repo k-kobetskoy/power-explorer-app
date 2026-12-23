@@ -11,13 +11,13 @@ import { TestQuery, testQuery } from '../query-testing';
 
 describe('Parse / render benchmark', () => {
   let parseService: XmlParseService;
-  let nodeTreeService: TestQuery;
+  let nodeTree: TestQuery;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     parseService = TestBed.inject(XmlParseService);
-    nodeTreeService = testQuery();
+    nodeTree = testQuery();
   });
 
   afterEach(() => view?.destroy());
@@ -45,7 +45,7 @@ describe('Parse / render benchmark', () => {
 
         let treeCount = 0;
         let xmlCount = 0;
-        const treeSub = nodeTreeService.store.tree$.subscribe(() => treeCount++);
+        const treeSub = nodeTree.store.tree$.subscribe(() => treeCount++);
         const xmlSub = TestBed.inject(QueryStore).tree$.subscribe(() => xmlCount++);
         treeCount = 0;
         xmlCount = 0;
@@ -70,7 +70,7 @@ describe('Parse / render benchmark', () => {
         xmlSub.unsubscribe();
       }
 
-      const parsedNodes = nodeTreeService.nodes().length;
+      const parsedNodes = nodeTree.nodes().length;
 
       console.log(`[benchmark] nodes=${nodeCount} runs=${RUNS} parse median=${median(parseTimes).toFixed(1)}ms ` +
         `render median=${median(renderTimes).toFixed(1)}ms ` +

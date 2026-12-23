@@ -54,7 +54,7 @@ describe('Text of <value>', () => {
 
   describe('the round trip tree, XML, Parse', () => {
     let parseService: XmlParseService;
-    let nodeTreeService: TestQuery;
+    let nodeTree: TestQuery;
     let view: EditorView;
 
     const parse = (text: string) => {
@@ -64,14 +64,14 @@ describe('Text of <value>', () => {
       tick(50);
     };
 
-    const treeValues = () => nodeTreeService.nodes()
+    const treeValues = () => nodeTree.nodes()
       .filter(node => node.tagName === 'value')
       .map(node => node.value(ValueAttributeData.InnerText.EditorName));
 
     beforeEach(() => {
       TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
       parseService = TestBed.inject(XmlParseService);
-      nodeTreeService = testQuery();
+      nodeTree = testQuery();
     });
 
     afterEach(() => view?.destroy());
