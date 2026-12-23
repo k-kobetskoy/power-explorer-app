@@ -4,7 +4,6 @@ import { entityNamesOf } from '../../../core/entity-names';
 import { ModelNode, attributeValue } from '../../../core/model-node';
 import { indexOf } from '../../../core/tree-index';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { QueryNode } from '../../../models/query-node';
 import type { QueryChecksService } from '../../../services/query-checks.service';
 
 /** A list (or other metadata) that belongs to an entity, and how to load it. */
@@ -40,35 +39,6 @@ export function listOrEmpty$<T>(
     })
   );
   return attempt();
-}
-
-/** Logical name of an entity or link-entity node. Follows the name being added, changed or removed. */
-function entityName$(entityNode: QueryNode): Observable<string> {
-  return entityNode.attributes$.pipe(
-    map(attributes => attributes.find(attribute => attribute.editorName === AttributeNames.entityName)),
-    distinctUntilChanged(),
-    switchMap(nameAttribute => nameAttribute ? nameAttribute.value$ : of('')),
-    distinctUntilChanged()
-  );
-}
-
-function loadByName$<T>(entityNode: QueryNode, source: MetadataSource<T>): Observable<T> {
-  return entityName$(entityNode).pipe(
-    switchMap(entityName => {
-      if (!entityName) {
-        source.loading$?.next(false);
-        return of(source.empty);
-      }
-
-      // Caught per name: a failed load must not end the stream
-      return listOrEmpty$(() => source.load(entityName, source.loading$), source, `of entity ${entityName}`);
-    })
-  );
-}
-
-/** Metadata of the entity a node names itself, whatever the validation state of the node. */
-export function entityMetadata$<T>(entityNode: QueryNode, source: MetadataSource<T>): Observable<T> {
-  return loadByName$(entityNode, source).pipe(shareReplay({ bufferSize: 1, refCount: true }));
 }
 
 /** Whether the entity name of a node is valid: only the name counts, an error on another attribute does not. */

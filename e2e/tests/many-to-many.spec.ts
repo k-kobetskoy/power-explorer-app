@@ -65,3 +65,18 @@ test.describe('PER-88 many-to-many relationships in the link-entity form', () =>
     await expect(card(window)).toContainText('The empty link to team was removed');
   });
 });
+
+test.describe('PER-251 the link-entity form on the query store', () => {
+  test('one Undo takes back the pick of the N:N relationship of a link with a column', async ({ app, window }) => {
+    const column = '<attribute name="name"/>';
+    await loadQuery(app, window, query(`<link-entity name="team" link-type="outer">${column}</link-entity>`));
+    const before = await xmlOf(window);
+    await nodeRow(window, 'link entity').click();
+    await pickTeamRelationship(window);
+    await expect.poll(() => xmlOf(window)).toContain('name="teammembership"');
+
+    await window.getByTestId('undo').click();
+
+    await expect.poll(() => xmlOf(window)).toBe(before);
+  });
+});

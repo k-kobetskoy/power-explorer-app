@@ -4,8 +4,8 @@ import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { QueryNode } from './query-node';
 import { LinkAttributeData } from './constants/attribute-data';
-import { columnInFilteringLinkError, isFilteringLink, linkTypeError, pairTypeOf } from './filtering-link';
 import { canAddAnotherOf } from '../core/add-another';
+import { isFilteringLink, pairTypeOf } from '../core/link-place';
 import { indexOf } from '../core/tree-index';
 import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
@@ -50,6 +50,14 @@ describe('a link that only filters the parent rows (PER-70)', () => {
     return result;
   };
   const links = () => nodes('link-entity');
+  const index = () => indexOf(TestBed.inject(QueryStore).state.tree);
+  const isFiltering = (node: QueryNode) => isFilteringLink(index(), node.id);
+  const pairType = (node: QueryNode) => pairTypeOf(index(), node.id);
+  /** The error of the type at the place of the link, as the checks report it. */
+  const linkTypeError = (node: QueryNode) => errorDetailsOfNode(node)
+    .find(error => error.field === 'link-type' && error.message !== 'Invalid link type.')?.message ?? null;
+  const columnInFilteringLinkError = (node: QueryNode) => errorsOfNode(node)
+    .find(message => message.includes('is not allowed here')) ?? null;
   const canAddSiblingNode = (node: QueryNode) => canAddAnotherOf(indexOf(TestBed.inject(QueryStore).state.tree))(node.id);
   const typeMessage = (type: string) => `Link type '${type}' does not work under another link-entity. Pick another type, or add the link under a Filter.`;
   const insideFilterMessage = (type: string) => `Link type '${type}' does not work inside a filter. Use any, not any, all or not all.`;
@@ -58,14 +66,14 @@ describe('a link that only filters the parent rows (PER-70)', () => {
   describe('the rule', () => {
     it('is true for a link in a filter, whatever its type', fakeAsync(() => {
       parse(query(filter(link('any') + link('') + link('inner'))));
-      expect(links().map(isFilteringLink)).toEqual([true, true, true]);
+      expect(links().map(isFiltering)).toEqual([true, true, true]);
       flush();
     }));
 
     for (const type of ['any', 'not any', 'all', 'not all']) {
       it(`is true for a link of type "${type}" directly under the entity`, fakeAsync(() => {
         parse(query(link(type)));
-        expect(isFilteringLink(links()[0])).toBe(true);
+        expect(isFiltering(links()[0])).toBe(true);
         flush();
       }));
     }
@@ -73,41 +81,41 @@ describe('a link that only filters the parent rows (PER-70)', () => {
     for (const type of ['', 'inner', 'outer', 'exists', 'in', 'matchfirstrowusingcrossapply']) {
       it(`is false for a link of type "${type}" directly under the entity`, fakeAsync(() => {
         parse(query(link(type)));
-        expect(isFilteringLink(links()[0])).toBe(false);
+        expect(isFiltering(links()[0])).toBe(false);
         flush();
       }));
     }
 
     it('is true for links nested in a filtering link, at any depth', fakeAsync(() => {
       parse(query(link('any', link('', link('') + filter(link('outer'))))));
-      expect(links().map(isFilteringLink)).toEqual([true, true, true, true]);
+      expect(links().map(isFiltering)).toEqual([true, true, true, true]);
       flush();
     }));
 
     it('is false for a link nested in an ordinary link, and for a filter type under that ordinary link', fakeAsync(() => {
       parse(query(link('outer', link('any'))));
-      expect(links().map(isFilteringLink)).toEqual([false, false]);
+      expect(links().map(isFiltering)).toEqual([false, false]);
       flush();
     }));
 
     it('is false for a link that is not a link-entity', fakeAsync(() => {
       parse(query(filter('<condition attribute="name" operator="eq" value="x" />')));
-      expect(isFilteringLink(nodes('filter')[0])).toBe(false);
-      expect(isFilteringLink(root())).toBe(false);
+      expect(isFiltering(nodes('filter')[0])).toBe(false);
+      expect(isFiltering(root())).toBe(false);
       flush();
     }));
 
     it('finds the intersect type of an N:N pair from the link under it', fakeAsync(() => {
       parse(query(`<link-entity name="accountleads" from="accountid" to="accountid" intersect="true" link-type="not any">${link('', '', 'lead')}</link-entity>`));
-      expect(pairTypeOf(links()[1])).toEqual({ type: 'not any', entity: 'accountleads' });
-      expect(pairTypeOf(links()[0])).toBeNull();
+      expect(pairType(links()[1])).toEqual({ type: 'not any', entity: 'accountleads' });
+      expect(pairType(links()[0])).toBeNull();
       flush();
     }));
 
     it('has no pair type when the link above is not an intersect link or has another type', fakeAsync(() => {
       parse(query(link('any', link('')) + `<link-entity name="accountleads" from="a" to="b" intersect="true" link-type="outer">${link('')}</link-entity>`));
-      expect(pairTypeOf(links()[1])).toBeNull();
-      expect(pairTypeOf(links()[3])).toBeNull();
+      expect(pairType(links()[1])).toBeNull();
+      expect(pairType(links()[3])).toBeNull();
       flush();
     }));
   });
@@ -281,7 +289,7 @@ describe('a link that only filters the parent rows (PER-70)', () => {
       const linkNode = nodeTree.addNode('Link', added);
 
       expect(linkNode.findAttribute('link-type')!.value$.value).toBe('any');
-      expect(isFilteringLink(linkNode)).toBe(true);
+      expect(isFiltering(linkNode)).toBe(true);
       flush();
     }));
 
@@ -319,10 +327,10 @@ describe('a link that only filters the parent rows (PER-70)', () => {
       const intersect = nodeTree.insertLinkAbove(target, [[LinkAttributeData.Entity, 'accountleads'], [LinkAttributeData.Intersect, 'true'], [LinkAttributeData.Type, 'any']]);
       tick(50);
 
-      expect(isFilteringLink(intersect)).toBe(true);
-      expect(isFilteringLink(target)).toBe(true);
+      expect(isFiltering(intersect)).toBe(true);
+      expect(isFiltering(target)).toBe(true);
       expect(linkTypeError(target)).toBeNull();
-      expect(pairTypeOf(target)).toEqual({ type: 'any', entity: 'accountleads' });
+      expect(pairType(target)).toEqual({ type: 'any', entity: 'accountleads' });
       flush();
     }));
   });

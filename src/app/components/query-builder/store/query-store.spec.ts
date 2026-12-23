@@ -6,10 +6,12 @@ import { addNode, duplicateNode, moveNode, removeNode, setDisabled } from '../co
 import { indexOf } from '../core/tree-index';
 import { collapseAll, select, toggleExpanded } from '../core/view-commands';
 import { IAttributeData } from '../models/constants/attribute-data';
+import { NODE_TAGS } from '../models/node-types';
 import { ActionDriver } from '../parity/action-driver';
 import { NodePath } from '../parity/case-types';
 import { CommandDriver } from '../parity/command-driver';
 import { NodeTreeService } from '../services/node-tree.service';
+import { MIGRATED_FORM_TAGS } from './old-tree-patcher';
 import { QueryStore } from './query-store';
 
 const XML = '<fetch top="50"><entity name="account"><attribute name="name" /><attribute name="revenue" alias="total" />'
@@ -352,9 +354,12 @@ describe('QueryStore', () => {
     }));
   });
 
+  // Every form has moved, so one tag is taken out to stand for a form that has not
   describe('with the old forms', () => {
+    const migrated = new Set(NODE_TAGS.filter(tag => tag !== 'link-entity'));
+
     function startWithForms() {
-      const driver = ActionDriver.start();
+      const driver = ActionDriver.start({ providers: [{ provide: MIGRATED_FORM_TAGS, useValue: migrated }] });
       driver.load(XML);
       const store = TestBed.inject(QueryStore);
       const settle = () => driver.perform({ select: driver.builder.selectedPath() });

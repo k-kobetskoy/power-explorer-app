@@ -39,14 +39,16 @@ function joinAttributes({ entity, from, to }: LinkJoin) {
   return { [AttributeNames.linkEntity]: entity, [AttributeNames.linkFromAttribute]: from, [AttributeNames.linkToAttribute]: to };
 }
 
-function findTargetLink(intersect: ModelNode, target: LinkJoin): ModelNode | undefined {
+/** The link to the target of an N:N pair under its intersect link. */
+export function findTargetLink(intersect: ModelNode, target: LinkJoin): ModelNode | undefined {
   return intersect.children.find(child => child.tag === 'link-entity'
     && same(value(child, AttributeNames.linkEntity), target.entity)
     && same(value(child, AttributeNames.linkFromAttribute), target.from)
     && same(value(child, AttributeNames.linkToAttribute), target.to));
 }
 
-function isEmptyLink(node: ModelNode): boolean {
+/** A link that can go without losing anything: no nodes under it and no attribute but the ones the form fills. */
+export function isEmptyLink(node: ModelNode): boolean {
   return !node.children.length && !node.attributes.some(attribute => !FILLED_BY_THE_FORM.includes(attribute.name) && !!attribute.value);
 }
 
