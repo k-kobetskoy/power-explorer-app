@@ -1,7 +1,7 @@
 /**
  * The link-entities `alias.column` of a `valueof` can name (checked in the sandbox). A condition outside the links
  * sees every link-entity, except one that only filters. A condition inside a link sees that link and the links
- * around it. The same rule as services/attribute-services/validators/attributes/column-reference.ts.
+ * around it. The same rule as services/column-reference.ts.
  */
 import { AttributeNames } from '../models/constants/attribute-names';
 import { isInsideLinkSite } from '../models/entity-name-rule';

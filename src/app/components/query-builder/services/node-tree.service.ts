@@ -6,8 +6,6 @@ import { QueryNodeData } from '../models/constants/query-node-data';
 import { ConditionAttributeData, IAttributeData, LinkAttributeData, ValueAttributeData } from '../models/constants/attribute-data';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { NodeFactoryService } from './attribute-services/node-factory.service';
-import { ValidationResult, ValidationService, stateErrors, stateResult } from './validation.service';
-import { NodeErrors } from '../models/node-errors';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { shareReplay, map, startWith } from 'rxjs/operators';
 import { DefaultTopService } from 'src/app/services/default-top.service';
@@ -34,12 +32,6 @@ export class NodeTreeService {
   renderedXml$: BehaviorSubject<RenderedXml | null> = new BehaviorSubject<RenderedXml | null>(null);
 
   private _selectedNode$: BehaviorSubject<QueryNode> = new BehaviorSubject<QueryNode>(null!);
-
-  /** Validation of the whole query. One stream for the lifetime of the service; it follows tree replacements. */
-  validationResult$: Observable<ValidationResult>;
-
-  /** The errors that keep the query from running, per node (see stateErrors). Built from the same verdicts as validationResult$. */
-  errorGroups$: Observable<NodeErrors[]>;
 
   /**
    * Nodes made by addNode whose form has not been closed yet. A form does not show the missing values of such a node:
@@ -82,22 +74,10 @@ export class NodeTreeService {
 
   constructor(
     private nodeFactory: NodeFactoryService,
-    private validationService: ValidationService,
     private defaultTopService: DefaultTopService,
     private duplicateAttributes: DuplicateAttributesService
   ) {
     this.initializeNodeTree();
-
-    this.setupValidation();
-  }
-
-  private setupValidation() {
-    const state$ = this.validationService.setupNodeTreeState(this._nodeTree$)
-      .pipe(
-        shareReplay({ bufferSize: 1, refCount: false })
-      );
-    this.validationResult$ = state$.pipe(map(stateResult), shareReplay({ bufferSize: 1, refCount: false }));
-    this.errorGroups$ = state$.pipe(map(stateErrors), shareReplay({ bufferSize: 1, refCount: false }));
   }
 
   getNodeTree(): BehaviorSubject<QueryNodeTree> {

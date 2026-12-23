@@ -1,6 +1,6 @@
 /**
- * The new side of the parity tests, next to parity/builder-driver.ts for the old one: the same XML and events in,
- * the same kind of outcome out. Only for specs.
+ * Drives the validation of the tree of the new model: the XML and events of the parity cases in, the outcome out.
+ * Only for specs.
  */
 import { HttpBackend, provideHttpClient, withXhr } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
@@ -14,8 +14,7 @@ import { IdSource, ModelNode } from '../core/model-node';
 import { parse } from '../core/parse';
 import { indexOf } from '../core/tree-index';
 import { Problem, Validation } from '../core/validate';
-import { BuilderDriver } from '../parity/builder-driver';
-import { EnvironmentName, ErrorsByNode, ParityEvent, QUERY, ReportedError, ServerAnswer, ServerBehaviour } from '../parity/case-types';
+import { EnvironmentName, ParityEvent, QUERY, ReportedError, ServerBehaviour } from '../parity/case-types';
 import { ENVIRONMENT_URLS, FakeDataverse } from '../parity/fake-dataverse';
 import { TreeValidationService } from './tree-validation.service';
 
@@ -85,45 +84,6 @@ export function outcomeOf(tree: ModelNode, { problems, checking }: Validation): 
     executeErrors: byNode(problems.filter(problem => !problem.off && !problem.consequence)),
     checking: [...new Set(checking.map(({ nodeId }) => paths.get(nodeId)!))].sort(),
     canExecute: problems.every(problem => problem.off) && checking.every(check => check.off)
-  };
-}
-
-export function oldOutcomeOf(driver: BuilderDriver): Outcome {
-  const entries = (errors: ErrorsByNode) => Object.entries(errors);
-
-  return {
-    errors: entries(driver.errors()),
-    executeErrors: entries(driver.executeErrors()),
-    checking: driver.checking(),
-    canExecute: driver.canExecute()
-  };
-}
-
-interface FakeInternals {
-  waiting: unknown[];
-  respond(call: unknown, answer: ServerAnswer): void;
-}
-
-/**
- * Whether some request has no answer yet, on either side: it waits, or it was not sent because of a sign-in and
- * nothing has asked again since. Call `beforeEvent` for each event.
- */
-export function watchAnswers(): { unanswered(): boolean; beforeEvent(event: ParityEvent): void } {
-  const server = TestBed.inject(FakeDataverse) as unknown as FakeInternals;
-  const respond = server.respond.bind(server);
-  let refused = false;
-  server.respond = (call, answer) => {
-    refused ||= answer === 'signIn';
-    respond(call, answer);
-  };
-
-  return {
-    unanswered: () => refused || server.waiting.length > 0,
-    beforeEvent: event => {
-      if (!('server' in event)) {
-        refused = false;
-      }
-    }
   };
 }
 

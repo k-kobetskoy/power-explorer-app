@@ -15,7 +15,7 @@ import { NodeTreeService } from '../../../services/node-tree.service';
 import { isMinMaxType, isNumericType } from '../../../models/constants/aggregate-column-types';
 import { isFetchXmlTrue } from '../../../models/fetch-xml-boolean';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { isAggregateQuery$, valueOf$ } from '../../../services/attribute-services/validators/nodes/node-values';
+import { isAggregateQuery$, valueOf$ } from '../helpers/node-values';
 import {
   DATE_GROUPING_CHOICES, FUNCTION_CHOICES, TIME_ZONE_DEFAULT, TIME_ZONE_UTC, applyDateGrouping, applyDistinct, applyRole,
   applyTimeZone, functionOf, isGrouped, roleOf, roleText, suggestAlias, timeZoneOf

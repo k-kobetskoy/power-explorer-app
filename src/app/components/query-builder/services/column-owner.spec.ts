@@ -2,10 +2,10 @@ import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
-import { QueryNode } from '../../../../models/query-node';
-import { NodeTreeService } from '../../../node-tree.service';
-import { provideQueryBuilderTesting } from '../../../query-builder-test-providers';
-import { XmlParseService } from '../../../xml-parsing-services/xml-parse.service';
+import { QueryNode } from '../models/query-node';
+import { NodeTreeService } from './node-tree.service';
+import { provideQueryBuilderTesting } from './query-builder-test-providers';
+import { XmlParseService } from './xml-parsing-services/xml-parse.service';
 import { findEntityNamedBy } from './column-owner';
 
 describe('findEntityNamedBy (PER-142)', () => {

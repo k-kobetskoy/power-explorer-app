@@ -2,7 +2,7 @@ import { Observable, Subject, concat, of } from 'rxjs';
 import { catchError, distinctUntilChanged, map, shareReplay, switchMap, take, tap } from 'rxjs/operators';
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { QueryNode } from '../../../models/query-node';
-import { findEntityNamedBy } from '../../../services/attribute-services/validators/attributes/column-owner';
+import { findEntityNamedBy } from '../../../services/column-owner';
 import type { QueryChecksService } from '../../../services/query-checks.service';
 
 /** A list (or other metadata) that belongs to an entity, and how to load it. */

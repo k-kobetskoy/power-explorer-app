@@ -1,7 +1,7 @@
 import { Observable, distinctUntilChanged, map, of, switchMap } from 'rxjs';
-import { AttributeNames } from '../../../../models/constants/attribute-names';
-import { isFetchXmlTrue } from '../../../../models/fetch-xml-boolean';
-import { QueryNode } from '../../../../models/query-node';
+import { AttributeNames } from '../../../models/constants/attribute-names';
+import { isFetchXmlTrue } from '../../../models/fetch-xml-boolean';
+import { QueryNode } from '../../../models/query-node';
 
 /** The trimmed value of an attribute of the node; empty while the node has no such attribute. A number input writes a number. */
 export function valueOf$(node: QueryNode, attributeName: string): Observable<string> {

@@ -3,7 +3,7 @@ import { BehaviorSubject, Observable, Subscription, filter, pairwise, take } fro
 import { isSameAccount } from 'src/app/services/data-sorage/cache-storage.service';
 import { SessionStore } from 'src/app/services/session-store';
 import { Lookup, Metadata, MetadataKey, NO_METADATA, metadataKeyId } from '../core/metadata';
-import { couldNotCheck } from '../models/validation-result';
+import { couldNotCheckMessage } from '../models/could-not-check';
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
 import { EntityEntityService } from './entity-services/entity-entity.service';
 
@@ -82,7 +82,7 @@ export class MetadataSnapshotService implements OnDestroy {
       // A stream of the loader says nothing while a sign-in is awaited: the lookup stays 'loading'
       const request = this.source(key).pipe(take(1)).subscribe({
         next: data => this.answer(id, { state: 'loaded', data }),
-        error: error => this.answer(id, { state: 'failed', message: couldNotCheck(error).errors[0] })
+        error: error => this.answer(id, { state: 'failed', message: couldNotCheckMessage(error) })
       });
       if (!request.closed) {
         this.requests.set(id, request);

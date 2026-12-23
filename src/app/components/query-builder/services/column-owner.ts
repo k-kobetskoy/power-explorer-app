@@ -1,16 +1,8 @@
-import { activeNodes, isOff } from '../../../../models/active-nodes';
-import { AttributeNames } from '../../../../models/constants/attribute-names';
-import { QueryNodeData } from '../../../../models/constants/query-node-data';
-import {
-  EntityNameScope,
-  EntitySite,
-  entityNameSiteAmbiguity,
-  entityNameSiteProblem,
-  findEntitySiteNamedBy,
-  isInsideLinkSite,
-  linkSitesNamedBy
-} from '../../../../models/entity-name-rule';
-import { QueryNode } from '../../../../models/query-node';
+import { activeNodes } from '../models/active-nodes';
+import { AttributeNames } from '../models/constants/attribute-names';
+import { QueryNodeData } from '../models/constants/query-node-data';
+import { EntityNameScope, EntitySite, findEntitySiteNamedBy, isInsideLinkSite, linkSitesNamedBy } from '../models/entity-name-rule';
+import { QueryNode } from '../models/query-node';
 
 /** The rule lives in models/entity-name-rule.ts; this class shows the query nodes to it. */
 class NodeScope {
@@ -78,27 +70,18 @@ export function findEntityNamedBy(node: QueryNode, entityName: string): QueryNod
   return nodes.nodeOf(findEntitySiteNamedBy(nodes.scope, entityName));
 }
 
-/** Why Dataverse cannot tell which entity an `entityname` means, or null. */
-export function entityNameAmbiguity(node: QueryNode, entityName: string): string | null {
-  return entityNameSiteAmbiguity(new NodeScope(node).scope, entityName);
+/** The entity a column belongs to: the one `entityname` names, or the parent entity when there is no `entityname`. */
+export interface ColumnOwner {
+  entity: QueryNode | null;
+  /** The `entityname` that no entity answers to. */
+  unknownName?: string;
 }
 
-/** The error of the `entityname` of a condition or an order, or null when Dataverse accepts it. */
-export function entityNameProblem(node: QueryNode, entityName: string): string | null {
-  const { scope } = new NodeScope(node);
-  if (entityName && !isInsideLinkSite(scope.holder) && !findEntitySiteNamedBy(scope, entityName) && namesTurnedOffLink(node, entityName)) {
-    return `The link-entity '${entityName}' is turned off. Turn it on, or clear Entity.`;
+export function findOwner(node: QueryNode): ColumnOwner {
+  const entityName = node.findAttribute(AttributeNames.conditionEntity)?.value$.value;
+  if (!entityName) {
+    return { entity: node.getParentEntity() };
   }
-  return entityNameSiteProblem(scope, entityName);
-}
-
-function namesTurnedOffLink(node: QueryNode, entityName: string): boolean {
-  const valueOf = (link: QueryNode, attributeName: string) => link.findAttribute(attributeName)?.value$.value ?? '';
-  for (let candidate: QueryNode | null | undefined = node.getRootNode(); candidate; candidate = candidate.next) {
-    if (candidate.nodeName === QueryNodeData.Link.NodeName && isOff(candidate)) {
-      const alias = valueOf(candidate, AttributeNames.linkAlias);
-      if (alias ? alias === entityName : valueOf(candidate, AttributeNames.entityName) === entityName) return true;
-    }
-  }
-  return false;
+  const entity = findEntityNamedBy(node, entityName);
+  return entity ? { entity } : { entity: null, unknownName: entityName };
 }

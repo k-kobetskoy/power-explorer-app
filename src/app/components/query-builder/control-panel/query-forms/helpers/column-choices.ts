@@ -4,8 +4,8 @@ import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-mode
 import { QueryNode } from '../../../models/query-node';
 import { sameColumnType } from '../../../models/constants/column-comparison';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { findOwner } from '../../../services/attribute-services/validators/attributes/column-owner-state';
-import { aliasOfLink, comparableLinks, linksWithoutAlias, mainEntityNode, tableOfLink } from '../../../services/attribute-services/validators/attributes/column-reference';
+import { findOwner } from '../../../services/column-owner';
+import { aliasOfLink, comparableLinks, linksWithoutAlias, mainEntityNode, tableOfLink } from '../../../services/column-reference';
 import { SUGGESTION_LIMIT, filterByName, sortByLogicalName } from './suggestions';
 import { validEntityMetadata$ } from './entity-metadata';
 import type { QueryChecksService } from '../../../services/query-checks.service';

@@ -1,7 +1,4 @@
-/**
- * The validation through slow, failed and refused requests, Reload and other environments: what only the comparison
- * with the old validation checked, with the results written down.
- */
+/** The validation through slow, failed and refused requests, Reload and other environments. */
 import { TestBed } from '@angular/core/testing';
 import { ParityEvent, ReportedError, RequestKind, ServerAnswer, ServerBehaviour } from '../parity/case-types';
 import {
@@ -340,7 +337,7 @@ describe('TreeValidationService with lists that are not there', () => {
     }
   });
 
-  describe('what differs from the old validation while an answer is awaited', () => {
+  describe('while an answer is awaited', () => {
     const nameColumn = account(attribute('name="name"'));
     const errorsOf = ({ errors }: Outcome) => Object.fromEntries(errors);
 
@@ -383,7 +380,7 @@ describe('TreeValidationService with lists that are not there', () => {
   });
 
   describe('a list that is asked for again after an edit', () => {
-    // D10: the old validation updated the edited node only
+    // D10 of the design
     it('is used by every node that needs it', () => {
       const xml = account(contactLink());
       const driver = NewDriver.start({ server: { entities: 'fail' } });

@@ -10,7 +10,7 @@ import { AttributeEntityService } from '../../../services/entity-services/attrib
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { AttributeType } from '../../../models/constants/dataverse/attribute-types';
-import { isAggregateQuery$ } from '../../../services/attribute-services/validators/nodes/node-values';
+import { isAggregateQuery$ } from '../helpers/node-values';
 import { AggregateAlias, orderAliasChoices } from '../../../services/aggregate-aliases';
 import { DATE_GROUPING_CHOICES, FUNCTION_CHOICES, GROUP_BY } from '../helpers/aggregate-role';
 import { QueryNode } from '../../../models/query-node';

@@ -7,8 +7,7 @@ import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { QueryNode } from '../../../models/query-node';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
-import { hasColumn } from '../../../services/attribute-services/validators/attributes/column-name-check';
-import { findOwner } from '../../../services/attribute-services/validators/attributes/column-owner-state';
+import { findOwner } from '../../../services/column-owner';
 import type { EntityNameState } from '../../../services/query-checks.service';
 import { listOrEmpty$ } from './entity-metadata';
 
@@ -82,11 +81,11 @@ function addColumn(names: string[], node: QueryNode, attributeName: string, belo
 
 /**
  * How many nodes use a column that the entity does not have. A list that is unknown says nothing about its nodes,
- * so they are not counted. The columns are compared the way the validators of the nodes do (see hasColumn).
+ * so they are not counted. The names are compared exactly, as Dataverse does.
  */
 export function countMissingColumns(usage: ColumnUsage, lists: ColumnLists): number {
   const missing = (names: string[], known: AttributeModel[] | null) =>
-    known ? names.filter(name => !hasColumn(known, name)).length : 0;
+    known ? names.filter(name => !known.some(column => column.logicalName === name)).length : 0;
   return missing(usage.columns, lists.columns) + missing(usage.joinColumns, lists.joinColumns);
 }
 

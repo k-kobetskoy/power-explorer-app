@@ -3,7 +3,7 @@ import { AttributeNames } from '../models/constants/attribute-names';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { isFetchXmlTrue } from '../models/fetch-xml-boolean';
 import { QueryNode } from '../models/query-node';
-import { findEntityNamedBy } from './attribute-services/validators/attributes/column-owner';
+import { findEntityNamedBy } from './column-owner';
 
 /** An attribute of an aggregate query that has an alias an order can sort by. */
 export interface AggregateAlias {

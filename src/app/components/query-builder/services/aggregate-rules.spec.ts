@@ -9,7 +9,9 @@ import { XmlParseService } from './xml-parsing-services/xml-parse.service';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 import { errorDetailsOfNode, errorsOfNode } from './query-checks-testing';
 import { findNodeWarnings, findQueryWarnings } from './query-warnings';
-import { NO_AGGREGATE_ROLE, TWO_AGGREGATE_ROLES } from './attribute-services/validators/nodes/attribute-node-aggregate-role-validator.service';
+
+const NO_AGGREGATE_ROLE = 'Choose Group by or a function. Every attribute of an aggregate query needs one.';
+const TWO_AGGREGATE_ROLES = 'Use either Group by or a function, not both.';
 
 describe('Aggregate query rules (PER-66)', () => {
   let nodeTree: NodeTreeService;
