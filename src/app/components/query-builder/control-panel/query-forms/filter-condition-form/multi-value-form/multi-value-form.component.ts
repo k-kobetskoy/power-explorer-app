@@ -102,6 +102,8 @@ export class MultiValueFormComponent implements OnInit {
     private node: NodeBinding;
     /** Set by a change in a field of the pair; the empty values at the end go when the user leaves the group. */
     private pairEdited = false;
+    /** The last change of the pair was a clear button: the trim on leaving then belongs to its Undo step. */
+    emptiedByClearButton = false;
 
     constructor() {
         this.unparsedEdits.guardControls(this.multiValueControl, this.firstControl, this.secondControl);
@@ -235,7 +237,7 @@ export class MultiValueFormComponent implements OnInit {
         }
 
         this.pairEdited = false;
-        this.node.dispatch(trimPair(this.nodeId()));
+        this.node.dispatch(trimPair(this.nodeId()), { onLeave: this.emptiedByClearButton });
     }
 
     private showPair(values: ModelNode[]): void {

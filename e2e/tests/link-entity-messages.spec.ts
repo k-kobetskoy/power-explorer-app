@@ -2,14 +2,10 @@ import { Locator, Page } from '@playwright/test';
 import { dismissErrorDialog, errorIcon, errorText, loadQuery, nodeRow, openSettings } from '../support/builder';
 import { toolbarName } from '../support/environments';
 import { expect, test } from '../support/fixtures';
-import { ENTITY_LIST, columnList } from '../support/requests';
+import { ENTITY_LIST, columnList, relationshipsOf } from '../support/requests';
 
 const METADATA_WAIT = 60_000;
 const RESULT_WAIT = 60_000;
-
-/** The relationships of a table, as the link-entity form asks for them. */
-const relationshipsOf = (entity: string): RegExp =>
-  new RegExp(`/EntityDefinitions\\(LogicalName='${entity}'\\)\\?\\$select=LogicalName&\\$expand=`);
 
 const reloadMetadata = (window: Page): Promise<void> => window.getByRole('button', { name: 'Reload metadata' }).click();
 const card = (window: Page): Locator => window.locator('#link-join-status');

@@ -2,6 +2,7 @@ import { Locator } from '@playwright/test';
 import { loadQuery, nodeRow } from '../support/builder';
 import { editorText, withoutWhitespace } from '../support/editor';
 import { expect, test } from '../support/fixtures';
+import { relationshipsOf } from '../support/requests';
 
 const METADATA_WAIT = 60_000;
 
@@ -48,4 +49,32 @@ test.describe('PER-148 the text of the Entity field of a link-entity', () => {
     await expect.poll(async () => withoutWhitespace(await editorText(window)))
       .toContain('<link-entityname="contact"from="parentcustomerid"to="accountid"');
   });
+});
+
+test.describe('PER-270 All entities pressed before the relationships arrive', () => {
+  const presses: [string, (button: Locator) => Promise<void>][] = [
+    ['a click', button => button.click()],
+    ['the keyboard', button => button.press('Enter')]
+  ];
+
+  for (const [how, press] of presses) {
+    test(`stays on All entities after ${how} on the button that is already on`, async ({ app, window }) => {
+      let release!: () => void;
+      const held = new Promise<void>(resolve => release = resolve);
+      await window.route(relationshipsOf('account'), async route => {
+        await held;
+        await route.continue();
+      });
+      await loadQuery(app, window, QUERY);
+      await nodeRow(window, 'link entity').click();
+      const all = window.getByRole('group', { name: 'Entity list' }).getByRole('button', { name: 'All entities' });
+      await expect(all).toHaveAttribute('aria-pressed', 'true');
+
+      await press(all);
+      release();
+
+      await expect(window.locator('#link-join-status')).toContainText('contact_customer_accounts', { timeout: METADATA_WAIT });
+      await expect(all).toHaveAttribute('aria-pressed', 'true');
+    });
+  }
 });

@@ -87,3 +87,75 @@ describe('AutocompleteFieldDirective Escape', () => {
     expect(fixture.componentInstance.control.value).toBeFalsy();
   });
 });
+
+describe('AutocompleteFieldDirective Enter', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let input: HTMLInputElement;
+
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  // The key manager of the list reads keyCode
+  const press = async (key: 'Enter' | 'ArrowDown') => {
+    const keyCode = key === 'Enter' ? 13 : 40;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }));
+    await settle();
+  };
+  const hover = async (name: string) => {
+    document.querySelector(`hlm-autocomplete-item[data-value="${name}"]`)!.dispatchEvent(new MouseEvent('mouseenter'));
+    await settle();
+  };
+  const type = async (text: string) => {
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+  };
+  const value = () => fixture.componentInstance.control.value;
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(HostComponent);
+    await settle();
+    input = fixture.nativeElement.querySelector('input');
+    input.focus();
+    await settle();
+  });
+
+  it('takes the typed name over the option under the pointer, whatever its case', async () => {
+    await type('CONTACT');
+    await hover('account');
+
+    await press('Enter');
+
+    expect(value()).toBe('contact');
+  });
+
+  it('takes the option the keys moved to', async () => {
+    await press('ArrowDown');
+    await press('ArrowDown');
+
+    await press('Enter');
+
+    expect(value()).toBe('contact');
+  });
+
+  it('forgets the keys once the text changes', async () => {
+    await press('ArrowDown');
+    await type('account');
+    await hover('contact');
+
+    await press('Enter');
+
+    expect(value()).toBe('account');
+  });
+
+  it('takes the highlighted option when the text names none', async () => {
+    await type('cont');
+    await hover('contact');
+
+    await press('Enter');
+
+    expect(value()).toBe('contact');
+  });
+});

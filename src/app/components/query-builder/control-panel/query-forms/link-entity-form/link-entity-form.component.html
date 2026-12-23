@@ -16,17 +16,18 @@
           <!-- Entity -->
           <div class="flex flex-col gap-1.5">
             <div class="flex items-center justify-end gap-2">
-              <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="mode" (valueChange)="onModeChange($event)"
+              <!-- Click, not valueChange: a press of the button that is already on chooses its mode too -->
+              <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="mode"
                 aria-label="Entity list" class="bg-muted rounded-lg p-[3px]">
-                <button hlmToggleGroupItem value="relationships"
+                <button hlmToggleGroupItem value="relationships" (click)="onModeChange('relationships')"
                   class="h-6 rounded-md border border-transparent px-2 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">Relationships</button>
-                <button hlmToggleGroupItem value="all"
+                <button hlmToggleGroupItem value="all" (click)="onModeChange('all')"
                   class="h-6 rounded-md border border-transparent px-2 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">All entities</button>
               </hlm-toggle-group>
             </div>
 
             <app-float-field label="Entity" for="link-entity-name" [appFieldErrors]="errors.field('name')">
-              <hlm-autocomplete-search appAutocompleteField [formControl]="entityNameFormControl" [appAutocompleteDescribedBy]="describedBy(columnsNote && 'entity-columns-note', 'link-join-status')" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
+              <hlm-autocomplete-search appAutocompleteField #entityList="appAutocompleteField" [formControl]="entityNameFormControl" [appAutocompleteDescribedBy]="describedBy(columnsNote && 'entity-columns-note', 'link-join-status')" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
                 <hlm-autocomplete-input inputId="link-entity-name" [showSearch]="false"
                   [placeholder]="mode === 'relationships' ? 'Search relationships' : 'Search entities'">
                   @if (mode === 'relationships' ? (isLoadingLinkEntities$ | async) : (isLoadingEntities$ | async)) {
