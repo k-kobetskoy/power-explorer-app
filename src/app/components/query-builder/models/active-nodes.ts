@@ -25,12 +25,3 @@ export function* activeNodes(from: QueryNode | null | undefined): Generator<Quer
     yield node;
   }
 }
-
-/** The active nodes after the node: its subtree and what follows it, as `for (let n = node.next; n; n = n.next)` walks them. */
-export function* activeDescendants(from: QueryNode | null | undefined): Generator<QueryNode> {
-  for (const node of activeNodes(from)) {
-    if (node !== from) {
-      yield node;
-    }
-  }
-}
