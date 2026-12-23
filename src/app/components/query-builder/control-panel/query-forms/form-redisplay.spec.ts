@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { AttributeData, IAttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
@@ -13,6 +14,7 @@ import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { TreePanelComponent } from '../../tree-panel/tree-panel.component';
 import { ControlPanelComponent } from '../control-panel.component';
+import { RootFormComponent } from './root-form/root-form.component';
 
 describe('Query forms: a node selected again shows its values', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
@@ -110,6 +112,23 @@ describe('Query forms: a node selected again shows its values', () => {
     expect(input!.getAttribute('aria-describedby')).toBe('error-top');
     expect((fixture.nativeElement as HTMLElement).querySelector('#error-top')!.textContent)
       .toContain('Must be a whole number from 1 to 5000 (now "abc").');
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('fetch does not erase a number that is not complete (PER-248)', fakeAsync(() => {
+    select(nodeTree.getNodeTree().value.root);
+    const form: RootFormComponent = fixture.debugElement.query(By.directive(RootFormComponent)).componentInstance;
+    form.topFormControl.setValue('10');
+    const setValue = vi.spyOn(form.topFormControl, 'setValue');
+
+    // A number input gives null while it holds '-' or '1e'
+    form.topFormControl.setValue(null);
+    settle();
+
+    expect(setValue).toHaveBeenCalledTimes(1);
+    expect(form.topFormControl.value).toBeNull();
     fixture.destroy();
     flush();
     discardPeriodicTasks();

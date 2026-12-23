@@ -10,7 +10,6 @@ import { ModelNode } from '../../../core/model-node';
 import { labelOf } from '../../../core/node-label';
 import { indexOf } from '../../../core/tree-index';
 import { QueryStore } from '../../../store/query-store';
-import { QueryNode } from '../../../models/query-node';
 import { QuickActionsComponent } from '../quick-actions/quick-actions.component';
 
 interface OffBanner {
@@ -31,7 +30,7 @@ interface OffBanner {
     template: `
 <div class="control-panel-container">
   <div class="sticky-actions">
-    <app-quick-actions [selectedNode]="selectedNode()"></app-quick-actions>
+    <app-quick-actions [nodeId]="nodeId()"></app-quick-actions>
   </div>
 
   <div class="form-scrollable-content">
@@ -60,7 +59,7 @@ interface OffBanner {
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class FormShellComponent implements OnInit {
-  readonly selectedNode = input.required<QueryNode>();
+  readonly nodeId = input.required<string>();
   readonly commands = inject(BuilderCommandsService);
 
   private readonly store = inject(QueryStore);
@@ -70,7 +69,7 @@ export class FormShellComponent implements OnInit {
   // The banner follows the tree: the node is turned off or on from the tree row, the menu or the keyboard too
   ngOnInit() {
     this.offBanner$ = this.store.state$.pipe(
-      map(state => offBannerOf(state, this.selectedNode().id)),
+      map(state => offBannerOf(state, this.nodeId())),
       distinctUntilChanged((a, b) => a?.id === b?.id && a?.own === b?.own && a?.label === b?.label)
     );
   }

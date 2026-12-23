@@ -3,7 +3,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
 import { distinctUntilChanged, map, shareReplay } from 'rxjs/operators';
 import { NO_FIELD_NOTE, NodeError, describeError } from '../../../models/node-errors';
-import { QueryNode } from '../../../models/query-node';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { NodeWarning } from '../../../core/warnings';
@@ -89,24 +88,27 @@ export class FormErrors {
   readonly unplaced$: Observable<string[]>;
 
   constructor(
-    private readonly node: QueryNode,
+    nodeId: string,
     private readonly layout: FormLayout,
     nodeTree: NodeTreeService,
     checks: QueryChecksService,
     private readonly destroyRef: DestroyRef
   ) {
+    // The mark of a new node is held by its object, not by its id: Undo keeps the id, makes a new object, and the
+    // rebuilt form shows its errors at once
+    const node = nodeTree.findNode(nodeId);
     const fields = Object.keys(layout);
-    this.revealed$ = new BehaviorSubject<ReadonlySet<string>>(new Set(nodeTree.isNewNode(node) ? [] : fields));
+    this.revealed$ = new BehaviorSubject<ReadonlySet<string>>(new Set(node && nodeTree.isNewNode(node) ? [] : fields));
     this.placed$ = new BehaviorSubject<ReadonlySet<string>>(new Set(fields));
-    destroyRef.onDestroy(() => nodeTree.releaseNewNode(node));
+    destroyRef.onDestroy(() => node && nodeTree.releaseNewNode(node));
 
-    this.all$ = checks.nodeErrors$(node.id).pipe(
+    this.all$ = checks.nodeErrors$(nodeId).pipe(
       takeUntilDestroyed(destroyRef),
       shareReplay({ bufferSize: 1, refCount: true })
     );
 
     this.warnings$ = checks.fieldWarnings$.pipe(
-      map(warnings => warnings.get(node.id) ?? []),
+      map(warnings => warnings.get(nodeId) ?? []),
       takeUntilDestroyed(destroyRef),
       shareReplay({ bufferSize: 1, refCount: true })
     );
@@ -191,7 +193,7 @@ export class FormErrorsFactory {
   private readonly nodeTree = inject(NodeTreeService);
   private readonly checks = inject(QueryChecksService);
 
-  create(node: QueryNode, layout: FormLayout, destroyRef: DestroyRef): FormErrors {
-    return new FormErrors(node, layout, this.nodeTree, this.checks, destroyRef);
+  create(nodeId: string, layout: FormLayout, destroyRef: DestroyRef): FormErrors {
+    return new FormErrors(nodeId, layout, this.nodeTree, this.checks, destroyRef);
   }
 }

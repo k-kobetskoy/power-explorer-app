@@ -41,6 +41,8 @@ import { SHORTCUT_TABLE, codeMirrorKey, tooltipWithKeys } from '../services/shor
 import { EDITOR_KEYMAP } from '../services/shortcuts/editor-keymap';
 import { ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
 import { QueryActionsService } from '../services/shortcuts/query-actions.service';
+import { BuilderCommandsService } from '../services/builder-commands.service';
+import { focusKeepingListClosed } from '../control-panel/query-forms/helpers/clear-field';
 
 /** The Parse button floats over the bottom of the editor: a line under it is as good as hidden. */
 const PARSE_BAR_HEIGHT = 44;
@@ -97,6 +99,7 @@ export class CodeEditorComponent implements AfterViewInit, OnDestroy {
   private historyCompartment = new Compartment();
   private readonly editorText = inject(EditorTextService);
   private readonly unparsedEdits = inject(UnparsedEditsService);
+  private readonly commands = inject(BuilderCommandsService);
   private readonly shortcuts = inject(ShortcutDispatcherService);
   private unregisterEditor: () => void;
   private unregisterParse: () => void;
@@ -391,7 +394,18 @@ export class CodeEditorComponent implements AfterViewInit, OnDestroy {
 
   /** The Parse button, and the Parse key. */
   parseXml(): XmlParseResult | undefined {
-    return this.editorView ? this.parse({ queryNotRun: false }) : undefined;
+    if (!this.editorView) {
+      return undefined;
+    }
+
+    // A form field applies its text as the focus leaves, and the editor then shows it. This must happen before
+    // the parse: during the parse the tree text replaces the text that is being parsed
+    const field = this.commands.leaveFormField();
+    const result = this.parse({ queryNotRun: false });
+    if (!result.success && field) {
+      focusKeepingListClosed(field);
+    }
+    return result;
   }
 
   private parse(options: { queryNotRun: boolean }): XmlParseResult {

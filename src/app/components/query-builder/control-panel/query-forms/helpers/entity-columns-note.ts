@@ -1,13 +1,12 @@
-import { activeNodes } from '../../../models/active-nodes';
-import { Observable, combineLatest, defer, merge, of, timer } from 'rxjs';
+import { Observable, combineLatest, defer, of, timer } from 'rxjs';
 import { debounce, distinctUntilChanged, map, startWith, switchMap } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
+import { entityNamesOf } from '../../../core/entity-names';
+import { ModelNode, attributeValue } from '../../../core/model-node';
+import { indexOf } from '../../../core/tree-index';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { QueryNode } from '../../../models/query-node';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
-import { findOwner } from '../../../services/column-owner';
+import type { QueryStore } from '../../../store/query-store';
 import type { EntityNameState } from '../../../services/query-checks.service';
 import { listOrEmpty$ } from './entity-metadata';
 
@@ -52,28 +51,34 @@ const SETTLE_MS = 150;
  * (an `entityname` moves a column to another entity), and `to` of the links right under it.
  * The owner is compared as a node, not by name: two links may point to the same table.
  */
-export function columnUsageOf(entity: QueryNode): ColumnUsage {
+export function columnUsageOf(tree: ModelNode, entityId: string): ColumnUsage {
   const usage: ColumnUsage = { columns: [], joinColumns: [] };
+  const index = indexOf(tree);
+  const names = entityNamesOf(index);
+  const isUnder = (node: ModelNode) => index.ownerOf.get(node.id)?.id === entityId;
 
-  for (const node of activeNodes(entity.getRootNode())) {
-    switch (node.nodeName) {
-      case QueryNodeData.Attribute.NodeName:
-        addColumn(usage.columns, node, AttributeNames.attributeName, node.getParentEntity() === entity);
+  for (const node of index.active) {
+    switch (node.tag) {
+      case 'attribute':
+        addColumn(usage.columns, node, AttributeNames.attributeName, isUnder(node));
         break;
-      case QueryNodeData.Order.NodeName:
-      case QueryNodeData.Condition.NodeName:
-        addColumn(usage.columns, node, AttributeNames.conditionAttribute, findOwner(node).entity === entity);
+      case 'order':
+      case 'condition': {
+        const entityName = attributeValue(node, AttributeNames.conditionEntity);
+        addColumn(usage.columns, node, AttributeNames.conditionAttribute,
+          entityName ? names.find(node, entityName)?.id === entityId : isUnder(node));
         break;
-      case QueryNodeData.Link.NodeName:
-        addColumn(usage.joinColumns, node, AttributeNames.linkToAttribute, node.getParentEntity() === entity);
+      }
+      case 'link-entity':
+        addColumn(usage.joinColumns, node, AttributeNames.linkToAttribute, isUnder(node));
         break;
     }
   }
   return usage;
 }
 
-function addColumn(names: string[], node: QueryNode, attributeName: string, belongsToEntity: boolean): void {
-  const column = node.findAttribute(attributeName)?.value$.value;
+function addColumn(names: string[], node: ModelNode, attributeName: string, belongsToEntity: boolean): void {
+  const column = attributeValue(node, attributeName);
   if (belongsToEntity && column?.trim()) {
     names.push(column);
   }
@@ -90,8 +95,8 @@ export function countMissingColumns(usage: ColumnUsage, lists: ColumnLists): num
 }
 
 /** The same, from the tree and the lists. */
-export function countNodesWithMissingColumns(entity: QueryNode, lists: ColumnLists): number {
-  return countMissingColumns(columnUsageOf(entity), lists);
+export function countNodesWithMissingColumns(tree: ModelNode, entityId: string, lists: ColumnLists): number {
+  return countMissingColumns(columnUsageOf(tree, entityId), lists);
 }
 
 export function entityColumnsNoteText({ count, entityName }: EntityColumnsNote): string {
@@ -110,28 +115,27 @@ export function entityColumnsNoteText({ count, entityName }: EntityColumnsNote):
  * - Edits of the tree are collected for a moment, so the number does not run while the user types.
  */
 export function entityColumnsNote$(
-  entity: QueryNode, nodeTree: NodeTreeService, name$: Observable<EntityNameState>, source: ColumnListSource
+  entityId: string, store: QueryStore, name$: Observable<EntityNameState>, source: ColumnListSource
 ): Observable<EntityColumnsNote | null> {
-  const treeChange$ = merge(nodeTree.getNodeTree(), nodeTree.treeChanged$);
-
   return name$.pipe(
     map(state => state.isValid && state.name ? state.name : null),
     distinctUntilChanged(),
-    switchMap(entityName => entityName === null ? of(null) : noteOf$(entity, entityName, treeChange$, source).pipe(startWith(null))),
+    switchMap(entityName => entityName === null ? of(null) : noteOf$(entityId, entityName, store, source).pipe(startWith(null))),
     distinctUntilChanged((a, b) => a?.count === b?.count && a?.entityName === b?.entityName)
   );
 }
 
-function noteOf$(entity: QueryNode, entityName: string, treeChange$: Observable<unknown>, source: ColumnListSource): Observable<EntityColumnsNote | null> {
+function noteOf$(entityId: string, entityName: string, store: QueryStore, source: ColumnListSource): Observable<EntityColumnsNote | null> {
   const list$ = (load: ColumnListSource['loadColumns']) =>
     listOrEmpty$(() => load(entityName), { empty: [] as AttributeModel[], retryOn$: source.retryOn$ }, `of entity ${entityName}`)
       .pipe(map(list => list.length ? list : null));
 
   return defer(() => {
+    // Reads a change that is still waiting, so that the first number is the number of the tree as it is
+    void store.state;
     let first = true;
-    return treeChange$.pipe(
-      startWith(undefined),
-      map(() => columnUsageOf(entity)),
+    return store.tree$.pipe(
+      map(tree => columnUsageOf(tree, entityId)),
       distinctUntilChanged((a, b) => sameNames(a.columns, b.columns) && sameNames(a.joinColumns, b.joinColumns)),
       // The first number is not held back: a form that opens shows it at once. Neither is the end of the last column
       debounce(usage => {

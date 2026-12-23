@@ -95,7 +95,7 @@ export class OrderFormComponent implements OnInit {
   readonly selectedNode = input.required<QueryNode>();
 
   ngOnInit() {
-    this.errors = this.formErrors.create(this.selectedNode(), {
+    this.errors = this.formErrors.create(this.selectedNode().id, {
       [AttributeData.Order.Entity.EditorName]: 'immediately',
       [AttributeData.Order.Attribute.EditorName]: 'immediately',
       [AttributeData.Order.Alias.EditorName]: 'immediately',

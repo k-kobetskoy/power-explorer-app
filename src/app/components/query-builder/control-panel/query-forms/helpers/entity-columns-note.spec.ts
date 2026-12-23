@@ -1,4 +1,4 @@
-import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
+import { TestBed, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -14,10 +14,15 @@ import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
+import { QueryStore } from '../../../store/query-store';
 import {
-  ColumnListSource, ColumnLists, EntityColumnsNote, columnListSourceOf, columnUsageOf, countMissingColumns, countNodesWithMissingColumns,
-  entityColumnsNote$, entityColumnsNoteText
+  ColumnListSource, ColumnLists, EntityColumnsNote, columnListSourceOf, columnUsageOf as usageIn, countMissingColumns,
+  countNodesWithMissingColumns as countIn, entityColumnsNote$, entityColumnsNoteText
 } from './entity-columns-note';
+
+const tree = () => TestBed.inject(QueryStore).state.tree;
+const columnUsageOf = (entity: QueryNode) => usageIn(tree(), entity.id);
+const countNodesWithMissingColumns = (entity: QueryNode, lists: ColumnLists) => countIn(tree(), entity.id, lists);
 
 const column = (logicalName: string): AttributeModel => ({ logicalName, displayName: '', attributeType: 'String' });
 const COLUMNS: { [entity: string]: string[] } = {
@@ -61,7 +66,7 @@ describe('Note about columns an entity does not have', () => {
       retryOn$: changes$
     };
     const name$ = TestBed.inject(QueryChecksService).entityName$(node.id);
-    subscriptions.push(entityColumnsNote$(node, nodeTree, name$, source).subscribe(value => seen.push(value)));
+    subscriptions.push(entityColumnsNote$(node.id, TestBed.inject(QueryStore), name$, source).subscribe(value => seen.push(value)));
     return { value: () => seen[seen.length - 1], seen };
   }
 
@@ -448,6 +453,8 @@ describe('Note about columns an entity does not have', () => {
       expect(note.value()).not.toBeNull();
 
       nodeTree.removeNode(first('attribute'));
+      // No time passes: the store only reads the change of the old tree
+      flushMicrotasks();
 
       expect(note.value()).toBeNull();
       flush();
@@ -489,7 +496,7 @@ describe('Requests of the note about columns', () => {
     // The validators ask once for both nodes
     expect(attributeRequests().length).toBe(1);
 
-    const note = entityColumnsNote$(account!, nodeTree, checks.entityName$(account!.id), columnListSourceOf(TestBed.inject(AttributeEntityService)))
+    const note = entityColumnsNote$(account!.id, TestBed.inject(QueryStore), checks.entityName$(account!.id), columnListSourceOf(TestBed.inject(AttributeEntityService)))
       .subscribe();
     tick(200);
 

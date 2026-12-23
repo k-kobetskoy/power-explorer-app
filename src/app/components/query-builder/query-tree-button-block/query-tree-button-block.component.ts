@@ -21,6 +21,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { QueryActionsService } from '../services/shortcuts/query-actions.service';
+import { BuilderCommandsService } from '../services/builder-commands.service';
 import { ShortcutOutcome } from '../services/shortcuts/shortcut-registry.service';
 import { tooltipWithKeys } from '../services/shortcuts/shortcut-table';
 import { ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
@@ -86,6 +87,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   private readonly queryActions = inject(QueryActionsService);
   private readonly checks = inject(QueryChecksService);
   private readonly store = inject(QueryStore);
+  private readonly commands = inject(BuilderCommandsService);
   private unregisterExecute: (() => void) | undefined;
 
   /** The tooltip of an open button: its name, and the key as the user has it now. */
@@ -167,11 +169,10 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
    * is off is told, not shown in the tooltip, which the key cannot close again.
    */
   private executeFromShortcut(): ShortcutOutcome | Promise<ShortcutOutcome> {
-    const field = this.focusedFormField();
+    const field = this.commands.leaveFormField();
     if (!field) {
       return this.executeNow(null);
     }
-    field.blur();
     return new Promise(resolve => setTimeout(() => resolve(this.executeNow(field)), FORM_WRITES_SETTLE_MS));
   }
 
@@ -182,12 +183,6 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     }
     this.onExecuteClick();
     return { text: 'Execute' };
-  }
-
-  private focusedFormField(): HTMLElement | null {
-    const active = document.activeElement;
-    const isField = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable);
-    return isField && active.closest('app-control-panel') ? active : null;
   }
 
   private whyOff(): string {

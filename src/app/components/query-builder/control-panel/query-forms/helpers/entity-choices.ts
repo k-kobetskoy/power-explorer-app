@@ -1,3 +1,6 @@
+import { entityNamesOf } from '../../../core/entity-names';
+import { ModelNode, attributeValue } from '../../../core/model-node';
+import { TreeIndex } from '../../../core/tree-index';
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { QueryNode } from '../../../models/query-node';
 import { isInsideLink, linksNamedBy, mainEntityName } from '../../../services/column-owner';
@@ -23,32 +26,38 @@ export interface EntityChoices {
   notes: string[];
 }
 
+/** The table and the alias of a link-entity, trimmed. */
+interface LinkName {
+  name: string;
+  alias: string;
+}
+
 const linkName = (link: QueryNode): string => link.findAttribute(AttributeNames.linkEntity)?.value$.value?.trim() ?? '';
 const linkAlias = (link: QueryNode): string => link.findAttribute(AttributeNames.linkAlias)?.value$.value?.trim() ?? '';
+const nameOfNode = (link: QueryNode): LinkName => ({ name: linkName(link), alias: linkAlias(link) });
+const nameOfModelNode = (link: ModelNode): LinkName => ({
+  name: attributeValue(link, AttributeNames.linkEntity)?.trim() ?? '',
+  alias: attributeValue(link, AttributeNames.linkAlias)?.trim() ?? ''
+});
 const NO_TABLE = 'No entity selected yet';
 
 /** How many of the links share each value, ignoring case when asked to: the aliases of a query are unique without case. */
-function countBy(links: QueryNode[], key: (link: QueryNode) => string): Map<string, number> {
+function countBy(links: LinkName[], key: (link: LinkName) => string): Map<string, number> {
   const counts = new Map<string, number>();
   links.map(key).filter(value => value).forEach(value => counts.set(value, (counts.get(value) ?? 0) + 1));
   return counts;
 }
 
 /** The link entries of the Entity list: every link that can be named, and what to say about those that cannot be chosen. */
-function linkChoices(node: QueryNode): { choices: EntityChoice[]; notes: string[] } {
-  const main = mainEntityName(node);
-  const links = linksNamedBy(node);
-  const aliasCounts = countBy(links, link => linkAlias(link).toLowerCase());
-  const nameCounts = countBy(links, linkName);
-  const unaliasedCounts = countBy(links.filter(link => !linkAlias(link)), linkName);
+function linkChoices(links: LinkName[], main: string): { choices: EntityChoice[]; notes: string[] } {
+  const aliasCounts = countBy(links, link => link.alias.toLowerCase());
+  const nameCounts = countBy(links, link => link.name);
+  const unaliasedCounts = countBy(links.filter(link => !link.alias), link => link.name);
   const notes: string[] = [];
   const shownAmbiguous = new Set<string>();
   const choices: EntityChoice[] = [];
 
-  for (const link of links) {
-    const alias = linkAlias(link);
-    const name = linkName(link);
-
+  for (const { name, alias } of links) {
     if (alias) {
       const sameAlias = aliasCounts.get(alias.toLowerCase()) ?? 0;
       if (sameAlias <= 1) {
@@ -99,7 +108,7 @@ export function entityChoices(node: QueryNode): EntityChoices {
 
   const main = mainEntityName(node);
   const own: EntityChoice = { value: '', label: main || NO_TABLE, description: 'Main entity', disabled: false };
-  const { choices, notes } = linkChoices(node);
+  const { choices, notes } = linkChoices(linksNamedBy(node).map(nameOfNode), main);
   return { own, ownText: main ? `${main} (main entity)` : 'Main entity', links: choices, notes };
 }
 
@@ -117,8 +126,10 @@ export function entityFieldText(value: string, choices: EntityChoices, node: Que
  * What a link is called in `entityname`: its alias, or its table when it has none. Null when the link cannot be
  * chosen unambiguously: it has no table or alias yet, or another link has the same table.
  */
-export function linkReference(link: QueryNode, owner: QueryNode): string | null {
-  const choice = linkChoices(owner).choices.find(candidate =>
-    !candidate.disabled && (linkAlias(link) ? candidate.value === linkAlias(link) : candidate.value === linkName(link)));
+export function linkReference(index: TreeIndex, holder: ModelNode, link: ModelNode): string | null {
+  const links = entityNamesOf(index).linksNamedBy(holder).map(nameOfModelNode);
+  const main = (index.main && attributeValue(index.main, AttributeNames.entityName)) ?? '';
+  const { name, alias } = nameOfModelNode(link);
+  const choice = linkChoices(links, main).choices.find(candidate => !candidate.disabled && candidate.value === (alias || name));
   return choice?.value ?? null;
 }

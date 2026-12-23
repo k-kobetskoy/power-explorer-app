@@ -1,15 +1,15 @@
+import { entityNamesOf } from '../../../core/entity-names';
+import { ModelNode, attributeValue } from '../../../core/model-node';
+import { TreeIndex, indexOf } from '../../../core/tree-index';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { QueryNode } from '../../../models/query-node';
-import { linksNamedBy, mainEntityName } from '../../../services/column-owner';
 import { linkReference } from './entity-choices';
 
 const MAIN_ENTITY = 'the main entity';
 
 /** The nearest link-entity above a node, whatever stands between them. */
-function enclosingLink(node: QueryNode): QueryNode | null {
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    if (parent.nodeName === QueryNodeData.Link.NodeName) {
+function enclosingLink(index: TreeIndex, node: ModelNode): ModelNode | null {
+  for (let parent = index.parentOf.get(node.id); parent; parent = index.parentOf.get(parent.id)) {
+    if (parent.tag === 'link-entity') {
       return parent;
     }
   }
@@ -22,22 +22,28 @@ function enclosingLink(node: QueryNode): QueryNode | null {
  * An order of a link-entity always comes after the orders of the main entity.
  * Both are explanations, not warnings. A node that has its own Entity needs neither.
  */
-export function entityHint(node: QueryNode): string | null {
-  const isOrder = node.tagName === QueryNodeData.Order.TagName;
-  if ((isOrder || node.tagName === QueryNodeData.Condition.TagName) && node.findAttribute(AttributeNames.conditionEntity)?.value$.value) {
+export function entityHint(tree: ModelNode, id: string): string | null {
+  const index = indexOf(tree);
+  const node = index.byId.get(id);
+  if (!node) {
     return null;
   }
 
-  const link = enclosingLink(node);
-  if (!link || !linksNamedBy(node).includes(link)) {
-    return null;
-  }
-  if (!isOrder && link.findAttribute(AttributeNames.linkType)?.value$.value?.trim() !== 'outer') {
+  const isOrder = node.tag === 'order';
+  if ((isOrder || node.tag === 'condition') && attributeValue(node, AttributeNames.conditionEntity)) {
     return null;
   }
 
-  const main = mainEntityName(node) || MAIN_ENTITY;
-  const reference = linkReference(link, node);
+  const link = enclosingLink(index, node);
+  if (!link || !entityNamesOf(index).linksNamedBy(node).includes(link)) {
+    return null;
+  }
+  if (!isOrder && attributeValue(link, AttributeNames.linkType)?.trim() !== 'outer') {
+    return null;
+  }
+
+  const main = (index.main && attributeValue(index.main, AttributeNames.entityName)) || MAIN_ENTITY;
+  const reference = linkReference(index, node, link);
   const entitySet = reference ? `Entity set to ${reference}.` : 'Entity set to this link. Set an alias on the link first.';
 
   return isOrder

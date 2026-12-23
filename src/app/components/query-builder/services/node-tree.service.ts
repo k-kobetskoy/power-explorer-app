@@ -307,6 +307,16 @@ export class NodeTreeService {
     return true;
   }
 
+  /** The node of the old tree with this id, for the code that names nodes by id and still needs the object. */
+  findNode(id: string): QueryNode | null {
+    for (const node of this._nodeTree$.value) {
+      if (node.id === id) {
+        return node;
+      }
+    }
+    return null;
+  }
+
   /** True from the creation of the node by addNode until its form is first closed. */
   isNewNode(node: QueryNode): boolean {
     return this.newNodes.has(node);

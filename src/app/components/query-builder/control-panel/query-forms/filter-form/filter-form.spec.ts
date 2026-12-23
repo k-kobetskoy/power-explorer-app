@@ -10,6 +10,7 @@ import { EntityEntityService } from '../../../services/entity-services/entity-en
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { queryText } from '../../../services/query-model-testing';
+import { QueryStore } from '../../../store/query-store';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { FilterFormComponent } from './filter-form.component';
 
@@ -192,6 +193,21 @@ describe('Filter form', () => {
       expect(value(filter, bypass)).toBe('false');
       expect(xml()).toContain(`${apply}="true"`);
       expect(xml()).not.toContain(bypass);
+      finish();
+    }));
+
+    it('takes one Undo step for a click that changes two flags (PER-248)', fakeAsync(() => {
+      const filter = newFilter({ [quickFind]: 'true', [apply]: 'true' });
+      const form = open(filter);
+
+      flags(form).bypass.setValue(true);
+      settle();
+      TestBed.inject(QueryStore).undo();
+      settle();
+
+      const restored = [...nodeTree.getNodeTree().value].find(node => node.id === filter.id)!;
+      expect(value(restored, apply)).toBe('true');
+      expect(restored.findAttribute(bypass)).toBeUndefined();
       finish();
     }));
 

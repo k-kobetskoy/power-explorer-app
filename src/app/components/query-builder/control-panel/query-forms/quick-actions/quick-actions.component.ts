@@ -1,27 +1,25 @@
-import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, effect, inject, input } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NodeTreeService } from '../../../services/node-tree.service';
-import { QueryNode } from '../../../models/query-node';
-import { AttributeData, EntityAttributeData } from '../../../models/constants/attribute-data';
-import { AttributeNames } from '../../../models/constants/attribute-names';
-import { QueryNodeData } from '../../../models/constants/query-node-data';
+import { Component, OnInit, ChangeDetectionStrategy, inject, input } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
+import { Observable, distinctUntilChanged, filter, map } from 'rxjs';
 import { ReactiveFormsModule } from '@angular/forms';
 
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { BuilderCommandsService } from '../../../services/builder-commands.service';
-import { conditionOperator$, takesValueNodes } from '../helpers/condition-operator';
-import { isFilteringLink } from '../../../models/filtering-link';
+import { indexOf } from '../../../core/tree-index';
+import { QueryStore } from '../../../store/query-store';
+import { addActionsOf } from '../helpers/node-actions';
 
-/** A link that only filters the parent rows has no columns and no order to add. */
-const FILTERING_LINK_ACTIONS = [QueryNodeData.Filter.NodeName, 'Link'];
-
-/** The button is left out to keep the other buttons visible at the minimum panel width. The XML still takes <all-attributes/>. */
-const HIDDEN_ACTIONS = [QueryNodeData.AllAttributes.NodeName];
+interface Toolbar {
+  readonly add: string[];
+  /** The fetch root cannot be copied or deleted. */
+  readonly hasNodeActions: boolean;
+}
 
 @Component({
     imports: [
+        AsyncPipe,
         NgIcon,
         HlmButtonImports,
         NodeActionsComponent,
@@ -33,64 +31,29 @@ const HIDDEN_ACTIONS = [QueryNodeData.AllAttributes.NodeName];
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class QuickActionsComponent implements OnInit {
-  private nodeTreeProcessor = inject(NodeTreeService);
   private commands = inject(BuilderCommandsService);
+  private store = inject(QueryStore);
 
+  readonly nodeId = input.required<string>();
 
-  readonly selectedNode = input.required<QueryNode>();
+  toolbar$: Observable<Toolbar>;
 
-  private changeDetector = inject(ChangeDetectorRef);
-  private destroyRef = inject(DestroyRef);
-
-  constructor() {
-    // The actions of a condition depend on its operator
-    effect(onCleanup => {
-      const node = this.selectedNode();
-      if (node?.tagName !== QueryNodeData.Condition.TagName) return;
-      const subscription = conditionOperator$(node).subscribe(() => this.changeDetector.markForCheck());
-      onCleanup(() => subscription.unsubscribe());
-    });
-
-    // The actions of a link depend on its link type
-    effect(onCleanup => {
-      if (this.selectedNode()?.tagName !== QueryNodeData.Link.TagName) return;
-      const subscription = this.nodeTreeProcessor.treeChanged$.subscribe(() => this.changeDetector.markForCheck());
-      onCleanup(() => subscription.unsubscribe());
-    });
-  }
-
-  // The actions of the root depend on the tree: its entity can be removed while the root stays selected
+  // The actions depend on the operator of a condition, the type of a link and the entity of the fetch
   ngOnInit() {
-    this.nodeTreeProcessor.getNodeTree()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.changeDetector.markForCheck());
+    const id = this.nodeId();
+    this.toolbar$ = this.store.state$.pipe(
+      map(state => indexOf(state.tree)),
+      filter(index => index.byId.has(id)),
+      map(index => ({ add: addActionsOf(index, id), hasNodeActions: index.byId.get(id)!.tag !== 'fetch' })),
+      distinctUntilChanged((a, b) => a.add.join() === b.add.join())
+    );
   }
 
   addNode(nodeName: string) {
     this.commands.addNode(nodeName);
   }
-  
-  getNodeActions(): string[] {
-    const selectedNode = this.selectedNode();
-    const actions = selectedNode.actions!;
-    if(selectedNode.tagName === QueryNodeData.Fetch.TagName && selectedNode.next?.nodeName === QueryNodeData.Entity.NodeName) {
-      return []
-    }
-    if (selectedNode.tagName === QueryNodeData.Condition.TagName && !takesValueNodes(selectedNode)) {
-      return actions.filter(action => action !== QueryNodeData.Value.NodeName);
-    }
-    if (isFilteringLink(selectedNode)) {
-      return actions.filter(action => FILTERING_LINK_ACTIONS.includes(action));
-    }
-    return actions.filter(action => !HIDDEN_ACTIONS.includes(action));
-  }
-
-  // The fetch root cannot be copied or deleted
-  hasNodeActions(): boolean {
-    return this.selectedNode().tagName !== QueryNodeData.Fetch.TagName;
-  }
 
   deleteNode() {
-    this.commands.remove(this.selectedNode().id);
+    this.commands.remove(this.nodeId());
   }
 }

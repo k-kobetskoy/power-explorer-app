@@ -47,6 +47,7 @@ import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { linkJoinWarnings$ } from '../helpers/join-type-warnings';
 import { QueryChecksService } from '../../../services/query-checks.service';
+import { QueryStore } from '../../../store/query-store';
 import { STATUS_ICONS } from '../../../../shared/status-icons';
 import { LinkRelationMemory } from './link-relation-memory';
 import {
@@ -124,6 +125,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   private unparsedEdits = inject(UnparsedEditsService);
   private uiEvents = inject(BuilderUiEventsService);
   private session = inject(SessionStore);
+  private store = inject(QueryStore);
 
   errors: FormErrors;
 
@@ -220,7 +222,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     this.setupCard();
     this.setupTypeWarnings();
     this.columnsNote$ = entityColumnsNote$(
-      this.selectedNode(), this.nodeTree, this.checks.entityName$(this.selectedNode().id), columnListSourceOf(this.attributeService));
+      this.selectedNode().id, this.store, this.checks.entityName$(this.selectedNode().id), columnListSourceOf(this.attributeService));
   }
 
   // ---- Mode ----
@@ -511,7 +513,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   }
 
   private setupErrors() {
-    this.errors = this.formErrors.create(this.selectedNode(), {
+    this.errors = this.formErrors.create(this.selectedNode().id, {
       [AttributeData.Link.Entity.EditorName]: 'afterLeave',
       [AttributeData.Link.From.EditorName]: 'immediately',
       [AttributeData.Link.To.EditorName]: 'immediately',

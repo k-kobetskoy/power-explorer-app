@@ -190,7 +190,7 @@ describe('Form errors', () => {
     it('shows an error after leave, hides it on reset, and a field of a format at once', () => {
       const attribute = newAttribute();
       attribute.setAttribute(AttributeData.Attribute.Alias, '1 a');
-      const errors = new FormErrors(attribute, { name: 'afterLeave', alias: 'immediately' }, nodeTree, checks(), destroyRef);
+      const errors = new FormErrors(attribute.id,{ name: 'afterLeave', alias: 'immediately' }, nodeTree, checks(), destroyRef);
       const name = messageOf(errors, 'name');
       const alias = messageOf(errors, 'alias');
 
@@ -204,7 +204,7 @@ describe('Form errors', () => {
 
     it('does not count a move inside the field as leaving it', () => {
       const attribute = newAttribute();
-      const errors = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, checks(), destroyRef);
+      const errors = new FormErrors(attribute.id,{ name: 'afterLeave' }, nodeTree, checks(), destroyRef);
       const name = messageOf(errors, 'name');
       const container = document.createElement('div');
       const inside = document.createElement('button');
@@ -218,7 +218,7 @@ describe('Form errors', () => {
 
     it('a field that Enter does not leave, and that typing does not hide, stays as the user left it', () => {
       const attribute = newAttribute();
-      const errors = new FormErrors(attribute, { name: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, nodeTree, checks(), destroyRef);
+      const errors = new FormErrors(attribute.id,{ name: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, nodeTree, checks(), destroyRef);
       const name = messageOf(errors, 'name');
 
       errors.field('name').enter();
@@ -232,12 +232,12 @@ describe('Form errors', () => {
       const attribute = newAttribute();
       expect(nodeTree.isNewNode(attribute)).toBe(true);
 
-      const first = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, checks(), destroyRef);
+      const first = new FormErrors(attribute.id,{ name: 'afterLeave' }, nodeTree, checks(), destroyRef);
       expect(messageOf(first, 'name')()).toBe('');
       destroy();
 
       expect(nodeTree.isNewNode(attribute)).toBe(false);
-      expect(messageOf(new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, checks(), destroyRef), 'name')()).not.toBe('');
+      expect(messageOf(new FormErrors(attribute.id,{ name: 'afterLeave' }, nodeTree, checks(), destroyRef), 'name')()).not.toBe('');
     });
 
     it('the node of Parse and the start entity: the entity of a started query is new, a parsed node is not', () => {
@@ -248,7 +248,7 @@ describe('Form errors', () => {
     it('puts an error of an attribute that the form has no input for on the last line, with the way to fix it', () => {
       const attribute = newAttribute();
       attribute.setAttribute(AttributeData.Attribute.UserTimeZone, 'maybe');
-      const errors = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, checks(), destroyRef);
+      const errors = new FormErrors(attribute.id,{ name: 'afterLeave' }, nodeTree, checks(), destroyRef);
       let unplaced!: string[];
       errors.unplaced$.subscribe(lines => unplaced = lines);
       checks().current();
@@ -257,7 +257,7 @@ describe('Form errors', () => {
     });
 
     it('asks for a field that the form does not have', () => {
-      const errors = new FormErrors(newAttribute(), { name: 'afterLeave' }, nodeTree, checks(), destroyRef);
+      const errors = new FormErrors(newAttribute().id,{ name: 'afterLeave' }, nodeTree, checks(), destroyRef);
       expect(() => errors.field('alias')).toThrowError(/no field 'alias'/);
     });
   });

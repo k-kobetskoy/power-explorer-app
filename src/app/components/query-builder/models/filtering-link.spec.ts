@@ -5,7 +5,8 @@ import { xml } from '@codemirror/lang-xml';
 import { QueryNode } from './query-node';
 import { LinkAttributeData } from './constants/attribute-data';
 import { columnInFilteringLinkError, isFilteringLink, linkTypeError, pairTypeOf } from './filtering-link';
-import { canAddSiblingNode } from '../control-panel/query-forms/helpers/condition-operator';
+import { canAddAnotherOf } from '../core/add-another';
+import { indexOf } from '../core/tree-index';
 import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { currentChecks, errorDetailsOfNode, errorsOfNode } from '../services/query-checks-testing';
@@ -49,6 +50,7 @@ describe('a link that only filters the parent rows (PER-70)', () => {
     return result;
   };
   const links = () => nodes('link-entity');
+  const canAddSiblingNode = (node: QueryNode) => canAddAnotherOf(indexOf(TestBed.inject(QueryStore).state.tree))(node.id);
   const typeMessage = (type: string) => `Link type '${type}' does not work under another link-entity. Pick another type, or add the link under a Filter.`;
   const insideFilterMessage = (type: string) => `Link type '${type}' does not work inside a filter. Use any, not any, all or not all.`;
   const NEEDS_TYPE = 'A link inside a filter needs a type: any, not any, all or not all.';

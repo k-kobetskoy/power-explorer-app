@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { nodeOf } from '../core/command';
 import { addNode, duplicateNode, moveNode, removeNode, setDisabled } from '../core/structure-commands';
 import { canDuplicate, moveTarget } from '../core/tree-operations';
-import { TreeStep, collapseAll, expandAll, navigate, select, toggleExpanded } from '../core/view-commands';
+import { TreeStep, collapseAll, expandAll, navigate, reveal, select, toggleExpanded } from '../core/view-commands';
 import { findNodeTypeByLabel } from '../models/node-types';
 import { QueryStore } from '../store/query-store';
 import { UnparsedEditsService } from './unparsed-edits.service';
@@ -30,15 +30,38 @@ export class BuilderCommandsService {
   }
 
   undo(): void {
+    this.applyTypedText();
     this.store.undo();
   }
 
   redo(): void {
+    this.applyTypedText();
     this.store.redo();
   }
 
   reset(): void {
+    this.applyTypedText();
     this.store.reset();
+  }
+
+  /**
+   * Takes the focus out of a field of the form, so that the field applies its text, then reads that change into the
+   * store. Returns the field, for the focus to go back to when the action does nothing.
+   */
+  leaveFormField(): HTMLElement | null {
+    const active = document.activeElement;
+    const isField = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable);
+    const field = isField && active.closest('app-control-panel') ? active : null;
+    field?.blur();
+    void this.store.state;
+    return field;
+  }
+
+  // With unparsed edits these ask first, and the form has no typed text then: the focus stays for "Cancel"
+  private applyTypedText(): void {
+    if (!this.unparsedEdits.hasEdits) {
+      this.leaveFormField();
+    }
   }
 
   /**
@@ -75,6 +98,10 @@ export class BuilderCommandsService {
 
   select(id: string): void {
     this.store.dispatch(select(id));
+  }
+
+  reveal(id: string): void {
+    this.store.dispatch(reveal(id));
   }
 
   toggleExpanded(id: string): void {

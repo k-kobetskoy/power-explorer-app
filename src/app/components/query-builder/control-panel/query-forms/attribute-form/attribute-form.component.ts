@@ -119,7 +119,7 @@ export class AttributeFormComponent implements OnInit {
   private aliasInputName = this.aliasAttributeData.EditorName;
 
   ngOnInit() {
-    this.errors = this.formErrors.create(this.selectedNode(), {
+    this.errors = this.formErrors.create(this.selectedNode().id, {
       [this.nameAttributeData.EditorName]: 'afterLeave',
       [this.aliasAttributeData.EditorName]: 'immediately',
       // Group by has no input of its own: its errors show under Use as
