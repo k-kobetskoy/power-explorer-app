@@ -11,21 +11,33 @@ import { ManyToManyModel, RelationshipModel, RelationshipType } from 'src/app/mo
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { QueryNode } from '../../../models/query-node';
-import { VALID_RESULT, ValidationResult, invalidAt } from '../../../models/validation-result';
+import { NodeError } from '../../../models/node-errors';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../../services/entity-services/link-entity.service';
 import { SessionStore } from 'src/app/services/session-store';
 import { LinkRelationMemory } from './link-relation-memory';
 import { NodeTreeService } from '../../../services/node-tree.service';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../../services/query-render.service';
+import { queryText } from '../../../services/query-model-testing';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { setTyping } from '../helpers/suggestions';
 import { AttributeFormComponent } from '../attribute-form/attribute-form.component';
 import { FilteredRelations, LinkEntityFormComponent } from './link-entity-form.component';
 import { JoinCard, RelationOption, defaultMode, describeJoin, findMatch, offeredRelation, relationOptions } from './link-join';
+
+const linkTypeError: NodeError = { message: 'The link type is not valid.', field: AttributeData.Link.Type.EditorName, afterLeave: false };
+
+/** The errors the form of one node is given, in place of those of the validation. */
+function errorsOfNode(node: QueryNode, errors: NodeError[]): BehaviorSubject<NodeError[]> {
+  const errors$ = new BehaviorSubject(errors);
+  const checks = TestBed.inject(QueryChecksService);
+  const real = checks.nodeErrors$.bind(checks);
+  vi.spyOn(checks, 'nodeErrors$').mockImplementation(id => id === node.id ? errors$ : real(id));
+  return errors$;
+}
 
 describe('Link entity form', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
@@ -114,7 +126,7 @@ describe('Link entity form', () => {
     return link;
   }
 
-  const xmlText = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const xmlText = () => queryText();
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
   const card = (link: LinkEntityFormComponent) => {
     let latest!: JoinCard;
@@ -319,7 +331,7 @@ describe('Link entity form', () => {
       parser.parseXmlManually(view);
       tick(50);
 
-      expect(nodeTree.xmlRequest$.value).not.toContain('fetchallentities');
+      expect(queryText()).not.toContain('fetchallentities');
       view.destroy();
       finish();
     }));
@@ -440,17 +452,17 @@ describe('Link entity form', () => {
       vi.spyOn(TestBed.inject(EntityEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
       const link = addLink({ name: 'Contact', from: 'parentcustomerid', to: 'accountid' });
       const linkForm = select(link);
-      let result!: { isValid: boolean; errors?: string[] };
-      link.findAttribute('name')!.validationResult$.subscribe(r => result = r);
+      let ofName!: string[];
+      TestBed.inject(QueryChecksService).nodeErrors$(link.id)
+        .subscribe(errors => ofName = errors.filter(error => error.field === 'name').map(error => error.message));
       settle();
-      expect(result.isValid).toBe(false);
-      expect(result.errors![0]).toContain('not found');
+      expect(ofName[0]).toContain('not found');
 
       linkForm.entityNameFormControl.setValue('CONTACT');
       linkForm.onEntityBlur();
       settle();
 
-      expect(result.isValid).toBe(true);
+      expect(ofName).toEqual([]);
       expect(value(link, 'from')).toBe('parentcustomerid');
       finish();
     }));
@@ -1106,8 +1118,9 @@ describe('Link entity form', () => {
 
     it('describes To by its error, and by nothing when there is neither', fakeAsync(() => {
       typed({ contactid: 'Uniqueidentifier', accountid: 'Uniqueidentifier' });
-      // With an environment the validators check the column against the list
+      // With an environment the validation checks the column against the list
       vi.spyOn(TestBed.inject(AttributeEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
+      vi.spyOn(TestBed.inject(EntityEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
       const linkForm = select(addLink({ name: 'contact', from: 'contactid', to: 'accountid' }));
       const to = () => fixture.nativeElement.querySelector('#link-to-attribute') as HTMLInputElement;
       expect(to().hasAttribute('aria-describedby')).toBe(false);
@@ -1184,8 +1197,7 @@ describe('Link entity form', () => {
 
     it('shows the error of the field instead of the note (PER-70), and the note again when the error is fixed', fakeAsync(() => {
       const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': 'exists' });
-      const result$ = new BehaviorSubject<ValidationResult>(invalidAt('The link type is not valid.', AttributeData.Link.Type.EditorName));
-      link.validationResult$ = result$;
+      const errors$ = errorsOfNode(link, [linkTypeError]);
       select(link);
 
       expect(fixture.nativeElement.querySelector('#error-link-type')).not.toBeNull();
@@ -1193,7 +1205,7 @@ describe('Link entity form', () => {
       expect(button().getAttribute('aria-describedby')).toBe('error-link-type');
       expect(button().getAttribute('aria-invalid')).toBe('true');
 
-      result$.next(VALID_RESULT);
+      errors$.next([]);
       settle();
 
       expect(fixture.nativeElement.querySelector('#error-link-type')).toBeNull();
@@ -1205,16 +1217,15 @@ describe('Link entity form', () => {
 
     it('describes the button by the note, then by the error, then by the note again, and by nothing when the note goes', fakeAsync(() => {
       const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': 'exists' });
-      const result$ = new BehaviorSubject<ValidationResult>(VALID_RESULT);
-      link.validationResult$ = result$;
+      const errors$ = errorsOfNode(link, []);
       select(link);
       expect(button().getAttribute('aria-describedby')).toBe('link-type-note');
 
-      result$.next(invalidAt('The link type is not valid.', AttributeData.Link.Type.EditorName));
+      errors$.next([linkTypeError]);
       settle();
       expect(button().getAttribute('aria-describedby')).toBe('error-link-type');
 
-      result$.next(VALID_RESULT);
+      errors$.next([]);
       settle();
       expect(button().getAttribute('aria-describedby')).toBe('link-type-note');
 
@@ -1361,7 +1372,7 @@ describe('Link entity form', () => {
     TestBed.inject(XmlParseService).parseXmlManually(view);
     tick(50);
 
-    expect(nodeTree.xmlRequest$.value).toBe(built);
+    expect(queryText()).toBe(built);
     view.destroy();
     finish();
   }));
@@ -1529,7 +1540,7 @@ describe('Link entity form', () => {
       TestBed.inject(XmlParseService).parseXmlManually(view);
       tick(50);
 
-      expect(nodeTree.xmlRequest$.value).toBe(built);
+      expect(queryText()).toBe(built);
       const intersect = nodeTree.getNodeTree().value.root.next!.next;
       const target = intersect!.next;
       expect(value(intersect!, 'name')).toBe('accountleads');

@@ -2,7 +2,6 @@ import type { MockedObject } from 'vitest';
 import { TestBed, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
 import { QueryHistoryService, HISTORY_SETTLE_MS } from '../query-history.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { QueryNodeData } from '../../models/constants/query-node-data';
@@ -55,7 +54,6 @@ describe('ShortcutDispatcherService', () => {
       providers: [...provideQueryBuilderTesting(), { provide: HISTORY_SETTLE_MS, useValue: 0 }, { provide: LiveAnnouncer, useValue: announcer }]
     });
     tree = TestBed.inject(NodeTreeService);
-    TestBed.inject(QueryRenderService);
     TestBed.inject(QueryHistoryService);
     dispatcher = TestBed.inject(ShortcutDispatcherService);
     TestBed.inject(ShortcutHintService).hint$.subscribe(value => hint = value);

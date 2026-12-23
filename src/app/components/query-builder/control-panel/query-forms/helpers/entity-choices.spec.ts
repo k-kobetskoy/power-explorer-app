@@ -6,6 +6,8 @@ import { QueryNode } from '../../../models/query-node';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
+import { indexOf } from '../../../core/tree-index';
+import { QueryStore } from '../../../store/query-store';
 import { EntityChoice, entityChoices, entityFieldText, linkReference } from './entity-choices';
 import { entityHint } from './entity-hint';
 
@@ -41,6 +43,12 @@ describe('Entity of a condition or an order', () => {
       if (node.tagName === tag) result.push(node);
     }
     return result;
+  };
+  const tree = () => TestBed.inject(QueryStore).state.tree;
+  const hintOf = (node: QueryNode) => entityHint(tree(), node.id);
+  const referenceOf = (link: QueryNode, owner: QueryNode) => {
+    const index = indexOf(tree());
+    return linkReference(index, index.byId.get(owner.id)!, index.byId.get(link.id)!);
   };
   const firstCondition = () => nodes('condition')[0];
   const firstOrder = () => nodes('order')[0];
@@ -162,7 +170,7 @@ describe('Entity of a condition or an order', () => {
       const found = nodes('link-entity');
       const owner = firstCondition();
 
-      expect(found.map(candidate => linkReference(candidate, owner))).toEqual(['c', 'lead', null, null, null]);
+      expect(found.map(candidate => referenceOf(candidate, owner))).toEqual(['c', 'lead', null, null, null]);
       flush();
     }));
   });
@@ -175,14 +183,14 @@ describe('Entity of a condition or an order', () => {
       const expected = 'Applied during the outer join, so it does not remove account rows. ' +
         'To filter them, add a condition to a filter of account with Entity set to c.';
 
-      expect(entityHint(filterOf(0))).toBe(expected);
-      expect(entityHint(nodes('condition')[0])).toBe(expected);
+      expect(hintOf(filterOf(0))).toBe(expected);
+      expect(hintOf(nodes('condition')[0])).toBe(expected);
       flush();
     }));
 
     it('names the table when the link has no alias, and the main entity when it has no name', fakeAsync(() => {
       parse(query(link('name="contact" link-type="outer"', `<filter>${condition}</filter>`), ''));
-      expect(entityHint(filterOf(0))).toBe(
+      expect(hintOf(filterOf(0))).toBe(
         'Applied during the outer join, so it does not remove the main entity rows. ' +
         'To filter them, add a condition to a filter of the main entity with Entity set to contact.');
       flush();
@@ -190,47 +198,47 @@ describe('Entity of a condition or an order', () => {
 
     it('asks for an alias when the link cannot be chosen', fakeAsync(() => {
       parse(query(link('name="contact" link-type="outer"', `<filter>${condition}</filter>`) + link('name="contact"')));
-      expect(entityHint(filterOf(0))).toContain('with Entity set to this link. Set an alias on the link first.');
+      expect(hintOf(filterOf(0))).toContain('with Entity set to this link. Set an alias on the link first.');
       flush();
     }));
 
     for (const type of ['inner', '', 'exists', 'in', 'matchfirstrowusingcrossapply']) {
       it(`is not shown in a filter of a link of type "${type}"`, fakeAsync(() => {
         parse(query(link(`name="contact" alias="c"${type ? ` link-type="${type}"` : ''}`, `<filter>${condition}</filter>`)));
-        expect(entityHint(filterOf(0))).toBeNull();
+        expect(hintOf(filterOf(0))).toBeNull();
         flush();
       }));
     }
 
     it('is not shown in the filter of the main entity', fakeAsync(() => {
       parse(query(link('name="contact" alias="c" link-type="outer"')));
-      expect(entityHint(filterOf(0))).toBeNull();
-      expect(entityHint(firstCondition())).toBeNull();
+      expect(hintOf(filterOf(0))).toBeNull();
+      expect(hintOf(firstCondition())).toBeNull();
       flush();
     }));
 
     it('is shown in a filter nested in the filter of an outer link: the nearest link counts', fakeAsync(() => {
       parse(query(link('name="contact" alias="c" link-type="outer"', `<filter><filter>${condition}</filter></filter>`)));
-      expect(entityHint(filterOf(1))).toContain('Entity set to c.');
+      expect(hintOf(filterOf(1))).toContain('Entity set to c.');
       flush();
     }));
 
     it('is not shown when the nearest link is not an outer one, whatever the link above it', fakeAsync(() => {
       parse(query(link('name="contact" alias="c" link-type="outer"', link('name="lead" alias="l" link-type="inner"', `<filter>${condition}</filter>`))));
-      expect(entityHint(filterOf(0))).toBeNull();
+      expect(hintOf(filterOf(0))).toBeNull();
       flush();
     }));
 
     it('is not shown in the filter of a link that only filters the parent rows', fakeAsync(() => {
       parse(query(link('name="contact" alias="c" link-type="any"', `<filter>${condition}</filter>`)));
-      expect(entityHint(filterOf(0))).toBeNull();
+      expect(hintOf(filterOf(0))).toBeNull();
       flush();
     }));
 
     it('says that the order of a link comes after the orders of the main entity, for every link type', fakeAsync(() => {
       for (const type of ['outer', 'inner', '']) {
         parse(query(link(`name="contact" alias="c"${type ? ` link-type="${type}"` : ''}`, order)));
-        expect(entityHint(nodes('order')[1])).toBe(
+        expect(hintOf(nodes('order')[1])).toBe(
           'Applied after the orders of account. To sort by this column earlier, add an order to account with Entity set to c.');
       }
       flush();
@@ -238,8 +246,8 @@ describe('Entity of a condition or an order', () => {
 
     it('is not shown for an order that Dataverse cannot sort by, nor for the order of the main entity', fakeAsync(() => {
       parse(query(link('name="contact" alias="c" link-type="exists"', order)));
-      expect(entityHint(nodes('order')[0])).toBeNull();
-      expect(entityHint(nodes('order')[1])).toBeNull();
+      expect(hintOf(nodes('order')[0])).toBeNull();
+      expect(hintOf(nodes('order')[1])).toBeNull();
       expect(nodes('order').length).toBe(2);
       flush();
     }));
@@ -248,9 +256,9 @@ describe('Entity of a condition or an order', () => {
       parse(`<fetch><entity name="account">` +
         link('name="contact" alias="c" link-type="outer"', `<filter><condition entityname="x" attribute="name" operator="eq" value="1" /></filter><order entityname="x" attribute="name" />`) +
         `</entity></fetch>`);
-      expect(entityHint(nodes('condition')[0])).toBeNull();
-      expect(entityHint(nodes('order')[0])).toBeNull();
-      expect(entityHint(nodes('filter')[0])).not.toBeNull();
+      expect(hintOf(nodes('condition')[0])).toBeNull();
+      expect(hintOf(nodes('order')[0])).toBeNull();
+      expect(hintOf(nodes('filter')[0])).not.toBeNull();
       flush();
     }));
   });

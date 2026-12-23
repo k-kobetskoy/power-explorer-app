@@ -1,7 +1,7 @@
-import { TestBed, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
+import { TestBed, fakeAsync, flush, flushMicrotasks } from '@angular/core/testing';
 import { NodeTreeService } from './node-tree.service';
 import { HISTORY_LIMIT, HISTORY_SETTLE_MS, QueryHistoryService } from './query-history.service';
-import { QueryRenderService, renderFetchXml } from './query-render.service';
+import { queryText } from './query-model-testing';
 import { QueryTreeBuilderService } from './query-tree-builder.service';
 import { snapshotOf } from './query-snapshot-reader';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
@@ -16,13 +16,12 @@ describe('QueryHistoryService', () => {
 
   const root = () => tree.getNodeTree().value.root;
   const entity = () => root().next;
-  const xml = () => renderFetchXml(root());
+  const xml = () => queryText(root());
   const settle = () => flushMicrotasks();
 
   function configure(settleMs = 0) {
     TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting(), { provide: HISTORY_SETTLE_MS, useValue: settleMs }] });
     tree = TestBed.inject(NodeTreeService);
-    TestBed.inject(QueryRenderService);
     history = TestBed.inject(QueryHistoryService);
   }
 
@@ -148,19 +147,6 @@ describe('QueryHistoryService', () => {
       }
 
       expect(undone).toBe(HISTORY_LIMIT);
-      flush();
-    }));
-
-    it('renders the editor text again after an undo', fakeAsync(() => {
-      let text = '';
-      tree.xmlRequest$.subscribe(value => text = value);
-      tree.addNode(QueryNodeData.Attribute.NodeName, entity());
-      tick(50);
-      expect(text).toContain('<attribute');
-
-      history.undo();
-
-      expect(text).not.toContain('<attribute');
       flush();
     }));
   });

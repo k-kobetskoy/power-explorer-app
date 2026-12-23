@@ -80,6 +80,34 @@ module.exports = defineConfig(
     },
   },
   {
+    // The core of the query model is plain functions over plain data: no streams, no Angular, no timers.
+    // Only direct imports are checked, so a module allowed here must not pull any of those in itself.
+    files: ["src/app/components/query-builder/core/**/*.ts"],
+    ignores: ["**/*.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { regex: "^rxjs($|/)", message: "The core must not use rxjs." },
+            { regex: "^@angular/", message: "The core must not use Angular." },
+            { regex: "(^|/)models/(query-node|query-node-tree|node-attribute)$", message: "The core must not use the old node model." },
+            {
+              regex: "(^|/)services($|/(?!xml-parsing-services/(fetch-xml-reader|turned-off-comment)$))",
+              message: "The core may use only fetch-xml-reader and turned-off-comment from services.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-globals": [
+        "error",
+        ...["setTimeout", "setInterval", "setImmediate", "queueMicrotask", "requestAnimationFrame", "requestIdleCallback"]
+          .map((name) => ({ name, message: "The core must not use timers." })),
+        ...["window", "globalThis", "self"].map((name) => ({ name, message: "The core must not reach into the host." })),
+      ],
+    },
+  },
+  {
     files: ["**/*.html"],
     extends: [
       ...angular.configs.templateRecommended,

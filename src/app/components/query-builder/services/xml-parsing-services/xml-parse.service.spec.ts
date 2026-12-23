@@ -4,16 +4,16 @@ import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
 import { QueryNode } from '../../models/query-node';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { errorsOfNode } from '../query-checks-testing';
+import { queryText } from '../query-model-testing';
 
 describe('XmlParseService', () => {
   let parseService: XmlParseService;
   let nodeTreeService: NodeTreeService;
-  let renderService: QueryRenderService;
   let view: EditorView;
 
   function parse(text: string): void {
@@ -39,7 +39,6 @@ describe('XmlParseService', () => {
     parseService = TestBed.inject(XmlParseService);
     nodeTreeService = TestBed.inject(NodeTreeService);
     // Instantiated as in the app: it re-renders the XML when the tree changes.
-    renderService = TestBed.inject(QueryRenderService);
   });
 
   afterEach(() => view?.destroy());
@@ -102,7 +101,7 @@ describe('XmlParseService', () => {
     function roundTrip(text: string): string {
       parse(text);
       tick(50);
-      return nodeTreeService.xmlRequest$.value;
+      return queryText();
     }
 
     // The tree keeps children sorted by node order (order, attribute, link-entity, filter),
@@ -174,15 +173,13 @@ describe('XmlParseService', () => {
       function fetchValidity(text: string): boolean {
         parse(text);
         tick(50);
-        let isValid!: boolean;
-        nodeTreeService.getNodeTree().value.root.validationResult$.subscribe(result => isValid = result.isValid).unsubscribe();
-        return isValid;
+        return errorsOfNode(nodeTreeService.getNodeTree().value.root).length === 0;
       }
 
       it('keeps 0 through Parse and render, and marks the fetch node invalid', fakeAsync(() => {
         const text = fetchText('top="0" count="0" page="0"');
         expect(fetchValidity(text)).toBe(false);
-        expect(nodeTreeService.xmlRequest$.value).toBe(text);
+        expect(queryText()).toBe(text);
         flush();
       }));
 
@@ -219,9 +216,9 @@ describe('XmlParseService', () => {
       inner.setAttribute(AttributeData.Filter.Type, 'or');
       inner.next!.setAttribute(AttributeData.Condition.Attribute, 'accountnumber');
       inner.next!.setAttribute(AttributeData.Condition.Value, 'b');
-      renderService.renderXmlRequest();
+      queryText();
       tick(50);
-      const built = nodeTreeService.xmlRequest$.value;
+      const built = queryText();
 
       expect(built).toBe([
         '<fetch top="10">',
@@ -277,10 +274,10 @@ describe('XmlParseService', () => {
       '</fetch>',
     ].join('\n');
     parse(text);
-    renderService.renderXmlRequest();
+    queryText();
     tick(50);
 
-    expect(nodeTreeService.xmlRequest$.value).toBe(text);
+    expect(queryText()).toBe(text);
     flush();
   }));
 });

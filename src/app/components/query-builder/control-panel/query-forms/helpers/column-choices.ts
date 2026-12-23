@@ -4,10 +4,11 @@ import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-mode
 import { QueryNode } from '../../../models/query-node';
 import { sameColumnType } from '../../../models/constants/column-comparison';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { findOwner } from '../../../services/attribute-services/validators/attributes/column-owner-state';
-import { aliasOfLink, comparableLinks, linksWithoutAlias, mainEntityNode, tableOfLink } from '../../../services/attribute-services/validators/attributes/column-reference';
+import { findOwner } from '../../../services/column-owner';
+import { aliasOfLink, comparableLinks, linksWithoutAlias, mainEntityNode, tableOfLink } from '../../../services/column-reference';
 import { SUGGESTION_LIMIT, filterByName, sortByLogicalName } from './suggestions';
 import { validEntityMetadata$ } from './entity-metadata';
+import type { QueryChecksService } from '../../../services/query-checks.service';
 
 /** The columns of one table, while they load, once they are there, or when the load failed. */
 export type ColumnsState = { status: 'loading' } | { status: 'ready'; columns: AttributeModel[] } | { status: 'failed' } | { status: 'none' };
@@ -45,11 +46,13 @@ export interface ColumnChoices {
 }
 
 /** What a group of a link-entity or the owner loads. `none`: its table is missing or not valid yet. */
-function groupState$(entityNode: QueryNode | null, load: (entityName: string) => Observable<AttributeModel[]>, retryOn$: Observable<unknown>): Observable<ColumnsState> {
+function groupState$(
+  checks: QueryChecksService, entityNode: QueryNode | null, load: (entityName: string) => Observable<AttributeModel[]>, retryOn$: Observable<unknown>
+): Observable<ColumnsState> {
   if (!entityNode) {
     return of({ status: 'none' });
   }
-  return validEntityMetadata$<ColumnsState>(entityNode, {
+  return validEntityMetadata$<ColumnsState>(checks, entityNode.id, {
     load: entityName => columnsState$(load, entityName, retryOn$),
     empty: { status: 'none' },
     retryOn$
@@ -101,7 +104,7 @@ function targetsOf(node: QueryNode): { targets: Target[]; withoutAlias: string[]
  * condition. Rebuilt when `rebuild$` emits (the tree changed).
  */
 export function columnChoices$(
-  node: QueryNode, column: string, type: string,
+  checks: QueryChecksService, node: QueryNode, column: string, type: string,
   load: (entityName: string) => Observable<AttributeModel[]>, retryOn$: Observable<unknown>, rebuild$: Observable<unknown>
 ): Observable<ColumnChoices> {
   return rebuild$.pipe(
@@ -112,7 +115,7 @@ export function columnChoices$(
       && a.targets.every((target, index) => target.entity === b.targets[index].entity && target.heading === b.targets[index].heading)
       && a.withoutAlias.join() === b.withoutAlias.join()),
     switchMap(({ targets, withoutAlias }) => {
-      const groups$ = targets.map((target, index) => groupState$(target.entity, load, retryOn$).pipe(map((state): ColumnGroup => ({
+      const groups$ = targets.map((target, index) => groupState$(checks, target.entity, load, retryOn$).pipe(map((state): ColumnGroup => ({
         alias: target.alias, table: target.table, prefix: target.prefix, heading: target.heading, state,
         columns: state.status === 'ready' ? suitableColumns(state.columns, type, index === 0 ? column : null) : []
       }))));

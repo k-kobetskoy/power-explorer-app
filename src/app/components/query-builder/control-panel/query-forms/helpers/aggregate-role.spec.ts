@@ -2,14 +2,19 @@ import { TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
+import { labelOf } from '../../../core/node-label';
+import { readOldTree } from '../../../store/old-tree-reader';
 import { QueryNode } from '../../../models/query-node';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
-import {
-  applyDateGrouping, applyDistinct, applyRole, applyTimeZone, isGrouped, roleOf, roleText, suggestAlias, timeZoneOf
-} from './aggregate-role';
-import { findAggregateMismatches, firstMismatch, mismatchText } from '../../../services/aggregate-aliases';
+import { Command } from '../../../core/command';
+import { setAggregateRole, setDateGrouping, setDistinct, setTimeZone } from '../../../core/field-commands';
+import { QueryStore } from '../../../store/query-store';
+import { isGrouped, roleOf, roleText, suggestAlias, timeZoneOf } from './aggregate-role';
+import { findAggregateMismatches as mismatchesOf, firstMismatch, mismatchText } from '../../../services/aggregate-aliases';
+
+const findAggregateMismatches = (root: QueryNode) => mismatchesOf(readOldTree(root).tree);
 
 describe('Aggregate role of an attribute (PER-66)', () => {
   let nodeTree: NodeTreeService;
@@ -34,17 +39,9 @@ describe('Aggregate role of an attribute (PER-66)', () => {
   const attributes = () => [...nodeTree.getNodeTree().value].filter(node => node.tagName === 'attribute');
   const orders = () => [...nodeTree.getNodeTree().value].filter(node => node.tagName === 'order');
   const root = () => nodeTree.getNodeTree().value.root;
-  const label = (node: QueryNode): string => {
-    let text = '';
-    node.nodeDisplayValue$.subscribe(value => text = value).unsubscribe();
-    return text;
-  };
-
-  const parts = (node: QueryNode) => {
-    let value: { text: string; kind?: string }[] = [];
-    node.nodeLabelParts$.subscribe(next => value = next).unsubscribe();
-    return value;
-  };
+  const label = (node: QueryNode): string => labelOf(readOldTree(node).tree).text;
+  const parts = (node: QueryNode) => labelOf(readOldTree(node).tree).parts;
+  const dispatch = (command: Command) => TestBed.inject(QueryStore).dispatch(command);
 
   describe('the control value of Use as', () => {
     it('is the function, Group by, both, or empty', () => {
@@ -83,7 +80,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
     it('keeps only the chosen role: a function replaces Group by, and the date settings of Group by go with it', fakeAsync(() => {
       const node = open('<attribute name="createdon" alias="d" groupby="true" dategrouping="month" usertimezone="false" />');
 
-      applyRole(node, 'sum');
+      dispatch(setAggregateRole(node.id, 'sum'));
 
       expect(names(node)).toEqual(['name', 'alias', 'aggregate']);
       expect(node.findAttribute('aggregate')!.value$.value).toBe('sum');
@@ -93,7 +90,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
     it('keeps the date settings when Group by replaces a function, and drops Distinct', fakeAsync(() => {
       const node = open('<attribute name="createdon" alias="d" aggregate="countcolumn" distinct="true" />');
 
-      applyRole(node, 'groupby');
+      dispatch(setAggregateRole(node.id, 'groupby'));
 
       expect(names(node)).toEqual(['name', 'alias', 'groupby']);
       flush();
@@ -102,14 +99,14 @@ describe('Aggregate role of an attribute (PER-66)', () => {
     it('keeps Distinct only for countcolumn', fakeAsync(() => {
       const node = open('<attribute name="name" alias="n" aggregate="countcolumn" distinct="true" />');
 
-      applyRole(node, 'count');
+      dispatch(setAggregateRole(node.id, 'count'));
       expect(names(node)).toEqual(['name', 'alias', 'aggregate']);
 
-      applyDistinct(node, true);
-      applyRole(node, 'countcolumn');
+      dispatch(setDistinct(node.id, true));
+      dispatch(setAggregateRole(node.id, 'countcolumn'));
       expect(node.findAttribute('distinct')!.value$.value).toBe('true');
 
-      applyRole(node, 'sum');
+      dispatch(setAggregateRole(node.id, 'sum'));
       expect(node.findAttribute('distinct')).toBeUndefined();
       flush();
     }));
@@ -117,7 +114,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
     it('removes the attributes when the role is none, so no empty value is left behind', fakeAsync(() => {
       const node = open('<attribute name="name" alias="n" aggregate="count" />');
 
-      applyRole(node, '');
+      dispatch(setAggregateRole(node.id, ''));
 
       expect(names(node)).toEqual(['name', 'alias']);
       flush();
@@ -129,7 +126,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       expect(names(node)).toEqual(['name', 'alias', 'aggregate', 'groupby']);
       expect(roleOf(node.findAttribute('aggregate')!.value$.value, node.findAttribute('groupby')!.value$.value)).toBe('groupby+count');
 
-      applyRole(node, 'count');
+      dispatch(setAggregateRole(node.id, 'count'));
       expect(names(node)).toEqual(['name', 'alias', 'aggregate']);
       flush();
     }));
@@ -145,15 +142,15 @@ describe('Aggregate role of an attribute (PER-66)', () => {
     it('None for Date grouping takes the time zone with it; UTC writes false and the user zone removes it', fakeAsync(() => {
       const node = open('<attribute name="createdon" alias="d" groupby="true" />');
 
-      applyDateGrouping(node, 'month');
-      applyTimeZone(node, 'utc');
+      dispatch(setDateGrouping(node.id, 'month'));
+      dispatch(setTimeZone(node.id, true));
       expect(node.findAttribute('usertimezone')!.value$.value).toBe('false');
 
-      applyTimeZone(node, 'default');
+      dispatch(setTimeZone(node.id, false));
       expect(node.findAttribute('usertimezone')).toBeUndefined();
 
-      applyTimeZone(node, 'utc');
-      applyDateGrouping(node, '');
+      dispatch(setTimeZone(node.id, true));
+      dispatch(setDateGrouping(node.id, ''));
       expect(names(node)).toEqual(['name', 'alias', 'groupby']);
       flush();
     }));
@@ -162,7 +159,8 @@ describe('Aggregate role of an attribute (PER-66)', () => {
   describe('the suggested alias', () => {
     const suggestions = (text: string) => {
       parse(`<fetch aggregate="true"><entity name="account">${text}</entity></fetch>`);
-      return attributes().map(node => suggestAlias(node));
+      const { tree } = TestBed.inject(QueryStore).state;
+      return attributes().map(node => suggestAlias(tree, node.id));
     };
 
     it('is the column and the role', fakeAsync(() => {
@@ -272,7 +270,8 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       const mismatches = findAggregateMismatches(root());
       expect(mismatchText(mismatches)).toBe('2\u00A0attributes need Group by or a function. 1\u00A0order needs an alias.');
       // The tree keeps the orders of an entity before its attributes
-      expect(firstMismatch(mismatches)).toEqual({ node: orders()[0], focusId: 'order-alias' });
+      expect(firstMismatch(mismatches)!.node.id).toBe(orders()[0].id);
+      expect(firstMismatch(mismatches)!.focusId).toBe('order-alias');
       flush();
     }));
 

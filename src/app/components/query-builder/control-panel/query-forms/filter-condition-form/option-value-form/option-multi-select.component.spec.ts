@@ -15,6 +15,7 @@ import { SelectOption } from '../../helpers/option-label.pipe';
 import { FormErrors, FormErrorsFactory } from '../../shared/form-errors';
 import { OptionMultiSelectComponent } from './option-multi-select.component';
 import { OptionSource } from './option-value-form.component';
+import { queryText } from '../../../../services/query-model-testing';
 
 describe('OptionMultiSelectComponent', () => {
   const industries: SelectOption[] = [
@@ -47,7 +48,7 @@ describe('OptionMultiSelectComponent', () => {
     tree.addValueNodes(condition, initial);
     fixture = TestBed.createComponent(OptionMultiSelectComponent);
     errors = TestBed.inject(FormErrorsFactory).create(
-      condition, { [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, TestBed.inject(DestroyRef));
+      condition.id, { [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, TestBed.inject(DestroyRef));
     fixture.componentRef.setInput('selectedNode', condition);
     fixture.componentRef.setInput('errors', errors);
     fixture.componentRef.setInput('source', source);
@@ -71,8 +72,9 @@ describe('OptionMultiSelectComponent', () => {
 
   function editInEditor(): void {
     const editorText = TestBed.inject(EditorTextService);
-    registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, tree);
-    editorText.publish(tree.xmlRequest$.value);
+    editorText.giveTreeText(queryText());
+    registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
+    editorText.publish(queryText());
     editorText.publish('<fetch top="99" />');
   }
 

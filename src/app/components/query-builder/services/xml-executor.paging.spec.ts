@@ -4,18 +4,18 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { BehaviorSubject, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
 import { EnvironmentModel } from 'src/app/models/environment-model';
-import { QueryNode } from '../models/query-node';
+import { createNode } from '../core/model-node';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
-import { NodeTreeService } from './node-tree.service';
 import { ColumnPlan } from './result-table/column-plan';
 import { ExecutionState, RowsState, XmlExecutorService } from './xml-executor.service';
 
 describe('XmlExecutorService paging and request limits', () => {
   const XML = '<fetch>\n  <entity name="account" />\n</fetch>';
-  const entityNode = { entitySetName$: new BehaviorSubject('accounts') } as unknown as QueryNode;
+  /** Stands for any tree: what `execute` takes from it is set by `setName` and `columnPlan`. */
+  const tree = createNode('1', 'fetch');
   const metadata = {
     value: [{ LogicalName: 'name', DisplayName: { UserLocalizedLabel: { Label: 'Account Name' } }, AttributeType: 'String', IsValidForForm: true }]
   };
@@ -34,6 +34,7 @@ describe('XmlExecutorService paging and request limits', () => {
   let dialog: MockedObject<HlmDialogService>;
   let states: ExecutionState[];
   let columnPlan: Mock<() => ColumnPlan>;
+  let setName: string | null;
 
   const environment = (host: string) => ({ url: `https://${host}.example.com` }) as EnvironmentModel;
   const isExecute = (url: string) => url.includes('?fetchXml=');
@@ -51,7 +52,7 @@ describe('XmlExecutorService paging and request limits', () => {
   const names = () => rowsState().result.rows.map(row => row.attributes.get('name')!.attributeRawValue);
 
   const executeWith = async (response: object, xml = XML) => {
-    service.execute(xml, entityNode);
+    service.execute(xml, tree);
     executeRequest().flush(response);
     await settle();
   };
@@ -66,9 +67,10 @@ describe('XmlExecutorService paging and request limits', () => {
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
 
-    const nodeTree = TestBed.inject(NodeTreeService);
-    columnPlan = vi.spyOn(nodeTree, 'getColumnPlan').mockReturnValue(
+    setName = 'accounts';
+    columnPlan = vi.fn<() => ColumnPlan>().mockReturnValue(
       { aggregate: false, entities: [{ entityName: 'account', alias: null, attributes: [], allAttributes: true }] });
+    vi.spyOn(XmlExecutorService.prototype as any, 'treeSource').mockImplementation(() => ({ entitySetName: () => of(setName), columnPlan }));
 
     session = TestBed.inject(SessionStore);
     session.setEnvironment(environment('first'));
@@ -81,21 +83,21 @@ describe('XmlExecutorService paging and request limits', () => {
   });
 
   it('asks for the first page explicitly', () => {
-    service.execute(XML, entityNode);
+    service.execute(XML, tree);
 
     expect(sentFetch(executeRequest()).getAttribute('page')).toBe('1');
   });
 
   for (const attribute of ['top="10"', 'aggregate="true"']) {
     it(`sends a query with ${attribute} without a page`, () => {
-      service.execute(`<fetch ${attribute}><entity name="account" /></fetch>`, entityNode);
+      service.execute(`<fetch ${attribute}><entity name="account" /></fetch>`, tree);
 
       expect(sentFetch(executeRequest()).hasAttribute('page')).toBe(false);
     });
   }
 
   it('sends the page and count of the query as they are and continues from the next page', async () => {
-    service.execute('<fetch page="3" count="2"><entity name="account" /></fetch>', entityNode);
+    service.execute('<fetch page="3" count="2"><entity name="account" /></fetch>', tree);
     const first = executeRequest();
     expect(sentXml(first)).toBe('<fetch page="3" count="2"><entity name="account" /></fetch>');
 
@@ -323,7 +325,7 @@ describe('XmlExecutorService paging and request limits', () => {
 
   it('does not send a query that is too long', () => {
     const values = '<value>00000000-0000-0000-0000-000000000000</value>'.repeat(700);
-    service.execute(`<fetch><entity name="account"><filter><condition attribute="accountid" operator="in">${values}</condition></filter></entity></fetch>`, entityNode);
+    service.execute(`<fetch><entity name="account"><filter><condition attribute="accountid" operator="in">${values}</condition></filter></entity></fetch>`, tree);
 
     http.expectNone(() => true);
     expect(lastState()).toEqual(expect.objectContaining({ status: 'requestError', message: expect.stringContaining('too long') }));
@@ -333,7 +335,7 @@ describe('XmlExecutorService paging and request limits', () => {
   it('sends whitespace inside values unchanged', () => {
     service.execute(
       '<fetch>\n  <!-- note -->\n  <entity name="account">\n    <filter>\n      <condition attribute="name" operator="eq" value="A  B" />\n      <condition attribute="name" operator="in">\n        <value>C  D</value>\n      </condition>\n    </filter>\n  </entity>\n</fetch>',
-      entityNode);
+      tree);
 
     expect(sentXml(executeRequest())).toBe(
       '<fetch page="1"> <entity name="account"> <filter> <condition attribute="name" operator="eq" value="A  B" /> <condition attribute="name" operator="in"> <value>C  D</value> </condition> </filter> </entity> </fetch>');

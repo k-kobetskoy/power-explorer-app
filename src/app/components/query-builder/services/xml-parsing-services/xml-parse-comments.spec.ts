@@ -7,10 +7,10 @@ import { XmlParseService } from './xml-parse.service';
 import { ParsedElement, readFetchXml } from './fetch-xml-reader';
 import { lintFetchXml } from './linter-provider.service';
 import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
 import { QueryNode } from '../../models/query-node';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { queryText } from '../query-model-testing';
 
 const stateOf = (text: string) => EditorState.create({ doc: text, extensions: [xml()] });
 
@@ -169,7 +169,7 @@ describe('Comments in the query (PER-123)', () => {
 
     function rendered(): string {
       tick(50);
-      return nodeTreeService.xmlRequest$.value;
+      return queryText();
     }
 
     function nodeAt(...tags: string[]): QueryNode {
@@ -195,7 +195,6 @@ describe('Comments in the query (PER-123)', () => {
       });
       parseService = TestBed.inject(XmlParseService);
       nodeTreeService = TestBed.inject(NodeTreeService);
-      TestBed.inject(QueryRenderService);
     });
 
     afterEach(() => view?.destroy());
