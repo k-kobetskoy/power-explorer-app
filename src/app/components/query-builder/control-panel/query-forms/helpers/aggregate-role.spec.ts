@@ -2,6 +2,8 @@ import { TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
+import { labelOf } from '../../../core/node-label';
+import { readOldTree } from '../../../store/old-tree-reader';
 import { QueryNode } from '../../../models/query-node';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
@@ -9,7 +11,9 @@ import { XmlParseService } from '../../../services/xml-parsing-services/xml-pars
 import {
   applyDateGrouping, applyDistinct, applyRole, applyTimeZone, isGrouped, roleOf, roleText, suggestAlias, timeZoneOf
 } from './aggregate-role';
-import { findAggregateMismatches, firstMismatch, mismatchText } from '../../../services/aggregate-aliases';
+import { findAggregateMismatches as mismatchesOf, firstMismatch, mismatchText } from '../../../services/aggregate-aliases';
+
+const findAggregateMismatches = (root: QueryNode) => mismatchesOf(readOldTree(root).tree);
 
 describe('Aggregate role of an attribute (PER-66)', () => {
   let nodeTree: NodeTreeService;
@@ -34,17 +38,8 @@ describe('Aggregate role of an attribute (PER-66)', () => {
   const attributes = () => [...nodeTree.getNodeTree().value].filter(node => node.tagName === 'attribute');
   const orders = () => [...nodeTree.getNodeTree().value].filter(node => node.tagName === 'order');
   const root = () => nodeTree.getNodeTree().value.root;
-  const label = (node: QueryNode): string => {
-    let text = '';
-    node.nodeDisplayValue$.subscribe(value => text = value).unsubscribe();
-    return text;
-  };
-
-  const parts = (node: QueryNode) => {
-    let value: { text: string; kind?: string }[] = [];
-    node.nodeLabelParts$.subscribe(next => value = next).unsubscribe();
-    return value;
-  };
+  const label = (node: QueryNode): string => labelOf(readOldTree(node).tree).text;
+  const parts = (node: QueryNode) => labelOf(readOldTree(node).tree).parts;
 
   describe('the control value of Use as', () => {
     it('is the function, Group by, both, or empty', () => {
@@ -272,7 +267,8 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       const mismatches = findAggregateMismatches(root());
       expect(mismatchText(mismatches)).toBe('2\u00A0attributes need Group by or a function. 1\u00A0order needs an alias.');
       // The tree keeps the orders of an entity before its attributes
-      expect(firstMismatch(mismatches)).toEqual({ node: orders()[0], focusId: 'order-alias' });
+      expect(firstMismatch(mismatches)!.node.id).toBe(orders()[0].id);
+      expect(firstMismatch(mismatches)!.focusId).toBe('order-alias');
       flush();
     }));
 

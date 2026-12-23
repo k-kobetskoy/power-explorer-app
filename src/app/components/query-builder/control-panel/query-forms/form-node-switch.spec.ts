@@ -10,7 +10,7 @@ import { EntityEntityService } from '../../services/entity-services/entity-entit
 import { LinkEntityService } from '../../services/entity-services/link-entity.service';
 import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../services/query-render.service';
+import { queryText } from '../../services/query-model-testing';
 import { ControlPanelComponent } from '../control-panel.component';
 import { EntityFormComponent } from './entity-form/entity-form.component';
 import { FilterConditionFormComponent } from './filter-condition-form/filter-condition-form.component';
@@ -73,7 +73,7 @@ describe('Query forms when the selected node changes', () => {
     return fixture.debugElement.query(By.directive(type))?.componentInstance;
   }
 
-  const xml = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const xml = () => queryText();
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
 
   function addCondition(parent: QueryNode, attribute?: string, operator?: string, text?: string): QueryNode {

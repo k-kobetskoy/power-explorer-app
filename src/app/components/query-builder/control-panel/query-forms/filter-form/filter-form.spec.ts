@@ -3,11 +3,14 @@ import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { AttributeData, getAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
+import { labelOf } from '../../../core/node-label';
+import { readOldTree } from '../../../store/old-tree-reader';
 import { QueryNode } from '../../../models/query-node';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../../services/query-render.service';
+import { queryText } from '../../../services/query-model-testing';
+import { QueryStore } from '../../../store/query-store';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { FilterFormComponent } from './filter-form.component';
 
@@ -54,12 +57,8 @@ describe('Filter form', () => {
     return filter;
   };
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
-  const label = (node: QueryNode): string => {
-    let text!: string;
-    node.nodeDisplayValue$.subscribe(next => text = next).unsubscribe();
-    return text;
-  };
-  const xml = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const label = (node: QueryNode): string => labelOf(readOldTree(node).tree).text;
+  const xml = () => queryText();
 
   describe('type', () => {
     it('shows And and "and" in the tree for a filter without type, and writes nothing', fakeAsync(() => {
@@ -194,6 +193,21 @@ describe('Filter form', () => {
       expect(value(filter, bypass)).toBe('false');
       expect(xml()).toContain(`${apply}="true"`);
       expect(xml()).not.toContain(bypass);
+      finish();
+    }));
+
+    it('takes one Undo step for a click that changes two flags (PER-248)', fakeAsync(() => {
+      const filter = newFilter({ [quickFind]: 'true', [apply]: 'true' });
+      const form = open(filter);
+
+      flags(form).bypass.setValue(true);
+      settle();
+      TestBed.inject(QueryStore).undo();
+      settle();
+
+      const restored = [...nodeTree.getNodeTree().value].find(node => node.id === filter.id)!;
+      expect(value(restored, apply)).toBe('true');
+      expect(restored.findAttribute(bypass)).toBeUndefined();
       finish();
     }));
 

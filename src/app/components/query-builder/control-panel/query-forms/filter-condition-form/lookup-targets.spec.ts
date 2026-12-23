@@ -13,7 +13,7 @@ import { EntityEntityService } from '../../../services/entity-services/entity-en
 import { EditorTextService } from '../../../services/editor-text.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../../services/query-render.service';
+import { queryText } from '../../../services/query-model-testing';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../../services/unparsed-edits-testing';
 import { ControlPanelComponent } from '../../control-panel.component';
@@ -71,7 +71,7 @@ describe('Operators of a lookup column follow its targets', () => {
 
   const form = (): ScalarValueFormComponent => fixture.debugElement.query(By.directive(ScalarValueFormComponent)).componentInstance;
   const offered = (): string[] => form().operators.map(operator => operator.value);
-  const xml = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const xml = () => queryText();
 
   it('offers the user operators and not the business unit ones for a lookup to systemuser', fakeAsync(() => {
     setUp(column('createdby'), of({ createdby: ['systemuser'] }));
@@ -192,9 +192,9 @@ describe('Operators of a lookup column follow its targets', () => {
       const targets = new Subject<LookupTargets>();
       setUp(column('primarycontactid'), targets, 'eq-userid');
       const editorText = TestBed.inject(EditorTextService);
-      nodeTree.xmlRequest$.next(xml());
-      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, nodeTree);
-      editorText.publish(nodeTree.xmlRequest$.value);
+      editorText.giveTreeText(xml());
+      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
+      editorText.publish(queryText());
       editorText.publish('<fetch top="99" />');
       const treeBefore = xml();
 

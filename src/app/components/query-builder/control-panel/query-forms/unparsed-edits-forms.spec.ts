@@ -12,7 +12,7 @@ import { LinkEntityService } from '../../services/entity-services/link-entity.se
 import { EditorTextService } from '../../services/editor-text.service';
 import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../services/query-render.service';
+import { queryText } from '../../services/query-model-testing';
 import { UnparsedEditsService } from '../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../services/unparsed-edits-testing';
 import { ControlPanelComponent } from '../control-panel.component';
@@ -71,15 +71,15 @@ describe('Query forms with unparsed edits in the XML editor', () => {
 
   /** The editor holds text that is not the tree. Called after the form is shown: the form starts from the tree. */
   function editInEditor(): void {
-    nodeTree.xmlRequest$.next(renderFetchXml(nodeTree.getNodeTree().value.root));
-    editor = registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, nodeTree).editor;
-    editorText.publish(nodeTree.xmlRequest$.value);
+    editorText.giveTreeText(queryText());
+    editor = registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText).editor;
+    editorText.publish(queryText());
     editorText.publish('<fetch top="99" />');
   }
 
   const input = (id: string) => fixture.nativeElement.querySelector('#' + id) as HTMLInputElement;
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
-  const xml = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const xml = () => queryText();
 
   function type(id: string, text: string): void {
     const element = input(id);

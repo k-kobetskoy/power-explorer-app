@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, flush, flushMicrotasks } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { QueryNode } from '../../../models/query-node';
@@ -22,14 +22,15 @@ describe('Quick actions', () => {
   });
 
   function actionsOf(node: QueryNode): string[] {
-    fixture.componentRef.setInput('selectedNode', node);
+    fixture.componentRef.setInput('nodeId', node.id);
+    // The store reads a change of the old tree in a microtask
+    flushMicrotasks();
     fixture.detectChanges();
     return fixture.debugElement.queryAll(By.css('.quick-actions button')).map(button => button.nativeElement.textContent.trim());
   }
 
   it('offers Attribute, Filter, Order and Link on an entity, and no All Attributes', fakeAsync(() => {
     expect(actionsOf(entity)).toEqual(['Attribute', 'Filter', 'Order', 'Link']);
-    expect(fixture.componentInstance.getNodeActions()).not.toContain(QueryNodeData.AllAttributes.NodeName);
     fixture.destroy();
     flush();
   }));

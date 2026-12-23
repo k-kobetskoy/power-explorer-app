@@ -46,6 +46,8 @@ import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { linkJoinWarnings$ } from '../helpers/join-type-warnings';
+import { QueryChecksService } from '../../../services/query-checks.service';
+import { QueryStore } from '../../../store/query-store';
 import { STATUS_ICONS } from '../../../../shared/status-icons';
 import { LinkRelationMemory } from './link-relation-memory';
 import {
@@ -119,9 +121,11 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   private relationMemory = inject(LinkRelationMemory);
   private nodeTree = inject(NodeTreeService);
   private formErrors = inject(FormErrorsFactory);
+  private checks = inject(QueryChecksService);
   private unparsedEdits = inject(UnparsedEditsService);
   private uiEvents = inject(BuilderUiEventsService);
   private session = inject(SessionStore);
+  private store = inject(QueryStore);
 
   errors: FormErrors;
 
@@ -217,7 +221,8 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     this.setupToAttributeAutocomplete();
     this.setupCard();
     this.setupTypeWarnings();
-    this.columnsNote$ = entityColumnsNote$(this.selectedNode(), this.nodeTree, columnListSourceOf(this.attributeService));
+    this.columnsNote$ = entityColumnsNote$(
+      this.selectedNode().id, this.store, this.checks.entityName$(this.selectedNode().id), columnListSourceOf(this.attributeService));
   }
 
   // ---- Mode ----
@@ -252,7 +257,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   }
 
   private parentValidity$(): Observable<boolean> {
-    return this.parentEntity$().pipe(switchMap(parent => entityNameIsValid$(parent)), distinctUntilChanged());
+    return this.parentEntity$().pipe(switchMap(parent => entityNameIsValid$(this.checks, parent)), distinctUntilChanged());
   }
 
   private linkEntitiesSource(loading$?: BehaviorSubject<boolean>, failed$?: BehaviorSubject<boolean>): MetadataSource<LinkEntityResponseModel> {
@@ -297,7 +302,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     return this.parentEntity$().pipe(
       switchMap(parent => parent?.tagName !== QueryNodeData.Link.TagName ? of([] as RelationOption[]) : parent.parentEntity$().pipe(
         switchMap(grandparent => !grandparent ? of([] as RelationOption[]) : combineLatest([
-          parentEntityMetadata$<LinkEntityResponseModel>(grandparent, this.linkEntitiesSource()),
+          parentEntityMetadata$<LinkEntityResponseModel>(this.checks, grandparent, this.linkEntitiesSource()),
           primaryKeys$,
           this.joinOf$(parent)
         ]).pipe(
@@ -313,7 +318,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     const primaryKeys$ = this.primaryKeys$();
 
     this.linkEntities$ = this.parentEntity$().pipe(
-      switchMap(parent => parentEntityMetadata$<LinkEntityResponseModel>(parent, this.linkEntitiesSource(this.isLoadingLinkEntities$, this.relationshipsFailed$))),
+      switchMap(parent => parentEntityMetadata$<LinkEntityResponseModel>(this.checks, parent, this.linkEntitiesSource(this.isLoadingLinkEntities$, this.relationshipsFailed$))),
       takeUntilDestroyed(this.destroyRef)
     );
 
@@ -383,14 +388,14 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   private setupFromAttributeAutocomplete() {
     // Only for a valid name: a name being typed is not looked up
-    const attributes$ = validEntityMetadata$(this.selectedNode(), this.joinAttributes(this.isLoadingFromAttributes$));
+    const attributes$ = validEntityMetadata$(this.checks, this.selectedNode(), this.joinAttributes(this.isLoadingFromAttributes$));
 
     this.filteredFromAttributes$ = warm$(suggestions$(this.fromAttributeFormControl, attributes$), this.destroyRef);
   }
 
   private setupToAttributeAutocomplete() {
     const attributes$ = this.parentEntity$().pipe(
-      switchMap(parent => parentEntityMetadata$(parent, this.joinAttributes(this.isLoadingToAttributes$))));
+      switchMap(parent => parentEntityMetadata$(this.checks, parent, this.joinAttributes(this.isLoadingToAttributes$))));
 
     this.filteredToAttributes$ = warm$(suggestions$(this.toAttributeFormControl, attributes$), this.destroyRef);
   }
@@ -452,7 +457,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     const to$ = this.attributeValue$(AttributeData.Link.To);
 
     const hasEnvironment$ = this.session.environment$.pipe(map(environment => !!environment), distinctUntilChanged());
-    const parentCouldNotCheck$ = this.parentEntity$().pipe(switchMap(parent => entityNameCouldNotBeChecked$(parent)), distinctUntilChanged());
+    const parentCouldNotCheck$ = this.parentEntity$().pipe(switchMap(parent => entityNameCouldNotBeChecked$(this.checks, parent)), distinctUntilChanged());
 
     this.relationshipsUnavailable$ = combineLatest([
       hasEnvironment$, parentCouldNotCheck$, this.parentIsValid$, this.isLoadingLinkEntities$, this.relationshipsFailed$
@@ -496,7 +501,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     };
 
     // An error of From or To is the one to fix first: the warning waits
-    this.typeWarnings$ = combineLatest([linkJoinWarnings$(this.selectedNode(), source), this.fromError$, this.toError$]).pipe(
+    this.typeWarnings$ = combineLatest([linkJoinWarnings$(this.checks.checks$, this.selectedNode().id, source), this.fromError$, this.toError$]).pipe(
       map(([messages, fromError, toError]) => fromError || toError ? [] : messages),
       takeUntilDestroyed(this.destroyRef)
     );
@@ -508,7 +513,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   }
 
   private setupErrors() {
-    this.errors = this.formErrors.create(this.selectedNode(), {
+    this.errors = this.formErrors.create(this.selectedNode().id, {
       [AttributeData.Link.Entity.EditorName]: 'afterLeave',
       [AttributeData.Link.From.EditorName]: 'immediately',
       [AttributeData.Link.To.EditorName]: 'immediately',

@@ -10,7 +10,7 @@ import { AttributeEntityService } from '../../../services/entity-services/attrib
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { AttributeType } from '../../../models/constants/dataverse/attribute-types';
-import { isAggregateQuery$ } from '../../../services/attribute-services/validators/nodes/node-values';
+import { isAggregateQuery$ } from '../helpers/node-values';
 import { AggregateAlias, orderAliasChoices } from '../../../services/aggregate-aliases';
 import { DATE_GROUPING_CHOICES, FUNCTION_CHOICES, GROUP_BY } from '../helpers/aggregate-role';
 import { QueryNode } from '../../../models/query-node';
@@ -19,6 +19,7 @@ import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { orderSortHint$ } from '../helpers/order-sort-hint';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -72,6 +73,7 @@ export class OrderFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private checks = inject(QueryChecksService);
   private unparsedEdits = inject(UnparsedEditsService);
 
   errors: FormErrors;
@@ -93,7 +95,7 @@ export class OrderFormComponent implements OnInit {
   readonly selectedNode = input.required<QueryNode>();
 
   ngOnInit() {
-    this.errors = this.formErrors.create(this.selectedNode(), {
+    this.errors = this.formErrors.create(this.selectedNode().id, {
       [AttributeData.Order.Entity.EditorName]: 'immediately',
       [AttributeData.Order.Attribute.EditorName]: 'immediately',
       [AttributeData.Order.Alias.EditorName]: 'immediately',
@@ -133,7 +135,7 @@ export class OrderFormComponent implements OnInit {
   }
 
   private setupAttributeAutocomplete() {
-    const attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.selectedNode(), {
+    const attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.checks, this.selectedNode(), {
       load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,

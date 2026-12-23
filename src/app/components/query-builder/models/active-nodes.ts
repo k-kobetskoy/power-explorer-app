@@ -34,27 +34,3 @@ export function* activeDescendants(from: QueryNode | null | undefined): Generato
     }
   }
 }
-
-/** The node is turned off, or sits under one that is. */
-export function isOff(node: QueryNode): boolean {
-  for (let current: QueryNode | null = node; current; current = current.parent) {
-    if (current.disabled) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/** The node that was turned off and so turns this one off, or null when the node is active. */
-export function turnedOffBy(node: QueryNode): QueryNode | null {
-  let found: QueryNode | null = null;
-
-  for (let current: QueryNode | null = node; current; current = current.parent) {
-    if (current.disabled) {
-      found = current;
-    }
-  }
-
-  return found;
-}

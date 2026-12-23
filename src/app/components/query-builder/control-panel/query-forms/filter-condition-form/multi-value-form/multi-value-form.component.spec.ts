@@ -13,6 +13,7 @@ import { QueryNode } from '../../../../models/query-node';
 import { provideQueryBuilderTesting } from '../../../../services/query-builder-test-providers';
 import { FormErrors, FormErrorsFactory } from '../../shared/form-errors';
 import { VALUES_FIELD } from '../../../../models/node-errors';
+import { queryText } from '../../../../services/query-model-testing';
 
 describe('MultiValueFormComponent', () => {
   let dialog: FakeDialogService;
@@ -38,7 +39,7 @@ describe('MultiValueFormComponent', () => {
     tree.addValueNodes(condition, initial);
     fixture = TestBed.createComponent(MultiValueFormComponent);
     errors = TestBed.inject(FormErrorsFactory).create(
-      condition, { [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, TestBed.inject(DestroyRef));
+      condition.id, { [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, TestBed.inject(DestroyRef));
     fixture.componentRef.setInput('selectedNode', condition);
     fixture.componentRef.setInput('errors', errors);
     fixture.componentRef.setInput('operator', operator);
@@ -89,8 +90,9 @@ describe('MultiValueFormComponent', () => {
 
   function editInEditor(): void {
     const editorText = TestBed.inject(EditorTextService);
-    registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, tree);
-    editorText.publish(tree.xmlRequest$.value);
+    editorText.giveTreeText(queryText());
+    registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
+    editorText.publish(queryText());
     editorText.publish('<fetch top="99" />');
   }
 

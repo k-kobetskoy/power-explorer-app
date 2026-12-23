@@ -1,8 +1,8 @@
-<app-form-shell [selectedNode]="selectedNode()">
+<app-form-shell [nodeId]="selectedNode().id">
 
         <div class="form-flex">
 
-          <app-entity-hint class="input-full-width" [node]="selectedNode()" />
+          <app-entity-hint class="input-full-width" [nodeId]="selectedNode().id" />
 
           <app-entity-field class="input-full-width" [node]="selectedNode()" [errors]="errors" />
 

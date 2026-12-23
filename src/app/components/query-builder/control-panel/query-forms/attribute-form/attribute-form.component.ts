@@ -15,13 +15,14 @@ import { NodeTreeService } from '../../../services/node-tree.service';
 import { isMinMaxType, isNumericType } from '../../../models/constants/aggregate-column-types';
 import { isFetchXmlTrue } from '../../../models/fetch-xml-boolean';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { isAggregateQuery$, valueOf$ } from '../../../services/attribute-services/validators/nodes/node-values';
+import { isAggregateQuery$, valueOf$ } from '../helpers/node-values';
 import {
   DATE_GROUPING_CHOICES, FUNCTION_CHOICES, TIME_ZONE_DEFAULT, TIME_ZONE_UTC, applyDateGrouping, applyDistinct, applyRole,
   applyTimeZone, functionOf, isGrouped, roleOf, roleText, suggestAlias, timeZoneOf
 } from '../helpers/aggregate-role';
 import { ATTRIBUTE_WRITE_DEBOUNCE_MS, bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
@@ -72,6 +73,7 @@ export class AttributeFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private checks = inject(QueryChecksService);
 
   errors: FormErrors;
   readonly clearAndFocus = clearAndFocus;
@@ -117,7 +119,7 @@ export class AttributeFormComponent implements OnInit {
   private aliasInputName = this.aliasAttributeData.EditorName;
 
   ngOnInit() {
-    this.errors = this.formErrors.create(this.selectedNode(), {
+    this.errors = this.formErrors.create(this.selectedNode().id, {
       [this.nameAttributeData.EditorName]: 'afterLeave',
       [this.aliasAttributeData.EditorName]: 'immediately',
       // Group by has no input of its own: its errors show under Use as
@@ -154,7 +156,7 @@ export class AttributeFormComponent implements OnInit {
   }
 
   private setupAttributeAutocomplete() {
-    const attributes$ = this.columns$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode().getParentEntity(), {
+    const attributes$ = this.columns$ = parentEntityMetadata$<AttributeModel[]>(this.checks, this.selectedNode().getParentEntity(), {
       load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,

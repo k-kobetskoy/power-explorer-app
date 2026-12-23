@@ -7,7 +7,8 @@ import { NodeTreeService } from '../node-tree.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { XmlParseService } from '../xml-parsing-services/xml-parse.service';
 import { MatTableRawData } from '../xml-executor.service';
-import { ColumnPlan } from './column-plan';
+import { ColumnPlan, buildColumnPlan } from './column-plan';
+import { readOldTree } from '../../store/old-tree-reader';
 import { aggregate, aliasedLink, outerJoin, twoAliasesAndUnaliased } from './result-columns.fixtures';
 import { EntityMetadata, entitiesNeedingMetadata, shapeResult } from './shape-result';
 
@@ -40,7 +41,7 @@ describe('result columns', () => {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
-    const columnPlan = nodeTreeService.getColumnPlan();
+    const columnPlan = buildColumnPlan(readOldTree(nodeTreeService.getNodeTree().value.root).tree);
     flush();
     return columnPlan;
   }
