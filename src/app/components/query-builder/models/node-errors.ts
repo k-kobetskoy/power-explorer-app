@@ -14,6 +14,8 @@ export interface NodeError {
 /** The errors of one node. A node of null is the query as a whole. */
 export interface NodeErrors {
     node: QueryNode | null;
+    /** The label of the node as the tree shows it; '' for the query as a whole. */
+    label: string;
     errors: NodeError[];
 }
 

@@ -2,6 +2,8 @@ import { TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
+import { labelOf } from '../../../core/node-label';
+import { readOldTree } from '../../../store/old-tree-reader';
 import { QueryNode } from '../../../models/query-node';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
@@ -34,17 +36,8 @@ describe('Aggregate role of an attribute (PER-66)', () => {
   const attributes = () => [...nodeTree.getNodeTree().value].filter(node => node.tagName === 'attribute');
   const orders = () => [...nodeTree.getNodeTree().value].filter(node => node.tagName === 'order');
   const root = () => nodeTree.getNodeTree().value.root;
-  const label = (node: QueryNode): string => {
-    let text = '';
-    node.nodeDisplayValue$.subscribe(value => text = value).unsubscribe();
-    return text;
-  };
-
-  const parts = (node: QueryNode) => {
-    let value: { text: string; kind?: string }[] = [];
-    node.nodeLabelParts$.subscribe(next => value = next).unsubscribe();
-    return value;
-  };
+  const label = (node: QueryNode): string => labelOf(readOldTree(node).tree).text;
+  const parts = (node: QueryNode) => labelOf(readOldTree(node).tree).parts;
 
   describe('the control value of Use as', () => {
     it('is the function, Group by, both, or empty', () => {

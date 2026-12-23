@@ -227,9 +227,9 @@ export class ActionDriver {
     } else if ('remove' in action) {
       this.remove(action.remove, action.via);
     } else if ('duplicate' in action) {
-      this.fromTree(() => TestBed.inject(BuilderCommandsService).duplicate(this.builder.node(action.duplicate)));
+      this.fromTree(() => TestBed.inject(BuilderCommandsService).duplicate(this.builder.node(action.duplicate).id));
     } else if ('move' in action) {
-      this.fromTree(() => TestBed.inject(BuilderCommandsService).move(this.builder.node(action.move), action.by));
+      this.fromTree(() => TestBed.inject(BuilderCommandsService).move(this.builder.node(action.move).id, action.by));
     } else if ('turnOff' in action) {
       this.press(this.command(action.turnOff, action.via, '[data-testid="turn-off"][aria-label="Turn off"]', 'button[aria-label="Turn off"]'));
     } else if ('turnOn' in action) {

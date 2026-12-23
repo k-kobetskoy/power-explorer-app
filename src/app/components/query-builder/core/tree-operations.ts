@@ -59,14 +59,21 @@ export function move(root: ModelNode, id: string, offset: -1 | 1): ModelNode {
   }));
 }
 
-/** Puts a copy of the subtree, with new ids, right after the node. Not for the fetch, the entity and a value. */
-export function duplicate(root: ModelNode, id: string, newId: IdSource): ModelNode {
+/** Everything but the fetch, the entity and a value can be copied: a copy of those would not be a valid query. */
+export function canDuplicate(root: ModelNode, id: string): boolean {
   const { byId, parentOf } = indexOf(root);
-  const node = byId.get(id);
-  const parent = parentOf.get(id);
-  if (!node || !parent || node.tag === 'entity' || node.tag === 'value') return root;
+  const tag = byId.get(id)?.tag;
+  return parentOf.has(id) && tag !== 'entity' && tag !== 'value';
+}
 
-  return updateNode(root, parent.id, current => {
+/** Puts a copy of the subtree, with new ids, right after the node, when the node can be copied. */
+export function duplicate(root: ModelNode, id: string, newId: IdSource): ModelNode {
+  if (!canDuplicate(root, id)) return root;
+
+  const { byId, parentOf } = indexOf(root);
+  const node = byId.get(id)!;
+
+  return updateNode(root, parentOf.get(id)!.id, current => {
     const children = [...current.children];
     children.splice(children.indexOf(node) + 1, 0, withNewIds(node, newId));
     return { ...current, children };

@@ -472,7 +472,7 @@ describe('QueryTreeButtonBlockComponent', () => {
       component.onExecuteClick();
       dialog.answer('parse');
       flushMicrotasks();
-      errorGroups$.next([{ node: null, errors: [{ message: 'Entity name is required', field: '', afterLeave: false }] }]);
+      errorGroups$.next([{ node: null, label: '', errors: [{ message: 'Entity name is required', field: '', afterLeave: false }] }]);
       validation$.next(invalid);
 
       expect(executor.execute).not.toHaveBeenCalled();

@@ -10,6 +10,8 @@ import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { currentChecks, errorDetailsOfNode, errorsOfNode } from '../services/query-checks-testing';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
+import { QueryStore } from '../store/query-store';
+import { treeRowsOf } from '../tree-panel/tree-rows';
 
 describe('a link that only filters the parent rows (PER-70)', () => {
   let nodeTree: NodeTreeService;
@@ -188,6 +190,16 @@ describe('a link that only filters the parent rows (PER-70)', () => {
       expect(canAddSiblingNode(nodes('attribute')[0])).toBe(true);
       expect(canAddSiblingNode(nodes('condition')[0])).toBe(true);
       expect(canAddSiblingNode(links()[0])).toBe(true);
+      flush();
+    }));
+
+    it('offers "Add another" on the rows of the tree as on the forms (PER-247)', fakeAsync(() => {
+      const columns = '<attribute name="a" /><all-attributes /><order attribute="a" />';
+      const condition = '<condition attribute="a" operator="in"><value>x</value></condition>';
+      parse(query(link('any', columns + filter(condition)) + filter(link('all', columns)) + link('outer', columns)));
+
+      expect(treeRowsOf(TestBed.inject(QueryStore).state).map(row => row.canAddAnother))
+        .toEqual([...nodeTree.getNodeTree().value].map(canAddSiblingNode));
       flush();
     }));
   });

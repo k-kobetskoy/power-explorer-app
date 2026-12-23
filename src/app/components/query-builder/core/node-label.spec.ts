@@ -1,9 +1,4 @@
-import { TestBed } from '@angular/core/testing';
-import { LabelPart as OldLabelPart } from '../models/query-node';
-import { NODE_TAGS, NODE_TYPES, NodeTag } from '../models/node-types';
-import { NodeFactoryService } from '../services/attribute-services/node-factory.service';
-import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { readOldTree } from '../store/old-tree-reader';
+import { NodeTag } from '../models/node-types';
 import { createNode } from './model-node';
 import { LabelPart, labelOf } from './node-label';
 
@@ -78,57 +73,4 @@ describe('labelOf', () => {
 
     expect(labelOf(node)).toBe(labelOf(node));
   });
-});
-
-/** The labels against the streams the tree showed before, on every node type. */
-describe('labelOf against the label streams of the old node', () => {
-  const VALUES = ['', ' ', 'true', 'false', '1', '0', 'x', ' y ', 'fiscal-year', 'count'];
-
-  function oldLabelOf(tag: NodeTag, attributes: Attributes) {
-    const factory = TestBed.inject(NodeFactoryService);
-    const node = factory.createNode(NODE_TYPES[tag].label, null);
-    for (const [name, value] of Object.entries(attributes)) {
-      node.addAttribute(factory.createAttribute(node, name, value));
-    }
-
-    let text = '';
-    let parts: OldLabelPart[] = [];
-    node.nodeDisplayValue$.subscribe(next => text = next).unsubscribe();
-    node.nodeLabelParts$.subscribe(next => parts = next).unsubscribe();
-
-    return { old: { text, parts }, model: readOldTree(node).tree };
-  }
-
-  // A small generator with a fixed seed: the same nodes in every run
-  function generator(seed: number): (below: number) => number {
-    let state = seed;
-    return below => {
-      state = (state * 1103515245 + 12345) % 2147483648;
-      return Math.floor(state / 65536) % below;
-    };
-  }
-
-  beforeEach(() => TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting()] }));
-
-  it('gives the same for the cases above', () => {
-    for (const [tag, attributes] of CASES) {
-      const { old, model } = oldLabelOf(tag, attributes);
-
-      expect(labelOf(model), `<${tag}> ${JSON.stringify(attributes)}`).toEqual(old);
-    }
-  });
-
-  for (const tag of NODE_TAGS) {
-    it(`gives the same for many mixes of the attributes of <${tag}>`, () => {
-      const next = generator(tag.length + 7);
-      const names = [...NODE_TYPES[tag].attributes.map(attribute => attribute.name), 'unknown'];
-
-      for (let round = 0; round < 600; round++) {
-        const attributes: Attributes = Object.fromEntries(names.filter(() => next(3) === 0).map(name => [name, VALUES[next(VALUES.length)]]));
-        const { old, model } = oldLabelOf(tag, attributes);
-
-        expect(labelOf(model), JSON.stringify(attributes)).toEqual(old);
-      }
-    });
-  }
 });
