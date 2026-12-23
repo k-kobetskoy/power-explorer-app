@@ -87,6 +87,7 @@ export class ControlPanelComponent {
     };
     afterNextRender(() => {
       if (focus()) return;
+      // eslint-disable-next-line no-restricted-globals -- waits for a field that is drawn late
       setTimeout(() => {
         if (!focus() && typeof target === 'object') this.unparsedEdits.focusTree$.next();
       }, 50);

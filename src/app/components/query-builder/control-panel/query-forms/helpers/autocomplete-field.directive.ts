@@ -83,6 +83,7 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
 
     // The field takes the value of the control back after this (see the effect above), which can open the list again
     this.autocomplete.close();
+    // eslint-disable-next-line no-restricted-globals -- closes the list again after the field took its value back
     setTimeout(() => this.autocomplete.close());
     input.setAttribute(KEEP_LIST_CLOSED, '');
     const release = () => {

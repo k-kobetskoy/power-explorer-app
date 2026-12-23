@@ -169,9 +169,9 @@ export class UnparsedEditsService {
     }
   }
 
-  // After the change is drawn, and after the dialog has given the focus back
   private restoreFocus(): void {
     const input = this.returnFocusTo;
+    // eslint-disable-next-line no-restricted-globals -- waits for the drawing and for the focus the dialog gives back
     setTimeout(() => {
       if (input?.isConnected) {
         focusKeepingListClosed(input);
@@ -184,7 +184,7 @@ export class UnparsedEditsService {
 
     if (!result.success) {
       this.showEditor$.next();
-      // The Xml tab appears after the next change detection
+      // eslint-disable-next-line no-restricted-globals -- the Xml tab appears after the next change detection
       setTimeout(() => editor.reveal(result.errorPosition ?? 0));
       return 'failed';
     }
