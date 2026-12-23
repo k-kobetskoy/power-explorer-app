@@ -1,9 +1,10 @@
 name: macOS build
 
 # Builds the macOS app (ad-hoc signed, no Apple certificate) and starts it once as a smoke check.
-# It publishes nothing: the owner uploads the artifacts to the releases repository by hand.
+# It publishes nothing. The Release workflow calls it and puts the artifacts into a draft release.
 on:
   workflow_dispatch:
+  workflow_call:
   pull_request:
     branches:
       - 'release/**'
@@ -15,8 +16,9 @@ on:
       - 'package.json'
       - '.github/workflows/macos-build.yml'
 
+# github.workflow is the caller's name in a called run, so a manual build does not cancel a release
 concurrency:
-  group: macos-build-${{ github.ref }}
+  group: macos-build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
