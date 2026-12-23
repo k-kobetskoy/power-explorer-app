@@ -245,6 +245,31 @@ describe('TreeValidationService', () => {
     });
   });
 
+  // D11: a change of the link-entities does not ask again, the old validation did
+  it('asks for the columns that valueof names again only after an edit of the condition', () => {
+    setup();
+    const tree = treeOf('<fetch><entity name="account"><link-entity name="contact" from="contactid" to="name" alias="c" />'
+      + '<filter><condition attribute="name" operator="eq" valueof="c.nosuch" /></filter></entity></fetch>');
+    watch(tree);
+    answer(sent(), 'entities', entities('account', 'contact'));
+    const requests = sent();
+    fail(requests, 'columns:contact');
+    answer(requests, 'columns:account', columns('name'));
+    answer(requests, 'joinColumns:account', columns('name'));
+    answer(requests, 'joinColumns:contact', columns('contactid'));
+    expect(messages()).toEqual([]);
+    expect(last().checking).toEqual([]);
+
+    trees.next(setAttributes(trees.value, nodesOf(tree, 'link-entity')[0].id, { alias: 'c', intersect: 'true' }));
+    expect(sentNames()).toEqual([]);
+
+    trees.next(setAttributes(trees.value, nodesOf(tree, 'condition')[0].id, { valueof: 'c.other' }));
+    const retried = sent();
+    expect([...retried.keys()]).toEqual(['columns:contact']);
+    answer(retried, 'columns:contact', columns('name'));
+    expect(messages()).toEqual([expect.stringContaining('other')]);
+  });
+
   it('drops the lists of the previous environment and ignores its late answer', () => {
     setup();
     watch(treeOf(QUERY));

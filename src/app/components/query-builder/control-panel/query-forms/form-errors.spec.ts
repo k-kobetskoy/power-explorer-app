@@ -19,8 +19,9 @@ import { ControlPanelComponent } from '../control-panel.component';
 import { NodeError, describeError } from '../../models/node-errors';
 import { QueryChecksService, nodeErrorOf } from '../../services/query-checks.service';
 import { By } from '@angular/platform-browser';
-import { ALIAS_RULE_MESSAGE } from '../../services/attribute-services/validators/attributes/attribute-alias-value-validator.service';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
+
+const ALIAS_RULE_MESSAGE = 'Alias must start with a letter or underscore and contain only letters, digits, underscores and dots.';
 
 describe('Form errors', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;

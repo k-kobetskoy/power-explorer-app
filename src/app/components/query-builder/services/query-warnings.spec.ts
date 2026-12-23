@@ -5,6 +5,7 @@ import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { NodeTreeService } from './node-tree.service';
 import { QueryChecksService } from './query-checks.service';
+import { currentChecks } from './query-checks-testing';
 import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { AttributeData } from '../models/constants/attribute-data';
@@ -143,11 +144,9 @@ describe('query warnings', () => {
     }));
 
     it('does not block Execute: the tree stays valid', fakeAsync(() => {
-      let result;
-      nodeTreeService.validationResult$.subscribe(r => result = r);
       conditionWarnings(`<condition attribute="name" operator="null" value="x" />`);
 
-      expect(result.isValid).toBe(true);
+      expect(currentChecks().canExecute).toBe(true);
       flush();
     }));
   });
@@ -303,12 +302,10 @@ describe('query warnings', () => {
       }));
 
       it('does not block Execute: the tree stays valid', fakeAsync(() => {
-        let valid!: boolean;
-        nodeTreeService.validationResult$.subscribe(result => valid = result.isValid);
         parse(typed('exists', '<attribute name="fullname" />'));
         tick(50);
 
-        expect(valid).toBe(true);
+        expect(currentChecks().canExecute).toBe(true);
         flush();
       }));
     });
@@ -486,13 +483,11 @@ describe('query warnings', () => {
 
     it('follows the tree and does not block Execute', fakeAsync(() => {
       let latest!: QueryWarnings;
-      let valid!: boolean;
       TestBed.inject(QueryChecksService).warnings$.subscribe(w => latest = w);
-      nodeTreeService.validationResult$.subscribe(r => valid = r.isValid);
       parse(query('distinct="true"', ''));
       tick(50);
       expect(latest.get(root())).toEqual([MESSAGE]);
-      expect(valid).toBe(true);
+      expect(currentChecks().canExecute).toBe(true);
 
       const order = nodeTreeService.addNode(QueryNodeData.Order.NodeName, root().next);
       expect(latest.has(root())).toBe(true);

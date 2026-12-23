@@ -4,7 +4,7 @@ import { NodeAttribute } from 'src/app/components/query-builder/models/node-attr
 import { VALID_RESULT, ValidationResult } from 'src/app/components/query-builder/models/validation-result';
 import { IAttributeValidator } from '../../abstract/i-attribute-validator';
 
-export const FILTER_TYPES = ['and', 'or'];
+import { FILTER_TYPES } from '../../../../models/constants/ui/filter-static-data';
 
 /** The type of a filter is "and" or "or", lower case: Dataverse does not accept other spellings. */
 @Injectable({
