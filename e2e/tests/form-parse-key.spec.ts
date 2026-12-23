@@ -12,7 +12,10 @@ async function open(app: ElectronApplication, window: Page): Promise<void> {
   await expect(treeRow(window, 'fullname').first()).toBeVisible({ timeout: METADATA_WAIT });
 }
 
-/** The key leaves the focus in the field, unlike a click on Parse, so the field has not applied its text yet. */
+/**
+ * The key leaves the focus in the field, unlike a click on Parse. A name field applies its text on the Enter of the
+ * key itself; the list of values does not, so only the blur before the parse keeps its text.
+ */
 async function parseByKey(window: Page): Promise<void> {
   await window.keyboard.press('Control+Shift+Enter');
   // The keys, then what they did. A failed parse says "Parse cancelled"
