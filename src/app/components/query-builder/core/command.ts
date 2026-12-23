@@ -47,21 +47,32 @@ export function nodeOf(state: BuilderState, id: string): ModelNode | undefined {
 }
 
 /**
- * Removes the nodes with their subtrees, one after the other. A selection that goes with one of them moves to the
- * sibling before it, or to its parent.
+ * Removes the nodes with their subtrees. The selection ends up as if they went one after the other: a selection
+ * that goes with one of them moves to the sibling before it, or to its parent.
  */
 export function removeNodes(state: BuilderState, ids: readonly string[]): BuilderState {
-  return ids.reduce((current, id) => {
-    const tree = remove(current.tree, [id]);
-    if (tree === current.tree) return current;
+  const tree = remove(state.tree, ids);
+  if (tree === state.tree) return state;
 
-    const gone = subtreeIds(nodeOf(current, id)!);
-    return changeState(current, {
-      tree,
-      selectedId: gone.includes(current.selectedId) ? previousOrParent(current.tree, id) : undefined,
-      expand: gone
-    });
-  }, state);
+  const { byId, parentOf } = indexOf(state.tree);
+  const gone = new Set<string>();
+  let selectedId = state.selectedId;
+
+  for (const id of ids) {
+    const node = byId.get(id);
+    const parent = parentOf.get(id);
+    if (!node || !parent || gone.has(id)) continue;
+
+    const subtree = subtreeIds(node);
+    if (subtree.includes(selectedId)) {
+      let at = parent.children.indexOf(node) - 1;
+      while (at >= 0 && gone.has(parent.children[at].id)) at--;
+      selectedId = (parent.children[at] ?? parent).id;
+    }
+    subtree.forEach(removed => gone.add(removed));
+  }
+
+  return changeState(state, { tree, selectedId, expand: [...gone] });
 }
 
 export function previousOrParent(tree: ModelNode, id: string): string {

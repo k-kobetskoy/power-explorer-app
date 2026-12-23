@@ -160,7 +160,7 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   private setupEmptyReason() {
     this.emptyReason$ = combineLatest([
       this.session.environment$.pipe(map(environment => !!environment)),
-      columnOwnerIsValid$(this.checks, this.selectedNode()),
+      columnOwnerIsValid$(this.checks, this.store.tree$, this.nodeId()),
       this.loadFailed$
     ]).pipe(
       map(([hasEnvironment, entityIsValid, loadFailed]): EmptyOptionsReason =>
@@ -170,7 +170,7 @@ export class OptionValueFormComponent extends OperatorValueBaseFormComponent {
   }
 
   private setupOptions() {
-    this.options$ = columnOwnerMetadata$<SelectOption[]>(this.checks, this.selectedNode(), {
+    this.options$ = columnOwnerMetadata$<SelectOption[]>(this.checks, this.store.tree$, this.nodeId(), {
       load: (entityName, loading) => this.loadOptions(entityName, loading),
       empty: [],
       loading$: this.isLoading$,

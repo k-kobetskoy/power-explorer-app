@@ -7,19 +7,20 @@ import { comparesColumns } from '../../models/constants/column-comparison';
 import { CompareMode } from './shared/compare-mode-toggle.component';
 import { AttributeNames } from 'src/app/components/query-builder/models/constants/attribute-names';
 import { UiInputProperty } from '../../models/abstract/ui-input-property';
-import { AttributeData } from '../../models/constants/attribute-data';
 import { AttributeType } from '../../models/constants/dataverse/attribute-types';
 import { FilterStaticData } from '../../models/constants/ui/filter-static-data';
-import { QueryNode } from '../../models/query-node';
-import { MultiValueNodesService } from '../../services/multi-value-nodes.service';
-import { bindControlToAttribute } from './helpers/attribute-binding';
+import { setCompareMode, setOperator } from '../../core/condition-commands';
+import { setAttribute } from '../../core/field-commands';
+import { attributeValue } from '../../core/model-node';
 import { focusKeepingListClosed } from './helpers/clear-field';
+import { NodeBinding } from './helpers/node-binding';
 import { FormErrors } from './shared/form-errors';
 import { VALUES_FIELD } from '../../models/node-errors';
 import { UnparsedEditsService } from '../../services/unparsed-edits.service';
 import { AttributeEntityService, isDateOnly } from '../../services/entity-services/attribute-entity.service';
 import { columnOwnerMetadata$ } from './helpers/entity-metadata';
 import { QueryChecksService } from '../../services/query-checks.service';
+import { QueryStore } from '../../store/query-store';
 
 /**
  * The operator and the value of a condition for one attribute. The form lives as long as the node and
@@ -30,13 +31,14 @@ import { QueryChecksService } from '../../services/query-checks.service';
     standalone: false
 })
 export class OperatorValueBaseFormComponent implements OnInit {
-    protected multiValueNodesService = inject(MultiValueNodesService);
     protected destroyRef = inject(DestroyRef);
     protected cdr = inject(ChangeDetectorRef);
     protected checks = inject(QueryChecksService);
+    protected store = inject(QueryStore);
     private unparsedEdits = inject(UnparsedEditsService);
     private focusInjector = inject(Injector);
     private attributeService = inject(AttributeEntityService);
+    private node: NodeBinding;
 
     operatorFormControl = new FormControl('');
     valueFormControl = new FormControl('');
@@ -55,12 +57,15 @@ export class OperatorValueBaseFormComponent implements OnInit {
     readonly attributeValue = input.required<string>();
     /** The type of the column, as Dataverse names it (see AttributeType). */
     readonly attributeType = input.required<string>();
-    readonly selectedNode = input.required<QueryNode>();
+    readonly nodeId = input.required<string>();
     /** The errors of the condition. The value field of another operator is a new field: its error waits for the user to leave it. */
     readonly errors = input.required<FormErrors>();
 
     /** The single value input: neither the operator takes several values nor none. */
     showValueInput$ = new BehaviorSubject<boolean>(true);
+
+    /** The operator of the node. Everything the form shows follows it, also when something else changes the node. */
+    operator: string | null = null;
 
     /** The operators of the select: those of the attribute, by its type, its targets (a lookup), the hierarchy of its table (an id) or what its date holds. */
     operators: UiInputProperty[] = [];
@@ -71,6 +76,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
     protected dateOnly: boolean | undefined;
 
     ngOnInit() {
+        this.node = new NodeBinding(this.store, this.nodeId(), this.destroyRef);
         this.showOperators();
         this.initializeForm();
         this.followMetadata();
@@ -80,7 +86,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
         this.operators = FilterStaticData.operatorOptions(this.attributeType(), {
             name: this.attributeValue(), targets: this.targets, hierarchyKeys: this.hierarchyKeys, dateOnly: this.dateOnly
         });
-        this.updateCompareAvailability(this.operatorFormControl.value);
+        this.updateCompareAvailability(this.operator);
     }
 
     private updateCompareAvailability(operator: string | null) {
@@ -109,7 +115,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
     }
 
     private followOperatorFacts<T>(load: (entityName: string, loading?: Subject<boolean>) => Observable<T>, keep: (facts: T | undefined) => void) {
-        columnOwnerMetadata$<T | undefined>(this.checks, this.selectedNode(), {
+        columnOwnerMetadata$<T | undefined>(this.checks, this.store.tree$, this.nodeId(), {
             load,
             empty: undefined,
             retryOn$: this.attributeService.changes$
@@ -122,110 +128,73 @@ export class OperatorValueBaseFormComponent implements OnInit {
     }
 
     protected initializeForm() {
-        this.setupBindings();
-
-        this.updateInputs(this.operatorFormControl.value);
+        // Before every subscriber below: nothing is written before the answer
+        this.unparsedEdits.guardControls(this.operatorFormControl, this.valueFormControl, this.compareControl);
+        this.bindControls();
+        this.followNode();
     }
 
-    private updateInputs(operator: string | null) {
+    /** What the inputs show for the operator of the node. */
+    protected showInputs(operator: string | null) {
         this.showMultiValueInput$.next(this.isMultiValueOperator(operator));
         this.showValueInput$.next(!this.isMultiValueOperator(operator) && !FilterStaticData.isValuelessOperator(operator ?? ''));
         this.updateCompareAvailability(operator);
     }
 
-    private setupBindings() {
-        const selectedNode = this.selectedNode();
-        // Before every subscriber below: the operator removes values, which must not happen before the answer
-        this.unparsedEdits.guardControls(this.operatorFormControl, this.valueFormControl, this.compareControl);
-        this.followCompareMode(selectedNode);
+    // The controls follow the node, and each change of the user is one command: it also removes what does not fit
+    private bindControls() {
+        const id = this.nodeId();
+        this.node.follow(this.operatorFormControl, AttributeNames.conditionOperator, { changeDetector: this.cdr });
+        this.node.follow(this.valueFormControl, AttributeNames.conditionValue, { changeDetector: this.cdr });
 
-        bindControlToAttribute(this.operatorFormControl, selectedNode, AttributeData.Condition.Operator, this.destroyRef, {
-            canWrite: value => value !== undefined,
-            changeDetector: this.cdr
+        this.operatorFormControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(operator => {
+            if (operator === undefined) return;
+
+            this.node.dispatch(setOperator(id, operator ?? ''));
+            this.errors().field(AttributeNames.conditionValue).reset();
+            this.errors().field(VALUES_FIELD).reset();
         });
 
         // Values of multi-value operators are value nodes, written by the multi-value input
-        bindControlToAttribute(this.valueFormControl, selectedNode, AttributeData.Condition.Value, this.destroyRef, {
-            canWrite: value => value !== undefined && !this.isMultiValueOperator(this.operatorFormControl.value),
-            changeDetector: this.cdr
+        this.valueFormControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => {
+            if (value !== undefined && !this.isMultiValueOperator(this.operator)) {
+                this.node.dispatch(setAttribute(id, AttributeNames.conditionValue, String(value ?? '')));
+            }
         });
 
-        // Subscribed after the binding above: the node already has the new operator
-        this.operatorFormControl.valueChanges
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(operator => {
-                if (operator === undefined) return;
+        this.compareControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(mode => {
+            this.node.dispatch(setCompareMode(id, mode === 'column' ? 'column' : 'value'));
+            this.errors().field(AttributeNames.conditionValue).reset();
+            this.errors().field(AttributeNames.conditionValueOf).reset();
+        });
+    }
 
-                this.adjustValuesToOperator(operator);
-                this.updateInputs(operator);
-                this.errors().field(AttributeData.Condition.Value.EditorName).reset();
-                this.errors().field(VALUES_FIELD).reset();
+    private followNode() {
+        const node$ = this.store.node$(this.nodeId());
+
+        node$.pipe(map(node => attributeValue(node, AttributeNames.conditionOperator) ?? null), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+            .subscribe(operator => {
+                this.operator = operator;
+                this.showInputs(operator);
+                this.cdr.markForCheck();
             });
+
+        node$.pipe(map(node => attributeValue(node, AttributeNames.conditionValueOf) !== undefined), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+            .subscribe(hasColumn => {
+                this.columnMode$.next(hasColumn);
+                this.compareControl.setValue(hasColumn ? 'column' : 'value', { emitEvent: false });
+                this.cdr.markForCheck();
+            });
+
+        // `valueof` has a field only while the Column mode shows one: the operator takes a single value
+        combineLatest([this.columnMode$, this.showValueInput$]).pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(([columnMode, singleValue]) => this.errors().setPlaced([AttributeNames.conditionValueOf], columnMode && singleValue));
     }
 
     /** The clear button of the Column field, when the operator takes no column: Value comes back and takes the focus the button had. */
     leaveColumnMode(valueInputId: string) {
         this.compareControl.setValue('value');
         afterNextRender(() => focusKeepingListClosed(document.getElementById(valueInputId)), { injector: this.focusInjector });
-    }
-
-    // The mode follows the node, which the XML editor changes too. Nothing is written back
-    private followCompareMode(node: QueryNode) {
-        const hasColumn$ = node.attributes$.pipe(
-            map(attributes => attributes.some(attribute => attribute.editorName === AttributeNames.conditionValueOf)),
-            distinctUntilChanged()
-        );
-
-        hasColumn$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(hasColumn => {
-            this.columnMode$.next(hasColumn);
-            this.compareControl.setValue(hasColumn ? 'column' : 'value', { emitEvent: false });
-            this.cdr.markForCheck();
-        });
-
-        // `valueof` has a field only while the Column mode shows one: the operator takes a single value
-        combineLatest([this.columnMode$, this.showValueInput$]).pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(([columnMode, singleValue]) => this.errors().setPlaced([AttributeNames.conditionValueOf], columnMode && singleValue));
-
-        this.compareControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(mode => this.switchCompareMode(mode));
-    }
-
-    // The condition has one of `value` and `valueof`, never both. The other one starts empty
-    private switchCompareMode(mode: CompareMode | null) {
-        const selectedNode = this.selectedNode();
-        if (mode === 'column') {
-            selectedNode.removeAttribute(AttributeNames.conditionValue);
-            selectedNode.setAttribute(AttributeData.Condition.ValueOf, '');
-        } else {
-            selectedNode.removeAttribute(AttributeNames.conditionValueOf);
-            selectedNode.setAttribute(AttributeData.Condition.Value, '');
-        }
-        this.errors().field(AttributeData.Condition.Value.EditorName).reset();
-        this.errors().field(AttributeData.Condition.ValueOf.EditorName).reset();
-    }
-
-    // Leaves in the node only the kind of value the operator takes
-    private adjustValuesToOperator(operator: string | null) {
-        const selectedNode = this.selectedNode();
-
-        // Only some operators compare columns. The user chose this operator in the form, so the column goes with the rest
-        if (!comparesColumns(operator ?? '')) {
-            selectedNode.removeAttribute(AttributeNames.conditionValueOf);
-        }
-
-        if (this.isMultiValueOperator(operator)) {
-            selectedNode.removeAttribute(AttributeNames.conditionValue);
-            return;
-        }
-
-        this.multiValueNodesService.clearValueNodes(selectedNode);
-
-        if (FilterStaticData.isValuelessOperator(operator ?? '')) {
-            selectedNode.removeAttribute(AttributeNames.conditionValue);
-        } else if (!selectedNode.findAttribute(AttributeData.Condition.Value.EditorName)
-            && !selectedNode.findAttribute(AttributeNames.conditionValueOf)) {
-            selectedNode.setAttribute(AttributeData.Condition.Value, '');
-        }
     }
 
     // Check if the operator is a multi-value operator

@@ -4,7 +4,7 @@
  * such as the default operator of a new condition, is the business of the commands.
  */
 import { canBeTurnedOff } from '../models/node-types';
-import { IdSource, ModelAttribute, ModelNode, attributeOrder, sortedByType, typeOrder } from './model-node';
+import { IdSource, ModelAttribute, ModelNode, attributeOrder, sortedByType } from './model-node';
 import { indexOf } from './tree-index';
 
 /** New value per attribute name. `undefined` removes the attribute, an empty string keeps it empty. */
@@ -12,12 +12,14 @@ export type AttributeChanges = Readonly<Record<string, string | undefined>>;
 
 /** Adds a node under a parent, after the last sibling that does not sort below it. */
 export function insert(root: ModelNode, parentId: string, node: ModelNode): ModelNode {
-  return updateNode(root, parentId, parent => {
-    const at = parent.children.findIndex(child => typeOrder(child) > typeOrder(node));
-    const children = [...parent.children];
-    children.splice(at < 0 ? children.length : at, 0, node);
-    return { ...parent, children };
-  });
+  return insertAll(root, parentId, [node]);
+}
+
+/** The same for several nodes, which keep their order. One change of the tree, so a long list costs one pass. */
+export function insertAll(root: ModelNode, parentId: string, nodes: readonly ModelNode[]): ModelNode {
+  if (!nodes.length) return root;
+
+  return updateNode(root, parentId, parent => ({ ...parent, children: sortedByType([...parent.children, ...nodes]) }));
 }
 
 /** Removes the nodes with their subtrees. The root stays. */

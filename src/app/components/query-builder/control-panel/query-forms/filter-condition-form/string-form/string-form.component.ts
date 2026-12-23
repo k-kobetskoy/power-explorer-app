@@ -1,7 +1,6 @@
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, startWith } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { OperatorValueBaseFormComponent } from '../../operator-value-base-form.component';
 import { ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -41,16 +40,8 @@ export class StringFormComponent extends OperatorValueBaseFormComponent {
   readonly clearAndFocus = clearAndFocus;
   showWildcardInfo$ = new BehaviorSubject<boolean>(false);
 
-  protected override initializeForm() {
-    super.initializeForm();
-    this.setupWildcardInfo();
-  }
-
-  private setupWildcardInfo() {
-    this.operatorFormControl.valueChanges
-      .pipe(startWith(this.operatorFormControl.value), takeUntilDestroyed(this.destroyRef))
-      .subscribe(value => {
-        this.showWildcardInfo$.next(['like', 'not-like'].includes(value?.toLowerCase() ?? ''));
-      });
+  protected override showInputs(operator: string | null) {
+    super.showInputs(operator);
+    this.showWildcardInfo$.next(['like', 'not-like'].includes(operator?.toLowerCase() ?? ''));
   }
 }
