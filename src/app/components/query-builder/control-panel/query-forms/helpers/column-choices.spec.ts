@@ -10,6 +10,7 @@ import { AttributeEntityService } from '../../../services/entity-services/attrib
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { ColumnChoices, ColumnGroup, columnChoices$, visibleColumns } from './column-choices';
 
@@ -46,7 +47,7 @@ describe('columnChoices$ (PER-173)', () => {
   function choicesOf(type = 'String', column = 'name'): () => ColumnChoices {
     let choices: ColumnChoices;
     const load = TestBed.inject(AttributeEntityService).getAttributes.bind(TestBed.inject(AttributeEntityService));
-    const stream: Observable<ColumnChoices> = columnChoices$(condition(), column, type, load, changes$, nodeTree.treeChanged$);
+    const stream: Observable<ColumnChoices> = columnChoices$(TestBed.inject(QueryChecksService), condition(), column, type, load, changes$, nodeTree.treeChanged$);
     subscriptions.push(stream.subscribe(value => choices = value));
     return () => choices;
   }
@@ -68,6 +69,7 @@ describe('columnChoices$ (PER-173)', () => {
         : of(COLUMNS[entity] ?? []),
       getHierarchyKeys: () => of([]),
       getJoinAttributes: () => of([]),
+      getJoinColumns: () => of({ usable: [], unsupported: [] }),
     };
     const entityService = {
       changes$,

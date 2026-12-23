@@ -2,10 +2,11 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
 import { distinctUntilChanged, map, shareReplay } from 'rxjs/operators';
-import { NO_FIELD_NOTE, NodeError, describeError, errorsOf } from '../../../models/node-errors';
+import { NO_FIELD_NOTE, NodeError, describeError } from '../../../models/node-errors';
 import { QueryNode } from '../../../models/query-node';
 import { NodeTreeService } from '../../../services/node-tree.service';
-import { NodeWarning } from '../../../services/query-warnings';
+import { QueryChecksService } from '../../../services/query-checks.service';
+import { NodeWarning } from '../../../core/warnings';
 
 /**
  * When the error of a field shows. 'immediately': as soon as there is one. 'afterLeave': once the user has left the
@@ -82,7 +83,7 @@ export class FormErrors {
   private readonly held$ = new BehaviorSubject<ReadonlySet<string>>(new Set());
   private readonly states = new Map<string, FieldErrorState>();
   private readonly all$: Observable<NodeError[]>;
-  private readonly warnings$: Observable<NodeWarning[]>;
+  private readonly warnings$: Observable<readonly NodeWarning[]>;
 
   /** The errors that have no input in the form, each with the note that says where to fix it. */
   readonly unplaced$: Observable<string[]>;
@@ -91,6 +92,7 @@ export class FormErrors {
     private readonly node: QueryNode,
     private readonly layout: FormLayout,
     nodeTree: NodeTreeService,
+    checks: QueryChecksService,
     private readonly destroyRef: DestroyRef
   ) {
     const fields = Object.keys(layout);
@@ -98,14 +100,13 @@ export class FormErrors {
     this.placed$ = new BehaviorSubject<ReadonlySet<string>>(new Set(fields));
     destroyRef.onDestroy(() => nodeTree.releaseNewNode(node));
 
-    this.all$ = node.validationResult$.pipe(
-      map(errorsOf),
+    this.all$ = checks.nodeErrors$(node.id).pipe(
       takeUntilDestroyed(destroyRef),
       shareReplay({ bufferSize: 1, refCount: true })
     );
 
-    this.warnings$ = nodeTree.fieldWarnings$.pipe(
-      map(warnings => warnings.get(node) ?? []),
+    this.warnings$ = checks.fieldWarnings$.pipe(
+      map(warnings => warnings.get(node.id) ?? []),
       takeUntilDestroyed(destroyRef),
       shareReplay({ bufferSize: 1, refCount: true })
     );
@@ -188,8 +189,9 @@ export class FormErrors {
 @Injectable({ providedIn: 'root' })
 export class FormErrorsFactory {
   private readonly nodeTree = inject(NodeTreeService);
+  private readonly checks = inject(QueryChecksService);
 
   create(node: QueryNode, layout: FormLayout, destroyRef: DestroyRef): FormErrors {
-    return new FormErrors(node, layout, this.nodeTree, destroyRef);
+    return new FormErrors(node, layout, this.nodeTree, this.checks, destroyRef);
   }
 }

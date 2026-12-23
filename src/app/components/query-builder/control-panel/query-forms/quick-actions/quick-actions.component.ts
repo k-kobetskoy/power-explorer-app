@@ -11,7 +11,6 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { NodeActionsComponent } from '../node-actions/node-actions.component';
 import { BuilderCommandsService } from '../../../services/builder-commands.service';
-import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { conditionOperator$, takesValueNodes } from '../helpers/condition-operator';
 import { isFilteringLink } from '../../../models/filtering-link';
 
@@ -35,7 +34,6 @@ const HIDDEN_ACTIONS = [QueryNodeData.AllAttributes.NodeName];
 })
 export class QuickActionsComponent implements OnInit {
   private nodeTreeProcessor = inject(NodeTreeService);
-  private unparsedEdits = inject(UnparsedEditsService);
   private commands = inject(BuilderCommandsService);
 
 
@@ -93,6 +91,6 @@ export class QuickActionsComponent implements OnInit {
   }
 
   deleteNode() {
-    this.unparsedEdits.run(() => this.nodeTreeProcessor.removeNode(this.selectedNode()));
+    this.commands.remove(this.selectedNode().id);
   }
 }

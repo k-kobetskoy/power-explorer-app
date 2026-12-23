@@ -4,7 +4,6 @@ import { BehaviorSubject, Observable, Subject, combineLatest } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { EditorTextService } from './editor-text.service';
-import { NodeTreeService } from './node-tree.service';
 import { XmlParseResult } from './xml-parsing-services/xml-parse.service';
 import { RETURN_FOCUS, focusKeepingListClosed } from '../control-panel/query-forms/helpers/clear-field';
 import { UnparsedEditsDialogComponent, UnparsedEditsDialogData } from '../unparsed-edits-dialog/unparsed-edits-dialog.component';
@@ -53,13 +52,12 @@ export function inEditorForm(text: string): string {
 @Injectable({ providedIn: 'root' })
 export class UnparsedEditsService {
   private readonly editorText = inject(EditorTextService);
-  private readonly nodeTree = inject(NodeTreeService);
   private readonly dialog = inject(HlmDialogService);
 
   private readonly editor$ = new BehaviorSubject<EditorHandle | null>(null);
 
   /** Whether the editor text differs from the last XML of the tree. False while there is no editor to compare. */
-  readonly hasEdits$: Observable<boolean> = combineLatest([this.editorText.text$, this.nodeTree.xmlRequest$, this.editor$]).pipe(
+  readonly hasEdits$: Observable<boolean> = combineLatest([this.editorText.text$, this.editorText.treeText$, this.editor$]).pipe(
     map(() => this.hasEdits),
     distinctUntilChanged()
   );
@@ -86,7 +84,7 @@ export class UnparsedEditsService {
   }
 
   get hasEdits(): boolean {
-    return !!this.editor$.value && inEditorForm(this.editorText.text) !== inEditorForm(this.nodeTree.xmlRequest$.value);
+    return !!this.editor$.value && inEditorForm(this.editorText.text) !== inEditorForm(this.editorText.treeText);
   }
 
   /** The editor registers itself once it shows the tree, and leaves when it is destroyed. */

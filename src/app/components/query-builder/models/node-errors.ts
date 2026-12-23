@@ -1,11 +1,11 @@
 import { QueryNode } from './query-node';
-import { ValidationResult } from './validation-result';
 
-/** One error of a node, tied to the input of an attribute (see ErrorTarget). */
+/** One error of a node, tied to the input of an attribute. */
 export interface NodeError {
     message: string;
     /** The editor name of the attribute whose input shows the error; empty when no input does. */
     field: string;
+    /** The error is about a missing value: a form that still counts the node as new shows it only after the user leaves the field. */
     afterLeave: boolean;
     /** Replaces NO_FIELD_NOTE in the form for an error that no input shows. */
     remedy?: string;
@@ -14,6 +14,8 @@ export interface NodeError {
 /** The errors of one node. A node of null is the query as a whole. */
 export interface NodeErrors {
     node: QueryNode | null;
+    /** The label of the node as the tree shows it; '' for the query as a whole. */
+    label: string;
     errors: NodeError[];
 }
 
@@ -24,15 +26,6 @@ export const NO_FIELD_NOTE = 'No field for it here, edit it in the XML.';
 
 // Attributes the user knows by the label of their input, so their name does not need to be said
 const SELF_EXPLAINING_ATTRIBUTES = new Set(['name', 'attribute', 'operator', 'alias', 'type', 'link-type', 'from', 'to']);
-
-export function errorsOf(result: ValidationResult): NodeError[] {
-    return result.errors.map((message, index) => ({
-        message,
-        field: result.targets?.[index]?.field ?? '',
-        afterLeave: !!result.targets?.[index]?.afterLeave,
-        ...(result.targets?.[index]?.remedy ? { remedy: result.targets[index].remedy } : {})
-    }));
-}
 
 /** The message with the attribute it is about in front, as in `groupby="yes": The value must be a boolean.` */
 export function describeError(node: QueryNode | null, error: NodeError): string {

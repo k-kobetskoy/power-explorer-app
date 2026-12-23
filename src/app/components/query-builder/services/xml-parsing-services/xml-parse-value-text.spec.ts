@@ -5,9 +5,9 @@ import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { ParsedElement, readFetchXml } from './fetch-xml-reader';
 import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
 import { ValueAttributeData } from '../../models/constants/attribute-data';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { queryText } from '../query-model-testing';
 
 const NBSP = '\u00a0';
 
@@ -55,7 +55,6 @@ describe('Text of <value>', () => {
   describe('the round trip tree, XML, Parse', () => {
     let parseService: XmlParseService;
     let nodeTreeService: NodeTreeService;
-    let renderService: QueryRenderService;
     let view: EditorView;
 
     const parse = (text: string) => {
@@ -73,7 +72,6 @@ describe('Text of <value>', () => {
       TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
       parseService = TestBed.inject(XmlParseService);
       nodeTreeService = TestBed.inject(NodeTreeService);
-      renderService = TestBed.inject(QueryRenderService);
     });
 
     afterEach(() => view?.destroy());
@@ -82,7 +80,7 @@ describe('Text of <value>', () => {
       parse(inCondition('<value>&#32;padded&#32;</value>'));
       expect(treeValues()).toEqual([' padded ']);
 
-      const rendered = renderService.renderXmlRequest();
+      const rendered = queryText();
       expect(rendered).toContain('<value> padded </value>');
 
       parse(rendered);
@@ -94,7 +92,7 @@ describe('Text of <value>', () => {
       parse(inCondition('<value>&#10;x&#13;&#10;</value>'));
       expect(treeValues()).toEqual(['\nx\r\n']);
 
-      const rendered = renderService.renderXmlRequest();
+      const rendered = queryText();
       expect(rendered).toContain('<value>&#10;x&#13;&#10;</value>');
 
       parse(rendered);
@@ -105,7 +103,7 @@ describe('Text of <value>', () => {
     it('reads formatted XML without its layout and renders it on one line', fakeAsync(() => {
       parse(inCondition('\n<value>\n  x\n</value>\n'));
       expect(treeValues()).toEqual(['x']);
-      expect(renderService.renderXmlRequest()).toContain('<value>x</value>');
+      expect(queryText()).toContain('<value>x</value>');
       flush();
     }));
   });

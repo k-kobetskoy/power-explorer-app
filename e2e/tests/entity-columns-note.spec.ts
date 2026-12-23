@@ -18,6 +18,14 @@ async function changeEntity(field: Locator, name: string): Promise<void> {
   await expect(field).toHaveValue(name);
 }
 
+/** Leaving the Entity of a link-entity focuses From, whose list opens upwards and covers Entity. */
+async function closeFromList(window: Page): Promise<void> {
+  const from = window.locator('#link-from-attribute');
+  await expect(from).toHaveAttribute('aria-expanded', 'true');
+  await from.press('Escape');
+  await expect(from).toHaveAttribute('aria-expanded', 'false');
+}
+
 async function deleteNode(window: Page, row: Locator): Promise<void> {
   await row.click();
   await window.locator('.tree-row.selected').getByRole('button', { name: 'Delete node' }).click();
@@ -100,6 +108,7 @@ test.describe('PER-143 the form of an entity says how many nodes use columns it 
     expect(noteBox.y).toBeLessThan(cardBox.y);
     await expect(execute(window)).toBeDisabled();
 
+    await closeFromList(window);
     await changeEntity(entity, 'contact');
 
     await expect(note(window)).toHaveCount(0, { timeout: METADATA_WAIT });

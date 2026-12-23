@@ -8,13 +8,13 @@ import { AttributeTreeViewDisplayStyle } from './constants/attribute-tree-view-d
  * Everything else (node and attribute factories, Parse, the editor linter, rendering, the "allowed
  * attributes" check, QueryNodeData / AttributeData) reads from here.
  *
- * Pure data, no imports from services: validators are named by id and resolved in
- * services/attribute-services/validator-catalog.ts, so models and services do not import each other in a cycle.
+ * Pure data, no imports from services: rules are named by id and resolved in core/attribute-rules.ts and
+ * core/node-rules.ts.
  */
 
 export type NodeTag = 'fetch' | 'entity' | 'all-attributes' | 'attribute' | 'link-entity' | 'filter' | 'condition' | 'value' | 'order';
 
-/** A validator of one attribute value. The ids are resolved in validator-catalog.ts. */
+/** A rule of one attribute value, see core/attribute-rules.ts. */
 export type AttributeValidatorId =
   | 'entityName'
   | 'alias'
@@ -34,7 +34,7 @@ export type AttributeValidatorId =
   | 'linkType'
   | 'filterType';
 
-/** A validator of a whole node. The ids are resolved in validator-catalog.ts. */
+/** A rule of a whole node, see core/node-rules.ts. */
 export type NodeValidatorId =
   | 'entityRequiredName'
   | 'attributeRequiredName'

@@ -10,6 +10,7 @@ import { QueryNode } from '../../../models/query-node';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { ColumnChoices, columnChoices$ } from './column-choices';
 
@@ -46,7 +47,8 @@ describe('columnChoices$ with the real metadata loader (PER-173)', () => {
 
     const condition: QueryNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'condition')!;
     const attributes = TestBed.inject(AttributeEntityService);
-    subscriptions.push(columnChoices$(condition, 'name', 'String', entity => attributes.getAttributes(entity), attributes.changes$, nodeTree.treeChanged$)
+    const load = (entity: string) => attributes.getAttributes(entity);
+    subscriptions.push(columnChoices$(TestBed.inject(QueryChecksService), condition, 'name', 'String', load, attributes.changes$, nodeTree.treeChanged$)
       .subscribe(value => choices = value));
   }
 

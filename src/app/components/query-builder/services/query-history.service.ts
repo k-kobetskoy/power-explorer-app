@@ -2,7 +2,6 @@ import { Injectable, InjectionToken, OnDestroy, inject } from '@angular/core';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
 import { NodeTreeService } from './node-tree.service';
-import { QueryRenderService } from './query-render.service';
 import { QueryTreeBuilderService } from './query-tree-builder.service';
 import { snapshotOf } from './query-snapshot-reader';
 import { DefaultTopService } from 'src/app/services/default-top.service';
@@ -46,7 +45,6 @@ export class QueryHistoryService implements OnDestroy {
 
   private readonly nodeTree = inject(NodeTreeService);
   private readonly builder = inject(QueryTreeBuilderService);
-  private readonly render = inject(QueryRenderService);
   private readonly defaultTop = inject(DefaultTopService);
   private readonly settleMs = inject(HISTORY_SETTLE_MS);
 
@@ -218,7 +216,6 @@ export class QueryHistoryService implements OnDestroy {
     const selected = findNode(tree.root, wanted) ?? tree.root;
 
     this.nodeTree.replaceNodeTree(tree, selected);
-    this.render.renderXmlRequest();
 
     this.present = { root: shown, selectedId: selected.id };
     this.mergeKey = null;
