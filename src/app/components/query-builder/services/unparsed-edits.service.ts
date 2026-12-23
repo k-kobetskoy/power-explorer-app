@@ -78,6 +78,12 @@ export class UnparsedEditsService {
   private returnFocusTo: HTMLElement | null = null;
   /** The actions that run after the answer are not asked about again. */
   private running = 0;
+  private held: Event | undefined;
+
+  /** The event that was handled when the action that runs now was held back for the answer. */
+  get heldEvent(): Event | undefined {
+    return this.held;
+  }
 
   get asking(): boolean {
     return this.questionOpen;
@@ -107,7 +113,15 @@ export class UnparsedEditsService {
       return;
     }
 
-    this.waiting.push(action);
+    const event = window.event;
+    this.waiting.push(() => {
+      this.held = event;
+      try {
+        action();
+      } finally {
+        this.held = undefined;
+      }
+    });
 
     if (this.questionOpen) {
       return;

@@ -13,7 +13,6 @@ import { BuilderUiEventsService } from '../services/builder-ui-events.service';
 import { EditorTextService } from '../services/editor-text.service';
 import { EntityEntityService } from '../services/entity-services/entity-entity.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { HISTORY_SETTLE_MS } from '../services/query-history.service';
 import { queryText } from '../services/query-model-testing';
 import { ShortcutRegistryService } from '../services/shortcuts/shortcut-registry.service';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
@@ -52,7 +51,7 @@ describe('Tree panel on the store (PER-247)', () => {
     dialog = new FakeDialogService();
     TestBed.configureTestingModule({
       imports: [BuilderPanesComponent],
-      providers: [...provideQueryBuilderTesting(), { provide: HISTORY_SETTLE_MS, useValue: 0 }, { provide: HlmDialogService, useValue: dialog }]
+      providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
     vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([]));
     nodeTree = testQuery();

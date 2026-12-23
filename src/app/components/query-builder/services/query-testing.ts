@@ -9,6 +9,7 @@ import { changeState, removeNodes } from '../core/command';
 import { ModelNode, attributeValue, createNode } from '../core/model-node';
 import { addNode, duplicateNode, moveNode, setDisabled } from '../core/structure-commands';
 import { removeAttribute, setAttribute } from '../core/field-commands';
+import { reconcile } from '../core/reconcile';
 import { indexOf } from '../core/tree-index';
 import { canDuplicate, insertAll, moveTarget, wrap } from '../core/tree-operations';
 import { collapseAll, expandAll, select, toggleExpanded } from '../core/view-commands';
@@ -17,7 +18,6 @@ import { AttributeNames } from '../models/constants/attribute-names';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { NODE_TYPES, NodeTag, findNodeTypeByLabel } from '../models/node-types';
 import { QueryStore } from '../store/query-store';
-import { NodeTreeService } from './node-tree.service';
 
 export class TestNode {
   constructor(private readonly query: TestQuery, readonly id: string) {}
@@ -45,11 +45,10 @@ export class TestNode {
     return this.model.comments;
   }
 
-  /** Only Parse writes comments, and no command does. Set on the old node, which is the source of the query. */
+  /** Only Parse writes comments in the app. */
   set comments(comments: ModelNode['comments']) {
-    const nodeTree = TestBed.inject(NodeTreeService);
-    nodeTree.findNode(this.id)!.comments = comments && { before: [...comments.before], after: [...comments.after], inside: [...comments.inside] };
-    nodeTree.refresh();
+    const visit = (node: ModelNode): ModelNode => node.id === this.id ? { ...node, comments } : { ...node, children: node.children.map(visit) };
+    this.query.store.dispatch(state => ({ state: changeState(state, { tree: reconcile(state.tree, visit(state.tree)) }) }));
   }
 
   /** What the node type offers to add under it. */
@@ -230,8 +229,7 @@ export class TestQuery {
 
   /** True for an added node until its form is closed. */
   isNewNode(node: TestNode): boolean {
-    const nodeTree = TestBed.inject(NodeTreeService);
-    return nodeTree.isNewNode(nodeTree.findNode(node.id)!);
+    return this.store.isNewNode(node.id);
   }
 
   private added(change: () => void): TestNode {

@@ -13,7 +13,6 @@ import { IAttributeData } from '../models/constants/attribute-data';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
-import { VERIFY_PATCH } from '../store/old-tree-patcher';
 import { TreePanelComponent } from './tree-panel.component';
 import { testQuery } from '../services/query-testing';
 
@@ -24,7 +23,7 @@ describe('Tree panel benchmark', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [TreePanelComponent],
-      providers: [provideQueryBuilderTesting(), provideSpartanHlm(), { provide: VERIFY_PATCH, useValue: false },
+      providers: [provideQueryBuilderTesting(), provideSpartanHlm(),
         provideIcons({ lucideArrowUpDown, lucideBox, lucideChevronDown, lucideDot, lucideFunnel, lucideLink2, lucideSettings2 })]
     });
   });

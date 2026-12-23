@@ -1,5 +1,4 @@
 import { TestBed, fakeAsync, flush, flushMicrotasks } from '@angular/core/testing';
-import { HISTORY_SETTLE_MS } from './query-history.service';
 import { queryText } from './query-model-testing';
 import { BuilderCommandsService } from './builder-commands.service';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
@@ -7,7 +6,6 @@ import { QueryNodeData } from '../models/constants/query-node-data';
 import { AttributeAttriubuteData, ConditionAttributeData, LinkAttributeData } from '../models/constants/attribute-data';
 import { QueryStore } from '../store/query-store';
 import { treeRowsOf } from '../tree-panel/tree-rows';
-import { NodeTreeService } from './node-tree.service';
 import { TestNode, TestQuery, testQuery } from './query-testing';
 
 describe('Duplicate and Move', () => {
@@ -27,7 +25,7 @@ describe('Duplicate and Move', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting(), { provide: HISTORY_SETTLE_MS, useValue: 0 }] });
+    TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting()] });
     tree = testQuery();
     TestBed.inject(QueryStore);
     commands = TestBed.inject(BuilderCommandsService);
@@ -75,8 +73,6 @@ describe('Duplicate and Move', () => {
       const copy = tree.duplicateNode(original);
 
       expect(copy!.comments!.before).toEqual(['kept']);
-      const old = (node: TestNode) => TestBed.inject(NodeTreeService).findNode(node.id)!;
-      expect(old(copy!).comments).not.toBe(old(original).comments);
       expect(copy!.disabled).toBe(true);
     });
 

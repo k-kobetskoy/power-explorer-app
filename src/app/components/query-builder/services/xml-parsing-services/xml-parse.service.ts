@@ -1,10 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { NodeTreeService } from '../node-tree.service';
-import { QueryTreeBuilderService } from '../query-tree-builder.service';
-import { QueryHistoryService } from '../query-history.service';
-import { snapshotOfModel } from '../query-snapshot-reader';
+import { QueryStore } from '../../store/query-store';
 import { SkipValidationService } from '../skip-validation.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { parseState } from '../../core/parse';
@@ -28,11 +25,9 @@ export interface XmlParseOptions {
 
 @Injectable({ providedIn: 'root' })
 export class XmlParseService {
-  private readonly treeBuilder = inject(QueryTreeBuilderService);
-  private readonly history = inject(QueryHistoryService);
+  private readonly store = inject(QueryStore);
 
   constructor(
-    private nodeTreeService: NodeTreeService,
     private notificationService: NotificationService,
     private skipValidation: SkipValidationService
   ) { }
@@ -40,7 +35,7 @@ export class XmlParseService {
   /**
    * Replaces the query with the FetchXML in the editor, atomically. The text is checked and read first;
    * on a syntax error, an unknown tag or an unknown attribute nothing changes and the reason is shown.
-   * Otherwise the new tree is built detached from the UI and swapped in with one nodeTree$ emission.
+   * Otherwise the new tree takes the place of the old one in one step.
    * Showing the normalized XML is up to the editor. With "Skip validation" on, an unknown attribute is not a
    * reason to refuse: it is kept as it is.
    */
@@ -56,8 +51,7 @@ export class XmlParseService {
       return { success: false, errors, errorPosition: result.errors.find(d => !d.global)?.from };
     }
 
-    this.nodeTreeService.replaceNodeTree(this.treeBuilder.build(snapshotOfModel(result.tree)));
-    this.history.captureNow();
+    this.store.replaceTree(result.tree);
 
     const dropped = result.warnings.filter(d => d.ignoredText).map(d => d.message);
 

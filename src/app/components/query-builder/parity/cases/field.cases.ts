@@ -35,8 +35,8 @@ export const fieldCases: ActionCase[] = [
     xml: conditionQuery('attribute="name" operator="ne" value="a"'),
     action: { write: 'attribute', on: CONDITION, text: 'description', enter: true },
     expected: { xml: conditionQuery('attribute="description" operator="eq"'), selected: CONDITION },
-    undo: [{ xml: conditionQuery('attribute="description" operator="ne" value="a"'), selected: CONDITION }, CONDITION],
-    redo: [{ xml: conditionQuery('attribute="description" operator="ne" value="a"'), selected: CONDITION }, CONDITION],
+    // One Undo takes back the word and what Enter took away
+    undo: [CONDITION],
     quirk: 'D6',
   },
   {
@@ -44,9 +44,8 @@ export const fieldCases: ActionCase[] = [
     xml: linked(contact),
     action: { write: 'name', on: LINK, text: 'lead', emptyFirst: true },
     expected: { xml: linked('name="lead"'), selected: LINK },
-    // The empty field takes the entity away at once, the new name comes when the field is left
-    undo: [{ xml: linked(''), selected: LINK }, LINK],
-    redo: [{ xml: linked(''), selected: LINK }, LINK],
+    // The emptied field and the new name are one step
+    undo: [LINK],
     quirk: 'D6',
   },
   {
@@ -63,8 +62,9 @@ export const fieldCases: ActionCase[] = [
     xml: columns(''),
     action: { pickTwo: 'name', on: ATTRIBUTE, options: ['name', 'revenue'] },
     expected: { xml: columns('revenue'), selected: ATTRIBUTE },
-    // One Undo takes both picks back
-    undo: [ATTRIBUTE],
+    // Each pick is a step of its own
+    undo: [{ xml: columns('name'), selected: ATTRIBUTE }, ATTRIBUTE],
+    redo: [{ xml: columns('name'), selected: ATTRIBUTE }, ATTRIBUTE],
     quirk: 'D7',
   },
   {

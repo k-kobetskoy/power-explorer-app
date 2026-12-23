@@ -1,7 +1,6 @@
 import type { MockedObject } from 'vitest';
 import { TestBed, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { HISTORY_SETTLE_MS } from '../query-history.service';
 import { QueryStore } from '../../store/query-store';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { QueryNodeData } from '../../models/constants/query-node-data';
@@ -52,7 +51,7 @@ describe('ShortcutDispatcherService', () => {
       announce: vi.fn().mockName('LiveAnnouncer.announce')
     } as unknown as MockedObject<LiveAnnouncer>;
     TestBed.configureTestingModule({
-      providers: [...provideQueryBuilderTesting(), { provide: HISTORY_SETTLE_MS, useValue: 0 }, { provide: LiveAnnouncer, useValue: announcer }]
+      providers: [...provideQueryBuilderTesting(), { provide: LiveAnnouncer, useValue: announcer }]
     });
     tree = testQuery();
     TestBed.inject(QueryStore);

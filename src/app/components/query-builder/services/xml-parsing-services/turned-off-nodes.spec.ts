@@ -5,7 +5,6 @@ import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { ParsedElement, readFetchXml } from './fetch-xml-reader';
 import { escapeCommentText, unescapeCommentText } from './turned-off-comment';
-import { HISTORY_SETTLE_MS } from '../query-history.service';
 import { QueryStore } from '../../store/query-store';
 import { buildColumnPlan } from '../result-table/column-plan';
 import { findWarnings } from '../../core/warnings';
@@ -168,7 +167,7 @@ describe('Turned-off nodes (PER-177)', () => {
         showWarning: vi.fn().mockName('NotificationService.showWarning')
       };
       TestBed.configureTestingModule({
-        providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }, { provide: HISTORY_SETTLE_MS, useValue: 0 }]
+        providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }]
       });
       parseService = TestBed.inject(XmlParseService);
       tree = testQuery();

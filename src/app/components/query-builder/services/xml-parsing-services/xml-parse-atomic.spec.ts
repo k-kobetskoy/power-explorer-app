@@ -18,7 +18,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { BehaviorSubject } from 'rxjs';
 import { queryText } from '../query-model-testing';
 import { QueryStore } from '../../store/query-store';
-import { NodeTreeService } from '../node-tree.service';
 import { TestNode, TestQuery, testQuery } from '../query-testing';
 
 describe('XmlParseService: atomic Parse, escaping and validation', () => {
@@ -134,7 +133,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
   });
 
   describe('accepted text', () => {
-    it('replaces the tree in one step, selects the node at the old path in the new tree and releases every old node', fakeAsync(() => {
+    it('replaces the tree in one step, selects the node at the old path in the new tree and keeps none of the old nodes', fakeAsync(() => {
       parse([
         '<fetch>',
         '  <entity name="account">',
@@ -148,33 +147,25 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
         '</fetch>',
       ].join('\n'));
       tick(50);
-      const oldNodes = nodes();
-      const disposed = oldNodes.map(() => false);
-      oldNodes.forEach((node, i) => TestBed.inject(NodeTreeService).findNode(node.id)!.destroyed$.subscribe({ complete: () => disposed[i] = true }));
+      const oldIds = nodes().map(node => node.id);
 
       let selected!: TestNode;
       const selectedSub = nodeTreeService.selectedNode$.subscribe(node => selected = node);
       let treeEmissions = 0;
-      let xmlEmissions = 0;
       const treeSub = nodeTreeService.store.tree$.subscribe(() => treeEmissions++);
-      const xmlSub = TestBed.inject(QueryStore).tree$.subscribe(() => xmlEmissions++);
       treeEmissions = 0;
-      xmlEmissions = 0;
 
       const result = parse(validQuery);
       tick(50);
 
       expect(result.success).toBe(true);
       expect(treeEmissions).toBe(1);
-      expect(xmlEmissions).toBe(1);
-      expect(oldNodes).not.toContain(selected);
       expect(selected).toBe(nodeTreeService.root.next);
-      expect(disposed.every(d => d)).toBe(true);
+      expect(nodes().filter(node => oldIds.includes(node.id))).toEqual([]);
       expect(queryText()).toBe(validQuery);
 
       selectedSub.unsubscribe();
       treeSub.unsubscribe();
-      xmlSub.unsubscribe();
       flush();
     }));
 

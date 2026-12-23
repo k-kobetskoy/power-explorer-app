@@ -6,8 +6,8 @@ import { pickRelation } from '../core/link-commands';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { queryText } from '../services/query-model-testing';
-import { HISTORY_LIMIT, HISTORY_SETTLE_MS } from '../services/query-history.service';
 import { TestNode, TestQuery, testQuery } from '../services/query-testing';
+import { HISTORY_LIMIT } from './query-history';
 import { QueryStore } from './query-store';
 
 describe('History of the query store', () => {
@@ -19,7 +19,7 @@ describe('History of the query store', () => {
   const nameOf = (node: TestNode) => node.value('name');
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting(), { provide: HISTORY_SETTLE_MS, useValue: 0 }] });
+    TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     query = testQuery();
     store = query.store;
   });

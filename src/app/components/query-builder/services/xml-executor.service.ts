@@ -2,12 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, Subject, of, defer, switchMap, catchError, BehaviorSubject, map, startWith, take, takeUntil, tap, throwIfEmpty, filter, merge, forkJoin } from 'rxjs';
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { NodeTreeService } from './node-tree.service';
+import { QueryStore } from '../store/query-store';
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
 import { EntityEntityService } from './entity-services/entity-entity.service';
 import { MetadataSnapshotService } from './metadata-snapshot.service';
 import { entitySetNameOf } from '../core/entity-set-name';
-import { ModelNode } from '../core/model-node';
+import { ModelNode, attributeValue } from '../core/model-node';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
 import { ColumnPlan, buildColumnPlan } from './result-table/column-plan';
@@ -134,6 +134,7 @@ export class XmlExecutorService {
   private readonly httpClient = inject(HttpClient);
   private readonly entityEntityService = inject(EntityEntityService);
   private readonly metadata = inject(MetadataSnapshotService);
+  private readonly store = inject(QueryStore);
   private rawDataverseResultSubject = new BehaviorSubject<DataverseExecuteXmlResponse | null>(null);
 
   private readonly executionRequests$ = new Subject<ExecutionRequest>();
@@ -143,7 +144,6 @@ export class XmlExecutorService {
 
   constructor(
     private attributeEntityService: AttributeEntityService,
-    private nodeTreeService: NodeTreeService,
     private errorDialogService: ErrorDialogService,
     private session: SessionStore
   ) {
@@ -448,20 +448,13 @@ export class XmlExecutorService {
   private extractQueryOptions(): FetchXmlQueryOptions {
     const options: FetchXmlQueryOptions = {};
 
-    const fetchNode = this.nodeTreeService.getNodeTree().value.root;
-    if (!fetchNode) {
-      return options;
+    const { tree } = this.store.state;
+    const top = attributeValue(tree, 'top');
+    if (top) {
+      options.maxPageSize = parseInt(top, 10);
     }
 
-    const topAttribute = fetchNode.attributes$.value.find(attr => attr.editorName === 'top');
-    if (topAttribute?.value$.value) {
-      options.maxPageSize = parseInt(topAttribute.value$.value, 10);
-    }
-
-    const hasAnnotations = this.nodeTreeService.getNodeTree().value.root.attributes$.value
-      .some(attr => attr.editorName === 'name' && attr.value$.value?.includes('annotation'));
-
-    if (hasAnnotations) {
+    if (attributeValue(tree, 'name')?.includes('annotation')) {
       options.includeAnnotations = true;
     }
     return options;

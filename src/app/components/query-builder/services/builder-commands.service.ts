@@ -45,15 +45,14 @@ export class BuilderCommandsService {
   }
 
   /**
-   * Takes the focus out of a field of the form, so that the field applies its text, then reads that change into the
-   * store. Returns the field, for the focus to go back to when the action does nothing.
+   * Takes the focus out of a field of the form, so that the field applies its text.
+   * Returns the field, for the focus to go back to when the action does nothing.
    */
   leaveFormField(): HTMLElement | null {
     const active = document.activeElement;
     const isField = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable);
     const field = isField && active.closest('app-control-panel') ? active : null;
     field?.blur();
-    void this.store.state;
     return field;
   }
 

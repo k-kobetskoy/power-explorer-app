@@ -1,10 +1,12 @@
 // ControlPanelComponent - Added to fix component declaration issue
-import { NodeTreeService } from '../services/node-tree.service';
 import { Component, ChangeDetectionStrategy, DestroyRef, ElementRef, Injector, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs/operators';
+import { indexOf } from '../core/tree-index';
 import { QueryNodeData } from '../models/constants/query-node-data';
-import { QueryNode } from '../models/query-node';
+import { NODE_TYPES } from '../models/node-types';
+import { QueryStore } from '../store/query-store';
 import { CommonModule } from '@angular/common';
 import { EntityFormComponent } from './query-forms/entity-form/entity-form.component';
 import { FilterConditionFormComponent } from './query-forms/filter-condition-form/filter-condition-form.component';
@@ -21,6 +23,13 @@ import { UnparsedEditsService } from '../services/unparsed-edits.service';
 /** The fields a person types in or picks from; the first one in the form body is where the focus goes. */
 const FIELD_SELECTOR = '.form-body input:not([type=hidden]):not([disabled]):not([readonly]), .form-body textarea:not([disabled]):not([readonly]), .form-body select:not([disabled]), .form-body [role=combobox]:not([disabled])';
 
+
+/** What one form is made for. The query of another epoch gets a new form, also for a node with the same id. */
+interface SelectedForm {
+  key: string;
+  nodeId: string;
+  nodeName: string;
+}
 
 function isEmptyTextField(field: HTMLElement): boolean {
   return (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.value === '';
@@ -45,10 +54,9 @@ function isEmptyTextField(field: HTMLElement): boolean {
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ControlPanelComponent {
-  private nodeTreeProcessorService = inject(NodeTreeService);
+  private readonly store = inject(QueryStore);
 
-
-  selectedNode$: Observable<QueryNode>;
+  selected$: Observable<SelectedForm>;
   nodeTypes = QueryNodeData;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -56,7 +64,15 @@ export class ControlPanelComponent {
   private readonly unparsedEdits = inject(UnparsedEditsService);
 
   constructor() {
-    this.selectedNode$ = this.nodeTreeProcessorService.selectedNode$
+    // Both halves of the key from one state: from two streams the form would be made twice
+    this.selected$ = this.store.state$.pipe(
+      map(({ tree, selectedId, epoch }): SelectedForm => ({
+        key: `${epoch}:${selectedId}`,
+        nodeId: selectedId,
+        nodeName: NODE_TYPES[indexOf(tree).byId.get(selectedId)!.tag].label
+      })),
+      distinctUntilChanged((a, b) => a.key === b.key)
+    );
 
     inject(BuilderUiEventsService).formFocus$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(target => this.focusField(target));
   }

@@ -11,7 +11,9 @@ import { NodeSnapshot } from '../models/query-snapshot';
 import { ROUND_TRIP_CASES } from '../parity/cases/round-trip.cases';
 import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { snapshotOfNode } from '../services/query-snapshot-reader';
+import { snapshotOfModel, snapshotOfNode } from '../services/query-snapshot-reader';
+import { QueryTreeBuilderService } from '../services/query-tree-builder.service';
+import { QueryStore } from '../store/query-store';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
@@ -175,6 +177,9 @@ describe('Core against the old model', () => {
     const view = editorOf(text);
     const result = parseService.parseXmlManually(view);
     view.destroy();
+    if (result.success) {
+      tree.replaceNodeTree(TestBed.inject(QueryTreeBuilderService).build(snapshotOfModel(TestBed.inject(QueryStore).state.tree)));
+    }
     return result;
   }
 

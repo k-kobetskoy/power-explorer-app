@@ -21,7 +21,6 @@ import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from '../services/shor
 import { isMacPlatform } from '../services/shortcuts/shortcut-table';
 import { queryText } from '../services/query-model-testing';
 import { QueryStore } from '../store/query-store';
-import { NodeTreeService } from '../services/node-tree.service';
 import { TestNode, TestQuery, testQuery } from '../services/query-testing';
 
 describe('CodeEditorComponent', () => {
@@ -242,21 +241,17 @@ describe('CodeEditorComponent', () => {
     const text = () => view.state.doc.toString();
     const rendering = () => vi.spyOn(fixture.componentInstance as any, 'renderFromTree');
 
-    it('shows a burst of changes as one change of the text, and leaves the text alone when the XML stays the same', async () => {
+    it('shows each command as one change of the text, and leaves the text alone when the XML stays the same', async () => {
       await settle();
       const shown: string[] = [];
       TestBed.inject(EditorTextService).text$.subscribe(value => shown.push(value));
       shown.length = 0;
 
-      // Writes to the old tree reach the store together, commands do not
-      const old = TestBed.inject(NodeTreeService).getNodeTree().value.root.next!;
-      old.setAttribute(AttributeData.Entity.Name, 'a');
-      old.setAttribute(AttributeData.Entity.Name, 'ab');
-      old.setAttribute(AttributeData.Entity.Name, 'account');
+      entity().setAttribute(AttributeData.Entity.Name, 'account');
       await settle();
       expect(shown).toEqual([queryText()]);
 
-      old.setAttribute(AttributeData.Entity.Alias, '');
+      entity().setAttribute(AttributeData.Entity.Alias, '');
       await settle();
       expect(shown.length).toBe(1);
     });

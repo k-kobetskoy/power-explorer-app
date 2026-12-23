@@ -16,12 +16,14 @@ import { QueryActionsService } from './shortcuts/query-actions.service';
 import { UnparsedEditsService } from './unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from './unparsed-edits-testing';
 import { XmlExecutorService } from './xml-executor.service';
-import { NodeTreeService } from './node-tree.service';
+import { changeState } from '../core/command';
+import { createNode } from '../core/model-node';
+import { insert } from '../core/tree-operations';
+import { QueryStore } from '../store/query-store';
 import { TestNode, testQuery } from './query-testing';
 
 const QUERY = account(attribute('name="name"') + contactLink('', attribute('name="fullname"')));
 
-// Lets the store read a change of the tree, as it does in the app
 const read = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
 function start(xml: string, options?: DriverOptions) {
@@ -83,13 +85,12 @@ describe('QueryChecksService', () => {
   describe('a node that was just added', () => {
     it('says nothing until it is checked', async () => {
       const { checks, node } = start(QUERY);
-      // Added to the old tree, so that the store does not have the node yet
-      const oldTree = TestBed.inject(NodeTreeService);
-      const added = oldTree.addNode(QueryNodeData.Attribute.NodeName, oldTree.findNode(node('entity').id));
       const said: string[][] = [];
-      checks.nodeErrors$(added.id).subscribe(errors => said.push(errors.map(error => error.message)));
+      checks.nodeErrors$('added').subscribe(errors => said.push(errors.map(error => error.message)));
       expect(said).toEqual([]);
 
+      TestBed.inject(QueryStore).dispatch(state =>
+        ({ state: changeState(state, { tree: insert(state.tree, node('entity').id, createNode('added', 'attribute')) }) }));
       await read();
 
       expect(said).toEqual([[`Attribute 'name' is required.`]]);

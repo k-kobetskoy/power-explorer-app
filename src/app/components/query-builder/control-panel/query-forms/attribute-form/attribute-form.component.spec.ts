@@ -9,7 +9,6 @@ import { render } from '../../../core/render';
 import { removeNode } from '../../../core/structure-commands';
 import { indexOf } from '../../../core/tree-index';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
-import { QueryHistoryService } from '../../../services/query-history.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { QueryStore } from '../../../store/query-store';
 import { AttributeFormComponent } from './attribute-form.component';
@@ -17,7 +16,6 @@ import { TestQuery, testQuery } from '../../../services/query-testing';
 
 describe('The attribute form on the store (PER-249)', () => {
   let store: QueryStore;
-  let history: QueryHistoryService;
   let nodeTree: TestQuery;
   let fixture: ComponentFixture<AttributeFormComponent>;
   let form: AttributeFormComponent;
@@ -26,7 +24,6 @@ describe('The attribute form on the store (PER-249)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     store = TestBed.inject(QueryStore);
-    history = TestBed.inject(QueryHistoryService);
     nodeTree = testQuery();
   });
 
@@ -35,7 +32,7 @@ describe('The attribute form on the store (PER-249)', () => {
   const attributeIds = () => indexOf(store.state.tree).nodes.filter(node => node.tag === 'attribute').map(node => node.id);
   const valueOf = (id: string, name: string) => attributeValue(indexOf(store.state.tree).byId.get(id)!, name);
   const queryText = () => render(store.state.tree).text;
-  const undoSteps = () => history['undoSteps'].length;
+  const undoSteps = () => store['history']['undoSteps'].length;
 
   /** Loads the query and opens the form of its first attribute, which gets selected. */
   function open(columns: string): string {

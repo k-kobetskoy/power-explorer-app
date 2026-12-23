@@ -17,6 +17,7 @@ import { account, aggregateAccount, at, attribute, condition, contactLink, entit
 import { MOVED_TREE_RULES } from './cases/moved-tree-rules.cases';
 import { entitySetName } from '../services/query-model-testing';
 import { NodeTreeService } from '../services/node-tree.service';
+import { NODE_TYPES } from '../models/node-types';
 import { TestQuery, testQuery } from '../services/query-testing';
 
 /** What Execute lists, when the case does not say: not the consequence errors and not the turned-off nodes. */
@@ -249,7 +250,7 @@ describe('Rules moved from the validator specs', () => {
     function listed(): [string | null, string[]][] {
       let groups!: [string | null, string[]][];
       TestBed.inject(QueryChecksService).executeErrors$
-        .subscribe(next => groups = next.map(group => [group.node?.nodeName ?? null, group.errors.map(error => error.message)]))
+        .subscribe(next => groups = next.map(group => [group.node ? NODE_TYPES[group.node.tag].label : null, group.errors.map(error => error.message)]))
         .unsubscribe();
       return groups;
     }

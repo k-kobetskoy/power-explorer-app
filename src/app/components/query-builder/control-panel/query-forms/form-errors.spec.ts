@@ -5,7 +5,6 @@ import { EditorView } from '@codemirror/view';
 import { of } from 'rxjs';
 import { DestroyRef } from '@angular/core';
 import { FormErrors, FormErrorsFactory } from './shared/form-errors';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
@@ -275,7 +274,7 @@ describe('Form errors', () => {
           expect(text()).toContain(`${first} is not allowed here: the link to 'contact' only filters the parent rows. Delete this node.`);
           expect(text()).not.toContain('No field for it here');
           const [error] = errorsOfNode(node);
-          expect(describeError(TestBed.inject(NodeTreeService).findNode(node.id), error)).toBe(`${first} is not allowed here: the link to 'contact' only filters the parent rows.`);
+          expect(describeError(node.model, error)).toBe(`${first} is not allowed here: the link to 'contact' only filters the parent rows.`);
           finish();
         }));
       }

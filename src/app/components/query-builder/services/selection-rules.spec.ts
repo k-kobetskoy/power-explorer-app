@@ -5,8 +5,7 @@ import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parsing-services/xml-parse.service';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
-import { NodeTreeService } from './node-tree.service';
-import { findNodeByPath, selectionPathOf } from './selection-path';
+import { nodeByPath, selectionPathIn } from './selection-path';
 import { TestNode, TestQuery, testQuery } from './query-testing';
 
 describe('Where the selection goes (PER-151)', () => {
@@ -200,20 +199,6 @@ describe('Where the selection goes (PER-151)', () => {
       expect(selected).toBe(entity());
       flush();
     }));
-
-    it('lets the selected node of the old tree go with the tree', fakeAsync(() => {
-      parse(query);
-      select(nodesOf('condition')[0]);
-      const old = selected;
-      let disposed = false;
-      TestBed.inject(NodeTreeService).findNode(old.id)!.destroyed$.subscribe({ complete: () => disposed = true });
-
-      parse(query);
-
-      expect(disposed).toBe(true);
-      expect(nodeTreeService.nodes()).toContain(selected);
-      flush();
-    }));
   });
 
   describe('when a node is collapsed', () => {
@@ -278,8 +263,8 @@ describe('Where the selection goes (PER-151)', () => {
   });
 
   describe('the path of a node', () => {
-    // The path functions work on the old tree
-    const old = (node: TestNode) => TestBed.inject(NodeTreeService).findNode(node.id)!;
+    const tree = () => nodeTreeService.state.tree;
+    const pathOf = (node: TestNode) => selectionPathIn(tree(), node.id);
 
     it('is empty for the root and counts the siblings that share the tag', fakeAsync(() => {
       const a1 = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity());
@@ -287,10 +272,10 @@ describe('Where the selection goes (PER-151)', () => {
       const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity());
       const c2 = nodeTreeService.addNode(QueryNodeData.Condition.NodeName, filter);
 
-      expect(selectionPathOf(old(root()))).toEqual([]);
-      expect(selectionPathOf(old(a1))).toEqual([{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 0 }]);
-      expect(selectionPathOf(old(a2))).toEqual([{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 1 }]);
-      expect(selectionPathOf(old(c2))).toEqual([
+      expect(pathOf(root())).toEqual([]);
+      expect(pathOf(a1)).toEqual([{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 0 }]);
+      expect(pathOf(a2)).toEqual([{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 1 }]);
+      expect(pathOf(c2)).toEqual([
         { tagName: 'entity', index: 0 }, { tagName: 'filter', index: 0 }, { tagName: 'condition', index: 1 }
       ]);
       flush();
@@ -299,11 +284,11 @@ describe('Where the selection goes (PER-151)', () => {
     it('finds the node, and the last node found when the path breaks off', fakeAsync(() => {
       const a2 = (nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity()), nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity()));
 
-      expect(findNodeByPath(old(root()), selectionPathOf(old(a2)))).toBe(old(a2));
-      expect(findNodeByPath(old(root()), [])).toBe(old(root()));
-      expect(findNodeByPath(old(root()), [{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 5 }])).toBe(old(entity()));
-      expect(findNodeByPath(old(root()), [{ tagName: 'entity', index: 0 }, { tagName: 'filter', index: 0 }, { tagName: 'condition', index: 0 }])).toBe(old(entity()));
-      expect(findNodeByPath(old(root()), [{ tagName: 'entity', index: 1 }])).toBe(old(root()));
+      expect(nodeByPath(tree(), pathOf(a2))).toBe(a2.model);
+      expect(nodeByPath(tree(), [])).toBe(tree());
+      expect(nodeByPath(tree(), [{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 5 }])).toBe(entity()!.model);
+      expect(nodeByPath(tree(), [{ tagName: 'entity', index: 0 }, { tagName: 'filter', index: 0 }, { tagName: 'condition', index: 0 }])).toBe(entity()!.model);
+      expect(nodeByPath(tree(), [{ tagName: 'entity', index: 1 }])).toBe(tree());
       flush();
     }));
   });
