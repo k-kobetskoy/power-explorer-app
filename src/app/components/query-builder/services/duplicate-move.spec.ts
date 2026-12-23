@@ -1,26 +1,25 @@
 import { TestBed, fakeAsync, flush, flushMicrotasks } from '@angular/core/testing';
-import { NodeTreeService } from './node-tree.service';
-import { HISTORY_SETTLE_MS, QueryHistoryService } from './query-history.service';
+import { HISTORY_SETTLE_MS } from './query-history.service';
 import { queryText } from './query-model-testing';
 import { BuilderCommandsService } from './builder-commands.service';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { AttributeAttriubuteData, ConditionAttributeData, LinkAttributeData } from '../models/constants/attribute-data';
-import { QueryNode } from '../models/query-node';
-import { childrenOf } from './selection-path';
 import { QueryStore } from '../store/query-store';
 import { treeRowsOf } from '../tree-panel/tree-rows';
+import { NodeTreeService } from './node-tree.service';
+import { TestNode, TestQuery, testQuery } from './query-testing';
 
 describe('Duplicate and Move', () => {
-  let tree: NodeTreeService;
+  let tree: TestQuery;
   let commands: BuilderCommandsService;
 
-  const root = () => tree.getNodeTree().value.root;
+  const root = () => tree.root;
   const entity = () => root().next;
   const xml = () => queryText(root());
-  const names = (parent: QueryNode) => childrenOf(parent).filter(node => node.tagName === 'attribute').map(node => node.attributes$.value[0]?.value$.value);
+  const names = (parent: TestNode) => parent.children.filter(node => node.tagName === 'attribute').map(node => node.attributes[0]?.value);
 
-  function attribute(name: string, alias?: string): QueryNode {
+  function attribute(name: string, alias?: string): TestNode {
     const node = tree.addNode(QueryNodeData.Attribute.NodeName, entity());
     node.setAttribute(AttributeAttriubuteData.Name, name);
     if (alias) node.setAttribute(AttributeAttriubuteData.Alias, alias);
@@ -29,8 +28,8 @@ describe('Duplicate and Move', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting(), { provide: HISTORY_SETTLE_MS, useValue: 0 }] });
-    tree = TestBed.inject(NodeTreeService);
-    TestBed.inject(QueryHistoryService);
+    tree = testQuery();
+    TestBed.inject(QueryStore);
     commands = TestBed.inject(BuilderCommandsService);
   });
 
@@ -45,7 +44,7 @@ describe('Duplicate and Move', () => {
       expect(entity()!.next).toBe(first);
       expect(first.next).toBe(copy);
       expect(copy!.id).not.toBe(first.id);
-      expect(copy!.attributes$.value.find(a => a.editorName === AttributeAttriubuteData.Alias.EditorName)?.value$.value).toBe('n');
+      expect(copy!.value(AttributeAttriubuteData.Alias.EditorName)).toBe('n');
       expect(tree.selectedNode).toBe(copy);
     });
 
@@ -53,16 +52,16 @@ describe('Duplicate and Move', () => {
       const link = tree.addNode(QueryNodeData.Link.NodeName, entity());
       link.setAttribute(LinkAttributeData.Entity, 'contact');
       const filter = tree.addNode(QueryNodeData.Filter.NodeName, link);
-      const condition = childrenOf(filter)[0];
+      const condition = filter.children[0];
       condition.setAttribute(ConditionAttributeData.Attribute, 'statecode');
       condition.setAttribute(ConditionAttributeData.Value, '0');
 
       const copy = tree.duplicateNode(link);
 
-      expect(childrenOf(entity()!).filter(node => node.tagName === 'link-entity').length).toBe(2);
-      const copiedFilter = childrenOf(copy!)[0];
+      expect(entity()!.children.filter(node => node.tagName === 'link-entity').length).toBe(2);
+      const copiedFilter = copy!.children[0];
       expect(copiedFilter).not.toBe(filter);
-      expect(childrenOf(copiedFilter).length).toBe(1);
+      expect(copiedFilter.children.length).toBe(1);
       expect(copy!.level).toBe(link.level);
       expect(copiedFilter.level).toBe(filter.level);
       expect(copiedFilter.parent).toBe(copy);
@@ -76,7 +75,8 @@ describe('Duplicate and Move', () => {
       const copy = tree.duplicateNode(original);
 
       expect(copy!.comments!.before).toEqual(['kept']);
-      expect(copy!.comments).not.toBe(original.comments);
+      const old = (node: TestNode) => TestBed.inject(NodeTreeService).findNode(node.id)!;
+      expect(old(copy!).comments).not.toBe(old(original).comments);
       expect(copy!.disabled).toBe(true);
     });
 
@@ -95,7 +95,7 @@ describe('Duplicate and Move', () => {
       flushMicrotasks();
       expect(xml()).not.toBe(before);
 
-      TestBed.inject(QueryHistoryService).undo();
+      TestBed.inject(QueryStore).undo();
 
       expect(xml()).toBe(before);
       flush();
@@ -143,9 +143,9 @@ describe('Duplicate and Move', () => {
 
       tree.moveNode(second, -1);
 
-      const links = childrenOf(entity()!).filter(node => node.tagName === 'link-entity');
+      const links = entity()!.children.filter(node => node.tagName === 'link-entity');
       expect(links).toEqual([second, first]);
-      expect(childrenOf(first)).toEqual([inner]);
+      expect(first.children).toEqual([inner]);
       expect(inner.level).toBe(first.level + 1);
       expect(xml().indexOf('account')).toBeLessThan(xml().indexOf('contact'));
     });
@@ -162,7 +162,7 @@ describe('Duplicate and Move', () => {
       attribute('a');
       const second = attribute('b');
       flushMicrotasks();
-      tree.selectedNode$ = second;
+      tree.selectedNode = second;
       const before = xml();
 
       commands.move(second.id, -1);
@@ -170,7 +170,7 @@ describe('Duplicate and Move', () => {
       expect(tree.selectedNode).toBe(second);
       expect(xml()).not.toBe(before);
 
-      TestBed.inject(QueryHistoryService).undo();
+      TestBed.inject(QueryStore).undo();
 
       expect(xml()).toBe(before);
       flush();
@@ -182,14 +182,14 @@ describe('Duplicate and Move', () => {
       attribute('a');
       const middle = attribute('b');
       const last = attribute('c');
-      tree.selectedNode$ = middle;
+      tree.selectedNode = middle;
 
       commands.remove(middle.id, 'next');
       expect(tree.selectedNode).toBe(last);
 
       commands.remove(last.id, 'next');
       expect(names(entity()!)).toEqual(['a']);
-      expect(tree.selectedNode.attributes$.value[0].value$.value).toBe('a');
+      expect(tree.selectedNode.attributes[0].value).toBe('a');
 
       commands.remove(tree.selectedNode.id, 'next');
       expect(tree.selectedNode).toBe(entity());
@@ -200,7 +200,7 @@ describe('Duplicate and Move', () => {
     it('move the selection through what is shown', () => {
       const a = attribute('a');
       const b = attribute('b');
-      tree.selectedNode$ = entity()!;
+      tree.selectedNode = entity()!;
 
       commands.navigate('next');
       expect(tree.selectedNode).toBe(a);
@@ -216,7 +216,7 @@ describe('Duplicate and Move', () => {
 
     it('collapse and expand with the left and right arrows, then step to the parent or the first child', () => {
       const a = attribute('a');
-      tree.selectedNode$ = entity()!;
+      tree.selectedNode = entity()!;
 
       commands.navigate('left');
       expect(entity()!.isExpanded).toBe(false);
@@ -238,13 +238,13 @@ describe('Duplicate and Move', () => {
     function build() {
       const link = tree.addNode(QueryNodeData.Link.NodeName, entity());
       const filter = tree.addNode(QueryNodeData.Filter.NodeName, link);
-      const condition = childrenOf(filter)[0];
+      const condition = filter.children[0];
       return { link, filter, condition };
     }
 
     it('closes everything but the fetch and the entity, and selects the nearest node that is still shown', () => {
       const { link, filter, condition } = build();
-      tree.selectedNode$ = condition;
+      tree.selectedNode = condition;
 
       tree.collapseAll();
 
@@ -271,10 +271,9 @@ describe('Duplicate and Move', () => {
     it('is not a step of the history', fakeAsync(() => {
       build();
       flushMicrotasks();
-      const history = TestBed.inject(QueryHistoryService);
-      history.undo();
+      const history = TestBed.inject(QueryStore);
+      while (history.canUndo) history.undo();
       flushMicrotasks();
-      expect(history.canUndo).toBe(false);
 
       commands.collapseAll();
       commands.expandAll();

@@ -11,6 +11,7 @@ import { ActionDriver } from '../parity/action-driver';
 import { NodePath } from '../parity/case-types';
 import { CommandDriver } from '../parity/command-driver';
 import { NodeTreeService } from '../services/node-tree.service';
+import { TestNode } from '../services/query-testing';
 import { MIGRATED_FORM_TAGS } from './old-tree-patcher';
 import { QueryStore } from './query-store';
 
@@ -31,6 +32,8 @@ function startLoaded(): CommandDriver {
   driver.load(XML);
   return driver;
 }
+
+const oldNode = (node: TestNode) => TestBed.inject(NodeTreeService).findNode(node.id)!;
 
 const idOf = (driver: CommandDriver | ActionDriver, path: NodePath) => driver.builder.node(path).id;
 
@@ -68,7 +71,7 @@ describe('QueryStore', () => {
 
     it('takes a removed attribute away from the old node', fakeAsync(() => {
       const driver = startLoaded();
-      const node = driver.builder.node(SECOND);
+      const node = oldNode(driver.builder.node(SECOND));
 
       driver.store.dispatch(removeAttribute(node.id, 'alias'));
       driver.settle();
@@ -81,7 +84,7 @@ describe('QueryStore', () => {
     it('keeps a node closed that was closed by a click', fakeAsync(() => {
       const driver = startLoaded();
       // Closing a node reports nothing
-      TestBed.inject(NodeTreeService).toggleNode(driver.builder.node('entity/filter'));
+      TestBed.inject(NodeTreeService).toggleNode(oldNode(driver.builder.node('entity/filter')));
 
       driver.store.dispatch(setAttribute(idOf(driver, ATTRIBUTE), 'alias', 'x'));
       driver.settle();
@@ -149,7 +152,7 @@ describe('QueryStore', () => {
     it('marks as new what "add" made, so that its form does not show errors yet', fakeAsync(() => {
       const driver = startLoaded();
       const nodeTree = TestBed.inject(NodeTreeService);
-      const isNew = (path: NodePath) => nodeTree.isNewNode(driver.builder.node(path));
+      const isNew = (path: NodePath) => nodeTree.isNewNode(oldNode(driver.builder.node(path)));
 
       driver.store.dispatch(addNode(idOf(driver, 'entity'), 'filter'));
       driver.store.dispatch(duplicateNode(idOf(driver, ATTRIBUTE)));
@@ -172,8 +175,8 @@ describe('QueryStore', () => {
 
       driver.store.dispatch(addTargetLink(intersect.id, { entity: 'campaign', from: 'campaignid', to: 'campaignid' }));
 
-      expect(nodeTree.isNewNode(intersect)).toBe(false);
-      expect(nodeTree.isNewNode(driver.builder.node('entity/link-entity/link-entity[1]'))).toBe(true);
+      expect(nodeTree.isNewNode(oldNode(intersect))).toBe(false);
+      expect(nodeTree.isNewNode(oldNode(driver.builder.node('entity/link-entity/link-entity[1]')))).toBe(true);
       driver.destroy();
     }));
   });

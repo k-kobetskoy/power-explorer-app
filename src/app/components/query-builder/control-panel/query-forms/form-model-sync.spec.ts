@@ -1,20 +1,19 @@
 import { TestBed, fakeAsync, flush, flushMicrotasks } from '@angular/core/testing';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { AttributeFormComponent } from './attribute-form/attribute-form.component';
 import { ValueFormComponent } from './value-form/value-form.component';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 describe('Query forms and the attributes of their node', () => {
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
   });
 
   it('value form keeps the input when the first keystroke creates the attribute', fakeAsync(() => {
@@ -28,7 +27,7 @@ describe('Query forms and the attributes of their node', () => {
     form.valueFormControl.setValue('a');
 
     expect(form.valueFormControl.value).toBe('a');
-    expect(valueNode.findAttribute(AttributeData.Value.InnerText.EditorName)!.value$.value).toBe('a');
+    expect(valueNode.value(AttributeData.Value.InnerText.EditorName)).toBe('a');
     fixture.destroy();
     flush();
   }));

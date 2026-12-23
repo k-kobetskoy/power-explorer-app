@@ -1,4 +1,5 @@
 import type { MockedObject } from 'vitest';
+import { NodeTreeService } from '../services/node-tree.service';
 import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { BehaviorSubject, NEVER, Observable, Subject, of } from 'rxjs';
@@ -15,10 +16,10 @@ import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from '../services/shor
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../services/unparsed-edits-testing';
 import { XmlExecutorService } from '../services/xml-executor.service';
-import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { QueryChecks, QueryChecksService } from '../services/query-checks.service';
 import { NodeErrors } from '../models/node-errors';
+import { testQuery } from '../services/query-testing';
 
 describe('QueryTreeButtonBlockComponent', () => {
   beforeEach(() => localStorage.removeItem('power-explorer.skip-validation-execute-source'));
@@ -182,7 +183,7 @@ describe('QueryTreeButtonBlockComponent', () => {
       TestBed.configureTestingModule({ imports: [QueryTreeButtonBlockComponent], providers: provideQueryBuilderTesting() });
       const executor = TestBed.inject(XmlExecutorService);
       vi.spyOn(executor, 'execute').mockReturnValue(undefined);
-      const tree = TestBed.inject(NodeTreeService);
+      const tree = testQuery();
       const fixture = TestBed.createComponent(QueryTreeButtonBlockComponent);
       fixture.detectChanges();
       const button = (fixture.nativeElement as HTMLElement).querySelector('button.execute-button') as HTMLButtonElement;

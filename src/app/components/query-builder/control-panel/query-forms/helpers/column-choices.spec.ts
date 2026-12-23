@@ -5,15 +5,14 @@ import { xml } from '@codemirror/lang-xml';
 import { Observable, Subject, Subscription, map, of, startWith, throwError } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../../models/constants/attribute-data';
-import { QueryNode } from '../../../models/query-node';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { QueryStore } from '../../../store/query-store';
 import { ColumnChoices, ColumnGroup, columnChoices$, visibleColumns } from './column-choices';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
 
 const COLUMNS: { [entity: string]: AttributeModel[] } = {
   account: [
@@ -30,7 +29,7 @@ const COLUMNS: { [entity: string]: AttributeModel[] } = {
 };
 
 describe('columnChoices$ (PER-173)', () => {
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
   let subscriptions: Subscription[];
@@ -43,7 +42,7 @@ describe('columnChoices$ (PER-173)', () => {
     expect(parseService.parseXmlManually(view).success).toBe(true);
   }
 
-  const condition = (): QueryNode => [...nodeTree.getNodeTree().value].find(node => node.tagName === 'condition')!;
+  const condition = (): TestNode => nodeTree.nodes().find(node => node.tagName === 'condition')!;
 
   function choicesOf(type = 'String', column = 'name'): () => ColumnChoices {
     let choices: ColumnChoices;
@@ -84,7 +83,7 @@ describe('columnChoices$ (PER-173)', () => {
         { provide: EntityEntityService, useValue: entityService },
       ]
     });
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
   });
 
@@ -156,7 +155,7 @@ describe('columnChoices$ (PER-173)', () => {
     flush();
     expect(choices().groups.length).toBe(1);
 
-    [...nodeTree.getNodeTree().value].find(node => node.tagName === 'link-entity')!.setAttribute(AttributeData.Link.Alias, 'pc');
+    nodeTree.nodes().find(node => node.tagName === 'link-entity')!.setAttribute(AttributeData.Link.Alias, 'pc');
     flush();
 
     expect(choices().groups.length).toBe(2);

@@ -4,11 +4,11 @@ import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { SessionStore } from 'src/app/services/session-store';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { QueryStore } from '../../../store/query-store';
 import { columnOwnerIsValid$, columnOwnerMetadata$ } from './entity-metadata';
+import { testQuery } from '../../../services/query-testing';
 
 describe('columnOwnerMetadata$', () => {
   function setUp() {
@@ -17,8 +17,8 @@ describe('columnOwnerMetadata$', () => {
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
       { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' }
     ]));
-    const nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next;
+    const nodeTree = testQuery();
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
     const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
     link.setAttribute(AttributeData.Link.Entity, 'contact');
@@ -53,7 +53,7 @@ describe('columnOwnerMetadata$', () => {
 
   it('loads the link-entity found by name when it has no alias', fakeAsync(() => {
     const condition = setUp();
-    condition.getRootNode().next!.next!.setAttribute(AttributeData.Link.Alias, '');
+    testQuery().root.next!.next!.setAttribute(AttributeData.Link.Alias, '');
     condition.setAttribute(AttributeData.Condition.Entity, 'contact');
     expect(loadedFor(condition)).toEqual(['contact']);
   }));
@@ -75,8 +75,8 @@ describe('columnOwnerIsValid$ (PER-208, PER-161)', () => {
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
       { logicalName: 'contact', displayName: 'Contact', entitySetName: 'contacts' }
     ]));
-    const nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next;
+    const nodeTree = testQuery();
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
     const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
     link.setAttribute(AttributeData.Link.Entity, 'contact');

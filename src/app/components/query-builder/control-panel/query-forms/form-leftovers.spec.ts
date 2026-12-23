@@ -4,23 +4,22 @@ import { Observable, ReplaySubject, of } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../services/entity-services/link-entity.service';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { queryText } from '../../services/query-model-testing';
 import { ControlPanelComponent } from '../control-panel.component';
 import { FilterConditionFormComponent } from './filter-condition-form/filter-condition-form.component';
 import { StringFormComponent } from './filter-condition-form/string-form/string-form.component';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 // Defects left open by PER-12
 describe('Query forms: condition attribute, join columns and valueless operators', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
   let attributeService: AttributeEntityService;
   // The column list of "account"; a test delays it by not emitting
   let accountColumns$: ReplaySubject<AttributeModel[]>;
@@ -42,8 +41,8 @@ describe('Query forms: condition attribute, join columns and valueless operators
     vi.spyOn(attributeService, 'getAttributes').mockImplementation((): Observable<AttributeModel[]> => accountColumns$);
     vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation((name: string) => of([column(`${name}id`), ...columns]));
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -54,8 +53,8 @@ describe('Query forms: condition attribute, join columns and valueless operators
     fixture.detectChanges();
   }
 
-  function select(node: QueryNode): void {
-    nodeTree.selectedNode$ = node;
+  function select(node: TestNode): void {
+    nodeTree.selectedNode = node;
     settle();
   }
 
@@ -70,9 +69,9 @@ describe('Query forms: condition attribute, join columns and valueless operators
   }
 
   const xml = () => queryText();
-  const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
+  const value = (node: TestNode, name: string) => node.value(name);
 
-  function addCondition(attribute: string, operator: string, text?: string): QueryNode {
+  function addCondition(attribute: string, operator: string, text?: string): TestNode {
     const condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, entity);
     condition.setAttribute(AttributeData.Condition.Attribute, attribute);
     condition.setAttribute(AttributeData.Condition.Operator, operator);
@@ -170,7 +169,7 @@ describe('Query forms: condition attribute, join columns and valueless operators
         find(StringFormComponent).operatorFormControl.setValue(operator);
         settle();
 
-        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(condition.value('value')).toBeUndefined();
         expect(xml()).toContain(`operator="${operator}"`);
         expect(xml()).not.toContain('abc');
         expect(find(StringFormComponent).valueFormControl.value).toBeFalsy();
@@ -186,7 +185,7 @@ describe('Query forms: condition attribute, join columns and valueless operators
       find(StringFormComponent).operatorFormControl.setValue('null');
       settle();
 
-      expect(condition.findAttribute('value')).toBeUndefined();
+      expect(condition.value('value')).toBeUndefined();
       expect(xml()).not.toContain('<value');
       finish();
     }));

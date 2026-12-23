@@ -2,18 +2,17 @@ import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
-import { QueryNode } from '../../../models/query-node';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { indexOf } from '../../../core/tree-index';
 import { QueryStore } from '../../../store/query-store';
 import { EntityChoice, entityChoices, entityFieldText, linkReference } from './entity-choices';
 import { entityHint } from './entity-hint';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
 
 // PER-142: what the Entity field offers and what the hints say, for each state of the query
 describe('Entity of a condition or an order', () => {
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
 
@@ -25,7 +24,7 @@ describe('Entity of a condition or an order', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
   });
 
@@ -37,27 +36,27 @@ describe('Entity of a condition or an order', () => {
     tick(50);
   }
 
-  const nodes = (tag: string): QueryNode[] => {
-    const result: QueryNode[] = [];
-    for (let node = nodeTree.getNodeTree().value.root.next; node; node = node.next) {
+  const nodes = (tag: string): TestNode[] => {
+    const result: TestNode[] = [];
+    for (let node = nodeTree.root.next; node; node = node.next) {
       if (node.tagName === tag) result.push(node);
     }
     return result;
   };
   const tree = () => TestBed.inject(QueryStore).state.tree;
-  const hintOf = (node: QueryNode) => entityHint(tree(), node.id);
-  const inState = (node: QueryNode) => indexOf(tree()).byId.get(node.id)!;
-  const choicesFor = (node: QueryNode) => entityChoices(indexOf(tree()), inState(node));
-  const fieldText = (value: string, choices: ReturnType<typeof choicesFor>, node: QueryNode) =>
+  const hintOf = (node: TestNode) => entityHint(tree(), node.id);
+  const inState = (node: TestNode) => indexOf(tree()).byId.get(node.id)!;
+  const choicesFor = (node: TestNode) => entityChoices(indexOf(tree()), inState(node));
+  const fieldText = (value: string, choices: ReturnType<typeof choicesFor>, node: TestNode) =>
     entityFieldText(value, choices, indexOf(tree()), inState(node));
-  const referenceOf = (link: QueryNode, owner: QueryNode) => {
+  const referenceOf = (link: TestNode, owner: TestNode) => {
     const index = indexOf(tree());
     return linkReference(index, index.byId.get(owner.id)!, index.byId.get(link.id)!);
   };
   const firstCondition = () => nodes('condition')[0];
   const firstOrder = () => nodes('order')[0];
   const shown = (choice: EntityChoice) => `${choice.label} / ${choice.description}${choice.disabled ? ' (off)' : ''}`;
-  const links = (node: QueryNode) => choicesFor(node).links.map(shown);
+  const links = (node: TestNode) => choicesFor(node).links.map(shown);
 
   describe('the list', () => {
     it('starts with the entity of the node, then the links in the order of the tree, nested ones included', fakeAsync(() => {

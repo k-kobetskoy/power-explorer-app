@@ -8,16 +8,15 @@ import { QueryTreeButtonBlockComponent } from '../../query-tree-button-block/que
 import { ControlPanelComponent } from '../../control-panel/control-panel.component';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
 import { AttributeEntityService } from '../entity-services/attribute-entity.service';
 import { EntityEntityService } from '../entity-services/entity-entity.service';
 import { LinkEntityService } from '../entity-services/link-entity.service';
-import { NodeTreeService } from '../node-tree.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { SkipValidationService } from '../skip-validation.service';
 import { XmlExecutorService } from '../xml-executor.service';
 import { SHORTCUT_KEYS_STORAGE_KEY } from './shortcut-keys.service';
 import { ShortcutDispatcherService } from './shortcut-dispatcher.service';
+import { TestNode, TestQuery, testQuery } from '../query-testing';
 
 @Component({
   selector: 'app-execute-key-host',
@@ -32,8 +31,8 @@ class HostComponent {}
 
 describe('Execute with Ctrl+Enter from the fields of the form (PER-126)', () => {
   let fixture: ComponentFixture<HostComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
   let execute: Mock;
 
   const accounts = [
@@ -67,8 +66,8 @@ describe('Execute with Ctrl+Enter from the fields of the form (PER-126)', () => 
     TestBed.inject(SkipValidationService).set(true);
     TestBed.inject(ShortcutDispatcherService);
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(HostComponent);
   });
@@ -81,8 +80,8 @@ describe('Execute with Ctrl+Enter from the fields of the form (PER-126)', () => 
     fixture.detectChanges();
   }
 
-  function open(node: QueryNode): void {
-    nodeTree.selectedNode$ = node;
+  function open(node: TestNode): void {
+    nodeTree.selectedNode = node;
     settle();
   }
 
@@ -113,7 +112,7 @@ describe('Execute with Ctrl+Enter from the fields of the form (PER-126)', () => 
 
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toContain('name="contact"');
-    expect(entity.findAttribute('name')?.value$.value).toBe('contact');
+    expect(entity.value('name')).toBe('contact');
     finish();
   }));
 
@@ -205,7 +204,7 @@ describe('Execute with Ctrl+Enter from the fields of the form (PER-126)', () => 
     tick(500);
 
     expect(execute).not.toHaveBeenCalled();
-    expect(entity.findAttribute('name')?.value$.value).toBe('contact');
+    expect(entity.value('name')).toBe('contact');
     finish();
   }));
 });

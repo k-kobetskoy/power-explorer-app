@@ -3,9 +3,6 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { labelOf } from '../../../core/node-label';
-import { readOldTree } from '../../../store/old-tree-reader';
-import { QueryNode } from '../../../models/query-node';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { Command } from '../../../core/command';
@@ -13,34 +10,35 @@ import { setAggregateRole, setDateGrouping, setDistinct, setTimeZone } from '../
 import { QueryStore } from '../../../store/query-store';
 import { isGrouped, roleOf, roleText, suggestAlias, timeZoneOf } from './aggregate-role';
 import { findAggregateMismatches as mismatchesOf, firstMismatch, mismatchText } from '../../../services/aggregate-aliases';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
 
-const findAggregateMismatches = (root: QueryNode) => mismatchesOf(readOldTree(root).tree);
+const findAggregateMismatches = (root: TestNode) => mismatchesOf(root.model);
 
 describe('Aggregate role of an attribute (PER-66)', () => {
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
   });
 
   afterEach(() => view?.destroy());
 
-  function parse(text: string): QueryNode[] {
+  function parse(text: string): TestNode[] {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
-    return [...nodeTree.getNodeTree().value];
+    return nodeTree.nodes();
   }
 
-  const attributes = () => [...nodeTree.getNodeTree().value].filter(node => node.tagName === 'attribute');
-  const orders = () => [...nodeTree.getNodeTree().value].filter(node => node.tagName === 'order');
-  const root = () => nodeTree.getNodeTree().value.root;
-  const label = (node: QueryNode): string => labelOf(readOldTree(node).tree).text;
-  const parts = (node: QueryNode) => labelOf(readOldTree(node).tree).parts;
+  const attributes = () => nodeTree.nodes().filter(node => node.tagName === 'attribute');
+  const orders = () => nodeTree.nodes().filter(node => node.tagName === 'order');
+  const root = () => nodeTree.root;
+  const label = (node: TestNode): string => labelOf(node.model).text;
+  const parts = (node: TestNode) => labelOf(node.model).parts;
   const dispatch = (command: Command) => TestBed.inject(QueryStore).dispatch(command);
 
   describe('the control value of Use as', () => {
@@ -75,7 +73,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       parse(`<fetch aggregate="true"><entity name="account">${attribute}</entity></fetch>`);
       return attributes()[0];
     };
-    const names = (node: QueryNode) => node.attributes$.value.map(attribute => attribute.editorName);
+    const names = (node: TestNode) => node.attributes.map(attribute => attribute.name);
 
     it('keeps only the chosen role: a function replaces Group by, and the date settings of Group by go with it', fakeAsync(() => {
       const node = open('<attribute name="createdon" alias="d" groupby="true" dategrouping="month" usertimezone="false" />');
@@ -83,7 +81,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       dispatch(setAggregateRole(node.id, 'sum'));
 
       expect(names(node)).toEqual(['name', 'alias', 'aggregate']);
-      expect(node.findAttribute('aggregate')!.value$.value).toBe('sum');
+      expect(node.value('aggregate')).toBe('sum');
       flush();
     }));
 
@@ -104,10 +102,10 @@ describe('Aggregate role of an attribute (PER-66)', () => {
 
       dispatch(setDistinct(node.id, true));
       dispatch(setAggregateRole(node.id, 'countcolumn'));
-      expect(node.findAttribute('distinct')!.value$.value).toBe('true');
+      expect(node.value('distinct')).toBe('true');
 
       dispatch(setAggregateRole(node.id, 'sum'));
-      expect(node.findAttribute('distinct')).toBeUndefined();
+      expect(node.value('distinct')).toBeUndefined();
       flush();
     }));
 
@@ -124,7 +122,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       const node = open('<attribute name="name" alias="n" groupby="true" aggregate="count" />');
 
       expect(names(node)).toEqual(['name', 'alias', 'aggregate', 'groupby']);
-      expect(roleOf(node.findAttribute('aggregate')!.value$.value, node.findAttribute('groupby')!.value$.value)).toBe('groupby+count');
+      expect(roleOf(node.value('aggregate'), node.value('groupby'))).toBe('groupby+count');
 
       dispatch(setAggregateRole(node.id, 'count'));
       expect(names(node)).toEqual(['name', 'alias', 'aggregate']);
@@ -144,10 +142,10 @@ describe('Aggregate role of an attribute (PER-66)', () => {
 
       dispatch(setDateGrouping(node.id, 'month'));
       dispatch(setTimeZone(node.id, true));
-      expect(node.findAttribute('usertimezone')!.value$.value).toBe('false');
+      expect(node.value('usertimezone')).toBe('false');
 
       dispatch(setTimeZone(node.id, false));
-      expect(node.findAttribute('usertimezone')).toBeUndefined();
+      expect(node.value('usertimezone')).toBeUndefined();
 
       dispatch(setTimeZone(node.id, true));
       dispatch(setDateGrouping(node.id, ''));

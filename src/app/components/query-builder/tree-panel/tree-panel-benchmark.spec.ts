@@ -5,19 +5,17 @@
 import { TestBed, discardPeriodicTasks, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
 import { xml } from '@codemirror/lang-xml';
 import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import { provideIcons } from '@ng-icons/core';
 import { lucideArrowUpDown, lucideBox, lucideChevronDown, lucideDot, lucideFunnel, lucideLink2, lucideSettings2 } from '@ng-icons/lucide';
 import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 import { IAttributeData } from '../models/constants/attribute-data';
-import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { snapshotOfModel } from '../services/query-snapshot-reader';
-import { QueryTreeBuilderService } from '../services/query-tree-builder.service';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
-import { parseState } from '../core/parse';
-import { newNodeId } from '../models/query-snapshot';
+import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
 import { VERIFY_PATCH } from '../store/old-tree-patcher';
 import { TreePanelComponent } from './tree-panel.component';
+import { testQuery } from '../services/query-testing';
 
 const WARMUP = 3;
 const SAMPLES = 15;
@@ -33,11 +31,11 @@ describe('Tree panel benchmark', () => {
 
   for (const size of [200, 1000]) {
     it(`draws a query of ${size} nodes again after one letter`, fakeAsync(() => {
-      const nodeTree = TestBed.inject(NodeTreeService);
+      const nodeTree = testQuery();
       const { text } = generateFetchXml(size);
-      const parsed = parseState(EditorState.create({ doc: text, extensions: [xml()] }), { unknownAttributes: 'error', newId: newNodeId });
-      if ('errors' in parsed) throw new Error('The generated query does not parse');
-      nodeTree.replaceNodeTree(TestBed.inject(QueryTreeBuilderService).build(snapshotOfModel(parsed.tree)));
+      const view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
+      expect(TestBed.inject(XmlParseService).parseXmlManually(view).errors).toEqual([]);
+      view.destroy();
       const fixture = TestBed.createComponent(TreePanelComponent);
       const draw = () => {
         flushMicrotasks();
@@ -47,9 +45,9 @@ describe('Tree panel benchmark', () => {
       tick(100);
       draw();
 
-      const nodes = [...nodeTree.getNodeTree().value];
+      const nodes = nodeTree.nodes();
       const target = nodes.filter(node => node.tagName === 'attribute').at(-1)!;
-      nodeTree.selectedNode$ = target;
+      nodeTree.selectedNode = target;
       draw();
 
       const times: number[] = [];

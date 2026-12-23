@@ -3,17 +3,16 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
-import { NodeTreeService } from '../node-tree.service';
-import { QueryNode } from '../../models/query-node';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { errorsOfNode } from '../query-checks-testing';
 import { queryText } from '../query-model-testing';
+import { TestNode, TestQuery, testQuery } from '../query-testing';
 
 describe('XmlParseService', () => {
   let parseService: XmlParseService;
-  let nodeTreeService: NodeTreeService;
+  let nodeTreeService: TestQuery;
   let view: EditorView;
 
   function parse(text: string): void {
@@ -22,14 +21,14 @@ describe('XmlParseService', () => {
     parseService.parseXmlManually(view);
   }
 
-  function nodes(): QueryNode[] {
-    return [...nodeTreeService.getNodeTree().value];
+  function nodes(): TestNode[] {
+    return nodeTreeService.nodes();
   }
 
-  function attributesOf(node: QueryNode): { [name: string]: string } {
+  function attributesOf(node: TestNode): { [name: string]: string } {
     const result: { [name: string]: string } = {};
-    for (const attribute of node.attributes$.value) {
-      result[attribute.editorName] = attribute.value$.value;
+    for (const attribute of node.attributes) {
+      result[attribute.name] = attribute.value;
     }
     return result;
   }
@@ -37,7 +36,7 @@ describe('XmlParseService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     parseService = TestBed.inject(XmlParseService);
-    nodeTreeService = TestBed.inject(NodeTreeService);
+    nodeTreeService = testQuery();
     // Instantiated as in the app: it re-renders the XML when the tree changes.
   });
 
@@ -173,7 +172,7 @@ describe('XmlParseService', () => {
       function fetchValidity(text: string): boolean {
         parse(text);
         tick(50);
-        return errorsOfNode(nodeTreeService.getNodeTree().value.root).length === 0;
+        return errorsOfNode(nodeTreeService.root).length === 0;
       }
 
       it('keeps 0 through Parse and render, and marks the fetch node invalid', fakeAsync(() => {
@@ -203,7 +202,7 @@ describe('XmlParseService', () => {
     });
 
     it('keeps a query built in the tree with two levels of nested filters unchanged (PER-140)', fakeAsync(() => {
-      const entity = nodeTreeService.getNodeTree().value.root.next;
+      const entity = nodeTreeService.root.next;
       entity!.setAttribute(AttributeData.Entity.Name, 'account');
       const outer = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
       outer.setAttribute(AttributeData.Filter.Type, 'or');

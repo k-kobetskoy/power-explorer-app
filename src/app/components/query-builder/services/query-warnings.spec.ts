@@ -3,10 +3,8 @@ import { TestBed, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
-import { NodeTreeService } from './node-tree.service';
 import { QueryChecksService } from './query-checks.service';
 import { currentChecks } from './query-checks-testing';
-import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { AttributeData } from '../models/constants/attribute-data';
 import { XmlParseService } from './xml-parsing-services/xml-parse.service';
@@ -22,16 +20,17 @@ import { EntityEntityService } from './entity-services/entity-entity.service';
 import { SessionStore } from 'src/app/services/session-store';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { of, throwError } from 'rxjs';
+import { TestNode, TestQuery, testQuery } from './query-testing';
 
 describe('query warnings', () => {
-  let nodeTreeService: NodeTreeService;
+  let nodeTreeService: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
 
   beforeEach(() => {
     localStorage.removeItem(DUPLICATE_ATTRIBUTES_STORAGE_KEY);
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTreeService = TestBed.inject(NodeTreeService);
+    nodeTreeService = testQuery();
     parseService = TestBed.inject(XmlParseService);
   });
 
@@ -40,9 +39,9 @@ describe('query warnings', () => {
     localStorage.removeItem(DUPLICATE_ATTRIBUTES_STORAGE_KEY);
   });
 
-  const root = () => nodeTreeService.getNodeTree().value.root;
+  const root = () => nodeTreeService.root;
 
-  function parse(text: string): QueryNode {
+  function parse(text: string): TestNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
@@ -50,14 +49,14 @@ describe('query warnings', () => {
   }
 
   const nodes = (tag: string) => {
-    const result: QueryNode[] = [];
+    const result: TestNode[] = [];
     for (let node = root().next; node; node = node.next) {
       if (node.tagName === tag) result.push(node);
     }
     return result;
   };
 
-  const warningsOf = (query: QueryNode) => warningMessages(findWarnings(modelOf(query)));
+  const warningsOf = (query: TestNode) => warningMessages(findWarnings(modelOf(query)));
   const warned = (warnings: QueryWarnings, tag: string) => nodes(tag).map(node => warnings.has(node.id));
 
   it('flags every attribute of a group, ignoring case and spaces', fakeAsync(() => {
@@ -530,7 +529,7 @@ describe('query warnings', () => {
   describe('hidden suggestions', () => {
     let hidden: ReadonlySet<string>;
 
-    const watch = (node: QueryNode) =>
+    const watch = (node: TestNode) =>
       hiddenSuggestions$(TestBed.inject(QueryStore), TestBed.inject(DuplicateAttributesService), node.id).subscribe(h => hidden = h);
 
     const setup = (text: string) => {

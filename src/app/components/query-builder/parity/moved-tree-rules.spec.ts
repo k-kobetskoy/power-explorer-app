@@ -9,7 +9,6 @@ import { AttributeType } from '../models/constants/dataverse/attribute-types';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { NodeAttribute } from '../models/node-attribute';
-import { NodeTreeService } from '../services/node-tree.service';
 import { QueryChecksService } from '../services/query-checks.service';
 import { TreeValidationService } from '../services/tree-validation.service';
 import { BuilderDriver } from './builder-driver';
@@ -17,6 +16,8 @@ import { ErrorsByNode, Expectation, ExpectedError, ParityCase, ReportedError } f
 import { account, aggregateAccount, at, attribute, condition, contactLink, entityOf, filter, link, order, where } from './cases/case-xml';
 import { MOVED_TREE_RULES } from './cases/moved-tree-rules.cases';
 import { entitySetName } from '../services/query-model-testing';
+import { NodeTreeService } from '../services/node-tree.service';
+import { TestQuery, testQuery } from '../services/query-testing';
 
 /** What Execute lists, when the case does not say: not the consequence errors and not the turned-off nodes. */
 function listedByExecute(errors: ErrorsByNode<ExpectedError>): ErrorsByNode {
@@ -79,8 +80,8 @@ function loaded(xml: string): BuilderDriver {
 }
 
 /** Writes to the query as a form does, and answers the requests that follow. */
-function edit<T>(driver: BuilderDriver, change: (nodeTree: NodeTreeService) => T): T {
-  const result = change(TestBed.inject(NodeTreeService));
+function edit<T>(driver: BuilderDriver, change: (nodeTree: TestQuery) => T): T {
+  const result = change(testQuery());
   driver.settle();
   return result;
 }

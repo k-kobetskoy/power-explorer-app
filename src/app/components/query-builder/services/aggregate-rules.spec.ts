@@ -3,33 +3,32 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { AttributeData } from '../models/constants/attribute-data';
-import { QueryNode } from '../models/query-node';
-import { NodeTreeService } from './node-tree.service';
 import { XmlParseService } from './xml-parsing-services/xml-parse.service';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 import { errorDetailsOfNode, errorsOfNode } from './query-checks-testing';
 import { findWarnings, warningMessages } from '../core/warnings';
 import { modelOf } from './query-model-testing';
+import { TestNode, TestQuery, testQuery } from './query-testing';
 
 const NO_AGGREGATE_ROLE = 'Choose Group by or a function. Every attribute of an aggregate query needs one.';
 const TWO_AGGREGATE_ROLES = 'Use either Group by or a function, not both.';
 
 describe('Aggregate query rules (PER-66)', () => {
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
   });
 
   afterEach(() => view?.destroy());
 
-  const root = () => nodeTree.getNodeTree().value.root;
+  const root = () => nodeTree.root;
 
-  function parse(text: string): QueryNode {
+  function parse(text: string): TestNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
@@ -37,14 +36,14 @@ describe('Aggregate query rules (PER-66)', () => {
   }
 
   const attributes = () => {
-    const result: QueryNode[] = [];
+    const result: TestNode[] = [];
     for (let node = root().next; node; node = node.next) {
       if (node.tagName === 'attribute') result.push(node);
     }
     return result;
   };
 
-  const fieldsOf = (node: QueryNode) => errorDetailsOfNode(node).map(({ field, afterLeave }) => ({ field, afterLeave }));
+  const fieldsOf = (node: TestNode) => errorDetailsOfNode(node).map(({ field, afterLeave }) => ({ field, afterLeave }));
 
   const query = (attribute: string, fetch = 'aggregate="true"') =>
     `<fetch ${fetch}><entity name="account">${attribute}</entity></fetch>`;

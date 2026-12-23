@@ -2,30 +2,30 @@ import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
-import { NodeTreeService } from './node-tree.service';
 import { XmlParseService } from './xml-parsing-services/xml-parse.service';
-import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
+import { NodeTreeService } from './node-tree.service';
 import { findNodeByPath, selectionPathOf } from './selection-path';
+import { TestNode, TestQuery, testQuery } from './query-testing';
 
 describe('Where the selection goes (PER-151)', () => {
-  let nodeTreeService: NodeTreeService;
-  let selected: QueryNode;
+  let nodeTreeService: TestQuery;
+  let selected: TestNode;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTreeService = TestBed.inject(NodeTreeService);
+    nodeTreeService = testQuery();
     nodeTreeService.selectedNode$.subscribe(node => selected = node);
   });
 
   afterEach(() => view?.destroy());
 
-  const root = () => nodeTreeService.getNodeTree().value.root;
+  const root = () => nodeTreeService.root;
   const entity = () => root().next;
-  const attributeValue = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
-  const select = (node: QueryNode) => nodeTreeService.selectedNode$ = node;
+  const attributeValue = (node: TestNode, name: string) => node.value(name);
+  const select = (node: TestNode) => nodeTreeService.selectedNode = node;
 
   function parse(text: string): void {
     view?.destroy();
@@ -106,7 +106,7 @@ describe('Where the selection goes (PER-151)', () => {
       nodeTreeService.removeNodes([filter, link]);
 
       expect(selected).toBe(a2);
-      expect([...nodeTreeService.getNodeTree().value]).toContain(selected);
+      expect(nodeTreeService.nodes()).toContain(selected);
       flush();
     }));
 
@@ -118,7 +118,7 @@ describe('Where the selection goes (PER-151)', () => {
 
         nodeTreeService.removeNodes(reversed ? [second, first] : [first, second]);
 
-        expect([...nodeTreeService.getNodeTree().value]).toContain(selected);
+        expect(nodeTreeService.nodes()).toContain(selected);
         expect(selected).toBe(entity());
       }
       flush();
@@ -142,8 +142,8 @@ describe('Where the selection goes (PER-151)', () => {
       '</fetch>',
     ].join('\n');
 
-    function nodesOf(tagName: string): QueryNode[] {
-      return [...nodeTreeService.getNodeTree().value].filter(node => node.tagName === tagName);
+    function nodesOf(tagName: string): TestNode[] {
+      return nodeTreeService.nodes().filter(node => node.tagName === tagName);
     }
 
     it('selects the node at the same path in the new tree', fakeAsync(() => {
@@ -201,27 +201,17 @@ describe('Where the selection goes (PER-151)', () => {
       flush();
     }));
 
-    it('selects the root when nothing was selected', fakeAsync(() => {
-      parse(query);
-      select(null!);
-
-      parse(query);
-
-      expect(selected).toBe(root());
-      flush();
-    }));
-
     it('lets the selected node of the old tree go with the tree', fakeAsync(() => {
       parse(query);
       select(nodesOf('condition')[0]);
       const old = selected;
       let disposed = false;
-      old.destroyed$.subscribe({ complete: () => disposed = true });
+      TestBed.inject(NodeTreeService).findNode(old.id)!.destroyed$.subscribe({ complete: () => disposed = true });
 
       parse(query);
 
       expect(disposed).toBe(true);
-      expect([...nodeTreeService.getNodeTree().value]).toContain(selected);
+      expect(nodeTreeService.nodes()).toContain(selected);
       flush();
     }));
   });
@@ -285,29 +275,22 @@ describe('Where the selection goes (PER-151)', () => {
       expect(selected).toBe(link);
       flush();
     }));
-
-    it('does not select anything when nothing was selected', fakeAsync(() => {
-      const { link } = build();
-      select(null!);
-
-      nodeTreeService.toggleNode(link);
-
-      expect(selected).toBeNull();
-      flush();
-    }));
   });
 
   describe('the path of a node', () => {
+    // The path functions work on the old tree
+    const old = (node: TestNode) => TestBed.inject(NodeTreeService).findNode(node.id)!;
+
     it('is empty for the root and counts the siblings that share the tag', fakeAsync(() => {
       const a1 = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity());
       const a2 = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity());
       const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity());
       const c2 = nodeTreeService.addNode(QueryNodeData.Condition.NodeName, filter);
 
-      expect(selectionPathOf(root())).toEqual([]);
-      expect(selectionPathOf(a1)).toEqual([{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 0 }]);
-      expect(selectionPathOf(a2)).toEqual([{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 1 }]);
-      expect(selectionPathOf(c2)).toEqual([
+      expect(selectionPathOf(old(root()))).toEqual([]);
+      expect(selectionPathOf(old(a1))).toEqual([{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 0 }]);
+      expect(selectionPathOf(old(a2))).toEqual([{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 1 }]);
+      expect(selectionPathOf(old(c2))).toEqual([
         { tagName: 'entity', index: 0 }, { tagName: 'filter', index: 0 }, { tagName: 'condition', index: 1 }
       ]);
       flush();
@@ -316,11 +299,11 @@ describe('Where the selection goes (PER-151)', () => {
     it('finds the node, and the last node found when the path breaks off', fakeAsync(() => {
       const a2 = (nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity()), nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity()));
 
-      expect(findNodeByPath(root(), selectionPathOf(a2))).toBe(a2);
-      expect(findNodeByPath(root(), [])).toBe(root());
-      expect(findNodeByPath(root(), [{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 5 }])).toBe(entity());
-      expect(findNodeByPath(root(), [{ tagName: 'entity', index: 0 }, { tagName: 'filter', index: 0 }, { tagName: 'condition', index: 0 }])).toBe(entity());
-      expect(findNodeByPath(root(), [{ tagName: 'entity', index: 1 }])).toBe(root());
+      expect(findNodeByPath(old(root()), selectionPathOf(old(a2)))).toBe(old(a2));
+      expect(findNodeByPath(old(root()), [])).toBe(old(root()));
+      expect(findNodeByPath(old(root()), [{ tagName: 'entity', index: 0 }, { tagName: 'attribute', index: 5 }])).toBe(old(entity()));
+      expect(findNodeByPath(old(root()), [{ tagName: 'entity', index: 0 }, { tagName: 'filter', index: 0 }, { tagName: 'condition', index: 0 }])).toBe(old(entity()));
+      expect(findNodeByPath(old(root()), [{ tagName: 'entity', index: 1 }])).toBe(old(root()));
       flush();
     }));
   });

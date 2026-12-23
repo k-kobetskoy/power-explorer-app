@@ -2,30 +2,29 @@ import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
-import { NodeTreeService } from './node-tree.service';
-import { QueryNode } from '../models/query-node';
 import { XmlParseService } from './xml-parsing-services/xml-parse.service';
 import { findWarnings, warningMessages } from '../core/warnings';
 import { buildColumnPlan } from './result-table/column-plan';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 import { modelOf, queryText } from './query-model-testing';
+import { TestNode, TestQuery, testQuery } from './query-testing';
 
 describe('<all-attributes/>', () => {
-  let nodeTreeService: NodeTreeService;
+  let nodeTreeService: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTreeService = TestBed.inject(NodeTreeService);
+    nodeTreeService = testQuery();
     parseService = TestBed.inject(XmlParseService);
   });
 
   afterEach(() => view?.destroy());
 
-  const root = () => nodeTreeService.getNodeTree().value.root;
+  const root = () => nodeTreeService.root;
 
-  function parse(text: string): QueryNode {
+  function parse(text: string): TestNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
@@ -33,7 +32,7 @@ describe('<all-attributes/>', () => {
   }
 
   const all = () => {
-    const result: QueryNode[] = [];
+    const result: TestNode[] = [];
     for (let node = root().next; node; node = node.next) {
       if (node.tagName === 'all-attributes') result.push(node);
     }
@@ -113,7 +112,7 @@ describe('<all-attributes/>', () => {
   });
 
   describe('warnings', () => {
-    const messagesOf = (root: QueryNode) => warningMessages(findWarnings(modelOf(root)));
+    const messagesOf = (root: TestNode) => warningMessages(findWarnings(modelOf(root)));
 
     it('flags both of two in one entity', fakeAsync(() => {
       const warnings = messagesOf(parse('<fetch><entity name="account"><all-attributes /><all-attributes /></entity></fetch>'));

@@ -1,18 +1,17 @@
 import { TestBed, fakeAsync, flush } from '@angular/core/testing';
-import { NodeTreeService } from '../services/node-tree.service';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
-import { QueryNode } from '../models/query-node';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { modelOf, queryText } from '../services/query-model-testing';
 import { render } from './render';
+import { TestNode, TestQuery, testQuery } from '../services/query-testing';
 
 describe('render', () => {
-  let nodeTreeService: NodeTreeService;
+  let nodeTreeService: TestQuery;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTreeService = TestBed.inject(NodeTreeService);
+    nodeTreeService = testQuery();
   });
 
   it('renders the default tree as fetch with a self-closing entity', fakeAsync(() => {
@@ -25,7 +24,7 @@ describe('render', () => {
   }));
 
   it('keeps top, count and page equal to 0', fakeAsync(() => {
-    const root = nodeTreeService.getNodeTree().value.root;
+    const root = nodeTreeService.root;
     root.setAttribute(AttributeData.Root.Top, '0');
     root.setAttribute(AttributeData.Root.RecordsPerPage, '0');
     root.setAttribute(AttributeData.Root.Page, '0');
@@ -38,7 +37,7 @@ describe('render', () => {
   }));
 
   it('renders attributes, nesting and self-closing tags, children sorted by node order', fakeAsync(() => {
-    const entity = nodeTreeService.getNodeTree().value.root.next;
+    const entity = nodeTreeService.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
 
     const attribute = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
@@ -61,7 +60,7 @@ describe('render', () => {
   }));
 
   it('omits attributes whose value is empty', fakeAsync(() => {
-    const entity = nodeTreeService.getNodeTree().value.root.next;
+    const entity = nodeTreeService.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'contact');
     entity!.setAttribute(AttributeData.Entity.Alias, '');
 
@@ -70,7 +69,7 @@ describe('render', () => {
   }));
 
   it('writes the value an attribute has now', fakeAsync(() => {
-    const entity = nodeTreeService.getNodeTree().value.root.next;
+    const entity = nodeTreeService.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
     expect(queryText()).toContain('<entity name="account" />');
 
@@ -80,7 +79,7 @@ describe('render', () => {
   }));
 
   it('shows text typed into an empty value node without a structural change', fakeAsync(() => {
-    const entity = nodeTreeService.getNodeTree().value.root.next;
+    const entity = nodeTreeService.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
     const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
     const condition = filter.next;
@@ -98,7 +97,7 @@ describe('render', () => {
   }));
 
   it('escapes &, <, > and " in attribute values and &, <, > in value text', fakeAsync(() => {
-    const entity = nodeTreeService.getNodeTree().value.root.next;
+    const entity = nodeTreeService.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
     const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
     const condition = filter.next;
@@ -114,14 +113,14 @@ describe('render', () => {
   }));
 
   describe('comments (PER-123)', () => {
-    function addAttribute(entity: QueryNode, name: string): QueryNode {
+    function addAttribute(entity: TestNode, name: string): TestNode {
       const node = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
       node.setAttribute(AttributeData.Attribute.Name, name);
       return node;
     }
 
-    function entityNode(): QueryNode {
-      const entity = nodeTreeService.getNodeTree().value.root.next;
+    function entityNode(): TestNode {
+      const entity = nodeTreeService.root.next;
       entity!.setAttribute(AttributeData.Entity.Name, 'account');
       return entity!;
     }
@@ -146,7 +145,7 @@ describe('render', () => {
     }));
 
     it('writes the comments around the root on lines of their own', fakeAsync(() => {
-      const root = nodeTreeService.getNodeTree().value.root;
+      const root = nodeTreeService.root;
       root.comments = { before: [' top '], after: [' one ', ' two '], inside: [] };
 
       expect(queryText()).toBe([
@@ -224,20 +223,20 @@ describe('render', () => {
   });
 
   describe('where the nodes sit in the text (PER-178)', () => {
-    function entityNode(): QueryNode {
-      const entity = nodeTreeService.getNodeTree().value.root.next;
+    function entityNode(): TestNode {
+      const entity = nodeTreeService.root.next;
       entity!.setAttribute(AttributeData.Entity.Name, 'account');
       return entity!;
     }
 
-    function addAttribute(entity: QueryNode, name: string): QueryNode {
+    function addAttribute(entity: TestNode, name: string): TestNode {
       const node = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
       node.setAttribute(AttributeData.Attribute.Name, name);
       return node;
     }
 
     /** The text of the block of the node, and of each of its tag lines. */
-    function placed(node: QueryNode): { block: string; tags: string[] } {
+    function placed(node: TestNode): { block: string; tags: string[] } {
       const rendered = render(modelOf());
       // The positions are those of the text in the editor, which has plain line breaks
       const text = rendered.text.replace(/\r\n?/g, '\n');
@@ -266,7 +265,7 @@ describe('render', () => {
     }));
 
     it('gives fetch and entity their own tag lines, and the block of fetch is the whole text', fakeAsync(() => {
-      const root = nodeTreeService.getNodeTree().value.root;
+      const root = nodeTreeService.root;
       const entity = entityNode();
       addAttribute(entity, 'name');
       const text = queryText();
@@ -278,7 +277,7 @@ describe('render', () => {
     }));
 
     it('leaves the comments before a node and after the root out of its block, and keeps the comments inside it', fakeAsync(() => {
-      const root = nodeTreeService.getNodeTree().value.root;
+      const root = nodeTreeService.root;
       const entity = entityNode();
       root.comments = { before: [' top '], after: [' end '], inside: [] };
       entity.comments = { before: [' before '], after: [' after '], inside: [' last '] };
@@ -331,7 +330,7 @@ describe('render', () => {
       nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
       const { spans } = render(modelOf());
 
-      const nodes = [...nodeTreeService.getNodeTree().value];
+      const nodes = nodeTreeService.nodes();
       expect(spans.size).toBe(nodes.length);
       nodes.forEach(node => expect(placed(node).tags[0].trimStart()).toMatch(new RegExp(`^<${node.tagName}[ >/]`)));
       flush();
@@ -339,7 +338,7 @@ describe('render', () => {
   });
 
   it('writes the tree as it is at the moment of the call', fakeAsync(() => {
-    const entity = nodeTreeService.getNodeTree().value.root.next;
+    const entity = nodeTreeService.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
 
     expect(queryText()).toBe('<fetch top="10">\n  <entity name="account" />\n</fetch>');

@@ -6,18 +6,18 @@ import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.
 import { validEntityMetadata$ } from '../control-panel/query-forms/helpers/entity-metadata';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
-import { QueryNode } from '../models/query-node';
 import { BuilderDriver, DriverOptions } from '../parity/builder-driver';
 import { account, attribute, contactLink } from '../parity/cases/case-xml';
 import { NodePath } from '../parity/case-types';
 import { QueryTreeButtonBlockComponent } from '../query-tree-button-block/query-tree-button-block.component';
 import { EditorTextService } from './editor-text.service';
-import { NodeTreeService } from './node-tree.service';
 import { EntityNameState, QueryChecksService } from './query-checks.service';
 import { QueryActionsService } from './shortcuts/query-actions.service';
 import { UnparsedEditsService } from './unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from './unparsed-edits-testing';
 import { XmlExecutorService } from './xml-executor.service';
+import { NodeTreeService } from './node-tree.service';
+import { TestNode, testQuery } from './query-testing';
 
 const QUERY = account(attribute('name="name"') + contactLink('', attribute('name="fullname"')));
 
@@ -29,8 +29,8 @@ function start(xml: string, options?: DriverOptions) {
   expect(driver.load(xml).errors).toEqual([]);
   driver.settle();
   const checks = TestBed.inject(QueryChecksService);
-  const nodeTree = TestBed.inject(NodeTreeService);
-  const node = (path: NodePath): QueryNode => driver.node(path);
+  const nodeTree = testQuery();
+  const node = (path: NodePath): TestNode => driver.node(path);
   return { driver, checks, nodeTree, node };
 }
 
@@ -82,8 +82,10 @@ describe('QueryChecksService', () => {
 
   describe('a node that was just added', () => {
     it('says nothing until it is checked', async () => {
-      const { checks, nodeTree, node } = start(QUERY);
-      const added = nodeTree.addNode(QueryNodeData.Attribute.NodeName, node('entity'));
+      const { checks, node } = start(QUERY);
+      // Added to the old tree, so that the store does not have the node yet
+      const oldTree = TestBed.inject(NodeTreeService);
+      const added = oldTree.addNode(QueryNodeData.Attribute.NodeName, oldTree.findNode(node('entity').id));
       const said: string[][] = [];
       checks.nodeErrors$(added.id).subscribe(errors => said.push(errors.map(error => error.message)));
       expect(said).toEqual([]);

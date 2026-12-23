@@ -16,15 +16,15 @@ import { NotificationService } from 'src/app/services/notification.service';
 import { SessionStore } from 'src/app/services/session-store';
 import { sessionOf } from 'src/app/services/session-store.testing';
 import { NodeErrors, NodeError } from '../models/node-errors';
+import { indexOf } from '../core/tree-index';
 import { NODE_TAGS, NODE_TYPES } from '../models/node-types';
-import { QueryNode } from '../models/query-node';
 import { QueryTreeButtonBlockComponent } from '../query-tree-button-block/query-tree-button-block.component';
-import { NodeTreeService } from '../services/node-tree.service';
 import { QueryChecks, QueryChecksService, nodeErrorOf } from '../services/query-checks.service';
 import { XmlParseResult, XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
 import { EnvironmentName, ErrorsByNode, NodePath, ParityEvent, QUERY, ReportedError, ServerBehaviour } from './case-types';
 import { ENVIRONMENT_URLS, FakeDataverse } from './fake-dataverse';
 import { queryText } from '../services/query-model-testing';
+import { TestNode, testQuery } from '../services/query-testing';
 
 export interface DriverOptions {
   environment?: EnvironmentName;
@@ -125,8 +125,8 @@ export class BuilderDriver {
       result[QUERY] = ofQuery.map(problem => report(nodeErrorOf(problem)));
     }
 
-    for (const [node, path] of this.paths()) {
-      const ofNode = byNode.get(node.id)?.problems;
+    for (const [id, path] of this.paths()) {
+      const ofNode = byNode.get(id)?.problems;
       if (ofNode?.length) {
         result[path] = ofNode.map(problem => report(nodeErrorOf(problem)));
       }
@@ -138,15 +138,15 @@ export class BuilderDriver {
   /** The errors that keep the query from running, as Execute lists them. */
   executeErrors(): ErrorsByNode {
     const paths = this.paths();
-    return Object.fromEntries(this.listed.map(group => [group.node ? paths.get(group.node) : QUERY, group.errors.map(report)]));
+    return Object.fromEntries(this.listed.map(group => [group.node ? paths.get(group.node.id) : QUERY, group.errors.map(report)]));
   }
 
   /** The nodes that wait for metadata and have no error to show. */
   checking(): NodePath[] {
     const { byNode } = this.checks();
     return [...this.paths()]
-      .filter(([node]) => {
-        const checked = byNode.get(node.id);
+      .filter(([id]) => {
+        const checked = byNode.get(id);
         return !checked || (checked.checkingFields.size > 0 && checked.errors.length === 0);
       })
       .map(([, path]) => path)
@@ -157,20 +157,21 @@ export class BuilderDriver {
     return this.server.takeRequests();
   }
 
-  node(path: NodePath): QueryNode {
+  node(path: NodePath): TestNode {
     const found = [...this.paths()].find(([, other]) => other === path);
     if (!found) {
       throw new Error(`No node at ${path}: ${[...this.paths().values()].join(', ')}`);
     }
-    return found[0];
+    return testQuery().node(found[0]);
   }
 
   collapsedPaths(): NodePath[] {
-    return [...this.paths()].filter(([node]) => !node.isExpanded).map(([, path]) => path);
+    const { collapsedIds } = testQuery().state;
+    return [...this.paths()].filter(([id]) => collapsedIds.has(id)).map(([, path]) => path);
   }
 
   selectedPath(): NodePath {
-    return this.paths().get(TestBed.inject(NodeTreeService).selectedNode)!;
+    return this.paths().get(testQuery().state.selectedId)!;
   }
 
   /** Answers the requests that wait. */
@@ -184,21 +185,24 @@ export class BuilderDriver {
     return TestBed.inject(QueryChecksService).current()!;
   }
 
-  protected paths(): Map<QueryNode, NodePath> {
-    const paths = new Map<QueryNode, NodePath>();
+  /** Nodes by their id, top to bottom, with their place. */
+  protected paths(): Map<string, NodePath> {
+    const { nodes, parentOf } = indexOf(testQuery().state.tree);
+    const paths = new Map<string, NodePath>();
     const siblings = new Map<string, number>();
 
-    for (let node: QueryNode | null | undefined = TestBed.inject(NodeTreeService).getNodeTree().value.root; node; node = node.next) {
-      if (!node.parent) {
-        paths.set(node, node.tagName);
+    for (const node of nodes) {
+      const parent = parentOf.get(node.id);
+      if (!parent) {
+        paths.set(node.id, node.tag);
         continue;
       }
 
-      const under = node.parent.parent ? `${paths.get(node.parent)}/` : '';
-      const path = `${under}${node.tagName}`;
+      const under = parentOf.has(parent.id) ? `${paths.get(parent.id)}/` : '';
+      const path = `${under}${node.tag}`;
       const index = siblings.get(path) ?? 0;
       siblings.set(path, index + 1);
-      paths.set(node, index ? `${path}[${index}]` : path);
+      paths.set(node.id, index ? `${path}[${index}]` : path);
     }
 
     return paths;

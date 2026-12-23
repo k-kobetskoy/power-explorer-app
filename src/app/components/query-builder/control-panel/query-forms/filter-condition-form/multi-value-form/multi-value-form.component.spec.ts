@@ -3,24 +3,23 @@ import { DestroyRef } from '@angular/core';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { MultiValueFormComponent } from './multi-value-form.component';
 import { valueNodes, valueText } from '../../../../services/value-nodes-testing';
-import { NodeTreeService } from '../../../../services/node-tree.service';
 import { EditorTextService } from '../../../../services/editor-text.service';
 import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../../../services/unparsed-edits-testing';
 import { QueryNodeData } from '../../../../models/constants/query-node-data';
 import { AttributeData, ValueAttributeData } from '../../../../models/constants/attribute-data';
-import { QueryNode } from '../../../../models/query-node';
 import { provideQueryBuilderTesting } from '../../../../services/query-builder-test-providers';
 import { FormErrors, FormErrorsFactory } from '../../shared/form-errors';
 import { VALUES_FIELD } from '../../../../models/node-errors';
 import { queryText } from '../../../../services/query-model-testing';
+import { TestNode, TestQuery, testQuery } from '../../../../services/query-testing';
 
 describe('MultiValueFormComponent', () => {
   let dialog: FakeDialogService;
   let fixture: ComponentFixture<MultiValueFormComponent>;
   let el: HTMLElement;
-  let condition: QueryNode;
-  let tree: NodeTreeService;
+  let condition: TestNode;
+  let tree: TestQuery;
   let errors: FormErrors;
 
   function setup(operator = 'in', initial: string[] = []) {
@@ -29,8 +28,8 @@ describe('MultiValueFormComponent', () => {
       imports: [MultiValueFormComponent],
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
-    tree = TestBed.inject(NodeTreeService);
-    const entity = tree.getNodeTree().value.root.next;
+    tree = testQuery();
+    const entity = tree.root.next;
     condition = tree.addNode(QueryNodeData.Filter.NodeName, entity).next!;
     condition.setAttribute(AttributeData.Condition.Attribute, 'name');
     condition.setAttribute(AttributeData.Condition.Operator, operator);
@@ -255,7 +254,7 @@ describe('MultiValueFormComponent', () => {
     it('Remove all removes every value in one change and puts the focus in the field', fakeAsync(() => {
       setup('in', ['a', 'b', 'c']);
       let changes = 0;
-      tree.getNodeTree().subscribe(() => changes++);
+      tree.store.tree$.subscribe(() => changes++);
       changes = 0;
 
       button('Remove all')!.click();
@@ -492,7 +491,7 @@ describe('MultiValueFormComponent', () => {
     it('adds a pasted list of many values in one change of the tree', fakeAsync(() => {
       setup('in');
       let changes = 0;
-      tree.getNodeTree().subscribe(() => changes++);
+      tree.store.tree$.subscribe(() => changes++);
       changes = 0;
 
       paste(Array.from({ length: 200 }, (_, index) => `v${index}`).join('\n'));
@@ -574,7 +573,7 @@ describe('MultiValueFormComponent', () => {
     it('writes nothing when the form opens, with or without values', fakeAsync(() => {
       setup('between', ['1']);
       let changes = 0;
-      tree.treeChanged$.subscribe(() => changes++);
+      tree.changes$.subscribe(() => changes++);
 
       settle();
       tick(100);

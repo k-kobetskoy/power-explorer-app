@@ -4,21 +4,20 @@ import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick
 import { BehaviorSubject, NEVER, Observable } from 'rxjs';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { AttributeData } from '../../models/constants/attribute-data';
-import { QueryNode } from '../../models/query-node';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { TreePanelComponent } from '../../tree-panel/tree-panel.component';
 import { ControlPanelComponent } from '../control-panel.component';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 describe('Query forms: lists of suggestions', () => {
   const entities: EntityModel[] = ['account', 'contact', 'lead']
     .map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }));
 
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let entityService: EntityEntityService;
-  let entity: QueryNode;
+  let entity: TestNode;
 
   /** The list is read from the cache, as the loader does it: the spinner of the call is raised by the request and lowered when the list arrives. */
   function fromCache() {
@@ -51,8 +50,8 @@ describe('Query forms: lists of suggestions', () => {
       ]
     });
     entityService = TestBed.inject(EntityEntityService);
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
 
@@ -62,8 +61,8 @@ describe('Query forms: lists of suggestions', () => {
     fixture.detectChanges();
   }
 
-  function select(node: QueryNode): void {
-    nodeTree.selectedNode$ = node;
+  function select(node: TestNode): void {
+    nodeTree.selectedNode = node;
     settle();
   }
 
