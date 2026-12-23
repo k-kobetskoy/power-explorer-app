@@ -5,13 +5,12 @@ import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { readFetchXml } from './fetch-xml-reader';
 import { lintFetchXml } from './linter-provider.service';
-import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
 import { SkipValidationService } from '../skip-validation.service';
-import { QueryNode } from '../../models/query-node';
 import { NODE_TAGS, NODE_TYPES, NodeTag } from '../../models/node-types';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { queryText } from '../query-model-testing';
+import { TestNode, TestQuery, testQuery } from '../query-testing';
 
 /** A query with one element of the given type, with the attributes the test gives it. */
 function queryWith(tag: NodeTag, attributes: string): string {
@@ -36,7 +35,7 @@ function queryWith(tag: NodeTag, attributes: string): string {
 
 describe('Parse and the registry of node types', () => {
   let parseService: XmlParseService;
-  let nodeTreeService: NodeTreeService;
+  let nodeTreeService: TestQuery;
   let skipValidation: SkipValidationService;
   let view: EditorView;
 
@@ -46,17 +45,17 @@ describe('Parse and the registry of node types', () => {
     return parseService.parseXmlManually(view);
   }
 
-  function nodes(): QueryNode[] {
-    return [...nodeTreeService.getNodeTree().value];
+  function nodes(): TestNode[] {
+    return nodeTreeService.nodes();
   }
 
-  function nodeOf(tag: NodeTag): QueryNode {
+  function nodeOf(tag: NodeTag): TestNode {
     return nodes().find(node => node.tagName === tag)!;
   }
 
   function rendered(): string {
     tick(50);
-    return nodeTreeService.xmlRequest$.value;
+    return queryText();
   }
 
   beforeEach(() => {
@@ -69,9 +68,8 @@ describe('Parse and the registry of node types', () => {
           } }]
     });
     parseService = TestBed.inject(XmlParseService);
-    nodeTreeService = TestBed.inject(NodeTreeService);
+    nodeTreeService = testQuery();
     skipValidation = TestBed.inject(SkipValidationService);
-    TestBed.inject(QueryRenderService);
   });
 
   afterEach(() => view?.destroy());
@@ -83,7 +81,7 @@ describe('Parse and the registry of node types', () => {
           const result = parse(queryWith(tag, `${attribute.name}="v1"`));
 
           expect(result.errors).toEqual([]);
-          expect(nodeOf(tag).findAttribute(attribute.name)?.value$.value).toBe('v1');
+          expect(nodeOf(tag).value(attribute.name)).toBe('v1');
 
           // Rendered unchanged, unless it is a UI flag that is not FetchXML
           if (attribute.render === false) {
@@ -124,14 +122,14 @@ describe('Parse and the registry of node types', () => {
     for (const tag of NODE_TAGS) {
       it(`on <${tag}> is refused by Parse, which changes nothing`, fakeAsync(() => {
         parse(queryWith('fetch', 'top="3"'));
-        const before = nodeTreeService.getNodeTree().value;
+        const before = nodeTreeService.state.tree;
 
         const result = parse(queryWith(tag, 'foo="1"'));
         const line = queryWith(tag, 'foo="1"').split('\n').findIndex(text => text.includes('foo=')) + 1;
 
         expect(result.success).toBe(false);
         expect(result.errors).toEqual([`Line ${line}: unknown attribute foo on <${tag}>.`]);
-        expect(nodeTreeService.getNodeTree().value).toBe(before);
+        expect(nodeTreeService.state.tree).toBe(before);
         flush();
       }));
 
@@ -141,7 +139,7 @@ describe('Parse and the registry of node types', () => {
         const result = parse(queryWith(tag, 'foo="1"'));
 
         expect(result.errors).toEqual([]);
-        expect(nodeOf(tag).findAttribute('foo')?.value$.value).toBe('1');
+        expect(nodeOf(tag).value('foo')).toBe('1');
         expect(rendered()).toContain('foo="1"');
         flush();
       }));
@@ -303,12 +301,12 @@ describe('Parse and the registry of node types', () => {
       const text = '<fetch>\n  <entity name="account">\n    <filter>\n      <condition attribute="a" operator="eq" value="x&#10;y&#9;z&#13;" />\n    </filter>\n  </entity>\n</fetch>';
 
       expect(parse(text).errors).toEqual([]);
-      expect(nodeOf('condition').findAttribute('value')!.value$.value).toBe('x\ny\tz\r');
+      expect(nodeOf('condition').value('value')).toBe('x\ny\tz\r');
       const first = rendered();
 
       expect(first).toContain('value="x&#10;y&#9;z&#13;"');
       expect(parse(first).errors).toEqual([]);
-      expect(nodeOf('condition').findAttribute('value')!.value$.value).toBe('x\ny\tz\r');
+      expect(nodeOf('condition').value('value')).toBe('x\ny\tz\r');
       expect(rendered()).toBe(first);
       flush();
     }));

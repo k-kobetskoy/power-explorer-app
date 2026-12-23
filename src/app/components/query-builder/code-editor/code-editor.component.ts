@@ -1,11 +1,11 @@
-import { NodeTreeService } from '../services/node-tree.service';
 import { LinterProviderService, skipValidationChanged } from '../services/xml-parsing-services/linter-provider.service';
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, ViewEncapsulation, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild, ViewEncapsulation, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
-import { Observable, Subject, Subscription, asapScheduler, map, merge, observeOn, skip, tap } from 'rxjs';
-import { QueryRenderService } from '../services/query-render.service';
-import { QueryNode } from '../models/query-node';
+import { Subject, Subscription, asapScheduler, map, merge, observeOn, skip, tap } from 'rxjs';
+import { BuilderState } from '../core/command';
+import { RenderedTree, render } from '../core/render';
 import { NodeSpan } from '../models/rendered-xml';
+import { QueryStore } from '../store/query-store';
 
 import { xml } from "@codemirror/lang-xml";
 import { Compartment, EditorState, Extension, Transaction } from '@codemirror/state';
@@ -41,6 +41,8 @@ import { SHORTCUT_TABLE, codeMirrorKey, tooltipWithKeys } from '../services/shor
 import { EDITOR_KEYMAP } from '../services/shortcuts/editor-keymap';
 import { ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
 import { QueryActionsService } from '../services/shortcuts/query-actions.service';
+import { BuilderCommandsService } from '../services/builder-commands.service';
+import { focusKeepingListClosed } from '../control-panel/query-forms/helpers/clear-field';
 
 /** The Parse button floats over the bottom of the editor: a line under it is as good as hidden. */
 const PARSE_BAR_HEIGHT = 44;
@@ -74,21 +76,22 @@ export function fetchXmlElementSpecs(): XmlElementSpecs {
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
+export class CodeEditorComponent implements AfterViewInit, OnDestroy {
   @ViewChild('myeditor') myEditor: ElementRef;
   @ViewChild('editorContainer') editorContainer: ElementRef<HTMLElement>;
 
-  xmlRequest$: Observable<string>;
   private editorView: EditorView;
   // Holds the light or dark theme so it can be swapped without recreating the editor
   private themeCompartment = new Compartment();
   private themeSubscription: Subscription;
   private skipValidationSubscription: Subscription;
-  private xmlRequestSubscription: Subscription;
+  private treeSubscription: Subscription;
   private highlightSubscription: Subscription;
   private resizeObserver: ResizeObserver;
-  /** The node the tree has selected, whose lines the editor marks. */
-  private selectedNode: QueryNode | null = null;
+  /** The last render of the tree: the places of the nodes belong to its text. */
+  private rendered: RenderedTree = { text: '', spans: new Map() };
+  /** The node the tree has selected, whose lines the editor marks. The epoch is that of the query it is in. */
+  private selection: { id: string; epoch: number } | null = null;
   /** A new node is selected and the editor has not shown it yet: it scrolls to it once, if it is out of sight. */
   private scrollToSelection = false;
   private readonly highlightInputs$ = new Subject<void>();
@@ -96,6 +99,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   private historyCompartment = new Compartment();
   private readonly editorText = inject(EditorTextService);
   private readonly unparsedEdits = inject(UnparsedEditsService);
+  private readonly commands = inject(BuilderCommandsService);
   private readonly shortcuts = inject(ShortcutDispatcherService);
   private unregisterEditor: () => void;
   private unregisterParse: () => void;
@@ -106,8 +110,6 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   private shortcutKeysSubscription: Subscription;
   /** The Parse button says what the Parse key is now. */
   readonly parseTooltip$ = this.shortcutKeys.keys$('parse').pipe(map(keys => `${tooltipWithKeys('Load the XML into the query tree', keys)}. From the editor: Esc, then Tab.`));
-  /** The text the tree rendered last. The editor text that differs from it holds edits the tree does not have. */
-  private shownXml = '';
   /** Set while a Parse or a discard replaces the edits, which a render from the tree must not do otherwise. */
   private replacingEdits = false;
   readonly hasUnparsedEdits$ = this.unparsedEdits.hasEdits$;
@@ -135,18 +137,12 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
   });
 
   constructor(
-    private nodeTreeProcessor: NodeTreeService,
+    private store: QueryStore,
     private linterProviderService: LinterProviderService,
-    private queryRendererService: QueryRenderService,
     private xmlParseService: XmlParseService,
     private skipValidation: SkipValidationService,
     private themeService: ThemeService
   ) { }
-
-  ngOnInit() {
-    this.queryRendererService.renderXmlRequest();
-    this.xmlRequest$ = this.nodeTreeProcessor.xmlRequest$;
-  }
 
   ngAfterViewInit(): void {
     this.initializeCodeMirror();    
@@ -222,8 +218,9 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
       forceLinting(this.editorView);
     });
 
-    this.xmlRequestSubscription = this.xmlRequest$.subscribe(xml => this.renderFromTree(xml));
     this.watchSelectedNode();
+    // The same tree is not rendered again: a selection or a closed node changes nothing in the text
+    this.treeSubscription = this.store.tree$.subscribe(tree => this.renderFromTree(render(tree)));
 
     this.unregisterParse = this.queryActions.register('parse', {
       // The button is on the Xml tab only: a hidden tab has no size
@@ -236,7 +233,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.unregisterEditor = this.unparsedEdits.registerEditor({
       parse: options => this.parse(options),
-      showTree: () => this.runReplacingEdits(() => this.queryRendererService.renderXmlRequest()),
+      showTree: () => this.runReplacingEdits(() => this.showTree()),
       reveal: position => this.reveal(position)
     });
   }
@@ -277,19 +274,29 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     })));
   }
 
-  /**
-   * Shows the text the tree rendered. The same text changes nothing; otherwise only the part that differs is
-   * replaced, so the selection and the scroll position stay. The undo history is dropped: its steps would apply
-   * to text that is no longer there. Edits the tree does not have stay, unless a Parse or a discard replaces them.
-   */
-  private renderFromTree(text: string) {
-    const current = this.editorView.state.doc.toString();
-    const hadEdits = current !== inEditorForm(this.shownXml);
-    this.shownXml = text;
+  /** Gives the editor the text of the tree also when the tree did not change, which a discard needs. */
+  private showTree() {
+    this.renderFromTree(render(this.store.state.tree));
+  }
 
-    if (current === text || (hadEdits && !this.replacingEdits)) {
-      return;
-    }
+  private renderFromTree(rendered: RenderedTree) {
+    this.rendered = rendered;
+    const current = this.editorView.state.doc.toString();
+    const hadEdits = current !== inEditorForm(this.editorText.treeText);
+
+    this.editorText.giveTreeText(rendered.text, () => {
+      if (current !== rendered.text && (!hadEdits || this.replacingEdits)) {
+        this.replaceText(current, rendered.text);
+      }
+    });
+    this.highlightInputs$.next();
+  }
+
+  /**
+   * Only the part that differs is replaced, so the selection and the scroll position stay. The undo history is
+   * dropped: its steps would apply to text that is no longer there.
+   */
+  private replaceText(current: string, text: string) {
     let start = 0;
     const maxStart = Math.min(current.length, text.length);
     while (start < maxStart && current.charCodeAt(start) === text.charCodeAt(start)) start++;
@@ -314,8 +321,7 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   private watchSelectedNode() {
     this.highlightSubscription = merge(
-      this.nodeTreeProcessor.selectedNode$.pipe(tap(node => this.selectionChanged(node))),
-      this.nodeTreeProcessor.renderedXml$,
+      this.store.state$.pipe(tap(state => this.selectionChanged(state))),
       this.hasUnparsedEdits$,
       this.highlightInputs$
     ).pipe(observeOn(asapScheduler)).subscribe(() => this.refreshHighlight());
@@ -325,18 +331,19 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.resizeObserver.observe(this.editorView.scrollDOM);
   }
 
-  private selectionChanged(node: QueryNode) {
-    if (node === this.selectedNode) {
+  private selectionChanged({ selectedId, epoch }: BuilderState) {
+    // Undo and Parse put a new query in place: the node with the same id is a new selection there
+    if (this.selection?.id === selectedId && this.selection.epoch === epoch) {
       return;
     }
-    this.selectedNode = node;
+    this.selection = { id: selectedId, epoch };
     // Parse makes new nodes for the same selection, and the user stays where the text was edited
     this.scrollToSelection = !this.replacingEdits && !this.unparsedEdits.hasEdits;
   }
 
   private refreshHighlight() {
     const hasEdits = this.unparsedEdits.hasEdits;
-    const span = hasEdits || !this.selectedNode ? undefined : this.nodeTreeProcessor.renderedXml$.value?.spans.get(this.selectedNode);
+    const span = hasEdits || !this.selection ? undefined : this.rendered.spans.get(this.selection.id);
 
     if (hasEdits) {
       this.scrollToSelection = false;
@@ -372,20 +379,32 @@ export class CodeEditorComponent implements OnInit, AfterViewInit, OnDestroy {
     this.themeSubscription?.unsubscribe();
     this.shortcutKeysSubscription?.unsubscribe();
     this.skipValidationSubscription?.unsubscribe();
-    this.xmlRequestSubscription?.unsubscribe();
+    this.treeSubscription?.unsubscribe();
     this.unregisterEditor?.();
     this.unregisterParse?.();
     this.metadataNames.dispose();
     this.editorView?.destroy();
-    this.editorText.publish('');
+    this.editorText.giveTreeText('', () => this.editorText.publish(''));
   }
 
   /** The Parse button, and the Parse key. */
   parseXml(): XmlParseResult | undefined {
-    return this.editorView ? this.parse({ queryNotRun: false }) : undefined;
+    if (!this.editorView) {
+      return undefined;
+    }
+
+    // A form field applies its text as the focus leaves, and the editor then shows it. This must happen before
+    // the parse: during the parse the tree text replaces the text that is being parsed
+    const field = this.commands.leaveFormField();
+    const result = this.parse({ queryNotRun: false });
+    if (!result.success && field) {
+      focusKeepingListClosed(field);
+    }
+    return result;
   }
 
   private parse(options: { queryNotRun: boolean }): XmlParseResult {
+    // The new tree is rendered by the subscription, while the edits may still be replaced
     return this.runReplacingEdits(() => this.xmlParseService.parseXmlManually(this.editorView, options));
   }
 

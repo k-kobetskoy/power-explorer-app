@@ -1,6 +1,6 @@
-<app-form-shell [selectedNode]="selectedNode()">
+<app-form-shell [nodeId]="nodeId()">
         <div class="form-flex">
-          <app-entity-hint class="input-full-width" [node]="selectedNode()" />
+          <app-entity-hint class="input-full-width" [nodeId]="nodeId()" />
 
           <div class="flex flex-col gap-1.5 input-full-width">
             <app-float-field label="Filter type" for="filter-type" [appFieldErrors]="errors.field('type')">

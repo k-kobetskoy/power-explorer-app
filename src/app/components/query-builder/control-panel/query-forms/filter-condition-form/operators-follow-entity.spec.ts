@@ -5,20 +5,19 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { of } from 'rxjs';
-import { QueryNode } from '../../../models/query-node';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../../services/entity-services/link-entity.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { ScalarValueFormComponent } from './scalar-value-form/scalar-value-form.component';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
 
 // PER-142: the lookup and the hierarchy operators follow the entity a condition names with entityname
 describe('Operators of a condition follow the entity it names', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let getLookupTargets: Mock;
   let getHierarchyKeys: Mock;
@@ -53,7 +52,7 @@ describe('Operators of a condition follow the entity it names', () => {
     getHierarchyKeys = vi.spyOn(attributeService, 'getHierarchyKeys').mockImplementation(entity => of(entity === 'contact' ? ['contactid'] : []));
     vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -75,7 +74,7 @@ describe('Operators of a condition follow the entity it names', () => {
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
     tick(50);
-    nodeTree.selectedNode$ = [...nodeTree.getNodeTree().value].find((node: QueryNode) => node.tagName === 'condition')!;
+    nodeTree.selectedNode = nodeTree.nodes().find((node: TestNode) => node.tagName === 'condition')!;
     settle();
   }
 

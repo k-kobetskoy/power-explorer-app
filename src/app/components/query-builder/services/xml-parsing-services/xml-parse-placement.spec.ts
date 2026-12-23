@@ -4,12 +4,12 @@ import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { lintFetchXml } from './linter-provider.service';
-import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
 import { SkipValidationService } from '../skip-validation.service';
 import { NODE_TAGS, NODE_TYPES, NodeTag } from '../../models/node-types';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { queryText } from '../query-model-testing';
+import { TestQuery, testQuery } from '../query-testing';
 
 /** Elements that FetchXML does not allow where they stand, with the line Parse reports and its message. */
 const misplaced: { name: string, text: string, line: number, message: string }[] = [
@@ -40,7 +40,7 @@ const misplaced: { name: string, text: string, line: number, message: string }[]
 
 describe('Parse: where an element may stand', () => {
   let parseService: XmlParseService;
-  let nodeTreeService: NodeTreeService;
+  let nodeTreeService: TestQuery;
   let skipValidation: SkipValidationService;
   let view: EditorView;
 
@@ -52,7 +52,7 @@ describe('Parse: where an element may stand', () => {
 
   function rendered(): string {
     tick(50);
-    return nodeTreeService.xmlRequest$.value;
+    return queryText();
   }
 
   beforeEach(() => {
@@ -65,9 +65,8 @@ describe('Parse: where an element may stand', () => {
           } }]
     });
     parseService = TestBed.inject(XmlParseService);
-    nodeTreeService = TestBed.inject(NodeTreeService);
+    nodeTreeService = testQuery();
     skipValidation = TestBed.inject(SkipValidationService);
-    TestBed.inject(QueryRenderService);
   });
 
   afterEach(() => view?.destroy());
@@ -76,13 +75,13 @@ describe('Parse: where an element may stand', () => {
     for (const { name, text, line, message } of misplaced) {
       it(`${name} is refused by Parse, which changes nothing`, fakeAsync(() => {
         parse('<fetch top="3">\n  <entity name="account" />\n</fetch>');
-        const before = nodeTreeService.getNodeTree().value;
+        const before = nodeTreeService.state.tree;
 
         const result = parse(text);
 
         expect(result.success).toBe(false);
         expect(result.errors).toEqual([`Line ${line}: ${message}`]);
-        expect(nodeTreeService.getNodeTree().value).toBe(before);
+        expect(nodeTreeService.state.tree).toBe(before);
         flush();
       }));
 

@@ -2,31 +2,29 @@ import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
-import { NodeTreeService } from './node-tree.service';
-import { QueryNode } from '../models/query-node';
 import { XmlParseService } from './xml-parsing-services/xml-parse.service';
-import { QueryRenderService } from './query-render.service';
-import { findQueryWarnings } from './query-warnings';
+import { findWarnings, warningMessages } from '../core/warnings';
 import { buildColumnPlan } from './result-table/column-plan';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
+import { modelOf, queryText } from './query-model-testing';
+import { TestNode, TestQuery, testQuery } from './query-testing';
 
 describe('<all-attributes/>', () => {
-  let nodeTreeService: NodeTreeService;
+  let nodeTreeService: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTreeService = TestBed.inject(NodeTreeService);
+    nodeTreeService = testQuery();
     parseService = TestBed.inject(XmlParseService);
-    TestBed.inject(QueryRenderService);
   });
 
   afterEach(() => view?.destroy());
 
-  const root = () => nodeTreeService.getNodeTree().value.root;
+  const root = () => nodeTreeService.root;
 
-  function parse(text: string): QueryNode {
+  function parse(text: string): TestNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
@@ -34,7 +32,7 @@ describe('<all-attributes/>', () => {
   }
 
   const all = () => {
-    const result: QueryNode[] = [];
+    const result: TestNode[] = [];
     for (let node = root().next; node; node = node.next) {
       if (node.tagName === 'all-attributes') result.push(node);
     }
@@ -58,14 +56,14 @@ describe('<all-attributes/>', () => {
     parse(text);
     expect(all().length).toBe(3);
     tick(50);
-    expect(nodeTreeService.xmlRequest$.value).toBe(text);
+    expect(queryText()).toBe(text);
     flush();
   }));
 
   it('is rendered before the attributes', fakeAsync(() => {
     parse('<fetch><entity name="account"><attribute name="name" /><all-attributes /></entity></fetch>');
     tick(50);
-    expect(nodeTreeService.xmlRequest$.value).toBe([
+    expect(queryText()).toBe([
       '<fetch>',
       '  <entity name="account">',
       '    <all-attributes />',
@@ -94,47 +92,49 @@ describe('<all-attributes/>', () => {
 
   describe('column plan', () => {
     it('asks for all columns, also next to explicit attributes', fakeAsync(() => {
-      const plan = buildColumnPlan(parse(`<fetch><entity name="account"><all-attributes /><attribute name="name" />
-        <link-entity name="contact" from="a" to="b"><all-attributes /></link-entity></entity></fetch>`));
+      const plan = buildColumnPlan(modelOf(parse(`<fetch><entity name="account"><all-attributes /><attribute name="name" />
+        <link-entity name="contact" from="a" to="b"><all-attributes /></link-entity></entity></fetch>`)));
       expect(plan.entities.map(entity => entity.allAttributes)).toEqual([true, true]);
       flush();
     }));
 
     it('keeps explicit attributes only when there is no all-attributes', fakeAsync(() => {
-      const plan = buildColumnPlan(parse('<fetch><entity name="account"><attribute name="name" /></entity></fetch>'));
+      const plan = buildColumnPlan(modelOf(parse('<fetch><entity name="account"><attribute name="name" /></entity></fetch>')));
       expect(plan.entities[0].allAttributes).toBe(false);
       flush();
     }));
 
     it('does not ask for all columns in an aggregate query', fakeAsync(() => {
-      const plan = buildColumnPlan(parse('<fetch aggregate="true"><entity name="account"><all-attributes /></entity></fetch>'));
+      const plan = buildColumnPlan(modelOf(parse('<fetch aggregate="true"><entity name="account"><all-attributes /></entity></fetch>')));
       expect(plan.entities[0].allAttributes).toBe(false);
       flush();
     }));
   });
 
   describe('warnings', () => {
+    const messagesOf = (root: TestNode) => warningMessages(findWarnings(modelOf(root)));
+
     it('flags both of two in one entity', fakeAsync(() => {
-      const warnings = findQueryWarnings(parse('<fetch><entity name="account"><all-attributes /><all-attributes /></entity></fetch>'));
-      expect(all().map(node => warnings.has(node))).toEqual([true, true]);
+      const warnings = messagesOf(parse('<fetch><entity name="account"><all-attributes /><all-attributes /></entity></fetch>'));
+      expect(all().map(node => warnings.has(node.id))).toEqual([true, true]);
       flush();
     }));
 
     it('flags one next to an attribute in a plain query', fakeAsync(() => {
-      const warnings = findQueryWarnings(parse('<fetch><entity name="account"><all-attributes /><attribute name="name" /></entity></fetch>'));
-      expect(warnings.get(all()[0])!.length).toBe(1);
-      expect(warnings.get(all()[0])![0]).toContain('redundant');
+      const warnings = messagesOf(parse('<fetch><entity name="account"><all-attributes /><attribute name="name" /></entity></fetch>'));
+      expect(warnings.get(all()[0].id)!.length).toBe(1);
+      expect(warnings.get(all()[0].id)![0]).toContain('redundant');
       flush();
     }));
 
     it('flags one in an aggregate query', fakeAsync(() => {
-      const warnings = findQueryWarnings(parse('<fetch aggregate="true"><entity name="account"><all-attributes /></entity></fetch>'));
-      expect(warnings.get(all()[0])![0]).toContain('aggregate');
+      const warnings = messagesOf(parse('<fetch aggregate="true"><entity name="account"><all-attributes /></entity></fetch>'));
+      expect(warnings.get(all()[0].id)![0]).toContain('aggregate');
       flush();
     }));
 
     it('does not flag a lone one, nor one per entity', fakeAsync(() => {
-      const warnings = findQueryWarnings(parse(`<fetch><entity name="account"><all-attributes />
+      const warnings = messagesOf(parse(`<fetch><entity name="account"><all-attributes />
         <link-entity name="contact" from="a" to="b"><all-attributes /></link-entity></entity></fetch>`));
       expect(warnings.size).toBe(0);
       flush();

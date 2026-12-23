@@ -1,10 +1,10 @@
-<app-form-shell [selectedNode]="selectedNode()">
+<app-form-shell [nodeId]="nodeId()">
 
         <div class="form-flex">
 
-          <app-entity-hint class="input-full-width" [node]="selectedNode()" />
+          <app-entity-hint class="input-full-width" [nodeId]="nodeId()" />
 
-          <app-entity-field class="input-full-width" [node]="selectedNode()" [errors]="errors" />
+          <app-entity-field class="input-full-width" [nodeId]="nodeId()" [errors]="errors" />
 
           <div class="flex flex-col gap-1.5 input-full-width">
             <app-float-field label="Attribute" for="condition-attribute" [appFieldErrors]="errors.field('attribute')">
@@ -43,34 +43,34 @@
               @switch (getFilterOperatorType(attribute)) {
                 @case (FilterOperatorTypes.NUMBER) {
                   <app-scalar-value-form class="input-full-width"
-                    [filterType]="FilterOperatorTypes.NUMBER" [selectedNode]="selectedNode()" [errors]="errors"
+                    [filterType]="FilterOperatorTypes.NUMBER" [nodeId]="nodeId()" [errors]="errors"
                   [attributeValue]="attribute.logicalName" [attributeType]="attribute.attributeType"></app-scalar-value-form>
                 }
                 @case (FilterOperatorTypes.BOOLEAN) {
                   <app-option-value-form class="input-full-width" source="boolean"
-                    [selectedNode]="selectedNode()" [errors]="errors" [attributeValue]="attribute.logicalName" [attributeType]="attribute.attributeType"></app-option-value-form>
+                    [nodeId]="nodeId()" [errors]="errors" [attributeValue]="attribute.logicalName" [attributeType]="attribute.attributeType"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.ID) {
                   <app-scalar-value-form class="input-full-width"
-                    [filterType]="FilterOperatorTypes.ID" [selectedNode]="selectedNode()" [errors]="errors"
+                    [filterType]="FilterOperatorTypes.ID" [nodeId]="nodeId()" [errors]="errors"
                   [attributeValue]="attribute.logicalName" [attributeType]="attribute.attributeType"></app-scalar-value-form>
                 }
                 @case (FilterOperatorTypes.PICKLIST) {
                   <app-option-value-form class="input-full-width" source="picklist"
-                    [selectedNode]="selectedNode()" [errors]="errors" [attributeValue]="attribute.logicalName" [attributeType]="attribute.attributeType"></app-option-value-form>
+                    [nodeId]="nodeId()" [errors]="errors" [attributeValue]="attribute.logicalName" [attributeType]="attribute.attributeType"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.STATUS) {
                   <app-option-value-form class="input-full-width" source="status"
-                    [selectedNode]="selectedNode()" [errors]="errors" [attributeValue]="attribute.logicalName" [attributeType]="attribute.attributeType"></app-option-value-form>
+                    [nodeId]="nodeId()" [errors]="errors" [attributeValue]="attribute.logicalName" [attributeType]="attribute.attributeType"></app-option-value-form>
                 }
                 @case (FilterOperatorTypes.DATE_TIME) {
                   <app-scalar-value-form class="input-full-width"
-                    [filterType]="FilterOperatorTypes.DATE_TIME" [selectedNode]="selectedNode()" [errors]="errors"
+                    [filterType]="FilterOperatorTypes.DATE_TIME" [nodeId]="nodeId()" [errors]="errors"
                   [attributeValue]="attribute.logicalName" [attributeType]="attribute.attributeType"></app-scalar-value-form>
                 }
                 @case (FilterOperatorTypes.STRING) {
                   <app-string-form class="input-full-width"
-                  [selectedNode]="selectedNode()" [errors]="errors" [attributeValue]="attribute.logicalName" [attributeType]="attribute.attributeType"></app-string-form>
+                  [nodeId]="nodeId()" [errors]="errors" [attributeValue]="attribute.logicalName" [attributeType]="attribute.attributeType"></app-string-form>
                 }
               }
               }
