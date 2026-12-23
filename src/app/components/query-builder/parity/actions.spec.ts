@@ -1,7 +1,9 @@
 /** What each action of the user gives: the XML, the selected node, and what Undo and Redo do after it. */
-import { fakeAsync } from '@angular/core/testing';
+import { TestBed, fakeAsync } from '@angular/core/testing';
+import { QueryStore } from '../store/query-store';
 import { ALL_CASES, arrange, checkHistory } from './action-runner';
 import { ActionCase } from './action-types';
+import { expectSameAfterRoundTrip } from './round-trip-check';
 
 function runActionCase(testCase: ActionCase): void {
   const arranged = arrange(testCase);
@@ -12,6 +14,7 @@ function runActionCase(testCase: ActionCase): void {
   expect(driver.state()).toEqual(testCase.expected);
   expect(driver.editorXml()).toBe(testCase.expected.xml);
   expect(driver.questions).toBe(0);
+  expectSameAfterRoundTrip(TestBed.inject(QueryStore).state.tree);
 
   checkHistory(arranged, testCase);
   driver.destroy();

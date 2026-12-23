@@ -1,5 +1,5 @@
 /**
- * The validation of a query as one pure function. It does not replace the validation of the app yet.
+ * The validation of a query as one pure function.
  * A caller loads what `needs` lists and runs it again with the new metadata.
  */
 import { findAttributeType, NODE_TYPES } from '../models/node-types';

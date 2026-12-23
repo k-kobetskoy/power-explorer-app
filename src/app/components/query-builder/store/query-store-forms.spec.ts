@@ -57,7 +57,11 @@ describe('QueryStore with the forms', () => {
       ['a pick', { pick: 'name', on: ATTRIBUTE, option: 'name' }],
       ['Parse', { parse: AGGREGATE }],
       ['Undo', { undo: true }],
-      ['a command on the structure', { add: 'order', to: 'entity' }],
+      ['Add', { add: 'order', to: 'entity' }],
+      ['Delete', { remove: ATTRIBUTE, via: 'row' }],
+      ['Duplicate', { duplicate: ATTRIBUTE }],
+      ['Move', { move: 'entity/filter/condition[1]', by: -1 }],
+      ['Turn off', { turnOff: ATTRIBUTE }],
     ];
 
     for (const [name, action] of actions) {
