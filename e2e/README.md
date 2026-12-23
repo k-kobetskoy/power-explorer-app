@@ -321,6 +321,12 @@ The scenarios for PER-249:
 |---|---|---|
 | `aggregate-forms.spec.ts`: a column with Group by, Date grouping Month and UTC is changed to Sum in the form: one click on Undo brings all three fields back, and Redo gives Sum again | PER-249 | metadata of `systemuser` |
 
+The scenarios for PER-250:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `form-state-condition.spec.ts`: another column is picked from the list over an In condition with two values: one click on Undo brings back the column, the operator and both values, and Redo drops them again | PER-250 | metadata of `account` |
+
 ### Spec files per step of the epic
 
 Run the files of the step on the branch of its task. A form that moves to another step takes its `form-state-*` file with it. Names are without `.spec.ts`.

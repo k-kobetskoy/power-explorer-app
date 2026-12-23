@@ -1,8 +1,10 @@
 import { Observable, Subject, concat, of } from 'rxjs';
 import { catchError, distinctUntilChanged, map, shareReplay, switchMap, take, tap } from 'rxjs/operators';
+import { entityNamesOf } from '../../../core/entity-names';
+import { ModelNode, attributeValue } from '../../../core/model-node';
+import { indexOf } from '../../../core/tree-index';
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { QueryNode } from '../../../models/query-node';
-import { findEntityNamedBy } from '../../../services/column-owner';
 import type { QueryChecksService } from '../../../services/query-checks.service';
 
 /** A list (or other metadata) that belongs to an entity, and how to load it. */
@@ -104,49 +106,44 @@ export function parentEntityMetadata$<T>(checks: QueryChecksService, parentEntit
   return validEntityMetadata$(checks, parentEntityId, source);
 }
 
-/** The `entityname` of a condition or an order, '' while it has none. Follows the attribute being added, changed or removed. */
-function columnOwnerEntityName$(node: QueryNode): Observable<string> {
-  return node.attributes$.pipe(
-    map(attributes => attributes.find(attribute => attribute.editorName === AttributeNames.conditionEntity)),
-    distinctUntilChanged(),
-    switchMap(attribute => attribute ? attribute.value$ : of('')),
-    distinctUntilChanged()
-  );
-}
-
 /**
- * Whether the entity a condition or an order reads its column from has a valid name: the one `entityname` names,
- * or the parent entity when the node has none. False when `entityname` names no entity.
+ * The id of the entity a condition or an order reads its column from: the one `entityname` names, or the one the
+ * node sits in. Null when `entityname` names no entity. An id, so that an edit of the query does not load anything again.
  */
-export function columnOwnerIsValid$(checks: QueryChecksService, node: QueryNode): Observable<boolean> {
-  return columnOwnerEntityName$(node).pipe(
-    switchMap(entityName => {
-      if (!entityName) {
-        return entityNameIsValid$(checks, node.getParentEntity()?.id);
-      }
-      const owner = findEntityNamedBy(node, entityName);
-      return owner ? entityNameIsValid$(checks, owner.id) : of(false);
+function columnOwnerId$(tree$: Observable<ModelNode>, nodeId: string): Observable<string | null> {
+  return tree$.pipe(
+    map(tree => {
+      const index = indexOf(tree);
+      const node = index.byId.get(nodeId);
+      // A node that is gone: its form is about to go too
+      if (!node) return null;
+
+      const entityName = attributeValue(node, AttributeNames.conditionEntity);
+      const owner = entityName ? entityNamesOf(index).find(node, entityName) : index.ownerOf.get(nodeId);
+      return owner?.id ?? null;
     }),
     distinctUntilChanged()
   );
 }
 
-/**
- * Metadata of the entity a condition or an order reads its column from: the one `entityname` names, or the
- * parent entity when the node has none. Empty while that entity is missing or invalid.
- */
-export function columnOwnerMetadata$<T>(checks: QueryChecksService, node: QueryNode, source: MetadataSource<T>): Observable<T> {
-  return columnOwnerEntityName$(node).pipe(
-    switchMap(entityName => {
-      if (!entityName) {
-        return parentEntityMetadata$(checks, node.getParentEntity()?.id, source);
-      }
-      const owner = findEntityNamedBy(node, entityName);
-      if (!owner) {
+/** Whether the entity a condition or an order reads its column from has a valid name. */
+export function columnOwnerIsValid$(checks: QueryChecksService, tree$: Observable<ModelNode>, nodeId: string): Observable<boolean> {
+  return columnOwnerId$(tree$, nodeId).pipe(
+    switchMap(ownerId => entityNameIsValid$(checks, ownerId)),
+    distinctUntilChanged()
+  );
+}
+
+/** Metadata of the entity a condition or an order reads its column from. Empty while that entity is missing or invalid. */
+export function columnOwnerMetadata$<T>(
+  checks: QueryChecksService, tree$: Observable<ModelNode>, nodeId: string, source: MetadataSource<T>
+): Observable<T> {
+  return columnOwnerId$(tree$, nodeId).pipe(
+    switchMap(ownerId => {
+      if (!ownerId) {
         source.loading$?.next(false);
-        return of(source.empty);
       }
-      return validEntityMetadata$(checks, owner.id, source);
+      return validEntityMetadata$(checks, ownerId, source);
     }),
     shareReplay({ bufferSize: 1, refCount: true })
   );

@@ -46,6 +46,10 @@ describe('Entity of a condition or an order', () => {
   };
   const tree = () => TestBed.inject(QueryStore).state.tree;
   const hintOf = (node: QueryNode) => entityHint(tree(), node.id);
+  const inState = (node: QueryNode) => indexOf(tree()).byId.get(node.id)!;
+  const choicesFor = (node: QueryNode) => entityChoices(indexOf(tree()), inState(node));
+  const fieldText = (value: string, choices: ReturnType<typeof choicesFor>, node: QueryNode) =>
+    entityFieldText(value, choices, indexOf(tree()), inState(node));
   const referenceOf = (link: QueryNode, owner: QueryNode) => {
     const index = indexOf(tree());
     return linkReference(index, index.byId.get(owner.id)!, index.byId.get(link.id)!);
@@ -53,12 +57,12 @@ describe('Entity of a condition or an order', () => {
   const firstCondition = () => nodes('condition')[0];
   const firstOrder = () => nodes('order')[0];
   const shown = (choice: EntityChoice) => `${choice.label} / ${choice.description}${choice.disabled ? ' (off)' : ''}`;
-  const links = (node: QueryNode) => entityChoices(node).links.map(shown);
+  const links = (node: QueryNode) => choicesFor(node).links.map(shown);
 
   describe('the list', () => {
     it('starts with the entity of the node, then the links in the order of the tree, nested ones included', fakeAsync(() => {
       parse(query(link('name="contact" alias="c"', link('name="lead" alias="l"')) + link('name="task"')));
-      const choices = entityChoices(firstCondition());
+      const choices = choicesFor(firstCondition());
 
       expect(shown(choices.own)).toBe('account / Main entity');
       expect(choices.ownText).toBe('account (main entity)');
@@ -81,7 +85,7 @@ describe('Entity of a condition or an order', () => {
 
     it('says that the main entity has no name yet', fakeAsync(() => {
       parse(query(link('name="contact" alias="c"'), ''));
-      const choices = entityChoices(firstCondition());
+      const choices = choicesFor(firstCondition());
 
       expect(shown(choices.own)).toBe('No entity selected yet / Main entity');
       expect(choices.ownText).toBe('Main entity');
@@ -91,7 +95,7 @@ describe('Entity of a condition or an order', () => {
     it('offers only the link itself inside a link-entity', fakeAsync(() => {
       parse(query(link('name="contact" alias="c"', `<filter>${condition}</filter>`) + link('name="lead" alias="l"')));
       const inside = nodes('condition')[0];
-      const choices = entityChoices(inside);
+      const choices = choicesFor(inside);
 
       expect(shown(choices.own)).toBe('contact / This link');
       expect(choices.ownText).toBe('contact (this link)');
@@ -107,7 +111,7 @@ describe('Entity of a condition or an order', () => {
 
     it('shows two links to a table without an alias as one disabled entry, with a note', fakeAsync(() => {
       parse(query(link('name="contact"') + link('name="contact"') + link('name="lead"')));
-      const choices = entityChoices(firstCondition());
+      const choices = choicesFor(firstCondition());
 
       expect(choices.links.map(shown)).toEqual(['contact / 2 links without an alias (off)', 'lead / No alias']);
       expect(choices.notes).toEqual(['2 links to contact have no alias. Set an alias on one of them to choose it here.']);
@@ -116,7 +120,7 @@ describe('Entity of a condition or an order', () => {
 
     it('disables the name of a table that another link has an alias for, because Dataverse counts both', fakeAsync(() => {
       parse(query(link('name="contact" alias="c"') + link('name="contact"')));
-      const choices = entityChoices(firstCondition());
+      const choices = choicesFor(firstCondition());
 
       expect(choices.links.map(shown)).toEqual(['c / contact', 'contact / Same table as another link (off)']);
       expect(choices.notes).toEqual(['More than one link goes to contact. Set an alias on the link that has none to choose it here.']);
@@ -131,7 +135,7 @@ describe('Entity of a condition or an order', () => {
 
     it('disables the name of a link that is the name of the main entity: Dataverse calls it ambiguous', fakeAsync(() => {
       parse(query(link('name="account"') + link('name="account" alias="a"')));
-      const choices = entityChoices(firstCondition());
+      const choices = choicesFor(firstCondition());
 
       expect(choices.links.map(shown)).toEqual(['account / Same table as another link (off)', 'a / account']);
       flush();
@@ -154,12 +158,12 @@ describe('Entity of a condition or an order', () => {
     it('shows an alias with its table, and anything else as it is', fakeAsync(() => {
       parse(query(link('name="contact" alias="c"') + link('name="lead"')));
       const node = firstCondition();
-      const choices = entityChoices(node);
+      const choices = choicesFor(node);
 
-      expect(entityFieldText('', choices, node)).toBe('account (main entity)');
-      expect(entityFieldText('c', choices, node)).toBe('c (contact)');
-      expect(entityFieldText('lead', choices, node)).toBe('lead');
-      expect(entityFieldText('zz', choices, node)).toBe('zz');
+      expect(fieldText('', choices, node)).toBe('account (main entity)');
+      expect(fieldText('c', choices, node)).toBe('c (contact)');
+      expect(fieldText('lead', choices, node)).toBe('lead');
+      expect(fieldText('zz', choices, node)).toBe('zz');
       flush();
     }));
   });

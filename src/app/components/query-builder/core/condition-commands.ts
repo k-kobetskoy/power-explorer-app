@@ -5,14 +5,14 @@ import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { BuilderState, Command, changeState, nodeOf, removeNodes } from './command';
 import { withAttributes } from './field-commands';
 import { IdSource, ModelNode, attributeValue, createNode } from './model-node';
-import { insert } from './tree-operations';
+import { insertAll } from './tree-operations';
 
 export type CompareMode = 'value' | 'column';
 
 /** The number of values of the operators that take a pair. */
 const PAIR_SIZE = 2;
 
-function valueNodesOf(state: BuilderState, id: string): ModelNode[] {
+export function valueNodesOf(state: BuilderState, id: string): ModelNode[] {
   return nodeOf(state, id)?.children.filter(child => child.tag === 'value') ?? [];
 }
 
@@ -23,9 +23,9 @@ export function textOf(valueNode: ModelNode): string {
 function appendValues(state: BuilderState, id: string, texts: readonly string[], newId: IdSource): BuilderState {
   if (!texts.length || !nodeOf(state, id)) return state;
 
-  const tree = texts.reduce((current, text) => insert(current, id, createNode(newId(), 'value', {
+  const tree = insertAll(state.tree, id, texts.map(text => createNode(newId(), 'value', {
     attributes: text ? [{ name: AttributeNames.valueInnerText, value: text }] : []
-  })), state.tree);
+  })));
 
   return changeState(state, { tree, expand: [id] });
 }

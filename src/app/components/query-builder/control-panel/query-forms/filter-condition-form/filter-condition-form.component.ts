@@ -8,17 +8,18 @@ import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-mode
 import { AttributeEntityService } from 'src/app/components/query-builder/services/entity-services/attribute-entity.service';
 import { AttributeType } from '../../../models/constants/dataverse/attribute-types';
 import { FilterOperatorTypes } from '../../../models/constants/ui/option-set-types';
-import { QueryNode } from '../../../models/query-node';
 import { AttributeData } from '../../../models/constants/attribute-data';
+import { AttributeNames } from '../../../models/constants/attribute-names';
+import { setConditionColumn } from '../../../core/condition-commands';
+import { setAttribute } from '../../../core/field-commands';
+import { QueryStore } from '../../../store/query-store';
+import { NodeBinding } from '../helpers/node-binding';
 import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
 import { ScalarValueFormComponent } from './scalar-value-form/scalar-value-form.component';
 import { OptionValueFormComponent } from './option-value-form/option-value-form.component';
 import { StringFormComponent } from './string-form/string-form.component';
 import { FormsModule } from '@angular/forms';
-import { MultiValueNodesService } from '../../../services/multi-value-nodes.service';
-import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
-import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { suggestions$, warm$ } from '../helpers/suggestions';
@@ -67,7 +68,7 @@ import { EntityHintComponent } from '../shared/entity-hint.component';
 })
 export class FilterConditionFormComponent implements OnInit {
   private attributeEntityService = inject(AttributeEntityService);
-  private multiValueNodesService = inject(MultiValueNodesService);
+  private store = inject(QueryStore);
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
@@ -84,7 +85,9 @@ export class FilterConditionFormComponent implements OnInit {
   private readonly conditionOperator = AttributeData.Condition.Operator;
   private readonly conditionValue = AttributeData.Condition.Value;
 
-  readonly selectedNode = input.required<QueryNode>();
+  /** The id of the condition. */
+  readonly nodeId = input.required<string>();
+  private node: NodeBinding;
   // The attribute the operator and the value of the node belong to
   private committedAttribute = '';
   private knownAttributes: AttributeModel[] = [];
@@ -99,9 +102,10 @@ export class FilterConditionFormComponent implements OnInit {
   attributeFormControl = new FormControl('');
 
   ngOnInit() {
+    this.node = new NodeBinding(this.store, this.nodeId(), this.destroyRef);
     this.setupErrors();
 
-    this.committedAttribute = this.selectedNode().findAttribute(this.conditionAttribute.EditorName)?.value$.value ?? '';
+    this.committedAttribute = this.node.value(AttributeNames.conditionAttribute) ?? '';
 
     this.setupAttributesSubscription();
 
@@ -109,11 +113,11 @@ export class FilterConditionFormComponent implements OnInit {
 
     this.unparsedEdits.guardControl(this.attributeFormControl, value => this.pickedAtQuestion = this.isPicked(value as string) ? value : null);
 
-    bindControlToAttribute(this.attributeFormControl, this.selectedNode(), this.conditionAttribute, this.destroyRef, { changeDetector: this.cdr });
+    this.node.follow(this.attributeFormControl, AttributeNames.conditionAttribute, { changeDetector: this.cdr });
 
     // Not (valueChange) of the autocomplete: a pick of the text that is already typed does not emit it
     this.attributeFormControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(value => this.commitPickedAttribute(value));
+      .subscribe(value => this.writeAttribute(value));
 
     this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, this.attributes$).pipe(debounceTime(50)), this.destroyRef);
   }
@@ -122,7 +126,7 @@ export class FilterConditionFormComponent implements OnInit {
     const operator = this.conditionOperator.EditorName;
     const value = this.conditionValue.EditorName;
     const valueOf = AttributeData.Condition.ValueOf.EditorName;
-    this.errors = this.formErrors.create(this.selectedNode().id, {
+    this.errors = this.formErrors.create(this.nodeId(), {
       [AttributeData.Condition.Entity.EditorName]: 'immediately',
       [this.conditionAttribute.EditorName]: 'afterLeave',
       [operator]: 'immediately',
@@ -151,7 +155,7 @@ export class FilterConditionFormComponent implements OnInit {
   }
 
   setupAttributesSubscription() {
-    this.attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.checks, this.selectedNode(), {
+    this.attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.checks, this.store.tree$, this.nodeId(), {
       load: (entityName, loading) => this.attributeEntityService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,
@@ -175,8 +179,11 @@ export class FilterConditionFormComponent implements OnInit {
   clearAttribute() {
     const inputId = 'condition-attribute';
     returnFocusAfterQuestion(inputId, () => this.unparsedEdits.run(() => {
-      this.attributeFormControl.setValue('');
-      this.commitAttribute('');
+      if (this.committedAttribute) {
+        this.commitClearedAttribute();
+      } else {
+        this.node.dispatch(setAttribute(this.nodeId(), AttributeNames.conditionAttribute, ''));
+      }
     }));
 
     if (!this.unparsedEdits.asking) {
@@ -184,14 +191,16 @@ export class FilterConditionFormComponent implements OnInit {
     }
   }
 
-  // The control reports every change of the text; only a value taken from the list is committed here,
-  // a typed name is committed by Enter or by the change event of the input
-  private commitPickedAttribute(value: string | null) {
+  // The control reports every change of the text. A value taken from the list is committed here, in one command;
+  // a typed name is only written, and Enter or the change event of the input commits it
+  private writeAttribute(value: string | null) {
     const pickedBeforeQuestion = this.pickedAtQuestion === value;
     this.pickedAtQuestion = null;
 
     if (value && (pickedBeforeQuestion || this.isPicked(value))) {
       this.commitAttribute(value);
+    } else {
+      this.node.dispatch(setAttribute(this.nodeId(), AttributeNames.conditionAttribute, value ?? ''));
     }
   }
 
@@ -213,12 +222,10 @@ export class FilterConditionFormComponent implements OnInit {
     }
 
     // The operator and the value of an unknown name are kept: the name may have been a typo
-    if (!this.isCommittedAttribute(attribute.logicalName) && !this.committedAttributeIsUnknown()) {
-      this.resetOperatorAndValue();
-    }
+    const reset = !this.isCommittedAttribute(attribute.logicalName) && !this.committedAttributeIsUnknown();
+    this.node.dispatch(setConditionColumn(this.nodeId(), attribute.logicalName, { reset }));
 
     this.committedAttribute = attribute.logicalName;
-    this.selectedNode().setAttribute(this.conditionAttribute, attribute.logicalName);
     this.selectedAttribute$.next(attribute);
   }
 
@@ -228,7 +235,8 @@ export class FilterConditionFormComponent implements OnInit {
       return;
     }
 
-    this.resetOperatorAndValue();
+    // Not `clearConditionColumn`: the keyboard may have emptied the column of the node already
+    this.node.dispatch(setConditionColumn(this.nodeId(), '', { reset: true }));
     this.committedAttribute = '';
     this.selectedAttribute$.next(null);
   }
@@ -237,12 +245,10 @@ export class FilterConditionFormComponent implements OnInit {
   // While the columns are loading a name cannot be checked, but the node already holds it: the operator
   // and the value of the previous attribute must go now, the user may leave the node before the list arrives
   private commitUncheckedAttribute(value: string) {
-    if (this.isCommittedAttribute(value)) {
+    const committed = this.isCommittedAttribute(value);
+    this.node.dispatch(setConditionColumn(this.nodeId(), value, { reset: !committed && this.knownAttributes.length === 0 }));
+    if (committed) {
       return;
-    }
-
-    if (this.knownAttributes.length === 0) {
-      this.resetOperatorAndValue();
     }
 
     this.committedAttribute = value;
@@ -262,17 +268,6 @@ export class FilterConditionFormComponent implements OnInit {
     const name = (logicalName ?? '').toLowerCase();
     return this.knownAttributes.find(attr => attr.logicalName.toLowerCase() === name);
   }
-
-  private resetOperatorAndValue() {
-    const selectedNode = this.selectedNode();
-    this.multiValueNodesService.clearValueNodes(selectedNode);
-    selectedNode.removeAttribute(this.conditionValue.EditorName);
-    selectedNode.removeAttribute(AttributeData.Condition.ValueOf.EditorName);
-    // Removed and added again, not overwritten: the operator inputs follow added and removed attributes
-    selectedNode.removeAttribute(this.conditionOperator.EditorName);
-    selectedNode.setAttribute(this.conditionOperator, FilterStaticData.DefaultOperator);
-  }
-
 
   getFilterOperatorType(attribute: AttributeModel) {
     switch (attribute.attributeType) {

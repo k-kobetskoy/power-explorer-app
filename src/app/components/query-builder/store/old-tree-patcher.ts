@@ -16,7 +16,7 @@ import { readOldTree } from './old-tree-reader';
  */
 export const MIGRATED_FORM_TAGS = new InjectionToken<ReadonlySet<NodeTag>>('MIGRATED_FORM_TAGS', {
   providedIn: 'root',
-  factory: () => new Set<NodeTag>(['fetch', 'entity', 'attribute', 'filter', 'value', 'all-attributes'])
+  factory: () => new Set<NodeTag>(['fetch', 'entity', 'attribute', 'filter', 'condition', 'order', 'value', 'all-attributes'])
 });
 
 /** After each patch, reads the old tree again and compares it with the computed one. */

@@ -1,11 +1,8 @@
+import { entityNamesOf } from '../core/entity-names';
 import { ModelNode, attributeValue } from '../core/model-node';
-import { indexOf } from '../core/tree-index';
-import { activeDescendants } from '../models/active-nodes';
+import { TreeIndex, indexOf } from '../core/tree-index';
 import { AttributeNames } from '../models/constants/attribute-names';
-import { QueryNodeData } from '../models/constants/query-node-data';
 import { isFetchXmlTrue } from '../models/fetch-xml-boolean';
-import { QueryNode } from '../models/query-node';
-import { findEntityNamedBy } from './column-owner';
 
 /** An attribute of an aggregate query that has an alias an order can sort by. */
 export interface AggregateAlias {
@@ -15,18 +12,16 @@ export interface AggregateAlias {
   role: string;
   dateGrouping: string;
   distinct: boolean;
-  /** The entity or link-entity the attribute sits in. */
-  owner: QueryNode;
 }
 
-const valueOf = (node: QueryNode, attributeName: string): string => (node.findAttribute(attributeName)?.value$.value ?? '').trim();
+const valueOf = (node: ModelNode, attributeName: string): string => (attributeValue(node, attributeName) ?? '').trim();
 
 /** The attributes under an entity or link-entity that are grouped or aggregated and have an alias, in tree order. */
-export function aggregateAliasesOf(entity: QueryNode): AggregateAlias[] {
+function aggregateAliasesOf(index: TreeIndex, entity: ModelNode): AggregateAlias[] {
   const aliases: AggregateAlias[] = [];
 
-  for (const node of activeDescendants(entity?.getRootNode())) {
-    if (node.parent !== entity || node.tagName !== QueryNodeData.Attribute.TagName) {
+  for (const node of entity.children) {
+    if (node.tag !== 'attribute' || index.off.has(node.id)) {
       continue;
     }
 
@@ -39,8 +34,7 @@ export function aggregateAliasesOf(entity: QueryNode): AggregateAlias[] {
         column: valueOf(node, AttributeNames.attributeName),
         role: groupBy ? 'groupby' : aggregate,
         dateGrouping: groupBy ? valueOf(node, AttributeNames.attributeDateGrouping) : '',
-        distinct: isFetchXmlTrue(valueOf(node, AttributeNames.attributeDistinct)),
-        owner: entity
+        distinct: isFetchXmlTrue(valueOf(node, AttributeNames.attributeDistinct))
       });
     }
   }
@@ -49,18 +43,17 @@ export function aggregateAliasesOf(entity: QueryNode): AggregateAlias[] {
 }
 
 /**
- * The entity or link-entity whose aliases an order may sort by: the one its `entityname` names, or the one it sits in.
+ * The aliases an order can sort by: those of the entity or link-entity its `entityname` names, or the one it sits in.
  * Dataverse looks the alias up there only (checked on an environment). Null when `entityname` names nothing.
  */
-export function orderAliasOwner(order: QueryNode): QueryNode | null {
-  const entityName = valueOf(order, AttributeNames.orderEntity);
-  return entityName ? findEntityNamedBy(order, entityName) : order.getParentEntity();
-}
+export function orderAliasChoices(tree: ModelNode, orderId: string): AggregateAlias[] | null {
+  const index = indexOf(tree);
+  const order = index.byId.get(orderId);
+  if (!order) return null;
 
-/** The aliases an order can sort by, or null while its owner is not known. */
-export function orderAliasChoices(order: QueryNode): AggregateAlias[] | null {
-  const owner = orderAliasOwner(order);
-  return owner ? aggregateAliasesOf(owner) : null;
+  const entityName = valueOf(order, AttributeNames.orderEntity);
+  const owner = entityName ? entityNamesOf(index).find(order, entityName) : index.ownerOf.get(orderId);
+  return owner ? aggregateAliasesOf(index, owner) : null;
 }
 
 /** The nodes that do not fit the Aggregate setting of the query: after a switch of the setting, these are the ones to fix. */

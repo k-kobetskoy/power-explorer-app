@@ -2,8 +2,7 @@ import { entityNamesOf } from '../../../core/entity-names';
 import { ModelNode, attributeValue } from '../../../core/model-node';
 import { TreeIndex } from '../../../core/tree-index';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { QueryNode } from '../../../models/query-node';
-import { isInsideLink, linksNamedBy, mainEntityName } from '../../../services/column-owner';
+import { isInsideLinkSite } from '../../../models/entity-name-rule';
 
 /** One entry of the Entity list of a condition or an order. */
 export interface EntityChoice {
@@ -32,9 +31,7 @@ interface LinkName {
   alias: string;
 }
 
-const linkName = (link: QueryNode): string => link.findAttribute(AttributeNames.linkEntity)?.value$.value?.trim() ?? '';
-const linkAlias = (link: QueryNode): string => link.findAttribute(AttributeNames.linkAlias)?.value$.value?.trim() ?? '';
-const nameOfNode = (link: QueryNode): LinkName => ({ name: linkName(link), alias: linkAlias(link) });
+const mainName = (index: TreeIndex): string => (index.main && attributeValue(index.main, AttributeNames.entityName)) ?? '';
 const nameOfModelNode = (link: ModelNode): LinkName => ({
   name: attributeValue(link, AttributeNames.linkEntity)?.trim() ?? '',
   alias: attributeValue(link, AttributeNames.linkAlias)?.trim() ?? ''
@@ -96,30 +93,31 @@ function linkChoices(links: LinkName[], main: string): { choices: EntityChoice[]
 }
 
 /**
- * The entries of the Entity list for a condition or an order, read from the tree as it is now.
+ * The entries of the Entity list for a condition or an order.
  * An entry is disabled when choosing it would give a query that Dataverse rejects.
  */
-export function entityChoices(node: QueryNode): EntityChoices {
-  if (isInsideLink(node)) {
-    const name = linkName(node.getParentEntity()!);
+export function entityChoices(index: TreeIndex, node: ModelNode): EntityChoices {
+  const names = entityNamesOf(index);
+  if (isInsideLinkSite(names.siteOf(node))) {
+    const { name } = nameOfModelNode(index.ownerOf.get(node.id)!);
     const own: EntityChoice = { value: '', label: name || 'This link', description: name ? 'This link' : NO_TABLE, disabled: false };
     return { own, ownText: name ? `${name} (this link)` : 'This link', links: [], notes: [] };
   }
 
-  const main = mainEntityName(node);
+  const main = mainName(index);
   const own: EntityChoice = { value: '', label: main || NO_TABLE, description: 'Main entity', disabled: false };
-  const { choices, notes } = linkChoices(linksNamedBy(node).map(nameOfNode), main);
+  const { choices, notes } = linkChoices(names.linksNamedBy(node).map(nameOfModelNode), main);
   return { own, ownText: main ? `${main} (main entity)` : 'Main entity', links: choices, notes };
 }
 
 /** The closed field for a value: `c (contact)` for a link with an alias, the value itself for anything else. */
-export function entityFieldText(value: string, choices: EntityChoices, node: QueryNode): string {
+export function entityFieldText(value: string, choices: EntityChoices, index: TreeIndex, node: ModelNode): string {
   if (!value) {
     return choices.ownText;
   }
 
-  const link = linksNamedBy(node).find(candidate => linkAlias(candidate) === value);
-  return link && linkName(link) ? `${value} (${linkName(link)})` : value;
+  const link = entityNamesOf(index).linksNamedBy(node).map(nameOfModelNode).find(candidate => candidate.alias === value);
+  return link?.name ? `${value} (${link.name})` : value;
 }
 
 /**
@@ -128,7 +126,7 @@ export function entityFieldText(value: string, choices: EntityChoices, node: Que
  */
 export function linkReference(index: TreeIndex, holder: ModelNode, link: ModelNode): string | null {
   const links = entityNamesOf(index).linksNamedBy(holder).map(nameOfModelNode);
-  const main = (index.main && attributeValue(index.main, AttributeNames.entityName)) ?? '';
+  const main = mainName(index);
   const { name, alias } = nameOfModelNode(link);
   const choice = linkChoices(links, main).choices.find(candidate => !candidate.disabled && candidate.value === (alias || name));
   return choice?.value ?? null;

@@ -195,3 +195,32 @@ test.describe('PER-240 the condition form keeps its input across the change of t
     });
   });
 });
+
+test.describe('PER-250 a pick of another column is one change', () => {
+  test('one Undo brings back the column, the operator In and both values', async ({ app, window }) => {
+    const before = '<condition attribute="name" operator="in"><value>alpha</value><value>beta</value></condition>';
+    const picked = '<condition attribute="accountnumber" operator="eq"/>';
+    const chip = (text: string) => window.locator('app-value-chips').getByText(text, { exact: true });
+
+    await openCondition(app, window, before);
+    await expect(chip('beta')).toBeVisible({ timeout: METADATA_WAIT });
+    await column(window).click();
+    await window.locator('hlm-autocomplete-item', { has: window.locator('.logical-name', { hasText: /^accountnumber$/ }) })
+      .click({ timeout: METADATA_WAIT });
+    await expectXml(window, picked);
+    await expect(value(window)).toHaveValue('');
+
+    await window.getByTestId('undo').click();
+
+    await expectXml(window, before);
+    // Undo selects a value it brought back, so the condition is selected again to see its form
+    await conditionRow(window).click();
+    await expect(column(window)).toHaveValue('name');
+    await expect(field(window, 'string-operator')).toHaveText('In');
+    await expect(chip('alpha')).toBeVisible();
+    await expect(chip('beta')).toBeVisible();
+
+    await window.getByTestId('redo').click();
+    await expectXml(window, picked);
+  });
+});

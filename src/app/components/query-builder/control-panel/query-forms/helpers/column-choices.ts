@@ -1,11 +1,12 @@
 import { Observable, combineLatest, concat, of } from 'rxjs';
-import { catchError, distinctUntilChanged, map, startWith, switchMap, take } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, filter, map, startWith, switchMap, take } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
-import { QueryNode } from '../../../models/query-node';
+import { columnReferencesOf } from '../../../core/column-references';
+import { entityNamesOf } from '../../../core/entity-names';
+import { ModelNode, attributeValue } from '../../../core/model-node';
+import { TreeIndex, indexOf } from '../../../core/tree-index';
 import { sameColumnType } from '../../../models/constants/column-comparison';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { findOwner } from '../../../services/column-owner';
-import { aliasOfLink, comparableLinks, linksWithoutAlias, mainEntityNode, tableOfLink } from '../../../services/column-reference';
 import { SUGGESTION_LIMIT, filterByName, sortByLogicalName } from './suggestions';
 import { validEntityMetadata$ } from './entity-metadata';
 import type { QueryChecksService } from '../../../services/query-checks.service';
@@ -47,12 +48,9 @@ export interface ColumnChoices {
 
 /** What a group of a link-entity or the owner loads. `none`: its table is missing or not valid yet. */
 function groupState$(
-  checks: QueryChecksService, entityNode: QueryNode | null, load: (entityName: string) => Observable<AttributeModel[]>, retryOn$: Observable<unknown>
+  checks: QueryChecksService, entityId: string | null, load: (entityName: string) => Observable<AttributeModel[]>, retryOn$: Observable<unknown>
 ): Observable<ColumnsState> {
-  if (!entityNode) {
-    return of({ status: 'none' });
-  }
-  return validEntityMetadata$<ColumnsState>(checks, entityNode.id, {
+  return validEntityMetadata$<ColumnsState>(checks, entityId, {
     load: entityName => columnsState$(load, entityName, retryOn$),
     empty: { status: 'none' },
     retryOn$
@@ -66,7 +64,8 @@ function suitableColumns(columns: AttributeModel[], type: string, own: string | 
 
 /** A table whose columns `valueof` can name, and how. */
 interface Target {
-  entity: QueryNode | null;
+  /** Null when `entityname` of the condition names no entity. */
+  entityId: string | null;
   table: string;
   alias: string;
   /** What the logical names start with in `valueof`. */
@@ -74,48 +73,53 @@ interface Target {
   heading: string;
 }
 
-const tableOf = (entity: QueryNode): string => entity.findAttribute(AttributeNames.entityName)?.value$.value ?? '';
+const tableOf = (entity: ModelNode): string => attributeValue(entity, AttributeNames.entityName) ?? '';
+const aliasOf = (link: ModelNode): string => attributeValue(link, AttributeNames.linkAlias) ?? '';
 
 /** The table of the condition first, then the main entity (when the condition reads another table), then the links that have an alias. */
-function targetsOf(node: QueryNode): { targets: Target[]; withoutAlias: string[] } {
-  const owner = findOwner(node).entity;
-  const main = mainEntityNode(node);
-  const ownerAlias = owner && owner !== main ? aliasOfLink(owner) : '';
+function targetsOf(index: TreeIndex, condition: ModelNode): { targets: Target[]; withoutAlias: string[] } {
+  const names = entityNamesOf(index);
+  const entityName = attributeValue(condition, AttributeNames.conditionEntity);
+  const owner = (entityName ? names.find(condition, entityName) : index.ownerOf.get(condition.id)) ?? null;
+  const main = index.main;
+  const ownerAlias = owner && owner !== main ? aliasOf(owner) : '';
   const ownerTable = owner ? tableOf(owner) : '';
   const targets: Target[] = [{
-    entity: owner, table: ownerTable, alias: ownerAlias, prefix: '', heading: ownerAlias ? `${ownerAlias} · ${ownerTable}` : ownerTable
+    entityId: owner?.id ?? null, table: ownerTable, alias: ownerAlias, prefix: '', heading: ownerAlias ? `${ownerAlias} · ${ownerTable}` : ownerTable
   }];
 
   if (main && owner !== main) {
     const table = tableOf(main);
-    targets.push({ entity: main, table, alias: '', prefix: `${table}.`, heading: `${table} (main entity)` });
+    targets.push({ entityId: main.id, table, alias: '', prefix: `${table}.`, heading: `${table} (main entity)` });
   }
-  for (const link of comparableLinks(node).filter(candidate => candidate !== owner)) {
-    targets.push({
-      entity: link, table: tableOfLink(link), alias: aliasOfLink(link), prefix: `${aliasOfLink(link)}.`, heading: `${aliasOfLink(link)} · ${tableOfLink(link)}`
-    });
+
+  const links = columnReferencesOf(index, names)(condition).links.filter(link => link !== owner);
+  for (const link of links.filter(candidate => aliasOf(candidate))) {
+    const alias = aliasOf(link);
+    targets.push({ entityId: link.id, table: tableOf(link), alias, prefix: `${alias}.`, heading: `${alias} · ${tableOf(link)}` });
   }
-  return { targets, withoutAlias: linksWithoutAlias(node).filter(link => link !== owner).map(tableOfLink) };
+  return { targets, withoutAlias: links.filter(link => !aliasOf(link) && tableOf(link)).map(tableOf) };
 }
 
 /**
  * The columns `valueof` of a condition can name: those of its own table, then of the main entity and of every link-entity
  * that has an alias, as far as Dataverse lets the condition see them. Only columns of the type of the column of the
- * condition. Rebuilt when `rebuild$` emits (the tree changed).
+ * condition.
  */
 export function columnChoices$(
-  checks: QueryChecksService, node: QueryNode, column: string, type: string,
-  load: (entityName: string) => Observable<AttributeModel[]>, retryOn$: Observable<unknown>, rebuild$: Observable<unknown>
+  checks: QueryChecksService, tree$: Observable<ModelNode>, nodeId: string, column: string, type: string,
+  load: (entityName: string) => Observable<AttributeModel[]>, retryOn$: Observable<unknown>
 ): Observable<ColumnChoices> {
-  return rebuild$.pipe(
-    startWith(null),
-    map(() => targetsOf(node)),
+  return tree$.pipe(
+    map(tree => indexOf(tree)),
+    filter(index => index.byId.has(nodeId)),
+    map(index => targetsOf(index, index.byId.get(nodeId)!)),
     // The same names mean the same groups: a change that does not touch them does not load anything again
     distinctUntilChanged((a, b) => a.targets.length === b.targets.length
-      && a.targets.every((target, index) => target.entity === b.targets[index].entity && target.heading === b.targets[index].heading)
+      && a.targets.every((target, index) => target.entityId === b.targets[index].entityId && target.heading === b.targets[index].heading)
       && a.withoutAlias.join() === b.withoutAlias.join()),
     switchMap(({ targets, withoutAlias }) => {
-      const groups$ = targets.map((target, index) => groupState$(checks, target.entity, load, retryOn$).pipe(map((state): ColumnGroup => ({
+      const groups$ = targets.map((target, index) => groupState$(checks, target.entityId, load, retryOn$).pipe(map((state): ColumnGroup => ({
         alias: target.alias, table: target.table, prefix: target.prefix, heading: target.heading, state,
         columns: state.status === 'ready' ? suitableColumns(state.columns, type, index === 0 ? column : null) : []
       }))));

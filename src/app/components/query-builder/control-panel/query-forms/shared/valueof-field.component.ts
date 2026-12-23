@@ -1,5 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject, input, output } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { NgIcon } from '@ng-icons/core';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
@@ -8,13 +9,13 @@ import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { Observable, combineLatest } from 'rxjs';
 import { map, shareReplay } from 'rxjs/operators';
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { AttributeData } from '../../../models/constants/attribute-data';
-import { QueryNode } from '../../../models/query-node';
+import { setAttribute } from '../../../core/field-commands';
+import { AttributeNames } from '../../../models/constants/attribute-names';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { QueryStore } from '../../../store/query-store';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
-import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { NodeBinding } from '../helpers/node-binding';
 import { clearAndFocus } from '../helpers/clear-field';
 import { ColumnChoices, ColumnGroup, columnChoices$, visibleColumns } from '../helpers/column-choices';
 import { QueryChecksService } from '../../../services/query-checks.service';
@@ -123,13 +124,13 @@ interface ColumnListView {
 })
 export class ValueOfFieldComponent implements OnInit {
   private readonly attributeService = inject(AttributeEntityService);
-  private readonly nodeTree = inject(NodeTreeService);
+  private readonly store = inject(QueryStore);
   private readonly checks = inject(QueryChecksService);
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
 
-  readonly node = input.required<QueryNode>();
+  readonly nodeId = input.required<string>();
   /** The errors of the form. Its layout holds `valueof`. */
   readonly errors = input.required<FormErrors>();
   /** The column of the condition: the list offers the columns of its type. */
@@ -143,21 +144,23 @@ export class ValueOfFieldComponent implements OnInit {
   readonly control = new FormControl('');
   view$: Observable<ColumnListView>;
   private choices: ColumnChoices;
+  private node: NodeBinding;
 
   ngOnInit(): void {
-    const node = this.node();
+    this.node = new NodeBinding(this.store, this.nodeId(), this.destroyRef);
     this.unparsedEdits.guardControls(this.control);
+    this.node.follow(this.control, AttributeNames.conditionValueOf, { changeDetector: this.cdr });
     // Typed text waits for change or Enter, as the Attribute field does: half a name is not a column to check
-    bindControlToAttribute(this.control, node, AttributeData.Condition.ValueOf, this.destroyRef, {
-      changeDetector: this.cdr,
-      toModel: value => value ?? '',
-      canWrite: value => !value || this.isListed(value)
+    this.control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => {
+      if (!value || this.isListed(value)) {
+        this.commit();
+      }
     });
 
     const choices$ = columnChoices$(
-      this.checks, node, this.attributeValue(), this.attributeType(),
+      this.checks, this.store.tree$, this.nodeId(), this.attributeValue(), this.attributeType(),
       entityName => this.attributeService.getAttributes(entityName),
-      this.attributeService.changes$, this.nodeTree.treeChanged$
+      this.attributeService.changes$
     );
 
     this.view$ = warm$(combineLatest([choices$, listSearch$(this.control)]).pipe(
@@ -170,7 +173,7 @@ export class ValueOfFieldComponent implements OnInit {
   }
 
   commit(): void {
-    this.node().setAttribute(AttributeData.Condition.ValueOf, this.control.value ?? '');
+    this.node.dispatch(setAttribute(this.nodeId(), AttributeNames.conditionValueOf, this.control.value ?? ''));
   }
 
   clear(): void {

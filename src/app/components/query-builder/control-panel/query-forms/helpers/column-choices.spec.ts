@@ -12,6 +12,7 @@ import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
+import { QueryStore } from '../../../store/query-store';
 import { ColumnChoices, ColumnGroup, columnChoices$, visibleColumns } from './column-choices';
 
 const COLUMNS: { [entity: string]: AttributeModel[] } = {
@@ -47,7 +48,7 @@ describe('columnChoices$ (PER-173)', () => {
   function choicesOf(type = 'String', column = 'name'): () => ColumnChoices {
     let choices: ColumnChoices;
     const load = TestBed.inject(AttributeEntityService).getAttributes.bind(TestBed.inject(AttributeEntityService));
-    const stream: Observable<ColumnChoices> = columnChoices$(TestBed.inject(QueryChecksService), condition(), column, type, load, changes$, nodeTree.treeChanged$);
+    const stream: Observable<ColumnChoices> = columnChoices$(TestBed.inject(QueryChecksService), TestBed.inject(QueryStore).tree$, condition().id, column, type, load, changes$);
     subscriptions.push(stream.subscribe(value => choices = value));
     return () => choices;
   }

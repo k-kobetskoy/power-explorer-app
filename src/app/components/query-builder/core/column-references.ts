@@ -1,7 +1,7 @@
 /**
  * The link-entities `alias.column` of a `valueof` can name (checked in the sandbox). A condition outside the links
  * sees every link-entity, except one that only filters. A condition inside a link sees that link and the links
- * around it. The same rule as services/column-reference.ts.
+ * around it.
  */
 import { AttributeNames } from '../models/constants/attribute-names';
 import { isInsideLinkSite } from '../models/entity-name-rule';
@@ -12,6 +12,8 @@ import { TreeIndex } from './tree-index';
 
 /** What one condition can reach. */
 export interface Reach {
+  /** The link-entities the condition can reach, the outer ones first. */
+  readonly links: readonly ModelNode[];
   linkByAlias(alias: string): ModelNode | undefined;
   /** Whether a link-entity with this alias is in the query, though the condition cannot reach it. */
   hasUnreachableLink(alias: string): boolean;
@@ -34,6 +36,7 @@ export function columnReferencesOf(index: TreeIndex, names: EntityNames): (condi
       }
     }
     return {
+      links,
       linkByAlias: alias => byAlias.get(alias),
       hasUnreachableLink: alias => (index.linksByAlias.get(alias) ?? []).some(link => !reachable.has(link)),
       hasUnnamedLink: table => unnamed.has(table)
