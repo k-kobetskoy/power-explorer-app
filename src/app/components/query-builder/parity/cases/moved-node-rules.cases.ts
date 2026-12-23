@@ -24,8 +24,9 @@ const NEEDS_TWO = (operator: string) => `Operator '${operator}' needs exactly tw
 const TAKES_ONE = (operator: string) => `Operator '${operator}' takes one value in the 'value' attribute, not <value> elements.`;
 const CANNOT_COMPARE = 'Only Equal, Not Equal, Greater Than, Greater Equal, Less Than and Less Equal can compare with a column. '
   + 'Change the operator, or clear the column to type a value.';
+const A_TYPE = (type: string) => `${type === 'Integer' ? 'an' : 'a'} ${type}`;
 const DIFFERENT_TYPES = (other: string, otherType: string, own: string, ownType: string) =>
-  `'${other}' is a ${otherType} column, '${own}' is a ${ownType} column. Compare columns of the same type.`;
+  `'${other}' is ${A_TYPE(otherType)} column, '${own}' is ${A_TYPE(ownType)} column. Compare columns of the same type.`;
 const NO_SUCH_LINK = (name: string) => `No link-entity with alias or name '${name}'.`;
 const NO_SUCH_ALIAS = (alias: string) => `No attribute with Group by or a function has the alias '${alias}'.`;
 const SORTED_TWICE = (alias: string) => `The alias '${alias}' is already used in another order of this entity.`;

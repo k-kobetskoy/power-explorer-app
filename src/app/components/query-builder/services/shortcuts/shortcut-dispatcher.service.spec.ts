@@ -15,9 +15,14 @@ import { UnparsedEditsService } from '../unparsed-edits.service';
 import { BuilderUiEventsService } from '../builder-ui-events.service';
 import { AttributeAttriubuteData } from '../../models/constants/attribute-data';
 import { TestQuery, testQuery } from '../query-testing';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { EditorTextService } from '../editor-text.service';
+import { queryText } from '../query-model-testing';
+import { FakeDialogService, registerFakeEditor } from '../unparsed-edits-testing';
 
 describe('ShortcutDispatcherService', () => {
   let dispatcher: ShortcutDispatcherService;
+  let dialog: FakeDialogService;
   let tree: TestQuery;
   let hint: ShortcutHint | null;
   let builder: HTMLElement;
@@ -50,8 +55,9 @@ describe('ShortcutDispatcherService', () => {
     announcer = {
       announce: vi.fn().mockName('LiveAnnouncer.announce')
     } as unknown as MockedObject<LiveAnnouncer>;
+    dialog = new FakeDialogService();
     TestBed.configureTestingModule({
-      providers: [...provideQueryBuilderTesting(), { provide: LiveAnnouncer, useValue: announcer }]
+      providers: [...provideQueryBuilderTesting(), { provide: LiveAnnouncer, useValue: announcer }, { provide: HlmDialogService, useValue: dialog }]
     });
     tree = testQuery();
     TestBed.inject(QueryStore);
@@ -491,6 +497,100 @@ describe('ShortcutDispatcherService', () => {
       expect(hint?.pane).toBe('builder');
       expect(TestBed.inject(ActivePaneService).pane).toBe('builder');
     });
+  });
+
+  describe('keys that ask about unparsed edits first (PER-261)', () => {
+    let treeElement: HTMLElement;
+
+    beforeEach(() => {
+      const host = document.createElement('div');
+      host.dataset['pane'] = 'builder';
+      treeElement = document.createElement('div');
+      treeElement.tabIndex = 0;
+      treeElement.setAttribute('data-tree', '');
+      host.appendChild(treeElement);
+      document.body.appendChild(host);
+    });
+
+    afterEach(() => treeElement.parentElement!.remove());
+
+    /** Two attributes, the second one selected, with an Undo step and a Redo step to take. */
+    function prepare(): void {
+      ['a', 'b', 'c'].forEach(name => tree.addNode(QueryNodeData.Attribute.NodeName, entity()).setAttribute(AttributeAttriubuteData.Name, name));
+      tree.selectedNode = entity()!.children[1];
+      treeElement.focus();
+      ctrl('z');
+      tree.selectedNode = entity()!.children[1];
+      TestBed.inject(ShortcutHintService).clear();
+      announcer.announce.mockClear();
+    }
+
+    function typeInEditor(): void {
+      const editorText = TestBed.inject(EditorTextService);
+      editorText.giveTreeText(queryText(tree.root));
+      editorText.publish(queryText(tree.root));
+      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
+      editorText.publish('<fetch />');
+    }
+
+    const keys: [string, () => void, string][] = [
+      ['Ctrl+/', () => ctrl('/'), 'Turn off'],
+      ['Ctrl+D', () => ctrl('d'), 'Duplicate'],
+      ['Alt+Up', () => press({ key: 'ArrowUp', altKey: true }), 'Move up'],
+      ['Delete', () => press({ key: 'Delete' }), 'Delete'],
+      ['Ctrl+Z', () => ctrl('z'), 'Undo'],
+      ['Ctrl+Y', () => ctrl('y'), 'Redo']
+    ];
+
+    for (const [name, pressKey, text] of keys) {
+      it(`says nothing on ${name} while the question is open, and "${text}" after Discard edits`, fakeAsync(() => {
+        prepare();
+        typeInEditor();
+        const before = queryText(tree.root);
+
+        pressKey();
+
+        expect(dialog.questions.length).toBe(1);
+        expect(hint).toBeNull();
+        expect(announcer.announce).not.toHaveBeenCalled();
+
+        dialog.answer('discard');
+        flushMicrotasks();
+
+        expect(queryText(tree.root)).not.toBe(before);
+        expect(hint?.text).toBe(text);
+        expect(announcer.announce).toHaveBeenCalledExactlyOnceWith(text);
+        flush();
+      }));
+
+      for (const answer of ['cancel', 'parse'] as const) {
+        it(`says nothing on ${name} after ${answer}`, fakeAsync(() => {
+          prepare();
+          typeInEditor();
+          const before = queryText(tree.root);
+
+          pressKey();
+          dialog.answer(answer);
+          flush();
+
+          expect(queryText(tree.root)).toBe(before);
+          expect(hint).toBeNull();
+          expect(announcer.announce).not.toHaveBeenCalled();
+        }));
+      }
+    }
+
+    it('shows a refusal at once, with no question', fakeAsync(() => {
+      prepare();
+      tree.selectedNode = entity()!.children[0];
+      typeInEditor();
+
+      press({ key: 'ArrowUp', altKey: true });
+
+      expect(dialog.questions.length).toBe(0);
+      expect(hint?.text).toBe('Already first');
+      flush();
+    }));
   });
 
   describe('tree keys', () => {

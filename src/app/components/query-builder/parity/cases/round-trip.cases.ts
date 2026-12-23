@@ -179,7 +179,6 @@ export const ROUND_TRIP_CASES: RoundTripCase[] = [
   },
   {
     name: 'no groupby="false"',
-    quirk: 'groupby="false" is an error on some attributes (see attributeAggregateRole) and is left out of the query',
     xml: `<fetch><entity name="account"><attribute name="name" groupby="false" /></entity></fetch>`,
     expected: `<fetch>
   <entity name="account">
@@ -189,7 +188,6 @@ export const ROUND_TRIP_CASES: RoundTripCase[] = [
   },
   {
     name: 'no empty valueof',
-    quirk: 'an empty valueof is left out, so the error of the condition changes after the next Parse',
     xml: `<fetch><entity name="account"><filter><condition attribute="name" operator="eq" valueof="" /></filter></entity></fetch>`,
     expected: `<fetch>
   <entity name="account">

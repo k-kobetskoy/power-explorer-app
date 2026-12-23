@@ -40,6 +40,15 @@ The Electron parts of the application have been migrated to TypeScript for bette
    npm run package
    ```
 
+### Releasing
+
+Releases are published in this repository, with the Windows installer, the macOS app and the Chrome/Edge extension together.
+
+1. Raise the version with `npm version <version> --no-git-tag-version` and merge it through a pull request.
+2. Run the **Release** workflow on the default branch: Actions, Release, Run workflow, or `gh workflow run release.yml`.
+3. Check the draft release: the Windows installer, its blockmap and `latest.yml`, the macOS dmg and zip for arm64 and x64 with `latest-mac.yml`, and the extension zip. Try the macOS app on a real Mac.
+4. Publish the draft. This creates the tag, and installed apps see the new version.
+
 ### Working with TypeScript in Electron
 
 The TypeScript configuration for Electron is in `electron/tsconfig.electron.json`. The main files include:

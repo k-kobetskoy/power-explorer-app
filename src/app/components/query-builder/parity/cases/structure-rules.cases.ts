@@ -111,12 +111,9 @@ export const STRUCTURE_RULES: RuleCases[] = [
       },
     ],
     boundary: [
-      {
-        name: 'a function with groupby="false" counts as both',
-        xml: aggregateAccount(attribute('name="revenue" alias="s" aggregate="sum" groupby="false"')),
-        quirk: 'groupby="false" next to a function is an error, although the renderer leaves it out of the query',
-        expected: invalid('entity/attribute', 'aggregate', TWO_ROLES)
-      },
+      { name: 'a function with groupby="false"', xml: aggregateAccount(attribute('name="revenue" alias="s" aggregate="sum" groupby="false"')), expected: valid },
+      { name: 'a function with groupby="0"', xml: aggregateAccount(attribute('name="revenue" alias="s" aggregate="sum" groupby="0"')), expected: valid },
+      { name: 'Group by with aggregate="false"', xml: aggregateAccount(attribute('name="name" alias="n" groupby="true" aggregate="false"')), expected: valid },
       {
         name: 'groupby="false" alone is no role', xml: aggregateAccount(attribute('name="name" alias="n" groupby="false"')),
         expected: { canExecute: false, errors: { 'entity/attribute': [at('aggregate', NO_ROLE, { afterLeave: true })] } }

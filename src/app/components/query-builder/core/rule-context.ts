@@ -1,6 +1,6 @@
 /** What the rules see of one tree. What needs a look at the whole tree is found once, on the first use. */
 import { AttributeNames } from '../models/constants/attribute-names';
-import { isFetchXmlTrue } from '../models/fetch-xml-boolean';
+import { isFetchXmlTrue, valueUnlessFalse } from '../models/fetch-xml-boolean';
 import { findCollisions } from './alias-collisions';
 import { Reach, columnReferencesOf } from './column-references';
 import { EntityNames, entityNamesOf } from './entity-names';
@@ -124,7 +124,8 @@ export function ruleContext(root: ModelNode, metadata: Metadata, nameFindings: R
       if (!aliases) {
         aliases = new Set(owner.children
           .filter(child => child.tag === 'attribute' && !index.off.has(child.id)
-            && (isFetchXmlTrue(valueOf(child, AttributeNames.attributeGroupBy)) || !!valueOf(child, AttributeNames.attributeAggregate)))
+            && (isFetchXmlTrue(valueOf(child, AttributeNames.attributeGroupBy))
+              || !!valueUnlessFalse(valueOf(child, AttributeNames.attributeAggregate))))
           .map(child => valueOf(child, AttributeNames.attributeAlias).toLowerCase())
           .filter(alias => alias));
         orderAliases.set(owner.id, aliases);

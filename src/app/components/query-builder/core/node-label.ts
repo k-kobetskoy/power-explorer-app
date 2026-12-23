@@ -1,7 +1,7 @@
 /** What the tree shows for a node. It depends on the node alone. */
 import { AttributeNames } from '../models/constants/attribute-names';
 import { AttributeTreeViewDisplayStyle } from '../models/constants/attribute-tree-view-display-style';
-import { isFetchXmlFalse, isFetchXmlTrue } from '../models/fetch-xml-boolean';
+import { isFetchXmlFalse, isFetchXmlTrue, valueUnlessFalse } from '../models/fetch-xml-boolean';
 import { AttributeType, NODE_TYPES, NodeTag, findAttributeType } from '../models/node-types';
 import { ModelAttribute, ModelNode, attributeValue } from './model-node';
 
@@ -59,7 +59,7 @@ function buildLabel(node: ModelNode): NodeLabel {
     }
   }
 
-  const text = texts.join(' ') || defaultLabelOf(node.tag);
+  const text = texts.filter(Boolean).join(' ') || defaultLabelOf(node.tag);
   return owner && text.startsWith(owner)
     ? { text, parts: [{ text: owner, kind: 'owner' }, { text: text.slice(owner.length), kind: 'rest' }] }
     : plain(text);
@@ -100,7 +100,7 @@ function attributeParts(node: ModelNode): LabelPart[] {
   const valueOf = (name: string): string => (attributeValue(node, name) ?? '').trim();
 
   const dateGrouping = valueOf(AttributeNames.attributeDateGrouping);
-  const aggregate = valueOf(AttributeNames.attributeAggregate);
+  const aggregate = valueUnlessFalse(valueOf(AttributeNames.attributeAggregate));
   const distinct = isFetchXmlTrue(valueOf(AttributeNames.attributeDistinct));
 
   const role: string[] = [];

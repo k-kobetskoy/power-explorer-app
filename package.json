@@ -1,6 +1,6 @@
 {
   "name": "power-explorer",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "main": "dist-electron/electron/main.js",
   "private": true,
   "scripts": {
@@ -22,7 +22,7 @@
     "test:e2e-hook": "node --test scripts/e2e/agent-env-guard.test.mjs",
     "test:e2e-lock": "node --test scripts/e2e/e2e-lock.test.mjs scripts/e2e/e2e-queue.test.mjs"
   },
-  "repository": "https://github.com/k-kobetskoy/power-explorer-releases",
+  "repository": "https://github.com/k-kobetskoy/power-explorer-app",
   "author": "Kobetskyi Kostiantyn",
   "dependencies": {
     "@angular/cdk": "^22.3.2",
@@ -98,7 +98,7 @@
     "publish": {
       "provider": "github",
       "owner": "k-kobetskoy",
-      "repo": "power-explorer-releases",
+      "repo": "power-explorer-app",
       "releaseType": "release"
     },
     "protocols": {
@@ -112,6 +112,9 @@
         "nsis"
       ],
       "icon": "src/assets/icons/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "Power-Explorer-Setup-${version}.${ext}"
     },
     "mac": {
       "target": [
