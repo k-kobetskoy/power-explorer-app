@@ -402,7 +402,6 @@ test.describe('PER-271 the clear button of a field of Between is an Undo step of
 
       await expect(input(window)).toHaveValue('');
       await expect(input(window)).toBeFocused();
-      await expect(window.locator('app-multi-value-form .fl-invalid')).toHaveCount(0);
 
       await window.getByTestId('undo').click();
       await expect.poll(() => renderedXml(window)).toContain(typed);
@@ -410,6 +409,25 @@ test.describe('PER-271 the clear button of a field of Between is an Undo step of
       await expect.poll(() => renderedXml(window)).toContain('<value>1</value><value>9</value>');
     });
   }
+
+  // A loaded condition shows its errors from the start, so only a new one can tell that the clear is not a leave
+  test('clearing a field of a condition built in the tree keeps the focus and shows no error', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="5"><entity name="account"><attribute name="name"/></entity></fetch>');
+    await treeRow(window, 'account').first().click();
+    await window.getByRole('button', { name: 'Add filter' }).click();
+    await nodeRow(window, 'condition').click();
+    await field(window, 'condition-attribute').fill('numberofemployees');
+    await window.getByRole('option', { name: /^numberofemployees\b/ }).first().click();
+    await chooseOption(window, 'scalar-operator', 'Between');
+    const from = field(window, 'multi-value-first');
+
+    await from.fill('555');
+    await window.getByRole('button', { name: 'Clear From' }).click();
+
+    await expect(from).toHaveValue('');
+    await expect(from).toBeFocused();
+    await expect(window.locator('app-multi-value-form .fl-invalid')).toHaveCount(0);
+  });
 });
 
 test.describe('PER-196 the values of In and Not In are picked from the options', () => {
