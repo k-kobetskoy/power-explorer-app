@@ -134,3 +134,28 @@ test.describe('PER-66 aggregate queries in the forms', () => {
     await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
   });
 });
+
+test.describe('PER-249 the role of an attribute is one change', () => {
+  test('one Undo brings back Group by, the date grouping and the time zone, and Redo gives the function again', async ({ app, window }) => {
+    const grouped = '<attributename="createdon"alias="d"groupby="true"dategrouping="month"usertimezone="false"/>';
+    const summed = '<attributename="createdon"alias="d"aggregate="sum"/>';
+    await loadQuery(app, window,
+      aggregateQuery('<attribute name="createdon" alias="d" groupby="true" dategrouping="month" usertimezone="false"/>'));
+    await attributeRows(window).nth(0).click();
+    await expect(window.locator('#attribute-time-zone')).toContainText('UTC');
+
+    await chooseOption(window, 'attribute-use-as', /^Sum/);
+    await expect.poll(() => renderedXml(window)).toContain(summed);
+
+    await window.getByTestId('undo').click();
+    await expect.poll(() => renderedXml(window)).toContain(grouped);
+    await expect(window.locator('#attribute-use-as')).toContainText('Group by');
+    await expect(window.locator('#attribute-date-grouping')).toContainText('Month');
+    await expect(window.locator('#attribute-time-zone')).toContainText('UTC');
+
+    await window.getByTestId('redo').click();
+    await expect.poll(() => renderedXml(window)).toContain(summed);
+    await expect(window.locator('#attribute-use-as')).toContainText('Sum (sum)');
+    await expect(window.locator('#attribute-date-grouping')).toHaveCount(0);
+  });
+});

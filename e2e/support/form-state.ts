@@ -2,7 +2,7 @@ import { ElementHandle, Locator, Page, expect } from '@playwright/test';
 import { editorText, withoutWhitespace } from './editor';
 import { QUERY_REQUEST } from './requests';
 
-/** Longer than the write delay of a field (50 ms) and the render delay (30 ms): every character goes the whole way. */
+/** Longer than the delay of a suggestion list (50 ms) and of the render (30 ms): every character goes the whole way. */
 const KEY_PAUSE = 150;
 /** A mouse press of ordinary length: a field is left on the press, the button acts on the release. */
 const PRESS = 150;
