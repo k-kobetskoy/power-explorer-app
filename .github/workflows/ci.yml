@@ -3,7 +3,6 @@ name: CI
 on:
   push:
     branches:
-      - 'agent/developer/per-277'
       - 'release/**'
       - 'new-data-model'
   pull_request:
