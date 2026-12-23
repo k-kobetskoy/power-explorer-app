@@ -6,18 +6,16 @@ import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { lintFetchXml } from './linter-provider.service';
 import { readFetchXml } from './fetch-xml-reader';
-import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
 import { SkipValidationService } from '../skip-validation.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { queryText } from '../query-model-testing';
 
 const inCondition = (inner: string): string =>
   `<fetch><entity name="account"><filter><condition attribute="a" operator="eq"${inner}</condition></filter></entity></fetch>`;
 
 describe('Text inside an element that does not hold text', () => {
   let parseService: XmlParseService;
-  let nodeTreeService: NodeTreeService;
   let skipValidation: SkipValidationService;
   let notifications: MockedObject<NotificationService>;
   let view: EditorView;
@@ -42,9 +40,7 @@ describe('Text inside an element that does not hold text', () => {
       providers: [...provideQueryBuilderTesting(), { provide: NotificationService, useValue: notifications }]
     });
     parseService = TestBed.inject(XmlParseService);
-    nodeTreeService = TestBed.inject(NodeTreeService);
     skipValidation = TestBed.inject(SkipValidationService);
-    TestBed.inject(QueryRenderService);
   });
 
   afterEach(() => view?.destroy());
@@ -145,7 +141,7 @@ describe('Text inside an element that does not hold text', () => {
       tick(50);
 
       expect(result).toEqual({ success: true, errors: [] });
-      expect(nodeTreeService.xmlRequest$.value).not.toContain('hello');
+      expect(queryText()).not.toContain('hello');
       expect(notifications.showError).not.toHaveBeenCalled();
       expect(notifications.showWarning).toHaveBeenCalledExactlyOnceWith(
         'Parsed with a warning. "hello" inside <condition> is ignored: only <value> can hold text.');

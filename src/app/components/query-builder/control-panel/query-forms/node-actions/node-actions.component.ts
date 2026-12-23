@@ -1,19 +1,19 @@
-import { Component, input, ChangeDetectionStrategy, ChangeDetectorRef, effect, inject } from '@angular/core';
+import { Component, OnInit, input, ChangeDetectionStrategy, inject } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
+import { Observable, distinctUntilChanged, filter, map } from 'rxjs';
 
-import { NodeTreeService } from '../../../services/node-tree.service';
-import { QueryNode } from '../../../models/query-node';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideEye, lucideEyeOff, lucideListPlus } from '@ng-icons/lucide';
-import { NodeTag, canBeTurnedOff } from '../../../models/node-types';
 import { BuilderCommandsService } from '../../../services/builder-commands.service';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
-import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
-import { canAddSiblingNode, conditionOperator$ } from '../helpers/condition-operator';
+import { indexOf } from '../../../core/tree-index';
+import { QueryStore } from '../../../store/query-store';
+import { OwnActions, ownActionsOf } from '../helpers/node-actions';
 @Component({
     selector: 'app-node-actions',
     imports: [
+    AsyncPipe,
     HlmTooltip,
         NgIcon,
         HlmButtonImports,
@@ -23,53 +23,36 @@ import { canAddSiblingNode, conditionOperator$ } from '../helpers/condition-oper
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrls: ['./node-actions.component.css']
 })
-export class NodeActionsComponent {
-  private nodeTreeProcessorService = inject(NodeTreeService);
-
-  private changeDetector = inject(ChangeDetectorRef);
-
-  private unparsedEdits = inject(UnparsedEditsService);
-
+export class NodeActionsComponent implements OnInit {
   private commands = inject(BuilderCommandsService);
+  private store = inject(QueryStore);
 
-  readonly selectedNode = input.required<QueryNode>();
+  readonly nodeId = input.required<string>();
 
-  constructor() {
-    // The button shows the state of the node, which the tree row can change too
-    effect(onCleanup => {
-      this.selectedNode();
-      const subscription = this.nodeTreeProcessorService.treeChanged$.subscribe(() => this.changeDetector.markForCheck());
-      onCleanup(() => subscription.unsubscribe());
-    });
+  actions$: Observable<OwnActions>;
 
-    // A value node can be added next to another only while the operator of its condition takes several values
-    effect(onCleanup => {
-      const parent = this.selectedNode()?.parent;
-      if (this.selectedNode()?.tagName !== QueryNodeData.Value.TagName || !parent) return;
-      const subscription = conditionOperator$(parent).subscribe(() => this.changeDetector.markForCheck());
-      onCleanup(() => subscription.unsubscribe());
-    });
-  }
-
-  canTurnOff(): boolean {
-    return canBeTurnedOff(this.selectedNode()?.tagName as NodeTag);
+  // The buttons show the state of the node, which the tree row and the condition above it can change too
+  ngOnInit() {
+    const id = this.nodeId();
+    this.actions$ = this.store.state$.pipe(
+      map(state => indexOf(state.tree)),
+      filter(index => index.byId.has(id)),
+      map(index => ownActionsOf(index, id)),
+      distinctUntilChanged((a, b) => a.off === b.off && a.canAddAnother === b.canAddAnother && a.parentId === b.parentId)
+    );
   }
 
   toggleOff() {
-    this.commands.toggleOff(this.selectedNode());
-  }
-
-  canAddSibling(): boolean {
-    return canAddSiblingNode(this.selectedNode());
+    this.commands.toggleOff(this.nodeId());
   }
 
   // Adds an empty node of the same type, not a copy
-  addSiblingNode() {
-    this.commands.addNode(this.selectedNode().nodeName, this.selectedNode().parent);
+  addSiblingNode({ label, parentId }: OwnActions) {
+    this.commands.addNode(label, parentId);
   }
 
 
   removeNode() {
-    this.unparsedEdits.run(() => this.nodeTreeProcessorService.removeNode(this.selectedNode()));
+    this.commands.remove(this.nodeId());
   }
 }

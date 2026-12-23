@@ -11,6 +11,7 @@ export type ActivePane = 'builder' | 'editor' | null;
 export class ActivePaneService implements OnDestroy {
   private readonly paneSubject = new BehaviorSubject<ActivePane>(null);
   private readonly onFocusChange = () => this.paneSubject.next(this.paneOf(document.activeElement));
+  // eslint-disable-next-line no-restricted-globals -- waits for the focus to reach its next element
   private readonly onFocusOut = () => setTimeout(this.onFocusChange);
 
   readonly pane$: Observable<ActivePane> = this.paneSubject.pipe(distinctUntilChanged());
