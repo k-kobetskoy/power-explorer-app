@@ -385,13 +385,14 @@ test.describe('PER-204 two fields for the operators with two values', () => {
 });
 
 test.describe('PER-271 the clear button of a field of Between is an Undo step of its own', () => {
-  const fields: [string, typeof first, string][] = [
-    ['From', first, '<value>555</value><value>9</value>'],
-    ['To', second, '<value>1</value><value>555</value>']
+  const fields = [
+    ['From', 'multi-value-first', '<value>555</value><value>9</value>'],
+    ['To', 'multi-value-second', '<value>1</value><value>555</value>']
   ];
 
-  for (const [label, input, typed] of fields) {
+  for (const [label, id, typed] of fields) {
     test(`one Undo brings back what was typed in ${label}, the next one what was there before`, async ({ app, window }) => {
+      const input = (page: Page) => field(page, id);
       await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"><value>1</value><value>9</value></condition>');
       await expect(input(window)).toBeVisible({ timeout: METADATA_WAIT });
 
