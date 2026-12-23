@@ -48,8 +48,6 @@ export class QueryNode {
         }
     }
     visible: boolean;
-    entitySetName$: BehaviorSubject<string | null> = new BehaviorSubject<string | null>(null);
-
     private readonly attributeFactory: IAttributeFactory;
 
     destroyed$ = new Subject<void>();

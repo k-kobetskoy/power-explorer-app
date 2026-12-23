@@ -5,11 +5,11 @@ import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { lintFetchXml } from './linter-provider.service';
 import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
 import { SkipValidationService } from '../skip-validation.service';
 import { NODE_TAGS, NODE_TYPES, NodeTag } from '../../models/node-types';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { queryText } from '../query-model-testing';
 
 /** Elements that FetchXML does not allow where they stand, with the line Parse reports and its message. */
 const misplaced: { name: string, text: string, line: number, message: string }[] = [
@@ -52,7 +52,7 @@ describe('Parse: where an element may stand', () => {
 
   function rendered(): string {
     tick(50);
-    return nodeTreeService.xmlRequest$.value;
+    return queryText();
   }
 
   beforeEach(() => {
@@ -67,7 +67,6 @@ describe('Parse: where an element may stand', () => {
     parseService = TestBed.inject(XmlParseService);
     nodeTreeService = TestBed.inject(NodeTreeService);
     skipValidation = TestBed.inject(SkipValidationService);
-    TestBed.inject(QueryRenderService);
   });
 
   afterEach(() => view?.destroy());

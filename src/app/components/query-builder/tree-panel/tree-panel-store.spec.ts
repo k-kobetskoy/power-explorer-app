@@ -16,7 +16,7 @@ import { EntityEntityService } from '../services/entity-services/entity-entity.s
 import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { HISTORY_SETTLE_MS, QueryHistoryService } from '../services/query-history.service';
-import { renderFetchXml } from '../services/query-render.service';
+import { queryText } from '../services/query-model-testing';
 import { ShortcutRegistryService } from '../services/shortcuts/shortcut-registry.service';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../services/unparsed-edits-testing';
@@ -62,7 +62,7 @@ describe('Tree panel on the store (PER-247)', () => {
   });
 
   const root = (): QueryNode => nodeTree.getNodeTree().value.root;
-  const text = (): string => renderFetchXml(root());
+  const text = (): string => queryText(root());
   const nodes = (): QueryNode[] => [...nodeTree.getNodeTree().value];
   const selected = (): QueryNode => nodeTree.selectedNode;
   /** The values as the old tree holds them: a number is not its text. */
@@ -210,9 +210,9 @@ describe('Tree panel on the store (PER-247)', () => {
   describe('focus after a new node', () => {
     function withUnparsedText() {
       const editorText = TestBed.inject(EditorTextService);
-      nodeTree.xmlRequest$.next(text());
+      editorText.giveTreeText(text());
       editorText.publish(text());
-      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, nodeTree);
+      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
       editorText.publish('<fetch />');
     }
 

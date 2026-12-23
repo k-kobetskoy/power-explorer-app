@@ -1,5 +1,5 @@
 /**
- * The core against the old code on the same queries, in turns in one run, and the whole of one key press with the
+ * The core against the old tree on the same queries, in turns in one run, and the whole of one key press with the
  * real editor. Prints the times and asserts only what was written: a time limit would fail on a slow machine.
  */
 import { HttpTestingController } from '@angular/common/http/testing';
@@ -14,18 +14,16 @@ import { SessionStore } from 'src/app/services/session-store';
 import { sessionOf } from 'src/app/services/session-store.testing';
 import { CodeEditorComponent } from '../code-editor/code-editor.component';
 import { QueryNodeTree } from '../models/query-node-tree';
-import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { renderFetchXmlWithSpans } from '../services/query-render.service';
+import { snapshotOfModel } from '../services/query-snapshot-reader';
 import { QueryTreeBuilderService } from '../services/query-tree-builder.service';
 import { ParsedElement, readFetchXml } from '../services/xml-parsing-services/fetch-xml-reader';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
-import { snapshotFromParsed } from '../services/xml-parsing-services/parsed-element-snapshot';
 import { TreeValidationService } from '../services/tree-validation.service';
 import { NO_METADATA } from './metadata';
 import { ModelNode } from './model-node';
 import { parse, treeFrom } from './parse';
-import { render } from './render';
+import { RenderedTree, render } from './render';
 import { indexOf } from './tree-index';
 import { setAttributes } from './tree-operations';
 import { Validation, validate } from './validate';
@@ -119,9 +117,7 @@ describe('Core benchmark: old and new in turns', () => {
       const read = () => readFetchXml(EditorState.create({ doc: text, extensions: [xml()] })).root!;
 
       let parsed: ParsedElement = read();
-      let oldTree: QueryNodeTree;
       let newTree: ModelNode;
-      let oldText = '';
       let newText = '';
       let lastId = 0;
       const newId = () => `node-${++lastId}`;
@@ -129,16 +125,14 @@ describe('Core benchmark: old and new in turns', () => {
 
       for (let iteration = 0; iteration < WARMUP + SAMPLES; iteration++) {
         const built: QueryNodeTree[] = [];
+        const snapshot = snapshotOfModel(treeFrom(parsed, newId));
         const steps: [string, () => void][][] = [
           [['read', () => { parsed = read(); }]],
           [
-            ['tree, old', () => { built.push(oldTree = builder.build(snapshotFromParsed(parsed))); }],
+            ['tree, old', () => { built.push(builder.build(snapshot)); }],
             ['tree, new', () => { newTree = treeFrom(parsed, newId); }]
           ],
-          [
-            ['render, old', () => { oldText = renderFetchXmlWithSpans(oldTree.root).text; }],
-            ['render, new', () => { newText = render(newTree).text; }]
-          ]
+          [['render', () => { newText = render(newTree).text; }]]
         ];
 
         for (const pair of steps) {
@@ -152,13 +146,12 @@ describe('Core benchmark: old and new in turns', () => {
         built.forEach(dispose);
       }
 
-      const rows = ['read', 'tree, old', 'tree, new', 'render, old', 'render, new'].map(label => {
+      const rows = ['read', 'tree, old', 'tree, new', 'render'].map(label => {
         const { median, p95 } = timesOf(samples[label]);
         return `| ${nodeCount} | ${label} | ${median.toFixed(2)} | ${p95.toFixed(2)} |`;
       });
       console.log(`[core benchmark] ms, ${SAMPLES} samples of ${batch} run(s)\n| nodes | step | median | p95 |\n|---|---|---|---|\n${rows.join('\n')}`);
 
-      expect(newText).toBe(oldText);
       expect(newText).toBe(text);
     }, 60_000);
   }
@@ -283,8 +276,8 @@ describe('Core benchmark: one key press', () => {
       fixture.detectChanges();
       const view: EditorView = (fixture.componentInstance as unknown as { editorView: EditorView }).editorView;
       view.dom.style.height = '600px';
-      const editorText = TestBed.inject(NodeTreeService).xmlRequest$;
-      editorText.next(render(tree).text);
+      const component = fixture.componentInstance as unknown as { renderFromTree(rendered: RenderedTree): void };
+      component.renderFromTree(render(tree));
       view.coordsAtPos(0);
 
       const samples: Record<string, number[]> = {};
@@ -292,15 +285,15 @@ describe('Core benchmark: one key press', () => {
         const times: Record<string, number> = {};
         const timed = (stage: string, run: () => void) => times[stage] = measure(1, run);
         let next: ModelNode = null!;
-        let text = '';
+        let rendered: RenderedTree = null!;
 
         timed('command', () => next = setAttributes(tree, target.id, { value: `${1000 + iteration}` }));
         timed('index', () => indexOf(next));
         timed('rules', () => trees.next(next));
-        timed('render', () => text = render(next).text);
+        timed('render', () => rendered = render(next));
         // coordsAtPos makes the editor lay the change out now
         timed('editor', () => {
-          editorText.next(text);
+          component.renderFromTree(rendered);
           view.coordsAtPos(0);
         });
         tree = next;

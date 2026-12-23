@@ -1,20 +1,17 @@
 import { Injectable, OnDestroy, inject } from '@angular/core';
-import { BehaviorSubject, Observable, combineLatest, merge, of } from 'rxjs';
-import { distinctUntilChanged, filter, map, shareReplay, startWith, switchMap } from 'rxjs/operators';
+import { BehaviorSubject, Observable } from 'rxjs';
+import { distinctUntilChanged, filter, map, shareReplay } from 'rxjs/operators';
 import { ModelNode, attributeValue } from '../core/model-node';
 import { indexOf } from '../core/tree-index';
 import { labelOf } from '../core/node-label';
 import { Checking, Problem } from '../core/validate';
-import { linkJoinWarnings$ } from '../control-panel/query-forms/helpers/join-type-warnings';
-import { activeDescendants } from '../models/active-nodes';
+import { NodeWarnings, QueryWarnings, findWarnings, warningMessages } from '../core/warnings';
+import { treeJoinWarnings } from '../control-panel/query-forms/helpers/join-type-warnings';
 import { AttributeNames } from '../models/constants/attribute-names';
-import { QueryNodeData } from '../models/constants/query-node-data';
 import { NodeError, NodeErrors } from '../models/node-errors';
-import { QueryNode } from '../models/query-node';
 import { QueryStore } from '../store/query-store';
-import { AttributeEntityService } from './entity-services/attribute-entity.service';
+import { MetadataSnapshotService } from './metadata-snapshot.service';
 import { NodeTreeService } from './node-tree.service';
-import { QueryWarnings, warningMessages } from './query-warnings';
 import { TreeValidation, TreeValidationService } from './tree-validation.service';
 
 export interface NodeChecks {
@@ -47,6 +44,8 @@ export interface QueryChecks {
   readonly byNode: ReadonlyMap<string, NodeChecks>;
   /** Entities and link-entities, by id. A name that waits for its first verdict is not here. */
   readonly entityNames: ReadonlyMap<string, EntityNameState>;
+  /** Link-entities that join columns of different types (see treeJoinWarnings). */
+  readonly joinWarnings: QueryWarnings;
 }
 
 /**
@@ -57,7 +56,7 @@ export interface QueryChecks {
 export class QueryChecksService implements OnDestroy {
   private readonly store = inject(QueryStore);
   private readonly nodeTree = inject(NodeTreeService);
-  private readonly attributeService = inject(AttributeEntityService);
+  private readonly metadata = inject(MetadataSnapshotService);
 
   /** Names that had a verdict: when they are checked again they are not valid, not unknown. */
   private readonly judgedNames = new Set<string>();
@@ -74,13 +73,15 @@ export class QueryChecksService implements OnDestroy {
   /** The errors that keep the query from running, per node, in tree order. Consequence errors are left out. */
   readonly executeErrors$: Observable<NodeErrors[]> = this.checks$.pipe(map(checks => this.executeErrorsOf(checks)));
 
-  /** Warnings never keep the query from running. */
-  readonly warnings$: Observable<QueryWarnings> = combineLatest([
-    this.nodeTree.fieldWarnings$.pipe(map(warningMessages)),
-    // Column types come from the metadata of the environment, so they arrive later than the structural warnings
-    this.joinTypeWarnings$()
-  ]).pipe(
-    map(([structural, joinTypes]) => mergeWarnings(structural, joinTypes)),
+  /** The structural warnings with the field each is about: a form shows a warning under its field. */
+  readonly fieldWarnings$: Observable<NodeWarnings> = this.store.tree$.pipe(
+    map(tree => findWarnings(tree)),
+    shareReplay({ bufferSize: 1, refCount: true })
+  );
+
+  /** Warnings never keep the query from running. Column types come from the metadata, so their warnings come later. */
+  readonly warnings$: Observable<QueryWarnings> = this.checks$.pipe(
+    map(({ tree, joinWarnings }) => mergeWarnings(warningMessages(findWarnings(tree)), joinWarnings)),
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
@@ -124,7 +125,9 @@ export class QueryChecksService implements OnDestroy {
       canExecute: problems.every(problem => problem.off) && checking.every(check => check.off),
       retrying,
       byNode,
-      entityNames: this.entityNamesOf(tree, byNode)
+      entityNames: this.entityNamesOf(tree, byNode),
+      // The snapshot the result was computed with: the validation emits before anything can change it
+      joinWarnings: treeJoinWarnings({ tree, byNode }, this.metadata.current)
     };
   }
 
@@ -176,28 +179,6 @@ export class QueryChecksService implements OnDestroy {
     });
   }
 
-  /**
-   * Link-entity nodes whose From and To are of different types (see linkJoinWarnings$). The streams of the nodes
-   * live while the set of link-entity nodes stays the same; edits to their attributes are followed by the streams.
-   */
-  private joinTypeWarnings$(): Observable<QueryWarnings> {
-    const source = {
-      load: (entityName: string) => this.attributeService.getJoinAttributes(entityName),
-      retryOn$: this.attributeService.changes$
-    };
-
-    return merge(this.nodeTree.getNodeTree(), this.nodeTree.treeChanged$).pipe(
-      map(() => linkEntityNodes(this.nodeTree.getNodeTree().value?.root)),
-      distinctUntilChanged((a, b) => a.length === b.length && a.every((node, index) => node === b[index])),
-      switchMap(nodes => nodes.length ? combineLatest(nodes.map(node =>
-        linkJoinWarnings$(this.checks$, node.id, source).pipe(
-          startWith([] as string[]),
-          map(messages => [node, messages] as const)))
-      ) : of([] as (readonly [QueryNode, string[]])[])),
-      map(entries => new Map(entries.filter(([, messages]) => messages.length)) as QueryWarnings),
-      startWith(new Map() as QueryWarnings)
-    );
-  }
 }
 
 /** Execute leaves out a turned-off node and an error that only follows from another one. */
@@ -225,17 +206,9 @@ function byNodeOf(tree: ModelNode, problems: readonly Problem[], checking: reado
   return nodes;
 }
 
-function linkEntityNodes(root: QueryNode): QueryNode[] {
-  const nodes: QueryNode[] = [];
-  for (const node of activeDescendants(root)) {
-    if (node.tagName === QueryNodeData.Link.TagName) nodes.push(node);
-  }
-  return nodes;
-}
-
 function mergeWarnings(first: QueryWarnings, second: QueryWarnings): QueryWarnings {
   if (!second.size) return first;
   const merged = new Map(first);
-  second.forEach((messages, node) => merged.set(node, [...(merged.get(node) ?? []), ...messages]));
+  second.forEach((messages, id) => merged.set(id, [...(merged.get(id) ?? []), ...messages]));
   return merged;
 }

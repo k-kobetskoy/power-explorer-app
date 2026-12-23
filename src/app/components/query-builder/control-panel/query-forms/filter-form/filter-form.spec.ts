@@ -9,7 +9,7 @@ import { QueryNode } from '../../../models/query-node';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../../services/query-render.service';
+import { queryText } from '../../../services/query-model-testing';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { FilterFormComponent } from './filter-form.component';
 
@@ -57,7 +57,7 @@ describe('Filter form', () => {
   };
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
   const label = (node: QueryNode): string => labelOf(readOldTree(node).tree).text;
-  const xml = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const xml = () => queryText();
 
   describe('type', () => {
     it('shows And and "and" in the tree for a filter without type, and writes nothing', fakeAsync(() => {

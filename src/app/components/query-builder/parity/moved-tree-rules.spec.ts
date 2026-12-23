@@ -16,6 +16,7 @@ import { BuilderDriver } from './builder-driver';
 import { ErrorsByNode, Expectation, ExpectedError, ParityCase, ReportedError } from './case-types';
 import { account, aggregateAccount, at, attribute, condition, contactLink, entityOf, filter, link, order, where } from './cases/case-xml';
 import { MOVED_TREE_RULES } from './cases/moved-tree-rules.cases';
+import { entitySetName } from '../services/query-model-testing';
 
 /** What Execute lists, when the case does not say: not the consequence errors and not the turned-off nodes. */
 function listedByExecute(errors: ErrorsByNode<ExpectedError>): ErrorsByNode {
@@ -187,23 +188,23 @@ describe('Rules moved from the validator specs', () => {
     });
   });
 
-  // Not part of validate: NodeFactoryService keeps it, and Execute builds the URL from it
-  it('keeps entitySetName$ in step with the entity name and the environment', () => {
+  // Not part of validate: Execute builds the URL from it
+  it('keeps the entity set name in step with the entity name and the environment', () => {
     const driver = loaded(entityOf('account'));
     const entity = driver.node('entity');
     const rename = (name: string) => edit(driver, () => entity.setAttribute(AttributeData.Entity.Name, name));
-    expect(entity.entitySetName$.value).toBe('accounts');
+    expect(entitySetName()).toBe('accounts');
 
     rename('accoun');
-    expect(entity.entitySetName$.value).toBeNull();
+    expect(entitySetName()).toBeNull();
     rename('contact');
-    expect(entity.entitySetName$.value).toBe('contacts');
+    expect(entitySetName()).toBe('contacts');
     edit(driver, () => entity.removeAttribute(AttributeData.Entity.Name.EditorName));
-    expect(entity.entitySetName$.value).toBeNull();
+    expect(entitySetName()).toBeNull();
 
     rename('account');
     driver.apply({ environment: 'none' });
-    expect(entity.entitySetName$.value).toBeNull();
+    expect(entitySetName()).toBeNull();
   });
 
   it('emits a new array of attributes on every change, with the value of a new attribute already set', () => {

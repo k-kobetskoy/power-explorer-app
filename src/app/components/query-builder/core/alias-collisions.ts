@@ -1,6 +1,20 @@
 /**
- * Alias and column name collisions, by node id. The rules are those of findAliasCollisions in
- * services/query-warnings.ts, where they are explained.
+ * Alias and column name collisions, by node id. Dataverse rejects the whole query for them, so they are errors of
+ * the nodes, not warnings. Every node of a group gets the message, and a node is in one group only: link-entities
+ * by alias, attributes by result column name, ignoring case.
+ *
+ * Only link-entity aliases count: Dataverse accepts an entity alias, even one equal to a link-entity alias.
+ * The same attribute twice without an alias is accepted too, so it stays a duplicate warning (see warnings.ts).
+ * An attribute alias equal to a link-entity alias, or to the name of another attribute that has its own
+ * alias, is accepted as well.
+ *
+ * A link-entity of type `matchfirstrowusingcrossapply` returns its columns without a prefix, so a column of it
+ * without an alias is named by its `name` and joins the group of the main entity's columns. That also holds
+ * for the primary key of the main entity, which Dataverse returns on its own: `primaryKeyOf` gives it, and
+ * without it the key is not checked. Dataverse does not add the key to a `distinct` or an `aggregate`
+ * query, so the key is not checked there (sandbox, PER-223). An alias on such a column is an error of its own:
+ * Dataverse rejects the query (sandbox, PER-149). The exception is `aggregate="count"` in an aggregate query,
+ * which Dataverse accepts with an alias (sandbox, PER-223); the alias is then the column name as usual.
  */
 import { AttributeNames } from '../models/constants/attribute-names';
 import { CROSS_APPLY_LINK_TYPE } from '../models/constants/ui/link-type-options';

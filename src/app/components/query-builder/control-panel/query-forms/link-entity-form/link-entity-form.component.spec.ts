@@ -20,7 +20,7 @@ import { LinkRelationMemory } from './link-relation-memory';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../../services/query-render.service';
+import { queryText } from '../../../services/query-model-testing';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { setTyping } from '../helpers/suggestions';
@@ -126,7 +126,7 @@ describe('Link entity form', () => {
     return link;
   }
 
-  const xmlText = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const xmlText = () => queryText();
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
   const card = (link: LinkEntityFormComponent) => {
     let latest!: JoinCard;
@@ -331,7 +331,7 @@ describe('Link entity form', () => {
       parser.parseXmlManually(view);
       tick(50);
 
-      expect(nodeTree.xmlRequest$.value).not.toContain('fetchallentities');
+      expect(queryText()).not.toContain('fetchallentities');
       view.destroy();
       finish();
     }));
@@ -1372,7 +1372,7 @@ describe('Link entity form', () => {
     TestBed.inject(XmlParseService).parseXmlManually(view);
     tick(50);
 
-    expect(nodeTree.xmlRequest$.value).toBe(built);
+    expect(queryText()).toBe(built);
     view.destroy();
     finish();
   }));
@@ -1540,7 +1540,7 @@ describe('Link entity form', () => {
       TestBed.inject(XmlParseService).parseXmlManually(view);
       tick(50);
 
-      expect(nodeTree.xmlRequest$.value).toBe(built);
+      expect(queryText()).toBe(built);
       const intersect = nodeTree.getNodeTree().value.root.next!.next;
       const target = intersect!.next;
       expect(value(intersect!, 'name')).toBe('accountleads');

@@ -179,11 +179,10 @@ describe('QueryChecksService', () => {
   describe('Parse and execute', () => {
     async function parseAndExecute(before: ReturnType<typeof start>['driver'], dialog: FakeDialogService, parsed: string) {
       const editorText = TestBed.inject(EditorTextService);
-      const nodeTree = TestBed.inject(NodeTreeService);
-      const execute = vi.spyOn(TestBed.inject(XmlExecutorService), 'execute').mockReturnValue(undefined);
-      nodeTree.xmlRequest$.next('<fetch />');
+      const execute =vi.spyOn(TestBed.inject(XmlExecutorService), 'execute').mockReturnValue(undefined);
+      editorText.giveTreeText('<fetch />');
       editorText.publish('<fetch />');
-      const { editor } = registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, nodeTree);
+      const { editor } = registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
       editor.parse.mockImplementation(() => {
         before.load(parsed);
         return { success: true, errors: [] };

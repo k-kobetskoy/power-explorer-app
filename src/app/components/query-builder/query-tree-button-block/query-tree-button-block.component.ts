@@ -7,10 +7,10 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { QueryChecksService, isListedByExecute } from '../services/query-checks.service';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { XmlExecutorService } from '../services/xml-executor.service';
-import { QueryRenderService } from '../services/query-render.service';
+import { render } from '../core/render';
+import { QueryStore } from '../store/query-store';
 import { EditorTextService } from '../services/editor-text.service';
 import { SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
-import { QueryNode } from '../models/query-node';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
@@ -35,7 +35,6 @@ export const FORM_WRITES_SETTLE_MS = ATTRIBUTE_WRITE_DEBOUNCE_MS + 30;
 // Define a safer event type
 export interface XmlRequestEvent {
   xml: string;
-  entityNode: QueryNode | null;
 }
 
 @Component({
@@ -86,6 +85,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly queryActions = inject(QueryActionsService);
   private readonly checks = inject(QueryChecksService);
+  private readonly store = inject(QueryStore);
   private unregisterExecute: (() => void) | undefined;
 
   /** The tooltip of an open button: its name, and the key as the user has it now. */
@@ -94,7 +94,6 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   constructor(
     private nodeTreeProcessor: NodeTreeService,
     private xmlExecutorService: XmlExecutorService,
-    private queryRenderService: QueryRenderService,
     private skipValidationService: SkipValidationService
   ) {
     this.skipValidationControl = new FormControl<boolean | null>(this.skipValidationService.value);
@@ -279,18 +278,18 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       return;
     }
 
-    // Render synchronously so the executed XML matches the tree as it is now
-    const xml = this.queryRenderService.renderXmlRequest();
-    const entityNode = this.nodeTreeProcessor.getNodeTree().value.root.next;
+    // One tree for the text, the columns and the entity set name, so that they are of the same query
+    const { tree } = this.store.state;
+    const xml = render(tree).text;
 
-    if (!xml || !entityNode) {
+    if (!xml || !tree.children.length) {
       console.error('Cannot execute query: XML or entity node is missing');
       return;
     }
 
     // The page switches to the results tab, then the query runs
-    this.executeXmlRequest.emit({ xml, entityNode });
-    this.xmlExecutorService.execute(xml, entityNode);
+    this.executeXmlRequest.emit({ xml });
+    this.xmlExecutorService.execute(xml, tree);
   }
 
   /** The text goes as it is: the editor and the query tree stay untouched */
@@ -301,7 +300,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.executeXmlRequest.emit({ xml, entityNode: null });
+    this.executeXmlRequest.emit({ xml });
     this.xmlExecutorService.executeText(xml);
   }
 }

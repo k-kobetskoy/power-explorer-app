@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, O
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, distinctUntilChanged, map } from 'rxjs';
 
+import { QueryWarnings } from '../core/warnings';
 import { QueryChecks, QueryChecksService } from '../services/query-checks.service';
 import { CommonModule } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -52,7 +53,7 @@ export class TreePanelComponent implements OnInit {
 rows$: Observable<TreeRow[]>
 selectedId$: Observable<string>
 /** The messages of a node, by its id. */
-warnings$: Observable<ReadonlyMap<string, string[]>>
+warnings$: Observable<QueryWarnings>
 checks$: Observable<QueryChecks>
 
 private readonly unparsedEdits = inject(UnparsedEditsService)
@@ -87,7 +88,7 @@ ngOnInit() {
 
   this.rows$ = this.store.state$.pipe(distinctUntilChanged(sameRows), map(treeRowsOf))
   this.selectedId$ = this.store.select(state => state.selectedId)
-  this.warnings$ = this.queryChecks.warnings$.pipe(map(warnings => new Map([...warnings].map(([node, messages]) => [node.id, messages]))))
+  this.warnings$ = this.queryChecks.warnings$
   this.checks$ = this.queryChecks.checks$
 }
 

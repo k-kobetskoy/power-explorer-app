@@ -11,10 +11,11 @@ import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 import { IAttributeData } from '../models/constants/attribute-data';
 import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
+import { snapshotOfModel } from '../services/query-snapshot-reader';
 import { QueryTreeBuilderService } from '../services/query-tree-builder.service';
-import { readFetchXml } from '../services/xml-parsing-services/fetch-xml-reader';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
-import { snapshotFromParsed } from '../services/xml-parsing-services/parsed-element-snapshot';
+import { parseState } from '../core/parse';
+import { newNodeId } from '../models/query-snapshot';
 import { VERIFY_PATCH } from '../store/old-tree-patcher';
 import { TreePanelComponent } from './tree-panel.component';
 
@@ -34,8 +35,9 @@ describe('Tree panel benchmark', () => {
     it(`draws a query of ${size} nodes again after one letter`, fakeAsync(() => {
       const nodeTree = TestBed.inject(NodeTreeService);
       const { text } = generateFetchXml(size);
-      const parsed = readFetchXml(EditorState.create({ doc: text, extensions: [xml()] })).root!;
-      nodeTree.replaceNodeTree(TestBed.inject(QueryTreeBuilderService).build(snapshotFromParsed(parsed)));
+      const parsed = parseState(EditorState.create({ doc: text, extensions: [xml()] }), { unknownAttributes: 'error', newId: newNodeId });
+      if ('errors' in parsed) throw new Error('The generated query does not parse');
+      nodeTree.replaceNodeTree(TestBed.inject(QueryTreeBuilderService).build(snapshotOfModel(parsed.tree)));
       const fixture = TestBed.createComponent(TreePanelComponent);
       const draw = () => {
         flushMicrotasks();

@@ -3,7 +3,10 @@ import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { BehaviorSubject, NEVER, Observable, Subject, of } from 'rxjs';
 import { SkipValidationService } from '../services/skip-validation.service';
-import { QueryNode } from '../models/query-node';
+import { createNode } from '../core/model-node';
+import { render as renderModel } from '../core/render';
+import { QueryStore } from '../store/query-store';
+import { queryText } from '../services/query-model-testing';
 import { EditorTextService } from '../services/editor-text.service';
 import { SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
 import { FORM_WRITES_SETTLE_MS, NAMES_CHECK_LIMIT_MS, QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-button-block.component';
@@ -14,7 +17,6 @@ import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../services/unparsed-edits-testing';
 import { XmlExecutorService } from '../services/xml-executor.service';
 import { NodeTreeService } from '../services/node-tree.service';
-import { QueryRenderService } from '../services/query-render.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { QueryChecks, QueryChecksService } from '../services/query-checks.service';
 import { NodeErrors } from '../models/node-errors';
@@ -28,46 +30,51 @@ describe('QueryTreeButtonBlockComponent', () => {
   const invalid = verdict(false, 'Entity name is required');
   const valid = verdict(true);
 
+  const QUERY = createNode('1', 'fetch', { children: [createNode('2', 'entity')] });
+  const QUERY_XML = renderModel(QUERY).text;
+
+  /** The store as the button uses it, with a spy on every read of the query. */
+  const fakeStore = () => {
+    const readState = vi.fn(() => ({ tree: QUERY }));
+    return { readState, store: { get state() { return readState(); } } };
+  };
+
   /** The checks as the test decides them. `validation$` is what the button reads, `errors$` what its hint lists. */
   const fakeChecks = (validation$: Observable<QueryChecks>, current: () => QueryChecks | null, errors$: Observable<NodeErrors[]> = of([])) =>
     ({ checks$: validation$, executeErrors$: errors$, current }) as unknown as QueryChecksService;
 
   function create(options: { validation?: QueryChecks, entity?: boolean } = {}) {
-    const entityNode = {} as QueryNode;
     const executor = {
       execute: vi.fn().mockName('XmlExecutorService.execute'),
       executeText: vi.fn().mockName('XmlExecutorService.executeText')
     } as unknown as MockedObject<XmlExecutorService>;
-    const render = {
-      renderXmlRequest: vi.fn().mockName('QueryRenderService.renderXmlRequest')
-    } as unknown as MockedObject<QueryRenderService>;
-    render.renderXmlRequest.mockReturnValue('<fetch />');
+    const { readState, store } = fakeStore();
     const checks = fakeChecks(options.validation ? of(options.validation) : NEVER, () => options.validation ?? null);
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [{ provide: QueryChecksService, useValue: checks }] });
+    TestBed.configureTestingModule({ providers: [{ provide: QueryChecksService, useValue: checks }, { provide: QueryStore, useValue: store }] });
     const tree = {
-      getNodeTree: () => new BehaviorSubject({ root: { next: options.entity === false ? null : entityNode } })
+      getNodeTree: () => new BehaviorSubject({ root: { next: options.entity === false ? null : {} } })
     };
     const skipValidation = new SkipValidationService();
     const executeSource = TestBed.inject(SkipValidationExecuteSourceService);
     const editorText = TestBed.inject(EditorTextService);
-    const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(tree as any, executor, render, skipValidation));
+    const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(tree as any, executor, skipValidation));
     component.ngOnInit();
     const canExecute: boolean[] = [];
     component.canExecute$.subscribe(value => canExecute.push(value));
 
-    return { component, executor, render, entityNode, skipValidation, executeSource, editorText, canExecute, last: () => canExecute[canExecute.length - 1] };
+    return { component, executor, readState, skipValidation, executeSource, editorText, canExecute, last: () => canExecute[canExecute.length - 1] };
   }
 
   it('executes the rendered XML once and announces the request', () => {
-    const { component, executor, entityNode } = create({ validation: valid });
+    const { component, executor } = create({ validation: valid });
     const emitted: any[] = [];
     component.executeXmlRequest.subscribe(event => emitted.push(event));
 
     component.execute();
 
-    expect(executor.execute).toHaveBeenCalledExactlyOnceWith('<fetch />', entityNode);
-    expect(emitted).toEqual([{ xml: '<fetch />', entityNode }]);
+    expect(executor.execute).toHaveBeenCalledExactlyOnceWith(QUERY_XML, QUERY);
+    expect(emitted).toEqual([{ xml: QUERY_XML }]);
   });
 
   it('opens Execute for a valid query and closes it while the validation has not answered', () => {
@@ -112,7 +119,7 @@ describe('QueryTreeButtonBlockComponent', () => {
     const XML = '<fetch><entity name="account"><mystery /></entity></fetch>';
 
     it('executes the editor text as it is: no render, no tree, no change of the editor', () => {
-      const { component, executor, render, executeSource, editorText } = create({ validation: invalid });
+      const { component, executor, readState, executeSource, editorText } = create({ validation: invalid });
       const emitted: XmlRequestEvent[] = [];
       component.executeXmlRequest.subscribe(event => emitted.push(event));
       executeSource.setSource('editor');
@@ -123,8 +130,8 @@ describe('QueryTreeButtonBlockComponent', () => {
 
       expect(executor.executeText).toHaveBeenCalledExactlyOnceWith(XML);
       expect(executor.execute).not.toHaveBeenCalled();
-      expect(render.renderXmlRequest).not.toHaveBeenCalled();
-      expect(emitted).toEqual([{ xml: XML, entityNode: null }]);
+      expect(readState).not.toHaveBeenCalled();
+      expect(emitted).toEqual([{ xml: XML }]);
     });
 
     it('opens Execute for a non-empty text with an invalid tree and no entity, and closes it for an empty text', () => {
@@ -152,13 +159,13 @@ describe('QueryTreeButtonBlockComponent', () => {
     });
 
     it('still runs the tree while Skip validation is off', () => {
-      const { component, executor, executeSource, editorText, entityNode } = create({ validation: valid });
+      const { component, executor, executeSource, editorText } = create({ validation: valid });
       executeSource.setSource('editor');
       editorText.publish(XML);
 
       component.execute();
 
-      expect(executor.execute).toHaveBeenCalledExactlyOnceWith('<fetch />', entityNode);
+      expect(executor.execute).toHaveBeenCalledExactlyOnceWith(QUERY_XML, QUERY);
       expect(executor.executeText).not.toHaveBeenCalled();
     });
 
@@ -226,8 +233,7 @@ describe('QueryTreeButtonBlockComponent', () => {
       }
 
       it('runs the same code as a click, and at once when no field of the form has the focus', () => {
-        const { fixture, executor, tree } = render();
-        vi.spyOn(TestBed.inject(QueryRenderService), 'renderXmlRequest').mockReturnValue('<fetch />');
+        const { fixture, executor } = render();
         TestBed.inject(SkipValidationService).set(true);
         const onClick = vi.spyOn(fixture.componentInstance, 'onExecuteClick');
 
@@ -235,7 +241,7 @@ describe('QueryTreeButtonBlockComponent', () => {
 
         expect(outcome).toEqual({ text: 'Execute' });
         expect(onClick).toHaveBeenCalledTimes(1);
-        expect(executor.execute).toHaveBeenCalledExactlyOnceWith('<fetch />', tree.getNodeTree().value.root.next);
+        expect(executor.execute).toHaveBeenCalledExactlyOnceWith(queryText(), TestBed.inject(QueryStore).state.tree);
         fixture.destroy();
       });
 
@@ -253,7 +259,6 @@ describe('QueryTreeButtonBlockComponent', () => {
 
       it('leaves the field first, as a click does, so the field applies its text, and runs after that', fakeAsync(() => {
         const { fixture, executor } = render();
-        vi.spyOn(TestBed.inject(QueryRenderService), 'renderXmlRequest').mockReturnValue('<fetch />');
         // The text of the field is what makes the query runnable, and it applies when the field is left
         field.addEventListener('blur', () => TestBed.inject(SkipValidationService).set(true));
         field.focus();
@@ -340,23 +345,22 @@ describe('QueryTreeButtonBlockComponent', () => {
     });
 
     it('reads the state of the click, not what was last drawn', () => {
-      const { fixture, executor, tree } = render();
+      const { fixture, executor } = render();
       const component = fixture.componentInstance;
       vi.spyOn(component, 'showHint').mockReturnValue(undefined);
-      vi.spyOn(TestBed.inject(QueryRenderService), 'renderXmlRequest').mockReturnValue('<fetch />');
 
       // Drawn as off: no change detection ran since the switch
       TestBed.inject(SkipValidationService).set(true);
       component.onExecuteClick();
 
-      expect(executor.execute).toHaveBeenCalledExactlyOnceWith('<fetch />', tree.getNodeTree().value.root.next);
+      expect(executor.execute).toHaveBeenCalledExactlyOnceWith(queryText(), TestBed.inject(QueryStore).state.tree);
       fixture.destroy();
     });
   });
 
   // PER-121: Execute with text in the editor that the tree does not have
   describe('with unparsed edits in the editor', () => {
-    const TREE_XML = '<fetch />';
+    const TREE_XML = QUERY_XML;
     const EDITED_XML = '<fetch top="3" />';
 
     let dialog: FakeDialogService;
@@ -369,33 +373,29 @@ describe('QueryTreeButtonBlockComponent', () => {
       validation$ = new BehaviorSubject(valid);
       errorGroups$ = new BehaviorSubject<NodeErrors[]>([]);
       const checks = fakeChecks(validation$, () => validation$.value, errorGroups$);
+      const { readState, store } = fakeStore();
       TestBed.configureTestingModule({
-        providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }, { provide: QueryChecksService, useValue: checks }]
+        providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }, { provide: QueryChecksService, useValue: checks },
+          { provide: QueryStore, useValue: store }]
       });
-      const entityNode = {} as QueryNode;
       const executor = {
         execute: vi.fn().mockName('XmlExecutorService.execute'),
         executeText: vi.fn().mockName('XmlExecutorService.executeText')
       } as unknown as MockedObject<XmlExecutorService>;
-      const render = {
-        renderXmlRequest: vi.fn().mockName('QueryRenderService.renderXmlRequest')
-      } as unknown as MockedObject<QueryRenderService>;
-      render.renderXmlRequest.mockReturnValue(TREE_XML);
-      const nodeTree = new BehaviorSubject({ root: { next: entityNode } });
+      const nodeTree = new BehaviorSubject({ root: { next: {} } });
       const tree = { treeChanged$: new Subject<void>(), getNodeTree: () => nodeTree };
       const skipValidation = TestBed.inject(SkipValidationService);
       const editorText = TestBed.inject(EditorTextService);
-      const realTree = TestBed.inject(NodeTreeService);
-      realTree.xmlRequest$.next(TREE_XML);
+      editorText.giveTreeText(TREE_XML);
       editorText.publish(TREE_XML);
-      editor = registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, realTree).editor;
+      editor = registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText).editor;
 
-      const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(tree as unknown as NodeTreeService, executor, render, skipValidation));
+      const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(tree as unknown as NodeTreeService, executor, skipValidation));
       component.ngOnInit();
       const showHint = vi.spyOn(component, 'showHint').mockReturnValue(undefined);
       editorText.publish(EDITED_XML);
 
-      return { component, executor, render, showHint, skipValidation, editorText, nodeTree, treeChanged$: tree.treeChanged$, executeSource: TestBed.inject(SkipValidationExecuteSourceService) };
+      return { component, executor, readState, showHint, skipValidation, editorText, nodeTree, treeChanged$: tree.treeChanged$, executeSource: TestBed.inject(SkipValidationExecuteSourceService) };
     }
 
     /** Parse replaces the tree: until the names are checked the query is not valid, with no error to list. */

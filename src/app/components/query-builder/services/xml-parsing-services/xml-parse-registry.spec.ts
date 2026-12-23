@@ -6,12 +6,12 @@ import { XmlParseService } from './xml-parse.service';
 import { readFetchXml } from './fetch-xml-reader';
 import { lintFetchXml } from './linter-provider.service';
 import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
 import { SkipValidationService } from '../skip-validation.service';
 import { QueryNode } from '../../models/query-node';
 import { NODE_TAGS, NODE_TYPES, NodeTag } from '../../models/node-types';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { queryText } from '../query-model-testing';
 
 /** A query with one element of the given type, with the attributes the test gives it. */
 function queryWith(tag: NodeTag, attributes: string): string {
@@ -56,7 +56,7 @@ describe('Parse and the registry of node types', () => {
 
   function rendered(): string {
     tick(50);
-    return nodeTreeService.xmlRequest$.value;
+    return queryText();
   }
 
   beforeEach(() => {
@@ -71,7 +71,6 @@ describe('Parse and the registry of node types', () => {
     parseService = TestBed.inject(XmlParseService);
     nodeTreeService = TestBed.inject(NodeTreeService);
     skipValidation = TestBed.inject(SkipValidationService);
-    TestBed.inject(QueryRenderService);
   });
 
   afterEach(() => view?.destroy());
