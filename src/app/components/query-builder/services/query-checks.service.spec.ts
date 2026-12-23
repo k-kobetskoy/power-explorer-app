@@ -94,6 +94,19 @@ describe('QueryChecksService', () => {
     });
   });
 
+  describe('a turned-off node', () => {
+    it('does not keep Execute off while its list is awaited', () => {
+      const driver = BuilderDriver.start({ server: { columns: 'wait' } });
+      driver.load(account('<!-- off: <attribute name="name" /> -->'));
+      driver.settle();
+
+      const checks = TestBed.inject(QueryChecksService).current()!;
+
+      expect([...checks.byNode.get(driver.node('entity/attribute').id)!.checkingFields]).not.toEqual([]);
+      expect(checks.canExecute).toBe(true);
+    });
+  });
+
   describe('the name of an entity and its verdict', () => {
     it('come from one query, so that the columns of a wrong name are never asked for', async () => {
       const { checks, node } = start(account());
