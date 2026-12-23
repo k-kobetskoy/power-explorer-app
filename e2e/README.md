@@ -307,7 +307,7 @@ The scenarios for PER-248:
 
 | Spec | Task | Needs |
 |---|---|---|
-| `form-parse-key.spec.ts`: Ctrl+Shift+Enter right after typing keeps a name in the Entity field of the entity and of a link-entity, and a value in the list of the In operator, which the fields apply on Enter or when they are left | PER-248 | metadata of `account` and `contact` |
+| `form-parse-key.spec.ts`: Ctrl+Shift+Enter right after typing keeps a name in the Entity field of the entity and of a link-entity, and a value in the list of the In operator, which the fields apply on Enter or when they are left | PER-248 | metadata of `account` and `contact`, the test table `pet_category` (`scripts/test-schema/`) |
 
 The scenarios for PER-245:
 

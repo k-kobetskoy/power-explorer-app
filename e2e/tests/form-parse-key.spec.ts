@@ -22,6 +22,12 @@ async function parseByKey(window: Page): Promise<void> {
   await expect(window.getByTestId('shortcut-hint')).toHaveText(/Parse\s*$/);
 }
 
+/**
+ * A test table whose name no other table contains. With similar tables in the list, the Enter of the key can take
+ * one of them (PER-266).
+ */
+const TYPED_TABLE = 'pet_category';
+
 test.describe('PER-248 the Parse key keeps what was typed in the form', () => {
   test('a name typed in Entity of the entity', async ({ app, window }) => {
     await open(app, window);
@@ -29,13 +35,14 @@ test.describe('PER-248 the Parse key keeps what was typed in the form', () => {
     const entity = field(window, 'entity-name');
     await expect(entity).toHaveValue('account');
 
-    await entity.fill('contact');
+    await entity.fill(TYPED_TABLE);
     await expect(entity).toBeFocused();
+    await expect(window.locator('[data-entity-option]')).toHaveCount(1, { timeout: METADATA_WAIT });
     await expectXml(window, '<entity name="account">');
     await parseByKey(window);
 
-    await expectXml(window, '<entity name="contact">');
-    await expect(entity).toHaveValue('contact');
+    await expectXml(window, `<entity name="${TYPED_TABLE}">`);
+    await expect(entity).toHaveValue(TYPED_TABLE);
   });
 
   test('a name typed in Entity of a link-entity', async ({ app, window }) => {
@@ -44,14 +51,18 @@ test.describe('PER-248 the Parse key keeps what was typed in the form', () => {
     const entity = field(window, 'link-entity-name');
     await expect(entity).toHaveValue('contact');
 
-    await window.getByRole('group', { name: 'Entity list' }).getByRole('button', { name: 'All entities' }).click();
-    await entity.fill('task');
+    // The form turns to Relationships when they arrive. An earlier click on "All entities" would not stop that
+    const list = window.getByRole('group', { name: 'Entity list' });
+    await expect(list.getByRole('button', { name: 'Relationships' })).toHaveAttribute('aria-pressed', 'true', { timeout: METADATA_WAIT });
+    await list.getByRole('button', { name: 'All entities' }).click();
+    await entity.fill(TYPED_TABLE);
     await expect(entity).toBeFocused();
+    await expect(window.locator('[data-link-option]')).toHaveCount(1, { timeout: METADATA_WAIT });
     await expectXml(window, '<link-entity name="contact"');
     await parseByKey(window);
 
-    await expectXml(window, '<link-entity name="task"');
-    await expect(entity).toHaveValue('task');
+    await expectXml(window, `<link-entity name="${TYPED_TABLE}"`);
+    await expect(entity).toHaveValue(TYPED_TABLE);
   });
 
   test('a value typed in the list of the In operator', async ({ app, window }) => {
