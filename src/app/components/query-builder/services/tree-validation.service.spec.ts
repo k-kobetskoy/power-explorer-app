@@ -313,6 +313,19 @@ describe('TreeValidationService', () => {
     expect(sentNames()).toEqual(['entities']);
   });
 
+  // SessionService clears the account first at a logout, and the environment after it
+  it('asks for nothing at a logout', () => {
+    setup();
+    session.setAccount({ homeAccountId: 'first' } as AccountInfo);
+    watch(treeOf(QUERY));
+    loadAll('name');
+
+    session.setAccount(null);
+    expect(sentNames()).toEqual([]);
+    session.setEnvironment(null);
+    expect(sentNames()).toEqual([]);
+  });
+
   it('keeps checking while a sign-in is awaited and asks again after it', () => {
     let signInNeeded = true;
     setup({

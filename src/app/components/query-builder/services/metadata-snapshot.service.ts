@@ -30,9 +30,10 @@ export class MetadataSnapshotService implements OnDestroy {
     const session = inject(SessionStore);
     this.snapshots = new BehaviorSubject(this.takeSnapshot());
     this.subscriptions.add(this.entityService.changes$.subscribe(() => this.reset()));
-    // The metadata cache drops its lists for another account, and so must this
+    // The metadata cache drops its lists for another account, and so must this. A logout clears the account before the
+    // environment: nothing is published then, or the lists would be asked for without an account
     this.subscriptions.add(session.account$.pipe(pairwise(), filter(([previous, next]) => !isSameAccount(previous, next)))
-      .subscribe(() => this.reset()));
+      .subscribe(([, next]) => next ? this.reset() : this.drop()));
   }
 
   get current(): Metadata {
@@ -117,10 +118,14 @@ export class MetadataSnapshotService implements OnDestroy {
   }
 
   private reset(): void {
+    this.drop();
+    this.publish();
+  }
+
+  private drop(): void {
     this.requests.forEach(request => request.unsubscribe());
     this.requests.clear();
     this.lookups.clear();
-    this.publish();
   }
 
   private publish(): void {
