@@ -137,7 +137,7 @@ test.describe('PER-66 aggregate queries in the forms', () => {
 
 test.describe('PER-249 the role of an attribute is one change', () => {
   test('one Undo brings back Group by, the date grouping and the time zone, and Redo gives the function again', async ({ app, window }) => {
-    const grouped = '<attributename="createdon"alias="d"groupby="true"dategrouping="month"usertimezone="false"/>';
+    const grouped = '<attributename="createdon"alias="d"groupby="true"usertimezone="false"dategrouping="month"/>';
     const summed = '<attributename="createdon"alias="d"aggregate="sum"/>';
     await loadQuery(app, window,
       aggregateQuery('<attribute name="createdon" alias="d" groupby="true" dategrouping="month" usertimezone="false"/>'));
