@@ -131,8 +131,6 @@ function noteOf$(entityId: string, entityName: string, store: QueryStore, source
       .pipe(map(list => list.length ? list : null));
 
   return defer(() => {
-    // Reads a change that is still waiting, so that the first number is the number of the tree as it is
-    void store.state;
     let first = true;
     return store.tree$.pipe(
       map(tree => columnUsageOf(tree, entityId)),
