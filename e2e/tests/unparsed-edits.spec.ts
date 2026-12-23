@@ -28,6 +28,40 @@ async function startWithUnparsedEdits(app: Parameters<typeof loadQuery>[0], wind
   await expect(mark(window)).toHaveText('Unparsed edits');
 }
 
+test.describe('PER-275 the hint of a key waits for the answer about unparsed edits', () => {
+  const shortcutHint = (window: Page): Locator => window.getByTestId('shortcut-hint');
+
+  /** Counts once and does not retry: a hint goes away by itself, so a retrying check would pass later. */
+  async function pressAndExpectNoHint(window: Page, key: string): Promise<void> {
+    await window.keyboard.press(key);
+    await expect(question(window)).toBeVisible();
+    expect(await shortcutHint(window).count()).toBe(0);
+  }
+
+  test('Delete shows no hint while the question is open, and none after Cancel', async ({ app, window }) => {
+    await startWithUnparsedEdits(app, window);
+    await treeRow(window, 'fullname').click();
+
+    await pressAndExpectNoHint(window, 'Delete');
+    await answer(window, 'Cancel');
+
+    await expect(question(window)).toHaveCount(0);
+    expect(await shortcutHint(window).count()).toBe(0);
+    await expect(treeRow(window, 'fullname')).toBeVisible();
+  });
+
+  test('Ctrl+/ says Turn off after Discard edits', async ({ app, window }) => {
+    await startWithUnparsedEdits(app, window);
+    await treeRow(window, 'fullname').click();
+
+    await pressAndExpectNoHint(window, 'Control+/');
+    await answer(window, 'Discard edits');
+
+    await expect(shortcutHint(window)).toHaveText('Turn off');
+    await expect(treeRow(window, 'fullname')).toHaveClass(/off/);
+  });
+});
+
 test.describe('PER-121 unparsed edits in the XML editor are never lost without an answer', () => {
   test('the mark at Parse shows while the text differs from the tree, and goes with Undo and with Parse', async ({ app, window }) => {
     await startWithUnparsedEdits(app, window);
