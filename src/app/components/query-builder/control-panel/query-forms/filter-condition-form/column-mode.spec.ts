@@ -4,22 +4,21 @@ import { NEVER, Observable, of, throwError } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { QueryNode } from '../../../models/query-node';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { PicklistEntityService } from '../../../services/entity-services/picklist-entity.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { OperatorValueBaseFormComponent } from '../operator-value-base-form.component';
 import { OptionValueFormComponent } from './option-value-form/option-value-form.component';
 import { ScalarValueFormComponent } from './scalar-value-form/scalar-value-form.component';
 import { StringFormComponent } from './string-form/string-form.component';
+import { TestNode, testQuery } from '../../../services/query-testing';
 
 /** PER-173: a condition compares its column with a typed value or with another column (`valueof`), never with both. */
 describe('Condition Column mode (PER-173)', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let condition: QueryNode;
+  let condition: TestNode;
 
   const text: AttributeModel = { logicalName: 'name', displayName: 'Name', attributeType: 'String' };
   const count: AttributeModel = { logicalName: 'numberofemployees', displayName: 'Employees', attributeType: 'Integer' };
@@ -39,8 +38,8 @@ describe('Condition Column mode (PER-173)', () => {
       entityName === 'contact' && contactColumns ? contactColumns : of([attribute]));
     vi.spyOn(TestBed.inject(PicklistEntityService), 'getOptions').mockReturnValue(of([{ value: 0, label: 'Active' }]));
 
-    const nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next;
+    const nodeTree = testQuery();
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     if (contactColumns) {
       const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
@@ -54,7 +53,7 @@ describe('Condition Column mode (PER-173)', () => {
     if (attributes.value !== undefined) condition.setAttribute(AttributeData.Condition.Value, attributes.value);
     if (attributes.columnName !== undefined) condition.setAttribute(AttributeData.Condition.ValueOf, attributes.columnName);
     fixture = TestBed.createComponent(ControlPanelComponent);
-    nodeTree.selectedNode$ = condition;
+    nodeTree.selectedNode = condition;
     settle();
   }
 
@@ -76,7 +75,7 @@ describe('Condition Column mode (PER-173)', () => {
       ?? fixture.debugElement.query(By.directive(OptionValueFormComponent))).componentInstance;
   }
 
-  const attribute = (name: string): string | undefined => condition.findAttribute(name)?.value$.value;
+  const attribute = (name: string): string | undefined => condition.value(name);
   const hasToggle = (): boolean => !!fixture.nativeElement.querySelector('app-compare-mode-toggle hlm-toggle-group');
   const columnField = (): HTMLInputElement | null => fixture.nativeElement.querySelector('#condition-valueof');
 
@@ -118,16 +117,16 @@ describe('Condition Column mode (PER-173)', () => {
 
         chooseMode('column');
         expect(attribute('valueof')).toBe('');
-        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(condition.value('value')).toBeUndefined();
         expect(columnField()).not.toBeNull();
         expect(fixture.nativeElement.querySelector(valueId)).toBeNull();
 
         typeAndLeave(columnField()!, 'accountnumber');
         expect(attribute('valueof')).toBe('accountnumber');
-        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(condition.value('value')).toBeUndefined();
 
         chooseMode('value');
-        expect(condition.findAttribute('valueof')).toBeUndefined();
+        expect(condition.value('valueof')).toBeUndefined();
         expect(attribute('value')).toBe('');
         expect(columnField()).toBeNull();
         finish();
@@ -146,13 +145,13 @@ describe('Condition Column mode (PER-173)', () => {
         setUp(column, 'eq', { columnName: 'accountnumber' });
 
         chooseOperator('null');
-        expect(condition.findAttribute('valueof')).toBeUndefined();
-        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(condition.value('valueof')).toBeUndefined();
+        expect(condition.value('value')).toBeUndefined();
         expect(columnField()).toBeNull();
 
         chooseOperator('eq');
         expect(attribute('value')).toBe('');
-        expect(condition.findAttribute('valueof')).toBeUndefined();
+        expect(condition.value('valueof')).toBeUndefined();
         expect(columnField()).toBeNull();
         finish();
       }));
@@ -163,7 +162,7 @@ describe('Condition Column mode (PER-173)', () => {
         chooseOperator('ne');
 
         expect(attribute('valueof')).toBe('accountnumber');
-        expect(condition.findAttribute('value')).toBeUndefined();
+        expect(condition.value('value')).toBeUndefined();
         expect(columnField()).not.toBeNull();
         finish();
       }));
@@ -200,7 +199,7 @@ describe('Condition Column mode (PER-173)', () => {
     (fixture.nativeElement.querySelector('button[aria-label="Clear column"]') as HTMLButtonElement).click();
     settle();
 
-    expect(condition.findAttribute('valueof')).toBeUndefined();
+    expect(condition.value('valueof')).toBeUndefined();
     expect(attribute('value')).toBe('');
     expect(fixture.nativeElement.querySelector('#string-value')).not.toBeNull();
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#string-value'));

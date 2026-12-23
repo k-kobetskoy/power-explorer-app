@@ -2,7 +2,6 @@ import { xml } from '@codemirror/lang-xml';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { SyntaxNode } from '@lezer/common';
-import { NodeComments } from '../../models/query-node';
 import { NodeTag, NODE_TAGS, NODE_TYPES, canBeTurnedOff, findAttributeType, holdsElementText, isAllowedXmlAttribute, isNodeTag } from '../../models/node-types';
 import { isTurnedOffComment, turnedOffBody } from './turned-off-comment';
 
@@ -40,6 +39,13 @@ const NAMED_ENTITIES: { [name: string]: string } = {
   quot: '"',
   apos: '\'',
 };
+
+/** The comments of an element while it is read, see ModelComments. */
+export interface NodeComments {
+  before: string[];
+  after: string[];
+  inside: string[];
+}
 
 /** An element of the editor text, read from the syntax tree before any query node is created. */
 export interface ParsedElement {

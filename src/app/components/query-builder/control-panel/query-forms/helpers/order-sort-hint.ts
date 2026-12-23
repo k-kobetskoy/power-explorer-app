@@ -1,10 +1,11 @@
-import { Observable, combineLatest, of } from 'rxjs';
-import { distinctUntilChanged, map, switchMap } from 'rxjs/operators';
+import { Observable, combineLatest } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
+import { ModelNode, attributeValue } from '../../../core/model-node';
+import { indexOf } from '../../../core/tree-index';
 import { isFetchXmlTrue } from '../../../models/fetch-xml-boolean';
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { AttributeType } from '../../../models/constants/dataverse/attribute-types';
-import { QueryNode } from '../../../models/query-node';
 
 const CHOICE_TYPES: string[] = [AttributeType.PICKLIST, AttributeType.STATE, AttributeType.STATUS];
 const LOOKUP_TYPES: string[] = [AttributeType.LOOKUP, AttributeType.CUSTOMER, AttributeType.OWNER];
@@ -22,25 +23,15 @@ export function orderSortHint(columnType: string | null | undefined, sortChoices
   return LOOKUP_TYPES.includes(type) ? LOOKUP_BY_NAME : null;
 }
 
-function valueOf$(node: QueryNode, attributeName: string): Observable<string> {
-  return node.attributes$.pipe(
-    map(attributes => attributes.find(attribute => attribute.editorName === attributeName)),
-    distinctUntilChanged(),
-    switchMap(attribute => attribute ? attribute.value$ : of('')),
-    map(value => (value ?? '').trim())
-  );
-}
+const textOf = (node: ModelNode | undefined, attributeName: string): string => ((node && attributeValue(node, attributeName)) ?? '').trim();
 
 /** The hint for the column of an order. `columns$` is the list the Attribute field already shows. */
-export function orderSortHint$(node: QueryNode, columns$: Observable<AttributeModel[]>): Observable<string | null> {
-  return combineLatest([
-    valueOf$(node, AttributeNames.orderAttribute),
-    valueOf$(node.getRootNode(), AttributeNames.rootUseRawOrderBy),
-    columns$
-  ]).pipe(
-    map(([column, rawOrderBy, columns]) => {
+export function orderSortHint$(tree$: Observable<ModelNode>, orderId: string, columns$: Observable<AttributeModel[]>): Observable<string | null> {
+  return combineLatest([tree$, columns$]).pipe(
+    map(([tree, columns]) => {
+      const column = textOf(indexOf(tree).byId.get(orderId), AttributeNames.orderAttribute);
       const type = columns.find(candidate => candidate.logicalName.toLowerCase() === column.toLowerCase())?.attributeType;
-      return orderSortHint(type, isFetchXmlTrue(rawOrderBy));
+      return orderSortHint(type, isFetchXmlTrue(textOf(tree, AttributeNames.rootUseRawOrderBy)));
     }),
     distinctUntilChanged()
   );

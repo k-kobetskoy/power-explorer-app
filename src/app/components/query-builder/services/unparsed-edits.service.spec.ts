@@ -2,7 +2,6 @@ import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing
 import { FormControl } from '@angular/forms';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { EditorTextService } from './editor-text.service';
-import { NodeTreeService } from './node-tree.service';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 import { UnparsedEditsService } from './unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from './unparsed-edits-testing';
@@ -12,7 +11,6 @@ describe('UnparsedEditsService', () => {
 
   let service: UnparsedEditsService;
   let editorText: EditorTextService;
-  let nodeTree: NodeTreeService;
   let dialog: FakeDialogService;
 
   beforeEach(() => {
@@ -20,8 +18,7 @@ describe('UnparsedEditsService', () => {
     TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }] });
     service = TestBed.inject(UnparsedEditsService);
     editorText = TestBed.inject(EditorTextService);
-    nodeTree = TestBed.inject(NodeTreeService);
-    nodeTree.xmlRequest$.next(TREE_XML);
+    editorText.giveTreeText(TREE_XML);
     editorText.publish(TREE_XML);
   });
 
@@ -30,7 +27,7 @@ describe('UnparsedEditsService', () => {
       editorText.publish('');
       expect(service.hasEdits).toBe(false);
 
-      const { unregister } = registerFakeEditor(service, editorText, nodeTree);
+      const { unregister } = registerFakeEditor(service, editorText);
       editorText.publish('<fetch />');
       expect(service.hasEdits).toBe(true);
 
@@ -40,7 +37,7 @@ describe('UnparsedEditsService', () => {
     });
 
     it('is any difference from the XML of the tree, formatting included', () => {
-      registerFakeEditor(service, editorText, nodeTree);
+      registerFakeEditor(service, editorText);
       expect(service.hasEdits).toBe(false);
 
       editorText.publish(TREE_XML + ' ');
@@ -48,7 +45,7 @@ describe('UnparsedEditsService', () => {
     });
 
     it('is gone when the text is put back as it was', () => {
-      registerFakeEditor(service, editorText, nodeTree);
+      registerFakeEditor(service, editorText);
       editorText.publish('<fetch />');
       expect(service.hasEdits).toBe(true);
 
@@ -57,16 +54,16 @@ describe('UnparsedEditsService', () => {
     });
 
     it('ignores the line break style: the editor shows \\n', () => {
-      registerFakeEditor(service, editorText, nodeTree);
-      nodeTree.xmlRequest$.next('<fetch>\r\n</fetch>');
+      registerFakeEditor(service, editorText);
+      editorText.giveTreeText('<fetch>\r\n</fetch>');
       editorText.publish('<fetch>\n</fetch>');
 
       expect(service.hasEdits).toBe(false);
     });
 
     it('is compared with the last XML of the tree: a new render makes the old text an edit', () => {
-      registerFakeEditor(service, editorText, nodeTree);
-      nodeTree.xmlRequest$.next('<fetch top="1" />');
+      registerFakeEditor(service, editorText);
+      editorText.giveTreeText('<fetch top="1" />');
 
       expect(service.hasEdits).toBe(true);
     });
@@ -74,7 +71,7 @@ describe('UnparsedEditsService', () => {
     it('is published as a stream for the mark at Parse', () => {
       const seen: boolean[] = [];
       service.hasEdits$.subscribe(value => seen.push(value));
-      registerFakeEditor(service, editorText, nodeTree);
+      registerFakeEditor(service, editorText);
 
       editorText.publish('<fetch />');
       editorText.publish('<fetch  />');
@@ -86,7 +83,7 @@ describe('UnparsedEditsService', () => {
 
   describe('run', () => {
     it('runs the action at once when nothing would be lost, and asks nothing', () => {
-      registerFakeEditor(service, editorText, nodeTree);
+      registerFakeEditor(service, editorText);
       const action = vi.fn().mockName('action');
 
       service.run(action);
@@ -96,7 +93,7 @@ describe('UnparsedEditsService', () => {
     });
 
     it('asks before the action when the editor has edits, and runs it after Discard', fakeAsync(() => {
-      const { editor } = registerFakeEditor(service, editorText, nodeTree);
+      const { editor } = registerFakeEditor(service, editorText);
       editorText.publish('<fetch />');
       const action = vi.fn().mockName('action');
 
@@ -113,7 +110,7 @@ describe('UnparsedEditsService', () => {
     }));
 
     it('leaves the text and the action alone after Cancel, and Esc or a click outside count as Cancel', fakeAsync(() => {
-      const { editor } = registerFakeEditor(service, editorText, nodeTree);
+      const { editor } = registerFakeEditor(service, editorText);
       editorText.publish('<fetch />');
       const action = vi.fn().mockName('action');
 
@@ -131,7 +128,7 @@ describe('UnparsedEditsService', () => {
     }));
 
     it('parses the edits after Parse and does not repeat the action: the tree is new', fakeAsync(() => {
-      const { editor } = registerFakeEditor(service, editorText, nodeTree);
+      const { editor } = registerFakeEditor(service, editorText);
       editorText.publish('<fetch />');
       const action = vi.fn().mockName('action');
       let focused = 0;
@@ -147,7 +144,7 @@ describe('UnparsedEditsService', () => {
     }));
 
     it('shows the text of the error when Parse fails, and does nothing else', fakeAsync(() => {
-      const { editor } = registerFakeEditor(service, editorText, nodeTree, { success: false, errors: ['Line 4: x'], errorPosition: 17 });
+      const { editor } = registerFakeEditor(service, editorText, { success: false, errors: ['Line 4: x'], errorPosition: 17 });
       editorText.publish('<fetch />');
       const action = vi.fn().mockName('action');
       let tabShown = 0;
@@ -167,7 +164,7 @@ describe('UnparsedEditsService', () => {
     }));
 
     it('asks once for the actions that come while the question is open, and runs them all after Discard', fakeAsync(() => {
-      registerFakeEditor(service, editorText, nodeTree);
+      registerFakeEditor(service, editorText);
       editorText.publish('<fetch />');
       const order: string[] = [];
 
@@ -182,7 +179,7 @@ describe('UnparsedEditsService', () => {
     }));
 
     it('asks again for the next change after Cancel', fakeAsync(() => {
-      registerFakeEditor(service, editorText, nodeTree);
+      registerFakeEditor(service, editorText);
       editorText.publish('<fetch />');
 
       service.run(() => undefined);
@@ -196,7 +193,7 @@ describe('UnparsedEditsService', () => {
 
   describe('resolve, for Execute', () => {
     it('says clean without a question when there are no edits', fakeAsync(() => {
-      registerFakeEditor(service, editorText, nodeTree);
+      registerFakeEditor(service, editorText);
       let resolution!: string;
 
       void service.resolve('execute').then(value => resolution = value);
@@ -207,7 +204,7 @@ describe('UnparsedEditsService', () => {
     }));
 
     it('asks about running the edited XML and reports each answer', fakeAsync(() => {
-      const { editor } = registerFakeEditor(service, editorText, nodeTree);
+      const { editor } = registerFakeEditor(service, editorText);
       const answers: Record<string, string> = {};
 
       for (const choice of ['discard', 'cancel', 'parse'] as const) {
@@ -223,7 +220,7 @@ describe('UnparsedEditsService', () => {
     }));
 
     it('says failed when the edits do not parse', fakeAsync(() => {
-      registerFakeEditor(service, editorText, nodeTree, { success: false, errors: ['x'] });
+      registerFakeEditor(service, editorText, { success: false, errors: ['x'] });
       editorText.publish('<fetch />');
       let resolution!: string;
 
@@ -241,7 +238,7 @@ describe('UnparsedEditsService', () => {
     let emitted: (string | null)[];
 
     beforeEach(() => {
-      registerFakeEditor(service, editorText, nodeTree);
+      registerFakeEditor(service, editorText);
       control = new FormControl('old');
       emitted = [];
       control.valueChanges.subscribe(value => emitted.push(value));

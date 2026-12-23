@@ -4,10 +4,8 @@ import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { AttributeData } from '../../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../../models/constants/query-node-data';
 import { VALUES_FIELD } from '../../../../models/node-errors';
-import { QueryNode } from '../../../../models/query-node';
 import { EditorTextService } from '../../../../services/editor-text.service';
-import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
-import { NodeTreeService } from '../../../../services/node-tree.service';
+import { valueNodes, valueText } from '../../../../services/value-nodes-testing';
 import { provideQueryBuilderTesting } from '../../../../services/query-builder-test-providers';
 import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../../../services/unparsed-edits-testing';
@@ -15,6 +13,8 @@ import { SelectOption } from '../../helpers/option-label.pipe';
 import { FormErrors, FormErrorsFactory } from '../../shared/form-errors';
 import { OptionMultiSelectComponent } from './option-multi-select.component';
 import { OptionSource } from './option-value-form.component';
+import { queryText } from '../../../../services/query-model-testing';
+import { TestNode, TestQuery, testQuery } from '../../../../services/query-testing';
 
 describe('OptionMultiSelectComponent', () => {
   const industries: SelectOption[] = [
@@ -27,9 +27,8 @@ describe('OptionMultiSelectComponent', () => {
   let dialog: FakeDialogService;
   let fixture: ComponentFixture<OptionMultiSelectComponent>;
   let el: HTMLElement;
-  let condition: QueryNode;
-  let service: MultiValueNodesService;
-  let tree: NodeTreeService;
+  let condition: TestNode;
+  let tree: TestQuery;
   let errors: FormErrors;
 
   function setup(initial: string[], options: SelectOption[] = industries, source: OptionSource = 'picklist', loading = false) {
@@ -38,17 +37,16 @@ describe('OptionMultiSelectComponent', () => {
       imports: [OptionMultiSelectComponent],
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
-    tree = TestBed.inject(NodeTreeService);
-    service = TestBed.inject(MultiValueNodesService);
-    const entity = tree.getNodeTree().value.root.next;
+    tree = testQuery();
+    const entity = tree.root.next;
     condition = tree.addNode(QueryNodeData.Filter.NodeName, entity).next!;
     condition.setAttribute(AttributeData.Condition.Attribute, 'pet_priority');
     condition.setAttribute(AttributeData.Condition.Operator, 'in');
     tree.addValueNodes(condition, initial);
     fixture = TestBed.createComponent(OptionMultiSelectComponent);
     errors = TestBed.inject(FormErrorsFactory).create(
-      condition, { [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, TestBed.inject(DestroyRef));
-    fixture.componentRef.setInput('selectedNode', condition);
+      condition.id, { [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, TestBed.inject(DestroyRef));
+    fixture.componentRef.setInput('nodeId', condition.id);
     fixture.componentRef.setInput('errors', errors);
     fixture.componentRef.setInput('source', source);
     fixture.componentRef.setInput('options', options);
@@ -71,8 +69,9 @@ describe('OptionMultiSelectComponent', () => {
 
   function editInEditor(): void {
     const editorText = TestBed.inject(EditorTextService);
-    registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, tree);
-    editorText.publish(tree.xmlRequest$.value);
+    editorText.giveTreeText(queryText());
+    registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
+    editorText.publish(queryText());
     editorText.publish('<fetch top="99" />');
   }
 
@@ -84,7 +83,7 @@ describe('OptionMultiSelectComponent', () => {
     settle();
   }
 
-  const values = () => service.getValueNodes(condition).map(node => service.valueOf(node));
+  const values = () => valueNodes(condition).map(node => valueText(node));
   const component = () => fixture.componentInstance;
   const shown = () => component().selection.value;
   const chips = () => Array.from(el.querySelectorAll('li')).map(chip =>
@@ -164,12 +163,12 @@ describe('OptionMultiSelectComponent', () => {
     it('follows the tree: a value removed or changed elsewhere changes the checks and the chips', fakeAsync(() => {
       setup(['1', '7']);
 
-      tree.removeNodes([service.getValueNodes(condition)[0]]);
+      tree.removeNodes([valueNodes(condition)[0]]);
       settle();
       expect(shown()).toEqual(['7']);
       expect(chips()).toEqual(['Consulting 7']);
 
-      service.getValueNodes(condition)[0].attributes$.value[0].value$.next('2');
+      valueNodes(condition)[0].setAttribute(AttributeData.Value.InnerText, '2');
       tree.addValueNodes(condition, ['1']);
       settle();
       expect(shown()).toEqual(['1', '2']);
@@ -180,12 +179,12 @@ describe('OptionMultiSelectComponent', () => {
   describe('writing the difference', () => {
     it('a check adds one value with the code at the end and leaves the others as they are', fakeAsync(() => {
       setup(['7', '999']);
-      const nodes = service.getValueNodes(condition);
+      const nodes = valueNodes(condition);
 
       choose('7', '2');
 
       expect(values()).toEqual(['7', '999', '2']);
-      expect(service.getValueNodes(condition).slice(0, 2)).toEqual(nodes);
+      expect(valueNodes(condition).slice(0, 2)).toEqual(nodes);
       finish();
     }));
 

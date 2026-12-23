@@ -95,6 +95,7 @@ export class QueryBuilderComponent {
     this.copied = true;
     this.announcer.announce('XML copied');
     clearTimeout(this.copiedTimer);
+    // eslint-disable-next-line no-restricted-globals -- hides the "Copied" mark
     this.copiedTimer = setTimeout(() => {
       this.copied = false;
       this.cdr.markForCheck();

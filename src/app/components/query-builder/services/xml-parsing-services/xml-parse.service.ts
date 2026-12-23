@@ -1,14 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { NodeTreeService } from '../node-tree.service';
-import { QueryTreeBuilderService } from '../query-tree-builder.service';
-import { QueryHistoryService } from '../query-history.service';
-import { QueryRenderService } from '../query-render.service';
+import { QueryStore } from '../../store/query-store';
 import { SkipValidationService } from '../skip-validation.service';
 import { NotificationService } from 'src/app/services/notification.service';
-import { FetchXmlDiagnostic, readFetchXml } from './fetch-xml-reader';
-import { snapshotFromParsed } from './parsed-element-snapshot';
+import { parseState } from '../../core/parse';
+import { newNodeId } from '../../store/node-id';
+import { FetchXmlDiagnostic } from './fetch-xml-reader';
 
 export { PARSER_NODE_NAMES, decodeXmlEntities } from './fetch-xml-reader';
 
@@ -27,12 +25,9 @@ export interface XmlParseOptions {
 
 @Injectable({ providedIn: 'root' })
 export class XmlParseService {
-  private readonly treeBuilder = inject(QueryTreeBuilderService);
-  private readonly history = inject(QueryHistoryService);
+  private readonly store = inject(QueryStore);
 
   constructor(
-    private nodeTreeService: NodeTreeService,
-    private queryRenderService: QueryRenderService,
     private notificationService: NotificationService,
     private skipValidation: SkipValidationService
   ) { }
@@ -40,31 +35,25 @@ export class XmlParseService {
   /**
    * Replaces the query with the FetchXML in the editor, atomically. The text is checked and read first;
    * on a syntax error, an unknown tag or an unknown attribute nothing changes and the reason is shown.
-   * Otherwise the new tree is built detached from the UI, swapped in with one nodeTree$ emission and rendered
-   * once (the editor then shows the normalized XML). With "Skip validation" on, an unknown attribute is not a
+   * Otherwise the new tree takes the place of the old one in one step.
+   * Showing the normalized XML is up to the editor. With "Skip validation" on, an unknown attribute is not a
    * reason to refuse: it is kept as it is.
    */
   parseXmlManually(view: EditorView, options: XmlParseOptions = {}): XmlParseResult {
-    const { root, diagnostics } = readFetchXml(view.state, {
-      unknownAttributes: this.skipValidation.value ? 'warning' : 'error'
+    const result = parseState(view.state, {
+      unknownAttributes: this.skipValidation.value ? 'warning' : 'error',
+      newId: newNodeId
     });
-    const errorDiagnostics = diagnostics.filter(d => d.severity === 'error');
-    const errors = errorDiagnostics.map(d => this.describe(view.state, d));
 
-    if (!root && errors.length === 0) {
-      errors.push('There is no FetchXML to parse.');
-    }
-
-    if (errors.length > 0 || !root) {
+    if ('errors' in result) {
+      const errors = result.errors.map(d => this.describe(view.state, d));
       this.notificationService.showError(`${options.queryNotRun ? 'Query not run.' : 'Parse cancelled.'} ${this.withCount(errors)}`);
-      return { success: false, errors, errorPosition: errorDiagnostics.find(d => !d.global)?.from };
+      return { success: false, errors, errorPosition: result.errors.find(d => !d.global)?.from };
     }
 
-    this.nodeTreeService.replaceNodeTree(this.treeBuilder.build(snapshotFromParsed(root)));
-    this.queryRenderService.renderXmlRequest();
-    this.history.captureNow();
+    this.store.replaceTree(result.tree);
 
-    const dropped = diagnostics.filter(d => d.ignoredText).map(d => d.message);
+    const dropped = result.warnings.filter(d => d.ignoredText).map(d => d.message);
 
     if (dropped.length > 0) {
       this.notificationService.showWarning(`Parsed with a warning. ${this.withCount(dropped)}`);

@@ -3,18 +3,19 @@ import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { AttributeData, getAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { QueryNode } from '../../../models/query-node';
+import { labelOf } from '../../../core/node-label';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../../services/query-render.service';
+import { queryText } from '../../../services/query-model-testing';
+import { QueryStore } from '../../../store/query-store';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { FilterFormComponent } from './filter-form.component';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
 
 describe('Filter form', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -24,8 +25,8 @@ describe('Filter form', () => {
     vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of([
       { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts' },
     ]));
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -36,8 +37,8 @@ describe('Filter form', () => {
     fixture.detectChanges();
   }
 
-  function open(filter: QueryNode): FilterFormComponent {
-    nodeTree.selectedNode$ = filter;
+  function open(filter: TestNode): FilterFormComponent {
+    nodeTree.selectedNode = filter;
     settle();
     return fixture.debugElement.query(By.directive(FilterFormComponent)).componentInstance;
   }
@@ -48,18 +49,14 @@ describe('Filter form', () => {
     discardPeriodicTasks();
   }
 
-  const newFilter = (attributes: { [name: string]: string } = {}): QueryNode => {
+  const newFilter = (attributes: { [name: string]: string } = {}): TestNode => {
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     Object.entries(attributes).forEach(([name, text]) => filter.setAttribute(getAttributeData('filter', name), text));
     return filter;
   };
-  const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
-  const label = (node: QueryNode): string => {
-    let text!: string;
-    node.nodeDisplayValue$.subscribe(next => text = next).unsubscribe();
-    return text;
-  };
-  const xml = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const value = (node: TestNode, name: string) => node.value(name);
+  const label = (node: TestNode): string => labelOf(node.model).text;
+  const xml = () => queryText();
 
   describe('type', () => {
     it('shows And and "and" in the tree for a filter without type, and writes nothing', fakeAsync(() => {
@@ -67,7 +64,7 @@ describe('Filter form', () => {
       const form = open(filter);
 
       expect(form.filterTypeFormControl.value).toBe('and');
-      expect(filter.findAttribute('type')).toBeUndefined();
+      expect(filter.value('type')).toBeUndefined();
       expect(xml()).not.toContain('type=');
       expect(label(filter)).toBe('and');
       finish();
@@ -148,7 +145,7 @@ describe('Filter form', () => {
 
       expect(applyControl.disabled).toBe(true);
       expect(bypassControl.disabled).toBe(true);
-      expect(filter.attributes$.value).toEqual([]);
+      expect(filter.attributes).toEqual([]);
       finish();
     }));
 
@@ -180,7 +177,7 @@ describe('Filter form', () => {
       flags(form).apply.setValue(true);
       settle();
       expect(value(filter, apply)).toBe('true');
-      expect(filter.findAttribute(bypass)).toBeUndefined();
+      expect(filter.value(bypass)).toBeUndefined();
 
       flags(form).bypass.setValue(true);
       settle();
@@ -197,6 +194,21 @@ describe('Filter form', () => {
       finish();
     }));
 
+    it('takes one Undo step for a click that changes two flags (PER-248)', fakeAsync(() => {
+      const filter = newFilter({ [quickFind]: 'true', [apply]: 'true' });
+      const form = open(filter);
+
+      flags(form).bypass.setValue(true);
+      settle();
+      TestBed.inject(QueryStore).undo();
+      settle();
+
+      const restored = nodeTree.nodes().find(node => node.id === filter.id)!;
+      expect(value(restored, apply)).toBe('true');
+      expect(restored.value(bypass)).toBeUndefined();
+      finish();
+    }));
+
     it('clears both overrides and locks them when the user turns Is quick find off', fakeAsync(() => {
       const filter = newFilter({ [quickFind]: 'true', [apply]: 'true' });
       const form = open(filter);
@@ -205,7 +217,7 @@ describe('Filter form', () => {
       settle();
 
       expect(value(filter, apply)).toBe('false');
-      expect(filter.findAttribute(bypass)).toBeUndefined();
+      expect(filter.value(bypass)).toBeUndefined();
       expect(flags(form).apply.value).toBe(false);
       expect(flags(form).apply.disabled).toBe(true);
       expect(flags(form).bypass.disabled).toBe(true);
