@@ -1,6 +1,6 @@
 import type { Mock } from 'vitest';
 import { Component } from '@angular/core';
-import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { SessionStore } from 'src/app/services/session-store';
@@ -99,13 +99,10 @@ describe('Execute with Ctrl+Enter from the fields of the form (PER-126)', () => 
     discardPeriodicTasks();
   }
 
-  /** The key, then the time that the fields need to hand their text to the query. */
-  function ctrlEnter(field: HTMLElement): KeyboardEvent {
-    const event = press(field, 'Enter');
-    tick(200);
-    flushMicrotasks();
+  /** The key. No time passes: the query has to run with the text of the field at once. */
+  function ctrlEnter(field: HTMLElement): void {
+    press(field, 'Enter');
     fixture.detectChanges();
-    return event;
   }
 
   it('runs the query with the entity that is typed in the name field, as a click on Execute does', fakeAsync(() => {
@@ -157,7 +154,22 @@ describe('Execute with Ctrl+Enter from the fields of the form (PER-126)', () => 
     finish();
   }));
 
-  it('runs the query with the alias that is typed in a column, before the debounce of the field is over', fakeAsync(() => {
+  it('runs the query with the column that is highlighted in the list of an attribute', fakeAsync(() => {
+    const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
+    open(attribute);
+    const field = input('attribute-name');
+    type(field, 'na');
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', keyCode: 40, bubbles: true, cancelable: true }));
+    settle();
+
+    ctrlEnter(field);
+
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toContain('<attribute name="name"');
+    finish();
+  }));
+
+  it('runs the query with the alias that is typed in a column', fakeAsync(() => {
     const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
     attribute.setAttribute(AttributeData.Attribute.Name, 'name');
     open(attribute);

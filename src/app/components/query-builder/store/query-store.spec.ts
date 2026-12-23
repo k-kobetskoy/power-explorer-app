@@ -363,13 +363,13 @@ describe('QueryStore', () => {
 
     it('refuses to change the attributes of the selected node, before anything is written', fakeAsync(() => {
       const { driver, store, settle } = startWithForms();
-      driver.perform({ select: ATTRIBUTE });
-      const id = idOf(driver, ATTRIBUTE);
+      driver.perform({ select: CONDITION });
+      const id = idOf(driver, CONDITION);
       const xml = driver.state().xml;
       const state = store.state;
       const counts = countEvents();
 
-      expect(() => store.dispatch(setAttribute(id, 'alias', 'x'))).toThrowError(/has not moved to the store/);
+      expect(() => store.dispatch(setAttribute(id, 'value', 'x'))).toThrowError(/has not moved to the store/);
       settle();
 
       expect(counts).toEqual({ nodeTree: 0, treeChanged: 0 });

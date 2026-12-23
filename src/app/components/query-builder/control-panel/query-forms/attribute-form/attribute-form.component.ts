@@ -2,26 +2,29 @@ import { FloatFieldComponent } from '../../../../shared/float-field/float-field.
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, debounceTime, BehaviorSubject, combineLatest, merge } from 'rxjs';
-import { distinctUntilChanged, map, shareReplay, startWith } from 'rxjs/operators';
+import { Observable, debounceTime, BehaviorSubject, combineLatest } from 'rxjs';
+import { distinctUntilChanged, map, shareReplay } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { AttributeData } from '../../../models/constants/attribute-data';
-import { QueryNode } from '../../../models/query-node';
 import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
 import { FormsModule } from '@angular/forms';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { isMinMaxType, isNumericType } from '../../../models/constants/aggregate-column-types';
 import { isFetchXmlTrue } from '../../../models/fetch-xml-boolean';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { isAggregateQuery$, valueOf$ } from '../helpers/node-values';
 import {
-  DATE_GROUPING_CHOICES, FUNCTION_CHOICES, TIME_ZONE_DEFAULT, TIME_ZONE_UTC, applyDateGrouping, applyDistinct, applyRole,
-  applyTimeZone, functionOf, isGrouped, roleOf, roleText, suggestAlias, timeZoneOf
+  DATE_GROUPING_CHOICES, FUNCTION_CHOICES, TIME_ZONE_DEFAULT, TIME_ZONE_UTC, functionOf, isGrouped, roleOf, roleText,
+  suggestAlias, timeZoneOf
 } from '../helpers/aggregate-role';
-import { ATTRIBUTE_WRITE_DEBOUNCE_MS, bindControlToAttribute } from '../helpers/attribute-binding';
+import { setAggregateRole, setDateGrouping, setDistinct, setTimeZone } from '../../../core/field-commands';
+import { attributeValue } from '../../../core/model-node';
+import { indexOf } from '../../../core/tree-index';
+import { QueryStore } from '../../../store/query-store';
+import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
+import { hiddenSuggestions$ } from '../helpers/hidden-suggestions';
+import { NodeBinding } from '../helpers/node-binding';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -69,7 +72,8 @@ import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 export class AttributeFormComponent implements OnInit {
   private attributeService = inject(AttributeEntityService);
   private fb = inject(FormBuilder);
-  private nodeTreeProcessorService = inject(NodeTreeService);
+  private store = inject(QueryStore);
+  private duplicateAttributes = inject(DuplicateAttributesService);
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
@@ -103,7 +107,8 @@ export class AttributeFormComponent implements OnInit {
 
   private columns$: Observable<AttributeModel[]>;
 
-  readonly selectedNode = input.required<QueryNode>();
+  readonly nodeId = input.required<string>();
+  private node: NodeBinding;
 
   private unparsedEdits = inject(UnparsedEditsService);
 
@@ -119,7 +124,8 @@ export class AttributeFormComponent implements OnInit {
   private aliasInputName = this.aliasAttributeData.EditorName;
 
   ngOnInit() {
-    this.errors = this.formErrors.create(this.selectedNode().id, {
+    this.node = new NodeBinding(this.store, this.nodeId(), this.destroyRef);
+    this.errors = this.formErrors.create(this.nodeId(), {
       [this.nameAttributeData.EditorName]: 'afterLeave',
       [this.aliasAttributeData.EditorName]: 'immediately',
       // Group by has no input of its own: its errors show under Use as
@@ -148,15 +154,14 @@ export class AttributeFormComponent implements OnInit {
   }
 
   private setupBindings() {
-    [this.nameAttributeData, this.aliasAttributeData].forEach(attributeData => {
-      const control = this.attributeForm.get(attributeData.EditorName)!;
-
-      bindControlToAttribute(control, this.selectedNode(), attributeData, this.destroyRef, { debounce: ATTRIBUTE_WRITE_DEBOUNCE_MS, changeDetector: this.cdr });
-    });
+    [this.nameInputName, this.aliasInputName].forEach(name =>
+      this.node.bind(this.attributeForm.get(name)!, name, { changeDetector: this.cdr }));
   }
 
   private setupAttributeAutocomplete() {
-    const attributes$ = this.columns$ = parentEntityMetadata$<AttributeModel[]>(this.checks, this.selectedNode().getParentEntity(), {
+    // Read once: an attribute never gets another owner while its form is open
+    const ownerId = indexOf(this.store.state.tree).ownerOf.get(this.nodeId())?.id;
+    const attributes$ = this.columns$ = parentEntityMetadata$<AttributeModel[]>(this.checks, ownerId, {
       load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,
@@ -164,22 +169,30 @@ export class AttributeFormComponent implements OnInit {
     });
 
     this.filteredAttributes$ = warm$(
-      suggestions$(this.attributeForm.get(this.nameInputName)!, attributes$, this.nodeTreeProcessorService.hiddenSuggestions$(this.selectedNode())).pipe(debounceTime(50)),
+      suggestions$(this.attributeForm.get(this.nameInputName)!, attributes$, hiddenSuggestions$(this.store, this.duplicateAttributes, this.nodeId()))
+        .pipe(debounceTime(50)),
       this.destroyRef
     );
   }
 
   private setupAggregateFields() {
-    const node = this.selectedNode();
-    const aggregate$ = valueOf$(node, AttributeNames.attributeAggregate);
-    const groupBy$ = valueOf$(node, AttributeNames.attributeGroupBy);
-    const dateGrouping$ = valueOf$(node, AttributeNames.attributeDateGrouping);
-    const userTimeZone$ = valueOf$(node, AttributeNames.attributeUserTimeZone);
-    const distinct$ = valueOf$(node, AttributeNames.attributeDistinct);
-    const isAggregate$ = isAggregateQuery$(node);
+    const id = this.nodeId();
+    const aggregate$ = this.text$(AttributeNames.attributeAggregate);
+    const groupBy$ = this.text$(AttributeNames.attributeGroupBy);
+    const dateGrouping$ = this.text$(AttributeNames.attributeDateGrouping);
+    const userTimeZone$ = this.text$(AttributeNames.attributeUserTimeZone);
+    const distinct$ = this.text$(AttributeNames.attributeDistinct);
+    const isAggregate$ = this.store.tree$.pipe(
+      map(root => isFetchXmlTrue(attributeValue(root, AttributeNames.rootAggregate) ?? '')),
+      distinctUntilChanged()
+    );
 
-    const role$ = combineLatest([aggregate$, groupBy$]).pipe(map(([aggregate, groupBy]) => roleOf(aggregate, groupBy)), distinctUntilChanged());
-    const columnType$ = combineLatest([this.columns$, valueOf$(node, AttributeNames.attributeName)]).pipe(
+    // From the node, not from the two attributes apart: a command changes both at once
+    const role$ = this.store.node$(id).pipe(
+      map(node => roleOf(attributeValue(node, AttributeNames.attributeAggregate) ?? '', attributeValue(node, AttributeNames.attributeGroupBy) ?? '')),
+      distinctUntilChanged()
+    );
+    const columnType$ = combineLatest([this.columns$, this.text$(AttributeNames.attributeName)]).pipe(
       map(([columns, name]) => columns.find(column => column.logicalName === name)?.attributeType ?? null),
       distinctUntilChanged()
     );
@@ -191,10 +204,14 @@ export class AttributeFormComponent implements OnInit {
     this.follow(this.distinctControl, distinct$.pipe(map(isFetchXmlTrue)));
     this.unparsedEdits.guardControls(this.roleControl, this.dateGroupingControl, this.timeZoneControl, this.distinctControl);
 
-    this.roleControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(role => applyRole(node, role));
-    this.dateGroupingControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => applyDateGrouping(node, value));
-    this.timeZoneControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => applyTimeZone(node, value));
-    this.distinctControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => applyDistinct(node, value));
+    this.roleControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(role => this.node.dispatch(setAggregateRole(id, role ?? '')));
+    this.dateGroupingControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(value => this.node.dispatch(setDateGrouping(id, value ?? '')));
+    this.timeZoneControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(value => this.node.dispatch(setTimeZone(id, value === TIME_ZONE_UTC)));
+    this.distinctControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(value => this.node.dispatch(setDistinct(id, !!value)));
 
     let roleShown = false;
     this.roleShown$ = combineLatest([isAggregate$, aggregate$, groupBy$]).pipe(
@@ -225,13 +242,17 @@ export class AttributeFormComponent implements OnInit {
       distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b))
     );
 
-    // Other attributes of the query decide which name is free: only the tree reports a change of their values
-    this.aliasSuggestion$ = merge(this.nodeTreeProcessorService.treeChanged$, node.attributes$).pipe(
-      startWith(null),
-      map(() => suggestAlias(node)),
+    // Other attributes of the query decide which name is free, so it follows the tree, not the node
+    this.aliasSuggestion$ = this.store.tree$.pipe(
+      map(tree => suggestAlias(tree, id)),
       distinctUntilChanged(),
       shareReplay({ bufferSize: 1, refCount: true })
     );
+  }
+
+  /** The trimmed value of an attribute of the node; empty while the node does not have it. */
+  private text$(name: string): Observable<string> {
+    return this.store.attribute$(this.nodeId(), name).pipe(map(value => (value ?? '').trim()), distinctUntilChanged());
   }
 
   private follow<T>(control: FormControl<T>, value$: Observable<T>) {

@@ -111,7 +111,7 @@ describe('QueryChecksService', () => {
     it('come from one query, so that the columns of a wrong name are never asked for', async () => {
       const { checks, node } = start(account());
       const loaded: string[] = [];
-      validEntityMetadata$(checks, node('entity'), { load: name => of(loaded.push(name)), empty: 0, retryOn$: of() }).subscribe();
+      validEntityMetadata$(checks, node('entity').id, { load: name => of(loaded.push(name)), empty: 0, retryOn$: of() }).subscribe();
 
       for (const name of ['accoun', 'contact']) {
         node('entity').setAttribute(AttributeData.Entity.Name, name);

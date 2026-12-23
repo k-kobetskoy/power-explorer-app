@@ -257,7 +257,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   }
 
   private parentValidity$(): Observable<boolean> {
-    return this.parentEntity$().pipe(switchMap(parent => entityNameIsValid$(this.checks, parent)), distinctUntilChanged());
+    return this.parentEntity$().pipe(switchMap(parent => entityNameIsValid$(this.checks, parent?.id)), distinctUntilChanged());
   }
 
   private linkEntitiesSource(loading$?: BehaviorSubject<boolean>, failed$?: BehaviorSubject<boolean>): MetadataSource<LinkEntityResponseModel> {
@@ -302,7 +302,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     return this.parentEntity$().pipe(
       switchMap(parent => parent?.tagName !== QueryNodeData.Link.TagName ? of([] as RelationOption[]) : parent.parentEntity$().pipe(
         switchMap(grandparent => !grandparent ? of([] as RelationOption[]) : combineLatest([
-          parentEntityMetadata$<LinkEntityResponseModel>(this.checks, grandparent, this.linkEntitiesSource()),
+          parentEntityMetadata$<LinkEntityResponseModel>(this.checks, grandparent.id, this.linkEntitiesSource()),
           primaryKeys$,
           this.joinOf$(parent)
         ]).pipe(
@@ -318,7 +318,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     const primaryKeys$ = this.primaryKeys$();
 
     this.linkEntities$ = this.parentEntity$().pipe(
-      switchMap(parent => parentEntityMetadata$<LinkEntityResponseModel>(this.checks, parent, this.linkEntitiesSource(this.isLoadingLinkEntities$, this.relationshipsFailed$))),
+      switchMap(parent => parentEntityMetadata$<LinkEntityResponseModel>(this.checks, parent?.id, this.linkEntitiesSource(this.isLoadingLinkEntities$, this.relationshipsFailed$))),
       takeUntilDestroyed(this.destroyRef)
     );
 
@@ -388,14 +388,14 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   private setupFromAttributeAutocomplete() {
     // Only for a valid name: a name being typed is not looked up
-    const attributes$ = validEntityMetadata$(this.checks, this.selectedNode(), this.joinAttributes(this.isLoadingFromAttributes$));
+    const attributes$ = validEntityMetadata$(this.checks, this.selectedNode().id, this.joinAttributes(this.isLoadingFromAttributes$));
 
     this.filteredFromAttributes$ = warm$(suggestions$(this.fromAttributeFormControl, attributes$), this.destroyRef);
   }
 
   private setupToAttributeAutocomplete() {
     const attributes$ = this.parentEntity$().pipe(
-      switchMap(parent => parentEntityMetadata$(this.checks, parent, this.joinAttributes(this.isLoadingToAttributes$))));
+      switchMap(parent => parentEntityMetadata$(this.checks, parent?.id, this.joinAttributes(this.isLoadingToAttributes$))));
 
     this.filteredToAttributes$ = warm$(suggestions$(this.toAttributeFormControl, attributes$), this.destroyRef);
   }

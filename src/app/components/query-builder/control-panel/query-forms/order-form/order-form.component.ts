@@ -19,6 +19,9 @@ import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
+import { hiddenSuggestions$ } from '../helpers/hidden-suggestions';
+import { QueryStore } from '../../../store/query-store';
+import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { QueryChecksService } from '../../../services/query-checks.service';
 import { orderSortHint$ } from '../helpers/order-sort-hint';
 import { suggestions$, warm$ } from '../helpers/suggestions';
@@ -74,6 +77,8 @@ export class OrderFormComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
   private checks = inject(QueryChecksService);
+  private store = inject(QueryStore);
+  private duplicateAttributes = inject(DuplicateAttributesService);
   private unparsedEdits = inject(UnparsedEditsService);
 
   errors: FormErrors;
@@ -145,7 +150,7 @@ export class OrderFormComponent implements OnInit {
     this.sortHint$ = orderSortHint$(this.selectedNode(), attributes$);
     // Dataverse cannot sort by a multi-select choice column (see OrderNodeColumnTypeValidatorService)
     const sortable$ = attributes$.pipe(map(columns => columns.filter(column => column.attributeType !== AttributeType.MULTI_SELECT_PICKLIST)));
-    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, sortable$, this.nodeTreeService.hiddenSuggestions$(this.selectedNode())), this.destroyRef);
+    this.filteredAttributes$ = warm$(suggestions$(this.attributeFormControl, sortable$, hiddenSuggestions$(this.store, this.duplicateAttributes, this.selectedNode().id)), this.destroyRef);
   }
 
   private setupAliasChoices() {

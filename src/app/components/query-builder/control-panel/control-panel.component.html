@@ -9,7 +9,7 @@
         <app-root-form [nodeId]="node.id"></app-root-form>
       }
       @case (nodeTypes.Attribute.NodeName) {
-        <app-attribute-form [selectedNode]="node"></app-attribute-form>
+        <app-attribute-form [nodeId]="node.id"></app-attribute-form>
       }
       @case (nodeTypes.Filter.NodeName) {
         <app-filter-form [nodeId]="node.id"></app-filter-form>

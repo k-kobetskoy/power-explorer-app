@@ -9,10 +9,9 @@ import { QueryStore } from '../store/query-store';
 import { queryText } from '../services/query-model-testing';
 import { EditorTextService } from '../services/editor-text.service';
 import { SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
-import { FORM_WRITES_SETTLE_MS, NAMES_CHECK_LIMIT_MS, QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-button-block.component';
+import { NAMES_CHECK_LIMIT_MS, QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-button-block.component';
 import { QueryActionsService } from '../services/shortcuts/query-actions.service';
 import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
-import { ATTRIBUTE_WRITE_DEBOUNCE_MS } from '../control-panel/query-forms/helpers/attribute-binding';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../services/unparsed-edits-testing';
 import { XmlExecutorService } from '../services/xml-executor.service';
@@ -257,47 +256,31 @@ describe('QueryTreeButtonBlockComponent', () => {
         fixture.destroy();
       });
 
-      it('leaves the field first, as a click does, so the field applies its text, and runs after that', fakeAsync(() => {
+      it('leaves the field first, as a click does, so the field applies its text, and runs at once', () => {
         const { fixture, executor } = render();
         // The text of the field is what makes the query runnable, and it applies when the field is left
         field.addEventListener('blur', () => TestBed.inject(SkipValidationService).set(true));
         field.focus();
 
-        const outcome = pressExecute() as Promise<unknown>;
+        const outcome = pressExecute();
 
         expect(document.activeElement).not.toBe(field);
-        expect(executor.execute).not.toHaveBeenCalled();
-
-        tick(FORM_WRITES_SETTLE_MS);
-        flushMicrotasks();
+        expect(outcome).toEqual({ text: 'Execute' });
         expect(executor.execute).toHaveBeenCalledTimes(1);
-        let result: unknown;
-        void outcome.then(value => result = value);
-        flushMicrotasks();
-        expect(result).toEqual({ text: 'Execute' });
         fixture.destroy();
-      }));
-
-      it('waits for the fields that write to the query after a short delay', () => {
-        expect(FORM_WRITES_SETTLE_MS).toBeGreaterThan(ATTRIBUTE_WRITE_DEBOUNCE_MS);
       });
 
-      it('puts the focus back on the field when the query is still not valid', fakeAsync(() => {
+      it('puts the focus back on the field when the query is still not valid', () => {
         const { fixture, executor } = render();
         field.focus();
 
-        const outcome = pressExecute() as Promise<unknown>;
-        tick(FORM_WRITES_SETTLE_MS);
-        flushMicrotasks();
+        const outcome = pressExecute();
 
         expect(executor.execute).not.toHaveBeenCalled();
         expect(document.activeElement).toBe(field);
-        let result: any;
-        void outcome.then(value => result = value);
-        flushMicrotasks();
-        expect(result.muted).toBe(true);
+        expect(outcome).toEqual(expect.objectContaining({ muted: true }));
         fixture.destroy();
-      }));
+      });
 
       it('does not take the focus from a field outside the form', () => {
         const { fixture } = render();

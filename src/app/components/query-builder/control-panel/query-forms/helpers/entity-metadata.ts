@@ -70,22 +70,22 @@ export function entityMetadata$<T>(entityNode: QueryNode, source: MetadataSource
 }
 
 /** Whether the entity name of a node is valid: only the name counts, an error on another attribute does not. */
-export function entityNameIsValid$(checks: QueryChecksService, entityNode: QueryNode | null): Observable<boolean> {
-  if (!entityNode) {
+export function entityNameIsValid$(checks: QueryChecksService, entityId: string | null | undefined): Observable<boolean> {
+  if (!entityId) {
     return of(false);
   }
 
-  return checks.entityName$(entityNode.id).pipe(map(state => state.isValid), distinctUntilChanged());
+  return checks.entityName$(entityId).pipe(map(state => state.isValid), distinctUntilChanged());
 }
 
 /** Metadata of the entity a node names, loaded only while that name is valid; empty otherwise. */
-export function validEntityMetadata$<T>(checks: QueryChecksService, entityNode: QueryNode | null, source: MetadataSource<T>): Observable<T> {
-  if (!entityNode) {
+export function validEntityMetadata$<T>(checks: QueryChecksService, entityId: string | null | undefined, source: MetadataSource<T>): Observable<T> {
+  if (!entityId) {
     return of(source.empty);
   }
 
   // The name comes with its verdict: a name that is not valid yet is never looked up
-  return checks.entityName$(entityNode.id).pipe(
+  return checks.entityName$(entityId).pipe(
     map(state => state.isValid ? state.name : null),
     distinctUntilChanged(),
     switchMap(entityName => {
@@ -100,8 +100,8 @@ export function validEntityMetadata$<T>(checks: QueryChecksService, entityNode: 
 }
 
 /** Metadata of a parent entity: empty while the name of the parent entity is missing or invalid. */
-export function parentEntityMetadata$<T>(checks: QueryChecksService, parentEntityNode: QueryNode | null, source: MetadataSource<T>): Observable<T> {
-  return validEntityMetadata$(checks, parentEntityNode, source);
+export function parentEntityMetadata$<T>(checks: QueryChecksService, parentEntityId: string | null | undefined, source: MetadataSource<T>): Observable<T> {
+  return validEntityMetadata$(checks, parentEntityId, source);
 }
 
 /** The `entityname` of a condition or an order, '' while it has none. Follows the attribute being added, changed or removed. */
@@ -122,10 +122,10 @@ export function columnOwnerIsValid$(checks: QueryChecksService, node: QueryNode)
   return columnOwnerEntityName$(node).pipe(
     switchMap(entityName => {
       if (!entityName) {
-        return entityNameIsValid$(checks, node.getParentEntity());
+        return entityNameIsValid$(checks, node.getParentEntity()?.id);
       }
       const owner = findEntityNamedBy(node, entityName);
-      return owner ? entityNameIsValid$(checks, owner) : of(false);
+      return owner ? entityNameIsValid$(checks, owner.id) : of(false);
     }),
     distinctUntilChanged()
   );
@@ -139,14 +139,14 @@ export function columnOwnerMetadata$<T>(checks: QueryChecksService, node: QueryN
   return columnOwnerEntityName$(node).pipe(
     switchMap(entityName => {
       if (!entityName) {
-        return parentEntityMetadata$(checks, node.getParentEntity(), source);
+        return parentEntityMetadata$(checks, node.getParentEntity()?.id, source);
       }
       const owner = findEntityNamedBy(node, entityName);
       if (!owner) {
         source.loading$?.next(false);
         return of(source.empty);
       }
-      return validEntityMetadata$(checks, owner, source);
+      return validEntityMetadata$(checks, owner.id, source);
     }),
     shareReplay({ bufferSize: 1, refCount: true })
   );
