@@ -10,6 +10,7 @@ const NO_SUCH_LINK = (name: string) => `No link-entity with alias or name '${nam
 const PARENT_NOT_VALID = 'Parent entity is not valid';
 const LINK_NOT_VALID = 'Link entity name is not valid';
 const COLUMN_ENTITY_NOT_VALID = 'The entity of this column is not valid';
+const PARENT_NOT_SET = 'Please setup a parent entity';
 
 const valid = { canExecute: true };
 const invalid = (path: string, field: string, message: string) => ({ canExecute: false, errors: { [path]: [at(field, message)] } });
@@ -65,10 +66,9 @@ export const NAME_RULES: RuleCases[] = [
       { name: 'an image column cannot be queried', xml: account(attribute('name="entityimage"')), expected: invalid('entity/attribute', 'name', NO_SUCH_ATTRIBUTE('entityimage')) },
       {
         name: 'an entity without a name attribute', xml: `<fetch><entity>${attribute('name="name"')}</entity></fetch>`,
-        quirk: 'a missing entity name is counted again on each column: "Please setup a parent entity" is not a consequence error',
         expected: {
           canExecute: false,
-          errors: { 'entity': [at('name', 'Entity name is required.')], 'entity/attribute': [at('name', 'Please setup a parent entity')] }
+          errors: { 'entity': [at('name', 'Entity name is required.')], 'entity/attribute': [at('name', PARENT_NOT_SET, consequence)] }
         }
       },
     ],
@@ -105,13 +105,12 @@ export const NAME_RULES: RuleCases[] = [
       {
         name: 'the columns of a condition and an order under an entity without a name attribute',
         xml: `<fetch><entity>${order('attribute="name"')}${filter(equals('name'))}</entity></fetch>`,
-        quirk: 'a missing entity name is counted again on each column: "Please setup a parent entity" is not a consequence error',
         expected: {
           canExecute: false,
           errors: {
             'entity': [at('name', 'Entity name is required.')],
-            'entity/order': [at('attribute', 'Please setup a parent entity')],
-            [conditionNode]: [at('attribute', 'Please setup a parent entity')],
+            'entity/order': [at('attribute', PARENT_NOT_SET, consequence)],
+            [conditionNode]: [at('attribute', PARENT_NOT_SET, consequence)],
           }
         }
       },
@@ -207,10 +206,9 @@ export const NAME_RULES: RuleCases[] = [
       },
       {
         name: 'from without a link name', xml: account('<link-entity from="contactid" />'),
-        quirk: '"Link entity name is required" on from is listed next to "Entity name is required."',
         expected: {
           canExecute: false,
-          errors: { 'entity/link-entity': [at('name', 'Entity name is required.'), at('from', 'Link entity name is required')] }
+          errors: { 'entity/link-entity': [at('name', 'Entity name is required.'), at('from', 'Link entity name is required', consequence)] }
         }
       },
     ],
@@ -251,10 +249,9 @@ export const NAME_RULES: RuleCases[] = [
       },
       {
         name: 'to under an entity without a name attribute', xml: `<fetch><entity>${contactLink()}</entity></fetch>`,
-        quirk: 'a missing entity name is counted again on each column: "Please setup a parent entity" is not a consequence error',
         expected: {
           canExecute: false,
-          errors: { 'entity': [at('name', 'Entity name is required.')], 'entity/link-entity': [at('to', 'Please setup a parent entity')] }
+          errors: { 'entity': [at('name', 'Entity name is required.')], 'entity/link-entity': [at('to', PARENT_NOT_SET, consequence)] }
         }
       },
     ],

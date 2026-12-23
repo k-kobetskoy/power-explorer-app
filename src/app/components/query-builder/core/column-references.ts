@@ -10,13 +10,16 @@ import { EntityNames } from './entity-names';
 import { ModelNode, attributeValue } from './model-node';
 import { TreeIndex } from './tree-index';
 
+/** Why a condition cannot reach a link-entity of the query: it is turned off, it only filters, or it is elsewhere. */
+export type Unreachable = 'off' | 'filtering' | 'elsewhere';
+
 /** What one condition can reach. */
 export interface Reach {
   /** The link-entities the condition can reach, the outer ones first. */
   readonly links: readonly ModelNode[];
   linkByAlias(alias: string): ModelNode | undefined;
-  /** Whether a link-entity with this alias is in the query, though the condition cannot reach it. */
-  hasUnreachableLink(alias: string): boolean;
+  /** Null when no link-entity with this alias is out of reach. */
+  whyUnreachable(alias: string): Unreachable | null;
   /** Whether a link-entity of this table is reachable, but has no alias to name it with. */
   hasUnnamedLink(table: string): boolean;
 }
@@ -38,7 +41,13 @@ export function columnReferencesOf(index: TreeIndex, names: EntityNames): (condi
     return {
       links,
       linkByAlias: alias => byAlias.get(alias),
-      hasUnreachableLink: alias => (index.linksByAlias.get(alias) ?? []).some(link => !reachable.has(link)),
+      whyUnreachable: alias => {
+        const outOfReach = (index.linksByAlias.get(alias) ?? []).filter(link => !reachable.has(link));
+        if (outOfReach.length === 0) return null;
+        const inQuery = outOfReach.filter(link => !index.off.has(link.id));
+        if (inQuery.length === 0) return 'off';
+        return inQuery.some(link => isFilteringSite(names.siteOf(link))) ? 'filtering' : 'elsewhere';
+      },
       hasUnnamedLink: table => unnamed.has(table)
     };
   };

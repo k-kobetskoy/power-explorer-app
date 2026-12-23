@@ -3,14 +3,16 @@ import { AttributeData } from '../models/constants/attribute-data';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { LinkTypeOptions } from '../models/constants/ui/link-type-options';
 import { findOperator } from '../models/constants/condition-operators';
-import { isFetchXmlBoolean, isFetchXmlTrue } from '../models/fetch-xml-boolean';
+import { isFetchXmlBoolean, isFetchXmlTrue, valueUnlessFalse } from '../models/fetch-xml-boolean';
 import { AttributeValidatorId } from '../models/node-types';
 import {
   COLUMN_ENTITY_COULD_NOT_BE_CHECKED,
   COLUMN_ENTITY_NOT_VALID,
   LINK_ENTITY_COULD_NOT_BE_CHECKED,
+  LINK_ENTITY_NAME_NOT_SET,
   LINK_ENTITY_NAME_NOT_VALID,
   PARENT_ENTITY_COULD_NOT_BE_CHECKED,
+  PARENT_ENTITY_NOT_SET,
   PARENT_ENTITY_NOT_VALID
 } from './consequence-errors';
 import { findByName } from './metadata';
@@ -22,7 +24,6 @@ export type AttributeRule = (value: string, node: ModelNode, context: RuleContex
 
 const error = (message: string): Finding[] => [{ message }];
 
-const NO_PARENT_ENTITY = 'Please setup a parent entity';
 /** The entity answered with no columns at all: the list did not load, which says nothing about the name. */
 const NO_COLUMNS_LOADED = 'No columns loaded';
 
@@ -102,7 +103,7 @@ export const ATTRIBUTE_RULES: Record<AttributeValidatorId, AttributeRule> = {
   attributeName: (value, node, context) => {
     const parent = context.index.ownerOf.get(node.id);
     if (!hasName(parent)) {
-      return error(NO_PARENT_ENTITY);
+      return error(PARENT_ENTITY_NOT_SET);
     }
     if (!value) {
       return error('Please enter an attribute name');
@@ -122,7 +123,7 @@ export const ATTRIBUTE_RULES: Record<AttributeValidatorId, AttributeRule> = {
       return OK;
     }
     if (!hasName(owner)) {
-      return error(NO_PARENT_ENTITY);
+      return error(PARENT_ENTITY_NOT_SET);
     }
     return followsFrom(owner!, context, COLUMN_ENTITY_NOT_VALID, COLUMN_ENTITY_COULD_NOT_BE_CHECKED)
       ?? columnOf('nodeColumnName', node, context, nameOf(owner!), value);
@@ -133,9 +134,12 @@ export const ATTRIBUTE_RULES: Record<AttributeValidatorId, AttributeRule> = {
     return problem ? error(problem) : OK;
   },
 
-  aggregateFunction: value => !value.trim() || AttributeData.AggregateFuncNames.includes(value.trim())
-    ? OK
-    : error(`'${value}' is not a valid aggregate function name`),
+  aggregateFunction: value => {
+    const name = valueUnlessFalse(value);
+    return !name || AttributeData.AggregateFuncNames.includes(name)
+      ? OK
+      : error(`'${value}' is not a valid aggregate function name`);
+  },
 
   conditionOperator: value => {
     const operator = value.trim().toLowerCase();
@@ -147,10 +151,9 @@ export const ATTRIBUTE_RULES: Record<AttributeValidatorId, AttributeRule> = {
       : error(`'${value}' is not a valid condition operator`);
   },
 
-  aggregateWithFetchAggregate: (value, _node, context) => {
-    const hasFunction = !!value.trim() && value.trim() !== 'false';
-    return !context.aggregateQuery && hasFunction ? error('Turn on Aggregate on the Fetch node to use an aggregate function') : OK;
-  },
+  aggregateWithFetchAggregate: (value, _node, context) => !context.aggregateQuery && valueUnlessFalse(value)
+    ? error('Turn on Aggregate on the Fetch node to use an aggregate function')
+    : OK,
 
   groupBy: (value, _node, context) => !context.aggregateQuery && isFetchXmlTrue(value)
     ? error('Turn on Aggregate on the Fetch node to use Group by')
@@ -168,7 +171,7 @@ export const ATTRIBUTE_RULES: Record<AttributeValidatorId, AttributeRule> = {
 
   linkFromAttribute: (value, node, context) => {
     if (!hasName(node)) {
-      return error('Link entity name is required');
+      return error(LINK_ENTITY_NAME_NOT_SET);
     }
     const follows = followsFrom(node, context, LINK_ENTITY_NAME_NOT_VALID, LINK_ENTITY_COULD_NOT_BE_CHECKED);
     // `from` is optional in FetchXML
@@ -178,7 +181,7 @@ export const ATTRIBUTE_RULES: Record<AttributeValidatorId, AttributeRule> = {
   linkToAttribute: (value, node, context) => {
     const parent = context.index.ownerOf.get(node.id);
     if (!hasName(parent)) {
-      return error(NO_PARENT_ENTITY);
+      return error(PARENT_ENTITY_NOT_SET);
     }
     // `to` is optional in FetchXML
     if (!value) {

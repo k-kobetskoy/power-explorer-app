@@ -2,7 +2,7 @@ import { entityNamesOf } from '../core/entity-names';
 import { ModelNode, attributeValue } from '../core/model-node';
 import { TreeIndex, indexOf } from '../core/tree-index';
 import { AttributeNames } from '../models/constants/attribute-names';
-import { isFetchXmlTrue } from '../models/fetch-xml-boolean';
+import { isFetchXmlTrue, valueUnlessFalse } from '../models/fetch-xml-boolean';
 
 /** An attribute of an aggregate query that has an alias an order can sort by. */
 export interface AggregateAlias {
@@ -27,7 +27,7 @@ function aggregateAliasesOf(index: TreeIndex, entity: ModelNode): AggregateAlias
 
     const alias = valueOf(node, AttributeNames.attributeAlias);
     const groupBy = isFetchXmlTrue(valueOf(node, AttributeNames.attributeGroupBy));
-    const aggregate = valueOf(node, AttributeNames.attributeAggregate);
+    const aggregate = valueUnlessFalse(valueOf(node, AttributeNames.attributeAggregate));
     if (alias && (groupBy || aggregate)) {
       aliases.push({
         alias,
@@ -75,7 +75,8 @@ export function findAggregateMismatches(tree: ModelNode): AggregateMismatches {
   for (const node of indexOf(tree).active) {
     let list: ModelNode[] | null = null;
     if (node.tag === 'attribute') {
-      const hasRole = !!read(node, AttributeNames.attributeAggregate) || isFetchXmlTrue(read(node, AttributeNames.attributeGroupBy));
+      const hasRole = !!valueUnlessFalse(read(node, AttributeNames.attributeAggregate))
+        || isFetchXmlTrue(read(node, AttributeNames.attributeGroupBy));
       list = hasRole !== aggregate ? mismatches.attributes : null;
     } else if (node.tag === 'order') {
       const hasAlias = !!read(node, AttributeNames.orderAlias);

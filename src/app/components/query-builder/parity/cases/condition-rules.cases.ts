@@ -3,12 +3,16 @@ import { RuleCases } from '../case-types';
 import { account, aggregateAccount, at, attribute, condition, contactLink, entityOf, filter, link, order, values, where } from './case-xml';
 
 const NEEDS_VALUE = (operator: string) => `Operator '${operator}' needs a value.`;
+const NEEDS_OPERATOR = 'Attribute \'operator\' is required.';
 const ONLY_PRIMARY_KEY = (operator: string, column: string) =>
   `Operator '${operator}' works only on the primary key of a table with a hierarchy. '${column}' is not one.`;
 const CANNOT_COMPARE = 'Only Equal, Not Equal, Greater Than, Greater Equal, Less Than and Less Equal can compare with a column. '
   + 'Change the operator, or clear the column to type a value.';
 const CANNOT_REACH = (alias: string) =>
   `'${alias}' cannot be reached from inside this link-entity. Use the alias of a link-entity around it, or the name of the main entity.`;
+const TURNED_OFF = (alias: string) => `The link-entity '${alias}' is turned off. Turn it on, or pick another column.`;
+const ONLY_FILTERS = (alias: string) =>
+  `The link-entity '${alias}' only filters the parent rows, so its columns cannot be compared. Pick another column.`;
 const ONLY_NUMBERS = (fn: string, column: string) => `${fn} works only on number columns, and '${column}' is not one.`;
 const DATE_GROUPING_REQUIRED = 'Choose a date grouping. Group by on a date column needs one.';
 const SORTED_TWICE = (alias: string) => `The alias '${alias}' is already used in another order of this entity.`;
@@ -100,15 +104,14 @@ export const CONDITION_RULES: RuleCases[] = [
       },
       { name: 'In with only an empty value', xml: where(condition('attribute="name" operator="in"', values(''))), expected: conditionError('values', 'Operator \'in\' needs at least one value.') },
       { name: 'a value of spaces is no value', xml: is('name', 'eq', '   '), expected: conditionError('value', NEEDS_VALUE('eq')) },
-      {
-        name: 'no operator and no value', xml: where(condition('attribute="name"')),
-        quirk: 'the message names an empty operator: "Operator \'\' needs a value."',
-        expected: conditionError('operator', NEEDS_VALUE(''))
-      },
+      { name: 'no operator and no value', xml: where(condition('attribute="name"')), expected: conditionError('operator', NEEDS_OPERATOR) },
+      { name: 'no operator and a value', xml: where(condition('attribute="name" value="a"')), expected: conditionError('operator', NEEDS_OPERATOR) },
+      { name: 'an empty operator and a value', xml: where(condition('attribute="name" operator="" value="a"')), expected: conditionError('operator', NEEDS_OPERATOR) },
+      { name: 'no operator and a column to compare with', xml: where(condition('attribute="name" valueof="description"')), expected: conditionError('operator', NEEDS_OPERATOR) },
+      { name: 'no operator and value elements', xml: where(condition('attribute="name"', values('a', 'b'))), expected: conditionError('operator', NEEDS_OPERATOR) },
       {
         name: 'an empty condition', xml: where('<condition />'),
-        quirk: 'the message names an empty operator: "Operator \'\' needs a value."',
-        expected: { canExecute: false, errors: { [node]: [at('attribute', 'Attribute \'attribute\' is required.'), at('operator', NEEDS_VALUE(''))] } }
+        expected: { canExecute: false, errors: { [node]: [at('attribute', 'Attribute \'attribute\' is required.'), at('operator', NEEDS_OPERATOR)] } }
       },
     ],
   },
@@ -250,8 +253,15 @@ export const CONDITION_RULES: RuleCases[] = [
     error: [
       {
         name: 'a whole number column and a Money column', xml: where(compare('numberofemployees', 'revenue')),
-        quirk: 'the message says "a Integer column"',
-        expected: conditionError('valueof', '\'revenue\' is a Money column, \'numberofemployees\' is a Integer column. Compare columns of the same type.')
+        expected: conditionError('valueof', '\'revenue\' is a Money column, \'numberofemployees\' is an Integer column. Compare columns of the same type.')
+      },
+      {
+        name: 'the article before the type of either column', xml: where(compare('ownerid', 'numberofemployees')),
+        expected: conditionError('valueof', '\'numberofemployees\' is an Integer column, \'ownerid\' is an Owner column. Compare columns of the same type.')
+      },
+      {
+        name: '"a" before Uniqueidentifier', xml: where(compare('name', 'accountid')),
+        expected: conditionError('valueof', '\'accountid\' is a Uniqueidentifier column, \'name\' is a String column. Compare columns of the same type.')
       },
       { name: 'an operator that cannot compare', xml: where(compare('name', 'description', 'like')), expected: conditionError('valueof', CANNOT_COMPARE) },
       { name: 'an unknown column', xml: where(compare('name', 'nosuch')), expected: conditionError('valueof', '\'nosuch\' is not a column of account.') },
@@ -276,19 +286,27 @@ export const CONDITION_RULES: RuleCases[] = [
       {
         name: 'a link that is turned off, named from outside the links',
         xml: account(`<!-- off: ${contactLink('alias="c"')} -->` + filter(compare('name', 'c.fullname'))),
-        quirk: 'says "cannot be reached from inside this link-entity" about a condition that is in no link-entity',
-        expected: conditionError('valueof', CANNOT_REACH('c'))
+        expected: conditionError('valueof', TURNED_OFF('c'))
+      },
+      {
+        name: 'a link that is turned off, named from inside another link',
+        xml: account(contactLink('alias="a"', filter(compare('fullname', 'b.fullname'))) + `<!-- off: ${contactLink('alias="b"')} -->`),
+        expected: invalid('entity/link-entity/filter/condition', 'valueof', TURNED_OFF('b'))
       },
       {
         name: 'a link that only filters, named from outside the links',
         xml: account(filter(link('name="contact" from="contactid" to="primarycontactid" alias="c" link-type="any"') + compare('name', 'c.fullname'))),
-        quirk: 'says "cannot be reached from inside this link-entity" about a condition that is in no link-entity',
-        expected: conditionError('valueof', CANNOT_REACH('c'))
+        expected: conditionError('valueof', ONLY_FILTERS('c'))
       },
       {
-        name: 'a valueof next to an operator without values', xml: where(compare('name', 'revenue', 'null')),
-        quirk: 'the columns of valueof are compared although the operator takes no value',
-        expected: conditionError('valueof', '\'revenue\' is a Money column, \'name\' is a String column. Compare columns of the same type.')
+        name: 'a link that only filters, named from inside another link',
+        xml: account(contactLink('alias="a"', filter(compare('fullname', 'b.fullname'))) + contactLink('alias="b" link-type="any"')),
+        expected: invalid('entity/link-entity/filter/condition', 'valueof', ONLY_FILTERS('b'))
+      },
+      {
+        name: 'a valueof next to an operator without values is not read',
+        xml: where(compare('name', 'revenue', 'null') + compare('name', 'nosuch', 'not-null') + compare('name', 'zz.fullname', 'null')),
+        expected: valid
       },
     ],
   },

@@ -7,10 +7,11 @@ import { findOperator, isHierarchyOperator, suitsColumn } from '../models/consta
 import { AttributeType } from '../models/constants/dataverse/attribute-types';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { checkValueFormat, valueKindFor } from '../models/constants/value-format';
-import { isFetchXmlTrue } from '../models/fetch-xml-boolean';
+import { isFetchXmlTrue, valueUnlessFalse } from '../models/fetch-xml-boolean';
 import { LinkPlace, isFilteringSite, linkTypeFitsPlace } from '../models/filtering-link';
 import { NODE_TYPES, NodeValidatorId } from '../models/node-types';
 import { VALUES_FIELD } from '../models/node-errors';
+import { Unreachable } from './column-references';
 import { findByName } from './metadata';
 import { CHECKING, OK, judge } from './metadata-rules';
 import { ModelNode, attributeValue, hasName } from './model-node';
@@ -23,6 +24,15 @@ const valueOf = (node: ModelNode, name: string): string => (attributeValue(node,
 const error = (message: string, field?: string, extra: Partial<Finding> = {}): Finding[] => [{ message, field, ...extra }];
 
 const FILTER_LINK_TYPES_TEXT = 'any, not any, all or not all';
+
+// No `u`: the only column type that starts with it is Uniqueidentifier, which takes "a"
+const withArticle = (type: string): string => `${/^[aeio]/i.test(type) ? 'an' : 'a'} ${type}`;
+
+const UNREACHABLE_LINK: Record<Unreachable, (alias: string) => string> = {
+  'off': alias => `The link-entity '${alias}' is turned off. Turn it on, or pick another column.`,
+  'filtering': alias => `The link-entity '${alias}' only filters the parent rows, so its columns cannot be compared. Pick another column.`,
+  'elsewhere': alias => `'${alias}' cannot be reached from inside this link-entity. Use the alias of a link-entity around it, or the name of the main entity.`
+};
 
 /**
  * The table of an entity, when its columns can be judged. Null when it is unknown or not valid, 'checking' while
@@ -74,8 +84,8 @@ export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
     if (!context.aggregateQuery) {
       return OK;
     }
-    const aggregate = valueOf(node, AttributeNames.attributeAggregate);
-    const groupBy = valueOf(node, AttributeNames.attributeGroupBy);
+    const aggregate = valueUnlessFalse(attributeValue(node, AttributeNames.attributeAggregate));
+    const groupBy = valueUnlessFalse(attributeValue(node, AttributeNames.attributeGroupBy));
     if (aggregate && groupBy) {
       return error('Use either Group by or a function, not both.', AttributeNames.attributeAggregate);
     }
@@ -88,7 +98,7 @@ export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
   // Dataverse rejects Sum on text, Group by on a date without a date grouping, and so on (checked on an environment)
   attributeAggregateColumnType: (node, context) => {
     const column = valueOf(node, AttributeNames.attributeName);
-    const aggregate = valueOf(node, AttributeNames.attributeAggregate);
+    const aggregate = valueUnlessFalse(attributeValue(node, AttributeNames.attributeAggregate));
     const grouped = isFetchXmlTrue(valueOf(node, AttributeNames.attributeGroupBy));
     const dateGrouping = valueOf(node, AttributeNames.attributeDateGrouping);
     if (!context.aggregateQuery || !column || !(aggregate || (grouped && !dateGrouping))) {
@@ -121,7 +131,10 @@ export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
       add(`Attribute 'attribute' is required.`, AttributeNames.conditionAttribute);
     }
 
-    if (FilterStaticData.isMultiValueOperator(operator)) {
+    if (!operator) {
+      // Dataverse rejects the condition whatever else it holds (checked on an environment)
+      add(`Attribute 'operator' is required.`, AttributeNames.conditionOperator);
+    } else if (FilterStaticData.isMultiValueOperator(operator)) {
       const filledCount = values.filter(value => valueOf(value, AttributeNames.valueInnerText)).length;
       if (FilterStaticData.isTwoValueOperator(operator)) {
         // An empty <value> still goes into the XML, and Dataverse counts it
@@ -129,7 +142,7 @@ export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
       } else if (filledCount === 0) {
         add(`Operator '${operator}' needs at least one value.`, VALUES_FIELD);
       }
-    } else if (operator && !FilterStaticData.isValuelessOperator(operator) && values.length > 0) {
+    } else if (!FilterStaticData.isValuelessOperator(operator) && values.length > 0) {
       add(`Operator '${operator}' takes one value in the 'value' attribute, not <value> elements.`, AttributeNames.conditionValue);
     } else if (attributeValue(node, AttributeNames.conditionValueOf) !== undefined) {
       // The `valueof` attribute is the Column mode of the form, also while it is empty
@@ -137,8 +150,7 @@ export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
         add(`Operator '${operator}' needs a column to compare with.`, AttributeNames.conditionValueOf);
       }
     } else if (!FilterStaticData.isValuelessOperator(operator) && !valueOf(node, AttributeNames.conditionValue)) {
-      // Without an operator the select is the input that is missing, not the value
-      add(`Operator '${operator}' needs a value.`, operator ? AttributeNames.conditionValue : AttributeNames.conditionOperator);
+      add(`Operator '${operator}' needs a value.`, AttributeNames.conditionValue);
     }
 
     return findings;
@@ -206,7 +218,11 @@ export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
     }
     const field = AttributeNames.conditionValueOf;
     const operator = valueOf(node, AttributeNames.conditionOperator).toLowerCase();
-    if (operator && !comparesColumns(operator) && !FilterStaticData.isValuelessOperator(operator)) {
+    // Dataverse does not read `valueof` of an operator without a value, not even the names in it (checked on an environment)
+    if (FilterStaticData.isValuelessOperator(operator)) {
+      return OK;
+    }
+    if (operator && !comparesColumns(operator)) {
       return error('Only Equal, Not Equal, Greater Than, Greater Equal, Less Than and Less Equal can compare with a column. '
         + 'Change the operator, or clear the column to type a value.', field);
     }
@@ -229,8 +245,9 @@ export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
         target = reach.linkByAlias(alias)
           ?? (main && alias === (attributeValue(main, AttributeNames.entityName) ?? '') ? main : undefined);
         if (!target) {
-          if (reach.hasUnreachableLink(alias)) {
-            return error(`'${alias}' cannot be reached from inside this link-entity. Use the alias of a link-entity around it, or the name of the main entity.`, field);
+          const unreachable = reach.whyUnreachable(alias);
+          if (unreachable) {
+            return error(UNREACHABLE_LINK[unreachable](alias), field);
           }
           const hint = reach.hasUnnamedLink(alias) ? ' Give the link-entity an alias to compare with its columns.' : '';
           return error(`No link-entity with alias '${alias}'.${hint}`, field);
@@ -261,7 +278,7 @@ export const NODE_RULES: Record<NodeValidatorId, NodeRule> = {
           }
           return sameColumnType(first.attributeType, second.attributeType)
             ? OK
-            : error(`'${reference}' is a ${second.attributeType} column, '${first.logicalName}' is a ${first.attributeType} column. Compare columns of the same type.`, field);
+            : error(`'${reference}' is ${withArticle(second.attributeType)} column, '${first.logicalName}' is ${withArticle(first.attributeType)} column. Compare columns of the same type.`, field);
         });
       });
     });
