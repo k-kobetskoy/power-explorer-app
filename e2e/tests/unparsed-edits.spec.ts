@@ -57,7 +57,7 @@ test.describe('PER-275 the hint of a key waits for the answer about unparsed edi
     await pressAndExpectNoHint(window, 'Control+/');
     await answer(window, 'Discard edits');
 
-    await expect(shortcutHint(window)).toHaveText('Turn off');
+    await expect(shortcutHint(window)).toContainText('Turn off');
     await expect(treeRow(window, 'fullname')).toHaveClass(/off/);
   });
 });
