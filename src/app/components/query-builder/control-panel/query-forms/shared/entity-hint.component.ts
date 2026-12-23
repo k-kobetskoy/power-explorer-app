@@ -2,10 +2,9 @@ import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideInfo } from '@ng-icons/lucide';
-import { Observable, merge } from 'rxjs';
-import { distinctUntilChanged, map, startWith } from 'rxjs/operators';
-import { QueryNode } from '../../../models/query-node';
-import { NodeTreeService } from '../../../services/node-tree.service';
+import { Observable } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs/operators';
+import { QueryStore } from '../../../store/query-store';
 import { entityHint } from '../helpers/entity-hint';
 
 /**
@@ -28,18 +27,16 @@ import { entityHint } from '../helpers/entity-hint';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class EntityHintComponent implements OnInit {
-  private readonly nodeTree = inject(NodeTreeService);
+  private readonly store = inject(QueryStore);
 
-  readonly node = input.required<QueryNode>();
+  readonly nodeId = input.required<string>();
 
   text$: Observable<string | null>;
 
   ngOnInit(): void {
-    const node = this.node();
-    // The link, its type and alias are other nodes: only the tree reports a change of them
-    this.text$ = merge(this.nodeTree.treeChanged$, node.attributes$).pipe(
-      startWith(null),
-      map(() => entityHint(node)),
+    const id = this.nodeId();
+    this.text$ = this.store.tree$.pipe(
+      map(tree => entityHint(tree, id)),
       distinctUntilChanged()
     );
   }

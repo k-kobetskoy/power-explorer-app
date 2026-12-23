@@ -18,7 +18,7 @@
     <div class="flex flex-col gap-1.5 ">
       <app-compare-mode-toggle [control]="compareControl" [available]="(canCompare$ | async) === true" />
       @if (columnMode$ | async) {
-        <app-valueof-field [node]="selectedNode()" [errors]="errors()" [attributeValue]="attributeValue()" [attributeType]="attributeType()"
+        <app-valueof-field [nodeId]="nodeId()" [errors]="errors()" [attributeValue]="attributeValue()" [attributeType]="attributeType()"
           [removable]="(operatorComparesColumns$ | async) !== true" (removed)="leaveColumnMode(source() + '-value')" />
       } @else {
       <app-float-field label="Value" [for]="source() + '-value'" [appFieldErrors]="errors().field('value')">
@@ -69,15 +69,14 @@
 
   <!-- In and Not In pick from the options, or type the codes; the operators with two values type them -->
   @if (showMultiValueInput$ | async) {
-    @let operator = operatorFormControl.value;
     @if (picksFromList(operator)) {
       @let options = options$ | async;
       @let loading = (isLoading$ | async) === true;
       @if (showsList(options, loading)) {
-        <app-option-multi-select [selectedNode]="selectedNode()" [errors]="errors()" [source]="source()" [options]="options" [loading]="loading" (enterCodes)="switchTo(true)" />
+        <app-option-multi-select [nodeId]="nodeId()" [errors]="errors()" [source]="source()" [options]="options" [loading]="loading" (enterCodes)="switchTo(true)" />
       } @else {
         <div (focusout)="onCodesFocusOut()">
-          <app-multi-value-form [selectedNode]="selectedNode()" [errors]="errors()" [operator]="operator" [note]="codesNote(options, emptyReason$ | async)">
+          <app-multi-value-form [nodeId]="nodeId()" [errors]="errors()" [operator]="operator" [note]="codesNote(options, emptyReason$ | async)">
             @if (enterCodes && options?.length) {
               <button hlmBtn variant="link" size="xs" type="button" class="text-muted-foreground h-auto self-start p-0" (click)="switchTo(false)">Choose from the list</button>
             }
@@ -85,7 +84,7 @@
         </div>
       }
     } @else {
-      <app-multi-value-form [selectedNode]="selectedNode()" [errors]="errors()" [operator]="operator"></app-multi-value-form>
+      <app-multi-value-form [nodeId]="nodeId()" [errors]="errors()" [operator]="operator"></app-multi-value-form>
     }
   }
 </ng-template>

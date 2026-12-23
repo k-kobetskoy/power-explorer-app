@@ -4,13 +4,13 @@ import { BrnTooltip } from '@spartan-ng/brain/tooltip';
 import { NodeTreeService } from '../services/node-tree.service';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ValidationResult } from '../models/validation-result';
+import { QueryChecksService, isListedByExecute } from '../services/query-checks.service';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { XmlExecutorService } from '../services/xml-executor.service';
-import { QueryRenderService } from '../services/query-render.service';
+import { render } from '../core/render';
+import { QueryStore } from '../store/query-store';
 import { EditorTextService } from '../services/editor-text.service';
 import { SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
-import { QueryNode } from '../models/query-node';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
@@ -21,21 +21,18 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { QueryActionsService } from '../services/shortcuts/query-actions.service';
+import { BuilderCommandsService } from '../services/builder-commands.service';
 import { ShortcutOutcome } from '../services/shortcuts/shortcut-registry.service';
 import { tooltipWithKeys } from '../services/shortcuts/shortcut-table';
 import { ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
-import { ATTRIBUTE_WRITE_DEBOUNCE_MS } from '../control-panel/query-forms/helpers/attribute-binding';
 /** How long Parse and execute waits for the names of the new tree to be checked. */
 export const NAMES_CHECK_LIMIT_MS = 10000;
 /** The spinner is for a wait that is noticed: a check that ends sooner does not flash it. */
 const SPINNER_DELAY_MS = 200;
-/** After a field of the form is left, the time its text needs to reach the query tree. */
-export const FORM_WRITES_SETTLE_MS = ATTRIBUTE_WRITE_DEBOUNCE_MS + 30;
 
 // Define a safer event type
 export interface XmlRequestEvent {
   xml: string;
-  entityNode: QueryNode | null;
 }
 
 @Component({
@@ -56,10 +53,6 @@ export interface XmlRequestEvent {
 })
 export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   @Output() executeXmlRequest = new EventEmitter<XmlRequestEvent>();
-
-  // Use a BehaviorSubject for more control over the disabled state
-  private validationState = new BehaviorSubject<ValidationResult>({ isValid: false, errors: ['Initial state'] });
-  buttonDisabled$: Observable<ValidationResult> = this.validationState.asObservable();
 
   skipValidationControl: FormControl<boolean | null>;
 
@@ -89,6 +82,9 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   private readonly editorTextService = inject(EditorTextService);
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly queryActions = inject(QueryActionsService);
+  private readonly checks = inject(QueryChecksService);
+  private readonly store = inject(QueryStore);
+  private readonly commands = inject(BuilderCommandsService);
   private unregisterExecute: (() => void) | undefined;
 
   /** The tooltip of an open button: its name, and the key as the user has it now. */
@@ -97,20 +93,19 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   constructor(
     private nodeTreeProcessor: NodeTreeService,
     private xmlExecutorService: XmlExecutorService,
-    private queryRenderService: QueryRenderService,
     private skipValidationService: SkipValidationService
   ) {
     this.skipValidationControl = new FormControl<boolean | null>(this.skipValidationService.value);
 
     const state$: Observable<ExecuteState> = combineLatest([
-      this.validationState,
+      this.checks.checks$.pipe(map(checks => checks.canExecute), startWith(false)),
       this.skipValidationService.changes$,
       this.nodeTreeProcessor.getNodeTree().pipe(map(tree => !!tree?.root?.next)),
       this.executeSourceService.source$,
       this.editorTextService.text$,
       this.unparsedEdits.hasEdits$
     ]).pipe(
-      map(([validation, skipValidation, hasEntity, source, editorText, unparsedEdits]) => ({ isValid: validation.isValid, skipValidation, hasEntity, source, editorText, unparsedEdits }))
+      map(([isValid, skipValidation, hasEntity, source, editorText, unparsedEdits]) => ({ isValid, skipValidation, hasEntity, source, editorText, unparsedEdits }))
     );
 
     this.canExecute$ = state$.pipe(map(canRun), distinctUntilChanged());
@@ -121,20 +116,13 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     );
   }
 
-  /** The errors per node, with what the tree shows for the node. Built from the verdicts the tree keeps. */
+  /** The errors per node, with what the tree shows for the node. */
   private hintGroups$(): Observable<HintGroup[]> {
-    return this.nodeTreeProcessor.errorGroups$.pipe(
-      switchMap(groups => groups.length === 0 ? of([] as HintGroup[]) : combineLatest(groups.map(group => {
-        const text$: Observable<string> = group.node ? group.node.nodeDisplayValue$ : of('');
-        return text$.pipe(
-          map((text): HintGroup => ({
-            type: group.node?.nodeName ?? 'Query',
-            text: (text ?? '').trim(),
-            errors: group.errors.map(error => describeError(group.node, error))
-          }))
-        );
-      })))
-    );
+    return this.checks.executeErrors$.pipe(map(groups => groups.map((group): HintGroup => ({
+      type: group.node?.nodeName ?? 'Query',
+      text: group.label.trim(),
+      errors: group.errors.map(error => describeError(group.node, error))
+    }))));
   }
 
   ngOnInit() {
@@ -143,15 +131,6 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     this.skipValidationControl.valueChanges
       .pipe(takeUntil(this.destroy$))
       .subscribe(skip => this.skipValidationService.set(!!skip));
-
-    // One validation stream for the lifetime of NodeTreeService; it follows tree replacements by Parse
-    this.nodeTreeProcessor.validationResult$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(validation => {
-        if (validation) {
-          this.validationState.next(validation);
-        }
-      });
   }
 
   ngOnDestroy() {
@@ -186,28 +165,14 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
    * form, and the field applies its text as the focus leaves: the key does the same first. And the reason that Execute
    * is off is told, not shown in the tooltip, which the key cannot close again.
    */
-  private executeFromShortcut(): ShortcutOutcome | Promise<ShortcutOutcome> {
-    const field = this.focusedFormField();
-    if (!field) {
-      return this.executeNow(null);
-    }
-    field.blur();
-    return new Promise(resolve => setTimeout(() => resolve(this.executeNow(field)), FORM_WRITES_SETTLE_MS));
-  }
-
-  private executeNow(field: HTMLElement | null): ShortcutOutcome {
+  private executeFromShortcut(): ShortcutOutcome {
+    const field = this.commands.leaveFormField();
     if (!canRun(this.currentState())) {
       field?.focus();
       return { text: this.whyOff(), muted: true };
     }
     this.onExecuteClick();
     return { text: 'Execute' };
-  }
-
-  private focusedFormField(): HTMLElement | null {
-    const active = document.activeElement;
-    const isField = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable);
-    return isField && active.closest('app-control-panel') ? active : null;
   }
 
   private whyOff(): string {
@@ -250,9 +215,12 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       this.nodeTreeProcessor.getNodeTree().pipe(skip(1))
     );
 
-    this.namesWait = combineLatest([this.nodeTreeProcessor.validationResult$, this.nodeTreeProcessor.errorGroups$]).pipe(
-      filter(([validation, groups]) => !isStillChecking(validation.isValid, groups.reduce((sum, group) => sum + group.errors.length, 0))),
-      map(([validation]) => validation.isValid),
+    // The new tree is read now: the streams below would start with the result of the tree before Parse
+    this.checks.current();
+    this.namesWait = this.checks.checks$.pipe(
+      // A list that failed for the old tree is asked for again for the new one: its answer is awaited too
+      filter(checks => !checks.retrying && !isStillChecking(checks.canExecute, checks.problems.filter(isListedByExecute).length)),
+      map(checks => checks.canExecute),
       take(1),
       // No answer in time: the query does not go out later, by surprise
       timeout({ first: NAMES_CHECK_LIMIT_MS, with: () => of(false) }),
@@ -267,9 +235,10 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** For event handlers: it reads the query of this moment, not the last one that was checked. */
   private currentState(): ExecuteState {
     return {
-      isValid: this.validationState.value.isValid,
+      isValid: !!this.checks.current()?.canExecute,
       skipValidation: this.skipValidationService.value,
       hasEntity: !!this.nodeTreeProcessor.getNodeTree().value?.root?.next,
       source: this.executeSourceService.source,
@@ -294,18 +263,18 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       return;
     }
 
-    // Render synchronously so the executed XML matches the tree as it is now
-    const xml = this.queryRenderService.renderXmlRequest();
-    const entityNode = this.nodeTreeProcessor.getNodeTree().value.root.next;
+    // One tree for the text, the columns and the entity set name, so that they are of the same query
+    const { tree } = this.store.state;
+    const xml = render(tree).text;
 
-    if (!xml || !entityNode) {
+    if (!xml || !tree.children.length) {
       console.error('Cannot execute query: XML or entity node is missing');
       return;
     }
 
     // The page switches to the results tab, then the query runs
-    this.executeXmlRequest.emit({ xml, entityNode });
-    this.xmlExecutorService.execute(xml, entityNode);
+    this.executeXmlRequest.emit({ xml });
+    this.xmlExecutorService.execute(xml, tree);
   }
 
   /** The text goes as it is: the editor and the query tree stay untouched */
@@ -316,7 +285,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.executeXmlRequest.emit({ xml, entityNode: null });
+    this.executeXmlRequest.emit({ xml });
     this.xmlExecutorService.executeText(xml);
   }
 }

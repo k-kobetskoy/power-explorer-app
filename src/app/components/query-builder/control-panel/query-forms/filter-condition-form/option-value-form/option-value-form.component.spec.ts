@@ -142,7 +142,7 @@ describe('Option value form: empty and failed lists', () => {
     it('does not blame the entity when the link-entity of entityname is valid, though the parent entity is not', fakeAsync(() => {
       const form = setUp(of([]));
       const nodeTree = TestBed.inject(NodeTreeService);
-      const condition = form.selectedNode();
+      const condition = [...nodeTree.getNodeTree().value].find(node => node.id === form.nodeId())!;
       const entity = nodeTree.getNodeTree().value.root.next;
       const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
       link.setAttribute(AttributeData.Link.Entity, 'pet_task');

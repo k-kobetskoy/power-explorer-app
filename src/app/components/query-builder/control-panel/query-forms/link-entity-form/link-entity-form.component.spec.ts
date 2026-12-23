@@ -1,9 +1,10 @@
 import type { Mock } from 'vitest';
-import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { map, take } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
@@ -11,21 +12,37 @@ import { ManyToManyModel, RelationshipModel, RelationshipType } from 'src/app/mo
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { QueryNode } from '../../../models/query-node';
-import { VALID_RESULT, ValidationResult, invalidAt } from '../../../models/validation-result';
+import { NodeError } from '../../../models/node-errors';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../../services/entity-services/link-entity.service';
 import { SessionStore } from 'src/app/services/session-store';
 import { LinkRelationMemory } from './link-relation-memory';
 import { NodeTreeService } from '../../../services/node-tree.service';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../../services/query-render.service';
+import { queryText } from '../../../services/query-model-testing';
+import { BuilderUiEventsService } from '../../../services/builder-ui-events.service';
+import { EditorTextService } from '../../../services/editor-text.service';
+import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { FakeDialogService, registerFakeEditor } from '../../../services/unparsed-edits-testing';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { setTyping } from '../helpers/suggestions';
 import { AttributeFormComponent } from '../attribute-form/attribute-form.component';
 import { FilteredRelations, LinkEntityFormComponent } from './link-entity-form.component';
 import { JoinCard, RelationOption, defaultMode, describeJoin, findMatch, offeredRelation, relationOptions } from './link-join';
+
+const linkTypeError: NodeError = { message: 'The link type is not valid.', field: AttributeData.Link.Type.EditorName, afterLeave: false };
+
+/** The errors the form of one node is given, in place of those of the validation. */
+function errorsOfNode(node: QueryNode, errors: NodeError[]): BehaviorSubject<NodeError[]> {
+  const errors$ = new BehaviorSubject(errors);
+  const checks = TestBed.inject(QueryChecksService);
+  const real = checks.nodeErrors$.bind(checks);
+  vi.spyOn(checks, 'nodeErrors$').mockImplementation(id => id === node.id ? errors$ : real(id));
+  return errors$;
+}
 
 describe('Link entity form', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
@@ -114,7 +131,7 @@ describe('Link entity form', () => {
     return link;
   }
 
-  const xmlText = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const xmlText = () => queryText();
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
   const card = (link: LinkEntityFormComponent) => {
     let latest!: JoinCard;
@@ -319,7 +336,7 @@ describe('Link entity form', () => {
       parser.parseXmlManually(view);
       tick(50);
 
-      expect(nodeTree.xmlRequest$.value).not.toContain('fetchallentities');
+      expect(queryText()).not.toContain('fetchallentities');
       view.destroy();
       finish();
     }));
@@ -440,17 +457,17 @@ describe('Link entity form', () => {
       vi.spyOn(TestBed.inject(EntityEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
       const link = addLink({ name: 'Contact', from: 'parentcustomerid', to: 'accountid' });
       const linkForm = select(link);
-      let result!: { isValid: boolean; errors?: string[] };
-      link.findAttribute('name')!.validationResult$.subscribe(r => result = r);
+      let ofName!: string[];
+      TestBed.inject(QueryChecksService).nodeErrors$(link.id)
+        .subscribe(errors => ofName = errors.filter(error => error.field === 'name').map(error => error.message));
       settle();
-      expect(result.isValid).toBe(false);
-      expect(result.errors![0]).toContain('not found');
+      expect(ofName[0]).toContain('not found');
 
       linkForm.entityNameFormControl.setValue('CONTACT');
       linkForm.onEntityBlur();
       settle();
 
-      expect(result.isValid).toBe(true);
+      expect(ofName).toEqual([]);
       expect(value(link, 'from')).toBe('parentcustomerid');
       finish();
     }));
@@ -735,7 +752,7 @@ describe('Link entity form', () => {
       linkForm.pickEntity('phonecall');
       settle();
 
-      expect(TestBed.inject(LinkRelationMemory).get(link)?.relation.SchemaName).toBe('task_account');
+      expect(TestBed.inject(LinkRelationMemory).get(link.id)?.relation.SchemaName).toBe('task_account');
       expect(card(linkForm).restore).toBeNull();
       finish();
     }));
@@ -1106,8 +1123,9 @@ describe('Link entity form', () => {
 
     it('describes To by its error, and by nothing when there is neither', fakeAsync(() => {
       typed({ contactid: 'Uniqueidentifier', accountid: 'Uniqueidentifier' });
-      // With an environment the validators check the column against the list
+      // With an environment the validation checks the column against the list
       vi.spyOn(TestBed.inject(AttributeEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
+      vi.spyOn(TestBed.inject(EntityEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
       const linkForm = select(addLink({ name: 'contact', from: 'contactid', to: 'accountid' }));
       const to = () => fixture.nativeElement.querySelector('#link-to-attribute') as HTMLInputElement;
       expect(to().hasAttribute('aria-describedby')).toBe(false);
@@ -1184,8 +1202,7 @@ describe('Link entity form', () => {
 
     it('shows the error of the field instead of the note (PER-70), and the note again when the error is fixed', fakeAsync(() => {
       const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': 'exists' });
-      const result$ = new BehaviorSubject<ValidationResult>(invalidAt('The link type is not valid.', AttributeData.Link.Type.EditorName));
-      link.validationResult$ = result$;
+      const errors$ = errorsOfNode(link, [linkTypeError]);
       select(link);
 
       expect(fixture.nativeElement.querySelector('#error-link-type')).not.toBeNull();
@@ -1193,7 +1210,7 @@ describe('Link entity form', () => {
       expect(button().getAttribute('aria-describedby')).toBe('error-link-type');
       expect(button().getAttribute('aria-invalid')).toBe('true');
 
-      result$.next(VALID_RESULT);
+      errors$.next([]);
       settle();
 
       expect(fixture.nativeElement.querySelector('#error-link-type')).toBeNull();
@@ -1205,16 +1222,15 @@ describe('Link entity form', () => {
 
     it('describes the button by the note, then by the error, then by the note again, and by nothing when the note goes', fakeAsync(() => {
       const link = addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid', 'link-type': 'exists' });
-      const result$ = new BehaviorSubject<ValidationResult>(VALID_RESULT);
-      link.validationResult$ = result$;
+      const errors$ = errorsOfNode(link, []);
       select(link);
       expect(button().getAttribute('aria-describedby')).toBe('link-type-note');
 
-      result$.next(invalidAt('The link type is not valid.', AttributeData.Link.Type.EditorName));
+      errors$.next([linkTypeError]);
       settle();
       expect(button().getAttribute('aria-describedby')).toBe('error-link-type');
 
-      result$.next(VALID_RESULT);
+      errors$.next([]);
       settle();
       expect(button().getAttribute('aria-describedby')).toBe('link-type-note');
 
@@ -1361,7 +1377,7 @@ describe('Link entity form', () => {
     TestBed.inject(XmlParseService).parseXmlManually(view);
     tick(50);
 
-    expect(nodeTree.xmlRequest$.value).toBe(built);
+    expect(queryText()).toBe(built);
     view.destroy();
     finish();
   }));
@@ -1529,7 +1545,7 @@ describe('Link entity form', () => {
       TestBed.inject(XmlParseService).parseXmlManually(view);
       tick(50);
 
-      expect(nodeTree.xmlRequest$.value).toBe(built);
+      expect(queryText()).toBe(built);
       const intersect = nodeTree.getNodeTree().value.root.next!.next;
       const target = intersect!.next;
       expect(value(intersect!, 'name')).toBe('accountleads');
@@ -1706,7 +1722,7 @@ describe('Link entity form', () => {
         settle();
 
         expect(card(outerForm).restore).toBeNull();
-        expect(TestBed.inject(LinkRelationMemory).get(intersect!)).toBeNull();
+        expect(TestBed.inject(LinkRelationMemory).get(intersect!.id)).toBeNull();
         expect(flat()).not.toContain('intersect');
         expect(flat()).not.toContain('name="lead"');
         finish();
@@ -1778,6 +1794,124 @@ describe('Link entity form', () => {
         settle();
 
         expect(flat()).toContain(leadPair);
+        finish();
+      }));
+    });
+
+    describe('on the query store (PER-251)', () => {
+      const element = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
+      const input = () => element('#link-entity-name') as HTMLInputElement;
+      const memory = (node: QueryNode) => TestBed.inject(LinkRelationMemory).get(node.id)?.relation.SchemaName;
+
+      function search(text: string): void {
+        input().focus();
+        input().value = text;
+        input().dispatchEvent(new Event('input'));
+        settle();
+      }
+
+      /** The editor gets text that is not the tree; the question about it is answered by the test. */
+      function editInEditor(): FakeDialogService {
+        const dialog = new FakeDialogService();
+        vi.spyOn(TestBed.inject(HlmDialogService), 'open').mockImplementation(
+          ((component: unknown, options: { context: { reason: string } }) => dialog.open(component, options)) as never);
+        const editorText = TestBed.inject(EditorTextService);
+        editorText.giveTreeText(queryText());
+        registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
+        editorText.publish('<fetch top="99" />');
+        return dialog;
+      }
+
+      function answer(dialog: FakeDialogService, choice: 'cancel' | 'discard'): void {
+        dialog.answer(choice);
+        flushMicrotasks();
+        settle();
+      }
+
+      it('shows the entity and the message again when the relationship of the link is picked after a search', fakeAsync(() => {
+        TestBed.inject(SessionStore).setEnvironment({ url: 'https://store.example.test', apiUrl: 'https://store.example.test', friendlyName: 'Test', urlName: 'store' });
+        const linkForm = select(addLink({ name: 'contact', from: 'parentcustomerid', to: 'accountid' }));
+        const before = xmlText();
+        search('customer_acc');
+
+        linkForm.pickRelation(options.oneToMany[0]);
+        settle();
+
+        expect(input().value).toBe('contact');
+        expect(card(linkForm).text).toBe('contact_customer_accounts · 1:N · filled From and To');
+        expect(xmlText()).toBe(before);
+        finish();
+      }));
+
+      const actions: [string, (form: LinkEntityFormComponent) => void][] = [
+        ['another entity', form => form.commitEntityName('contact')],
+        ['a 1:N relationship', form => form.pickRelation(options.oneToMany[0])],
+        ['another pair', form => form.pickRelation(toContact)]
+      ];
+
+      for (const [name, action] of actions) {
+        it(`keeps the memory, the card and the field after Cancel of ${name}`, fakeAsync(() => {
+          const { intersect } = pickLead();
+          const outerForm = select(intersect!);
+          const before = xmlText();
+          const cardBefore = card(outerForm);
+          const dialog = editInEditor();
+
+          action(outerForm);
+          answer(dialog, 'cancel');
+
+          expect(dialog.questions).toEqual([{ reason: 'change' }]);
+          expect(xmlText()).toBe(before);
+          expect(memory(intersect!)).toBe('accountleads_association');
+          expect(card(outerForm)).toEqual(cardBefore);
+          expect(outerForm.entityNameFormControl.value).toBe('accountleads');
+          finish();
+        }));
+      }
+
+      it('forgets the pair and says what happened once Discard edits lets another entity through', fakeAsync(() => {
+        const { intersect } = pickLead();
+        const outerForm = select(intersect!);
+        const dialog = editInEditor();
+
+        outerForm.commitEntityName('contact');
+        expect(memory(intersect!)).toBe('accountleads_association');
+        answer(dialog, 'discard');
+
+        expect(memory(intersect!)).toBeUndefined();
+        expect(card(outerForm).text).toBe('Entity changed, so From, To and Intersect were cleared. The empty link to lead was removed.');
+        finish();
+      }));
+
+      it('gives To and the card the intersect link once it is put above the node', fakeAsync(() => {
+        const linkForm = select(addLink());
+        let toColumns: string[] = [];
+        linkForm.filteredToAttributes$.subscribe(list => toColumns = list.map(item => item.logicalName));
+        settle();
+        expect(toColumns).toEqual(['accountid', 'name', 'primarycontactid']);
+
+        linkForm.pickRelation(toLead);
+        settle();
+
+        expect(toColumns).toEqual(['accountid', 'leadid']);
+        expect(vi.mocked(TestBed.inject(LinkEntityService).getLinkEntities).mock.calls.map(call => call[0])).toContain('accountleads');
+        expect(card(linkForm).join!.right).toEqual({ entity: 'accountleads', column: 'leadid' });
+        expect(element('#link-to-attribute').closest('app-float-field')!.textContent).toContain('accountleads');
+        finish();
+      }));
+
+      it('asks for the focus on the first empty field only when the change of the pair adds the link', fakeAsync(() => {
+        const focus = vi.spyOn(TestBed.inject(BuilderUiEventsService), 'requestFormFocus');
+        const { link, intersect } = pickLead();
+        select(intersect!).pickRelation(toContact);
+        settle();
+        expect(focus).not.toHaveBeenCalled();
+
+        nodeTree.removeNode(link);
+        select(intersect!).pickRelation(toLead);
+        settle();
+
+        expect(focus.mock.calls).toEqual([['first-empty']]);
         finish();
       }));
     });

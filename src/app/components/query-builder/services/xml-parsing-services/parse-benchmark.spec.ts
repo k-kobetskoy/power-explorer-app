@@ -4,58 +4,20 @@ import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { XmlParseService } from './xml-parse.service';
 import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
-
-/**
- * Builds a FetchXML query with roughly `targetNodes` nodes, written in the canonical child order
- * the tree produces (order, attribute, link-entity, filter), so a round trip must return it unchanged.
- */
-export function generateFetchXml(targetNodes: number): { text: string, nodeCount: number } {
-  const lines: string[] = ['<fetch top="50">', '  <entity name="account">'];
-  let nodeCount = 2;
-  let i = 0;
-
-  // Each link-entity block adds 7 nodes: link-entity, 2 attributes, filter, condition, 2 values.
-  while (nodeCount + 7 <= targetNodes - 2) {
-    lines.push(
-      `    <link-entity name="contact" from="parentcustomerid" to="accountid" alias="c${i}">`,
-      `      <attribute name="fullname" />`,
-      `      <attribute name="emailaddress1" alias="mail${i}" />`,
-      `      <filter type="or">`,
-      `        <condition attribute="statecode" operator="in">`,
-      `          <value>${i}</value>`,
-      `          <value>${i + 1}</value>`,
-      `        </condition>`,
-      `      </filter>`,
-      `    </link-entity>`,
-    );
-    nodeCount += 7;
-    i++;
-  }
-
-  lines.push('    <filter type="and">');
-  nodeCount++;
-  while (nodeCount < targetNodes) {
-    lines.push(`      <condition attribute="name" operator="like" value="a${nodeCount}%" />`);
-    nodeCount++;
-  }
-  lines.push('    </filter>', '  </entity>', '</fetch>');
-
-  return { text: lines.join('\n'), nodeCount };
-}
+import { generateFetchXml } from './generate-fetch-xml';
+import { queryText } from '../query-model-testing';
+import { QueryStore } from '../../store/query-store';
 
 describe('Parse / render benchmark', () => {
   let parseService: XmlParseService;
   let nodeTreeService: NodeTreeService;
-  let renderService: QueryRenderService;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     parseService = TestBed.inject(XmlParseService);
     nodeTreeService = TestBed.inject(NodeTreeService);
-    renderService = TestBed.inject(QueryRenderService);
   });
 
   afterEach(() => view?.destroy());
@@ -84,7 +46,7 @@ describe('Parse / render benchmark', () => {
         let treeCount = 0;
         let xmlCount = 0;
         const treeSub = nodeTreeService.getNodeTree().subscribe(() => treeCount++);
-        const xmlSub = nodeTreeService.xmlRequest$.subscribe(() => xmlCount++);
+        const xmlSub = TestBed.inject(QueryStore).tree$.subscribe(() => xmlCount++);
         treeCount = 0;
         xmlCount = 0;
 
@@ -96,10 +58,10 @@ describe('Parse / render benchmark', () => {
 
         treeEmissions.push(treeCount);
         xmlEmissions.push(xmlCount);
-        rendered = nodeTreeService.xmlRequest$.value;
+        rendered = queryText();
 
         const renderStart = performance.now();
-        renderService.renderXmlRequest();
+        queryText();
         tick(50);
         renderTimes.push(performance.now() - renderStart);
 
@@ -112,7 +74,7 @@ describe('Parse / render benchmark', () => {
 
       console.log(`[benchmark] nodes=${nodeCount} runs=${RUNS} parse median=${median(parseTimes).toFixed(1)}ms ` +
         `render median=${median(renderTimes).toFixed(1)}ms ` +
-        `nodeTree$ emissions per Parse=${treeEmissions.join('/')} xmlRequest$ emissions per Parse=${xmlEmissions.join('/')}`);
+        `nodeTree$ emissions per Parse=${treeEmissions.join('/')} tree$ emissions per Parse=${xmlEmissions.join('/')}`);
 
       expect(parsedNodes).toBe(nodeCount);
       expect(rendered).toBe(text);

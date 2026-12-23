@@ -3,17 +3,16 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnIn
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { Observable, merge } from 'rxjs';
-import { distinctUntilChanged, map, shareReplay, startWith } from 'rxjs/operators';
+import { Observable, combineLatest } from 'rxjs';
+import { distinctUntilChanged, filter, map, shareReplay, tap } from 'rxjs/operators';
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { AttributeData } from '../../../models/constants/attribute-data';
-import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { QueryNode } from '../../../models/query-node';
-import { isInsideLink } from '../../../services/attribute-services/validators/attributes/column-owner';
-import { NodeTreeService } from '../../../services/node-tree.service';
+import { ModelNode } from '../../../core/model-node';
+import { indexOf } from '../../../core/tree-index';
+import { AttributeNames } from '../../../models/constants/attribute-names';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
-import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { QueryStore } from '../../../store/query-store';
 import { EntityChoices, entityChoices, entityFieldText } from '../helpers/entity-choices';
+import { NodeBinding } from '../helpers/node-binding';
 import { FieldErrorComponent } from './field-error.component';
 import { FieldErrorsDirective } from './field-errors.directive';
 import { FormErrors } from './form-errors';
@@ -71,12 +70,12 @@ import { FormErrors } from './form-errors';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class EntityFieldComponent implements OnInit {
-  private readonly nodeTree = inject(NodeTreeService);
+  private readonly store = inject(QueryStore);
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
 
-  readonly node = input.required<QueryNode>();
+  readonly nodeId = input.required<string>();
   /** The errors of the form. Its layout holds `entityname` and `attribute`. */
   readonly errors = input.required<FormErrors>();
 
@@ -86,33 +85,38 @@ export class EntityFieldComponent implements OnInit {
   /** Once the field is shown it stays, so that clearing the value does not take it away under the focus. */
   visible$: Observable<boolean>;
 
+  private tree: ModelNode;
   private choices: EntityChoices;
   private shown = false;
 
-  readonly itemToString = (value: string): string => this.choices && this.node() ? entityFieldText(value, this.choices, this.node()) : value;
+  readonly itemToString = (value: string): string => {
+    const index = this.tree && indexOf(this.tree);
+    const node = index?.byId.get(this.nodeId());
+    return this.choices && node ? entityFieldText(value, this.choices, index, node) : value;
+  };
 
   ngOnInit(): void {
-    const node = this.node();
-    const attributeData = node.tagName === QueryNodeData.Order.TagName ? AttributeData.Order.Entity : AttributeData.Condition.Entity;
+    const id = this.nodeId();
 
     this.unparsedEdits.guardControls(this.control);
-    bindControlToAttribute(this.control, node, attributeData, this.destroyRef, { changeDetector: this.cdr });
+    new NodeBinding(this.store, id, this.destroyRef).bind(this.control, AttributeNames.conditionEntity, { changeDetector: this.cdr });
 
     // The Attribute error that follows a change of Entity shows at once, not after the user has left Attribute
     this.control.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.errors().reveal('attribute'));
 
-    // The links are other nodes: only the tree reports that one is added, removed, renamed or retyped
-    this.choices$ = merge(this.nodeTree.treeChanged$, node.attributes$).pipe(
-      startWith(null),
-      map(() => entityChoices(node)),
+    this.choices$ = this.store.tree$.pipe(
+      tap(tree => this.tree = tree),
+      map(indexOf),
+      filter(index => index.byId.has(id)),
+      map(index => entityChoices(index, index.byId.get(id)!)),
       distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
       shareReplay({ bufferSize: 1, refCount: true })
     );
     this.choices$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choices => this.choices = choices);
 
-    this.visible$ = this.choices$.pipe(
-      map(choices => {
-        this.shown = this.shown || !!this.control.value || (choices.links.length > 0 && !isInsideLink(node));
+    this.visible$ = combineLatest([this.choices$, this.store.attribute$(id, AttributeNames.conditionEntity)]).pipe(
+      map(([choices, entityName]) => {
+        this.shown = this.shown || !!entityName || choices.links.length > 0;
         return this.shown;
       }),
       distinctUntilChanged()

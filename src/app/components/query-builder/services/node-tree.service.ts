@@ -1,24 +1,14 @@
-import { activeDescendants } from '../models/active-nodes';
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Observable, combineLatest, of, Subject, Subscription, merge } from 'rxjs';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { QueryNodeTree } from '../models/query-node-tree';
 import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { ConditionAttributeData, IAttributeData, LinkAttributeData, ValueAttributeData } from '../models/constants/attribute-data';
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { NodeFactoryService } from './attribute-services/node-factory.service';
-import { VALID_RESULT, ValidationResult, ValidationService, stateErrors, stateResult } from './validation.service';
-import { NodeErrors } from '../models/node-errors';
 import { AttributeNames } from '../models/constants/attribute-names';
-import { tap, shareReplay, map, startWith, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { DefaultTopService } from 'src/app/services/default-top.service';
-import { ColumnPlan, buildColumnPlan } from './result-table/column-plan';
-import { NodeWarnings, QueryWarnings, findNodeWarnings, isAggregateQuery, usedSiblingNames, warningMessages } from './query-warnings';
-import { AttributeEntityService } from './entity-services/attribute-entity.service';
-import { linkJoinWarnings$ } from '../control-panel/query-forms/helpers/join-type-warnings';
-import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { DEFAULT_FILTER_LINK_TYPE } from '../models/filtering-link';
-import { RenderedXml } from '../models/rendered-xml';
 import { childrenOf, findNodeByPath, selectionPathOf } from './selection-path';
 import { NodeTag, canBeTurnedOff } from '../models/node-types';
 import { QueryTreeBuilderService } from './query-tree-builder.service';
@@ -31,18 +21,7 @@ export class NodeTreeService {
   // Null only until initializeNodeTree runs in the constructor, which also selects the root
   private _nodeTree$: BehaviorSubject<QueryNodeTree> = new BehaviorSubject<QueryNodeTree>(null!);
 
-  xmlRequest$: BehaviorSubject<string> = new BehaviorSubject<string>('');
-
-  /** The last render of the tree: the text of xmlRequest$ and the place of each node in it. Emits right after xmlRequest$. */
-  renderedXml$: BehaviorSubject<RenderedXml | null> = new BehaviorSubject<RenderedXml | null>(null);
-
   private _selectedNode$: BehaviorSubject<QueryNode> = new BehaviorSubject<QueryNode>(null!);
-
-  /** Validation of the whole query. One stream for the lifetime of the service; it follows tree replacements. */
-  validationResult$: Observable<ValidationResult>;
-
-  /** The errors that keep the query from running, per node (see stateErrors). Built from the same verdicts as validationResult$. */
-  errorGroups$: Observable<NodeErrors[]>;
 
   /**
    * Nodes made by addNode whose form has not been closed yet. A form does not show the missing values of such a node:
@@ -50,51 +29,7 @@ export class NodeTreeService {
    */
   private readonly newNodes = new WeakSet<QueryNode>();
 
-  // Keeps the validation active even if the UI doesn't subscribe yet
-  private validationSubscription: Subscription | null = null;
-
   private _treeChanged$ = new Subject<void>();
-
-  /**
-   * The structural warnings (see query-warnings.ts) with the field each is about. One run serves the tree
-   * (warnings$) and the forms, which show a warning under its field.
-   */
-  readonly fieldWarnings$: Observable<NodeWarnings> = merge(this._nodeTree$, this._treeChanged$).pipe(
-    map(() => findNodeWarnings(this._nodeTree$.value?.root)),
-    shareReplay({ bufferSize: 1, refCount: true })
-  );
-
-  /**
-   * Warnings of the whole query (see query-warnings.ts). Separate from validationResult$ on purpose:
-   * a warning never disables Execute and never makes an entity unfit for loading metadata.
-   * Parse replaces the tree without treeChanged$, so nodeTree$ is watched as well.
-   */
-  readonly warnings$: Observable<QueryWarnings> = combineLatest([
-    this.fieldWarnings$.pipe(map(warningMessages)),
-    // Column types come from the metadata of the environment, so they arrive later than the structural warnings
-    this.joinTypeWarnings$()
-  ]).pipe(
-    map(([structural, joinTypes]) => mergeWarnings(structural, joinTypes)),
-    shareReplay({ bufferSize: 1, refCount: true })
-  );
-
-  /**
-   * Link-entity nodes whose From and To are of different types (see linkJoinWarnings$). The streams of the nodes
-   * live while the set of link-entity nodes stays the same; edits to their attributes are followed by the streams.
-   */
-  private joinTypeWarnings$(): Observable<QueryWarnings> {
-    return merge(this._nodeTree$, this._treeChanged$).pipe(
-      map(() => linkEntityNodes(this._nodeTree$.value?.root)),
-      distinctUntilChanged((a, b) => a.length === b.length && a.every((node, index) => node === b[index])),
-      switchMap(nodes => nodes.length ? combineLatest(nodes.map(node =>
-        linkJoinWarnings$(node, { load: name => this.attributeService.getJoinAttributes(name), retryOn$: this.attributeService.changes$ }).pipe(
-          startWith([] as string[]),
-          map(messages => [node, messages] as const)))
-      ) : of([] as (readonly [QueryNode, string[]])[])),
-      map(entries => new Map(entries.filter(([, messages]) => messages.length)) as QueryWarnings),
-      startWith(new Map() as QueryWarnings)
-    );
-  }
 
   /**
    * Emits when the query changes: a node is added or removed, or an attribute of a node is added,
@@ -120,26 +55,9 @@ export class NodeTreeService {
 
   constructor(
     private nodeFactory: NodeFactoryService,
-    private validationService: ValidationService,
-    private defaultTopService: DefaultTopService,
-    private duplicateAttributes: DuplicateAttributesService,
-    private attributeService: AttributeEntityService
+    private defaultTopService: DefaultTopService
   ) {
     this.initializeNodeTree();
-
-    this.setupValidation();
-  }
-
-  private setupValidation() {
-    // shareReplay keeps the latest result for late subscribers (the Execute button)
-    const state$ = this.validationService.setupNodeTreeState(this._nodeTree$)
-      .pipe(
-        shareReplay({ bufferSize: 1, refCount: false })
-      );
-    this.validationResult$ = state$.pipe(map(stateResult), shareReplay({ bufferSize: 1, refCount: false }));
-    this.errorGroups$ = state$.pipe(map(stateErrors), shareReplay({ bufferSize: 1, refCount: false }));
-
-    this.validationSubscription = this.validationResult$.subscribe();
   }
 
   getNodeTree(): BehaviorSubject<QueryNodeTree> {
@@ -385,6 +303,16 @@ export class NodeTreeService {
     return true;
   }
 
+  /** The node of the old tree with this id, for the code that names nodes by id and still needs the object. */
+  findNode(id: string): QueryNode | null {
+    for (const node of this._nodeTree$.value) {
+      if (node.id === id) {
+        return node;
+      }
+    }
+    return null;
+  }
+
   /** True from the creation of the node by addNode until its form is first closed. */
   isNewNode(node: QueryNode): boolean {
     return this.newNodes.has(node);
@@ -595,7 +523,7 @@ export class NodeTreeService {
    * Replaces the whole tree in one step (used by Parse). The new tree must be fully built and detached:
    * one nodeTree$ emission, the node at the path of the selected node becomes the selected node (the nearest
    * ancestor when the path breaks off), then the old tree is released. `selected` names the node to select instead.
-   * treeChanged$ is not emitted; the caller renders the XML itself.
+   * treeChanged$ is not emitted: the store sees the new tree on nodeTree$.
    */
   replaceNodeTree(newTree: QueryNodeTree, selected?: QueryNode) {
     const oldTree = this._nodeTree$.value;
@@ -621,30 +549,6 @@ export class NodeTreeService {
     }
   }
 
-  /**
-   * Names the list of an attribute or order node should not offer: the ones its neighbours already use.
-   * Empty unless the setting is Hide; attributes of an aggregate query are never filtered, because one column
-   * under several aliases is normal there.
-   */
-  hiddenSuggestions$(node: QueryNode): Observable<ReadonlySet<string>> {
-    const none: ReadonlySet<string> = new Set<string>();
-
-    return merge(this._nodeTree$, this._treeChanged$, this.duplicateAttributes.mode$).pipe(
-      startWith(null),
-      map(() => {
-        const root = this._nodeTree$.value?.root;
-        if (this.duplicateAttributes.mode !== 'hide' || !root) return none;
-        if (node.tagName === QueryNodeData.Attribute.TagName && isAggregateQuery(root)) return none;
-        return usedSiblingNames(node, root);
-      })
-    );
-  }
-
-  /** What the result columns are mapped from, read from the current tree. */
-  getColumnPlan(): ColumnPlan {
-    return buildColumnPlan(this._nodeTree$.value.root);
-  }
-
   private cleanupNodeAndChildren(node: QueryNode): void {
     if (!node) return;
 
@@ -668,17 +572,3 @@ function lastOfSubtree(node: QueryNode): QueryNode {
   return last;
 }
 
-function linkEntityNodes(root: QueryNode): QueryNode[] {
-  const nodes: QueryNode[] = [];
-  for (const node of activeDescendants(root)) {
-    if (node.tagName === QueryNodeData.Link.TagName) nodes.push(node);
-  }
-  return nodes;
-}
-
-function mergeWarnings(first: QueryWarnings, second: QueryWarnings): QueryWarnings {
-  if (!second.size) return first;
-  const merged = new Map(first);
-  second.forEach((messages, node) => merged.set(node, [...(merged.get(node) ?? []), ...messages]));
-  return merged;
-}

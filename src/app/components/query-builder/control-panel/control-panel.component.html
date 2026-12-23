@@ -3,31 +3,31 @@
   @for (node of [selected]; track node) {
     @switch (node.nodeName) {
       @case (nodeTypes.Entity.NodeName) {
-        <app-entity-form [selectedNode]="node"></app-entity-form>
+        <app-entity-form [nodeId]="node.id"></app-entity-form>
       }
       @case (nodeTypes.Fetch.NodeName) {
-        <app-root-form [selectedNode]="node"></app-root-form>
+        <app-root-form [nodeId]="node.id"></app-root-form>
       }
       @case (nodeTypes.Attribute.NodeName) {
-        <app-attribute-form [selectedNode]="node"></app-attribute-form>
+        <app-attribute-form [nodeId]="node.id"></app-attribute-form>
       }
       @case (nodeTypes.Filter.NodeName) {
-        <app-filter-form [selectedNode]="node"></app-filter-form>
+        <app-filter-form [nodeId]="node.id"></app-filter-form>
       }
       @case (nodeTypes.Condition.NodeName) {
-        <app-filter-condition-form [selectedNode]="node"></app-filter-condition-form>
+        <app-filter-condition-form [nodeId]="node.id"></app-filter-condition-form>
       }
       @case (nodeTypes.Link.NodeName) {
-        <app-link-entity-form [selectedNode]="node"></app-link-entity-form>
+        <app-link-entity-form [nodeId]="node.id"></app-link-entity-form>
       }
       @case (nodeTypes.Order.NodeName) {
-        <app-order-form [selectedNode]="node"></app-order-form>
+        <app-order-form [nodeId]="node.id"></app-order-form>
       }
       @case (nodeTypes.Value.NodeName) {
-        <app-value-form [selectedNode]="node"></app-value-form>
+        <app-value-form [nodeId]="node.id"></app-value-form>
       }
       @case (nodeTypes.AllAttributes.NodeName) {
-        <app-all-attributes-form [selectedNode]="node"></app-all-attributes-form>
+        <app-all-attributes-form [nodeId]="node.id"></app-all-attributes-form>
       }
     }
   }
