@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, flus
 import { DestroyRef } from '@angular/core';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { MultiValueFormComponent } from './multi-value-form.component';
-import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
+import { valueNodes, valueText } from '../../../../services/value-nodes-testing';
 import { NodeTreeService } from '../../../../services/node-tree.service';
 import { EditorTextService } from '../../../../services/editor-text.service';
 import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
@@ -20,7 +20,6 @@ describe('MultiValueFormComponent', () => {
   let fixture: ComponentFixture<MultiValueFormComponent>;
   let el: HTMLElement;
   let condition: QueryNode;
-  let service: MultiValueNodesService;
   let tree: NodeTreeService;
   let errors: FormErrors;
 
@@ -31,7 +30,6 @@ describe('MultiValueFormComponent', () => {
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
     tree = TestBed.inject(NodeTreeService);
-    service = TestBed.inject(MultiValueNodesService);
     const entity = tree.getNodeTree().value.root.next;
     condition = tree.addNode(QueryNodeData.Filter.NodeName, entity).next!;
     condition.setAttribute(AttributeData.Condition.Attribute, 'name');
@@ -40,7 +38,7 @@ describe('MultiValueFormComponent', () => {
     fixture = TestBed.createComponent(MultiValueFormComponent);
     errors = TestBed.inject(FormErrorsFactory).create(
       condition.id, { [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, TestBed.inject(DestroyRef));
-    fixture.componentRef.setInput('selectedNode', condition);
+    fixture.componentRef.setInput('nodeId', condition.id);
     fixture.componentRef.setInput('errors', errors);
     fixture.componentRef.setInput('operator', operator);
     el = fixture.nativeElement;
@@ -60,7 +58,7 @@ describe('MultiValueFormComponent', () => {
   }
 
   const field = () => el.querySelector('#multi-values') as HTMLInputElement;
-  const values = () => service.getValueNodes(condition).map(node => service.valueOf(node));
+  const values = () => valueNodes(condition).map(node => valueText(node));
   const chipTexts = () => Array.from(el.querySelectorAll('li:not([hidden]) .chip-text')).map(chip => chip.textContent.trim());
   const removeButtons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('li:not([hidden]) .chip-remove'));
   const counter = () => el.querySelector('.h-6')?.textContent.replace(/\s+/g, ' ').trim();
@@ -143,12 +141,12 @@ describe('MultiValueFormComponent', () => {
     it('follows a value that is removed or changed in the tree while the form is open', fakeAsync(() => {
       setup('in', ['a', 'b', 'c']);
 
-      tree.removeNodes([service.getValueNodes(condition)[1]]);
+      tree.removeNodes([valueNodes(condition)[1]]);
       settle();
       expect(chipTexts()).toEqual(['a', 'c']);
       expect(counter()).toContain('2 values');
 
-      service.getValueNodes(condition)[0].setAttribute(AttributeData.Value.InnerText, 'z');
+      valueNodes(condition)[0].setAttribute(AttributeData.Value.InnerText, 'z');
       settle();
       expect(chipTexts()).toEqual(['z', 'c']);
       finish();
@@ -156,13 +154,13 @@ describe('MultiValueFormComponent', () => {
 
     it('removes only the chip that was clicked when values repeat', fakeAsync(() => {
       setup('in', ['a', 'a', 'b']);
-      const [first, second] = service.getValueNodes(condition);
+      const [first, second] = valueNodes(condition);
 
       removeButtons()[1].click();
       settle();
 
-      expect(service.getValueNodes(condition)).toEqual([first, expect.anything()]);
-      expect(service.getValueNodes(condition)).not.toContain(second);
+      expect(valueNodes(condition)).toEqual([first, expect.anything()]);
+      expect(valueNodes(condition)).not.toContain(second);
       expect(values()).toEqual(['a', 'b']);
       finish();
     }));
@@ -867,7 +865,7 @@ describe('MultiValueFormComponent', () => {
     it('follows a value that is changed in the tree while the form is open', fakeAsync(() => {
       setup('between', ['1', '2']);
 
-      service.getValueNodes(condition)[1].setAttribute(ValueAttributeData.InnerText, '9');
+      valueNodes(condition)[1].setAttribute(ValueAttributeData.InnerText, '9');
       settle();
 
       expect(second().value).toBe('9');
