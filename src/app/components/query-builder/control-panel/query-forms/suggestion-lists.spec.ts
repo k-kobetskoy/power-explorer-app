@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject, of } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -99,6 +99,8 @@ describe('Suggestion lists of the forms', () => {
       .find(item => (item.getAttribute('data-link-option') ?? item.getAttribute('data-value'))!.replace('entity:', '') === key) as HTMLElement;
     expect(option, `option ${key} of the list`).toBeTruthy();
     option.click();
+    // The query is read in a microtask: the zone renders after it, and the list starts to close with that render
+    flushMicrotasks();
     settle();
   }
 

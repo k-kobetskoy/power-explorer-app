@@ -64,17 +64,17 @@ export class ScalarValueFormComponent extends OperatorValueBaseFormComponent {
   // The kind of the value says the input: a count, a year or a period is a number whatever the column type, `on` takes a day
   // and so does a date of a column that holds only a day. A time already in the query stays until another day is picked.
   private get input() {
-    const kind = valueKindFor(this.operatorFormControl.value ?? '', this.attributeType());
+    const kind = valueKindFor(this.operator ?? '', this.attributeType());
     return valueInputFor(kind === 'date' && this.dateOnly ? 'day' : kind);
   }
 
   get inputType(): string {
-    return this.input?.type ?? (FilterStaticData.isIntegerOperator(this.operatorFormControl.value ?? '') ? 'text' : this.settings.inputType);
+    return this.input?.type ?? (FilterStaticData.isIntegerOperator(this.operator ?? '') ? 'text' : this.settings.inputType);
   }
 
   get placeholder(): string {
     return this.input?.placeholder
-      ?? (FilterStaticData.isIntegerOperator(this.operatorFormControl.value ?? '') ? 'Enter a whole number' : this.settings.placeholder);
+      ?? (FilterStaticData.isIntegerOperator(this.operator ?? '') ? 'Enter a whole number' : this.settings.placeholder);
   }
 
   /** The label of a date input stays above it, as the browser shows its own format inside. */

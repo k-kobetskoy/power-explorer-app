@@ -1,13 +1,10 @@
 import { ChangeDetectorRef, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl } from '@angular/forms';
-import { Observable, of } from 'rxjs';
-import { debounceTime, distinctUntilChanged, filter, map, switchMap } from 'rxjs/operators';
+import { of } from 'rxjs';
+import { distinctUntilChanged, filter, map, switchMap } from 'rxjs/operators';
 import { IAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
-
-/** How long a form field waits before it writes a typed value to the node (the fields that write while typing). */
-export const ATTRIBUTE_WRITE_DEBOUNCE_MS = 50;
 
 export interface AttributeBindingOptions<T> {
   /** Attribute value to control value. Receives null when the node has no such attribute. */
@@ -15,8 +12,6 @@ export interface AttributeBindingOptions<T> {
   toModel?: (value: T) => string;
   /** Returning false keeps a control value out of the node. */
   canWrite?: (value: T) => boolean;
-  /** Delay of the writes to the node, in milliseconds. */
-  debounce?: number;
   /** Marked after the control follows the node, as no value event tells the view. */
   changeDetector?: ChangeDetectorRef;
 }
@@ -53,17 +48,13 @@ export function bindControlToAttribute<T = string>(
     }
   });
 
-  // No distinctUntilChanged: the node also changes the control (without an event),
-  // so a value equal to the last emitted one can still be a change
-  // Completing before the debounce flushes the pending value when the owner is destroyed
-  const changes$: Observable<T> = options.debounce
-    ? control.valueChanges.pipe(takeUntilDestroyed(destroyRef), debounceTime(options.debounce))
-    : control.valueChanges.pipe(takeUntilDestroyed(destroyRef));
-
   let nodeRemoved = false;
   node.destroyed$.subscribe({ complete: () => nodeRemoved = true });
 
-  changes$.pipe(
-    filter(value => !nodeRemoved && (!options.canWrite || options.canWrite(value)))
+  // No distinctUntilChanged: the node also changes the control (without an event),
+  // so a value equal to the last emitted one can still be a change
+  control.valueChanges.pipe(
+    takeUntilDestroyed(destroyRef),
+    filter((value: T) => !nodeRemoved && (!options.canWrite || options.canWrite(value)))
   ).subscribe(value => node.setAttribute(attributeData, toModel(value)));
 }

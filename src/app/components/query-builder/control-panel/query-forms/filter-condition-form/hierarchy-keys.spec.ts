@@ -13,7 +13,7 @@ import { EntityEntityService } from '../../../services/entity-services/entity-en
 import { EditorTextService } from '../../../services/editor-text.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../../services/query-render.service';
+import { queryText } from '../../../services/query-model-testing';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../../services/unparsed-edits-testing';
 import { ControlPanelComponent } from '../../control-panel.component';
@@ -74,7 +74,7 @@ describe('Hierarchy operators of an id column follow the hierarchy of its table'
 
   const form = (): ScalarValueFormComponent => fixture.debugElement.query(By.directive(ScalarValueFormComponent)).componentInstance;
   const offered = (): string[] => form().operators.map(operator => operator.value);
-  const xml = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const xml = () => queryText();
   const expectHierarchy = (present: boolean) => {
     for (const operator of HIERARCHY_OPERATORS) {
       if (present) expect(offered()).toContain(operator); else expect(offered()).not.toContain(operator);
@@ -181,9 +181,9 @@ describe('Hierarchy operators of an id column follow the hierarchy of its table'
       const keys = new Subject<HierarchyKeys>();
       setUp(column('processid'), keys, 'under', GUID);
       const editorText = TestBed.inject(EditorTextService);
-      nodeTree.xmlRequest$.next(xml());
-      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, nodeTree);
-      editorText.publish(nodeTree.xmlRequest$.value);
+      editorText.giveTreeText(xml());
+      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
+      editorText.publish(queryText());
       editorText.publish('<fetch top="99" />');
       const treeBefore = xml();
 

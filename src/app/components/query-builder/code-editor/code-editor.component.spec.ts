@@ -15,13 +15,15 @@ import { THEME_STORAGE_KEY, ThemeService } from 'src/app/services/theme.service'
 import { isLineVisible } from './node-highlight';
 import { EditorHandle, UnparsedEditsService } from '../services/unparsed-edits.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { QueryRenderService } from '../services/query-render.service';
 import { QueryNode } from '../models/query-node';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryActionsService } from '../services/shortcuts/query-actions.service';
 import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
 import { isMacPlatform } from '../services/shortcuts/shortcut-table';
+import { queryText } from '../services/query-model-testing';
+import { QueryHistoryService } from '../services/query-history.service';
+import { QueryStore } from '../store/query-store';
 
 describe('CodeEditorComponent', () => {
   let fixture: ComponentFixture<CodeEditorComponent>;
@@ -30,9 +32,9 @@ describe('CodeEditorComponent', () => {
   let view: EditorView;
   let unparsedEdits: UnparsedEditsService;
 
-  /** What the tree renders into the editor, as the render debounce publishes it. */
+  /** Gives the editor a render of the tree, as a change of the tree does. */
   function render(text: string): void {
-    nodeTree.xmlRequest$.next(text);
+    (fixture.componentInstance as any).renderFromTree({ text, spans: new Map() });
   }
 
   /** The editor registers itself with the service, which is how Execute and the forms reach it. */
@@ -227,12 +229,92 @@ describe('CodeEditorComponent', () => {
     handle().showTree();
     expect(undoDepth(view.state)).toBe(0);
     expect(undo(view)).toBe(false);
-    expect(view.state.doc.toString()).toBe(nodeTree.xmlRequest$.value);
+    expect(view.state.doc.toString()).toBe(queryText());
 
     type(' ');
     expect(undoDepth(view.state)).toBe(1);
     undo(view);
-    expect(view.state.doc.toString()).toBe(nodeTree.xmlRequest$.value);
+    expect(view.state.doc.toString()).toBe(queryText());
+  });
+
+  describe('with the query in the store (PER-246)', () => {
+    const settle = () => new Promise<void>(resolve => setTimeout(resolve));
+    const entity = () => nodeTree.getNodeTree().value.root.next!;
+    const text = () => view.state.doc.toString();
+    const rendering = () => vi.spyOn(fixture.componentInstance as any, 'renderFromTree');
+
+    it('shows a burst of changes as one change of the text, and leaves the text alone when the XML stays the same', async () => {
+      await settle();
+      const shown: string[] = [];
+      TestBed.inject(EditorTextService).text$.subscribe(value => shown.push(value));
+      shown.length = 0;
+
+      entity().setAttribute(AttributeData.Entity.Name, 'a');
+      entity().setAttribute(AttributeData.Entity.Name, 'ab');
+      entity().setAttribute(AttributeData.Entity.Name, 'account');
+      await settle();
+      expect(shown).toEqual([queryText()]);
+
+      entity().setAttribute(AttributeData.Entity.Alias, '');
+      await settle();
+      expect(shown.length).toBe(1);
+    });
+
+    it('shows the query of before an Undo', async () => {
+      await settle();
+      nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      await settle();
+      expect(text()).toContain('<attribute');
+
+      TestBed.inject(QueryHistoryService).undo();
+      await settle();
+
+      expect(text()).not.toContain('<attribute');
+      expect(unparsedEdits.hasEdits).toBe(false);
+    });
+
+    it('does not render for a selection or for a closed node', async () => {
+      nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity());
+      await settle();
+      const rendered = rendering();
+
+      nodeTree.selectedNode$ = entity();
+      await settle();
+      nodeTree.toggleNode(entity());
+      await settle();
+      nodeTree.collapseAll();
+      await settle();
+
+      expect(rendered).not.toHaveBeenCalled();
+    });
+
+    it('changes neither the tree nor the text when Parse is refused', async () => {
+      await settle();
+      const store = TestBed.inject(QueryStore);
+      const tree = store.state.tree;
+      const broken = '<fetch><entity name="account"></fetch>';
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: broken } });
+
+      expect(handle().parse({ queryNotRun: false }).success).toBe(false);
+      await settle();
+
+      expect(store.state.tree).toBe(tree);
+      expect(text()).toBe(broken);
+      expect(unparsedEdits.hasEdits).toBe(true);
+    });
+
+    it('shows the text of the tree again after a discard, although the tree did not change', async () => {
+      await settle();
+      const store = TestBed.inject(QueryStore);
+      const tree = store.state.tree;
+      const before = text();
+      type('<!-- note -->', 0);
+
+      handle().showTree();
+
+      expect(text()).toBe(before);
+      expect(store.state.tree).toBe(tree);
+    });
   });
 
   describe('edits the tree does not have', () => {
@@ -277,7 +359,7 @@ describe('CodeEditorComponent', () => {
 
       handle().showTree();
 
-      expect(view.state.doc.toString()).toBe(nodeTree.xmlRequest$.value);
+      expect(view.state.doc.toString()).toBe(queryText());
       expect(unparsedEdits.hasEdits).toBe(false);
     });
 
@@ -289,6 +371,43 @@ describe('CodeEditorComponent', () => {
       expect(result.success).toBe(true);
       expect(view.state.doc.toString()).toBe('<fetch top="3">\n  <entity name="account" />\n</fetch>');
       expect(unparsedEdits.hasEdits).toBe(false);
+    });
+  });
+
+  describe('Parse while a field of the form has the focus (PER-248)', () => {
+    let panel: HTMLElement;
+    let field: HTMLInputElement;
+    const text = (value: string) => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
+
+    beforeEach(() => {
+      panel = document.body.appendChild(document.createElement('app-control-panel'));
+      field = panel.appendChild(document.createElement('input'));
+      // As a form that applies its text when the focus leaves
+      field.addEventListener('blur', () => nodeTree.getNodeTree().value.root.setAttribute(AttributeData.Root.Top, '7'));
+      field.focus();
+    });
+
+    afterEach(() => panel.remove());
+
+    it('parses what the field writes as the focus leaves it', () => {
+      fixture.componentInstance.parseXml();
+
+      expect(queryText()).toContain('top="7"');
+    });
+
+    it('does not replace the text to parse with what the field writes', () => {
+      text('<fetch top="3"><entity name="account"/></fetch>');
+
+      fixture.componentInstance.parseXml();
+
+      expect(queryText()).toContain('top="3"');
+    });
+
+    it('gives the focus back to the field when the text cannot be parsed', () => {
+      text('<fetch>');
+
+      expect(fixture.componentInstance.parseXml()!.success).toBe(false);
+      expect(document.activeElement).toBe(field);
     });
   });
 
@@ -331,7 +450,6 @@ describe('CodeEditorComponent', () => {
         return node;
       });
       nodeTree.selectedNode$ = entity;
-      TestBed.inject(QueryRenderService).renderXmlRequest();
       view.dom.style.height = '200px';
       await settle();
       view.scrollDOM.scrollTop = 0;
@@ -373,10 +491,26 @@ describe('CodeEditorComponent', () => {
       await settle();
 
       attributes[1].setAttribute(AttributeData.Attribute.Name, 'renamed');
-      TestBed.inject(QueryRenderService).renderXmlRequest();
       await settle();
 
       expect(filled()).toEqual(['    <attribute name="renamed" />']);
+    });
+
+    it('marks the node where the text shown now has it, after an edit and after an Undo', async () => {
+      await buildQuery(2);
+      nodeTree.selectedNode$ = attributes[1];
+      await settle();
+
+      attributes[0].setAttribute(AttributeData.Attribute.Name, 'a_much_longer_name');
+      await settle();
+      expect(filled()).toEqual(['    <attribute name="a1" />']);
+
+      TestBed.inject(QueryHistoryService).undo();
+      await settle();
+
+      const selected = nodeTree.selectedNode.findAttribute(AttributeData.Attribute.Name.EditorName)!.value$.value;
+      expect(view.state.doc.toString()).toContain('<attribute name="a0" />');
+      expect(filled()).toEqual([`    <attribute name="${selected}" />`]);
     });
 
     it('does not touch the text, the selection or the undo history', async () => {
@@ -434,7 +568,6 @@ describe('CodeEditorComponent', () => {
       await settle();
       view.scrollDOM.scrollTop = 0;
       attributes[1].setAttribute(AttributeData.Attribute.Name, 'renamed');
-      TestBed.inject(QueryRenderService).renderXmlRequest();
       await settle();
       expect(view.scrollDOM.scrollTop).toBe(0);
 

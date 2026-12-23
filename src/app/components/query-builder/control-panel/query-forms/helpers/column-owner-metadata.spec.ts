@@ -6,6 +6,8 @@ import { SessionStore } from 'src/app/services/session-store';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
+import { QueryChecksService } from '../../../services/query-checks.service';
+import { QueryStore } from '../../../store/query-store';
 import { columnOwnerIsValid$, columnOwnerMetadata$ } from './entity-metadata';
 
 describe('columnOwnerMetadata$', () => {
@@ -30,7 +32,7 @@ describe('columnOwnerMetadata$', () => {
   function loadedFor(condition: ReturnType<typeof setUp>): string[] {
     const loaded: string[] = [];
     const shown: string[] = [];
-    columnOwnerMetadata$(condition, {
+    columnOwnerMetadata$(TestBed.inject(QueryChecksService), TestBed.inject(QueryStore).tree$, condition.id, {
       load: (name: string) => { loaded.push(name); return of(name); },
       empty: '',
       retryOn$: of()
@@ -87,7 +89,7 @@ describe('columnOwnerIsValid$ (PER-208, PER-161)', () => {
 
   function validity(condition: ReturnType<typeof setUp>['condition']): () => boolean {
     let last: boolean;
-    columnOwnerIsValid$(condition).subscribe(value => last = value);
+    columnOwnerIsValid$(TestBed.inject(QueryChecksService), TestBed.inject(QueryStore).tree$, condition.id).subscribe(value => last = value);
     tick(100);
     return () => last;
   }
