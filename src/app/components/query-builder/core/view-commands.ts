@@ -5,6 +5,18 @@ import { indexOf } from './tree-index';
 
 export const select = (id: string): Command => state => ({ state: nodeOf(state, id) ? changeState(state, { selectedId: id }) : state });
 
+/** Selects the node and opens the nodes above it, so that the tree shows it. */
+export const reveal = (id: string): Command => state => {
+  if (!nodeOf(state, id)) return { state };
+
+  const { parentOf } = indexOf(state.tree);
+  const above: string[] = [];
+  for (let parent = parentOf.get(id); parent; parent = parentOf.get(parent.id)) {
+    above.push(parent.id);
+  }
+  return { state: changeState(state, { selectedId: id, expand: above }) };
+};
+
 /** Closing a node around the selection selects the node. */
 export const toggleExpanded = (id: string): Command => state => {
   const node = nodeOf(state, id);

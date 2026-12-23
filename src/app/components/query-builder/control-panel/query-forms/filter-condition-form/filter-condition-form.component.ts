@@ -122,7 +122,7 @@ export class FilterConditionFormComponent implements OnInit {
     const operator = this.conditionOperator.EditorName;
     const value = this.conditionValue.EditorName;
     const valueOf = AttributeData.Condition.ValueOf.EditorName;
-    this.errors = this.formErrors.create(this.selectedNode(), {
+    this.errors = this.formErrors.create(this.selectedNode().id, {
       [AttributeData.Condition.Entity.EditorName]: 'immediately',
       [this.conditionAttribute.EditorName]: 'afterLeave',
       [operator]: 'immediately',

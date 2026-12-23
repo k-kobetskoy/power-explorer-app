@@ -48,7 +48,7 @@ describe('OptionMultiSelectComponent', () => {
     tree.addValueNodes(condition, initial);
     fixture = TestBed.createComponent(OptionMultiSelectComponent);
     errors = TestBed.inject(FormErrorsFactory).create(
-      condition, { [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, TestBed.inject(DestroyRef));
+      condition.id, { [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, TestBed.inject(DestroyRef));
     fixture.componentRef.setInput('selectedNode', condition);
     fixture.componentRef.setInput('errors', errors);
     fixture.componentRef.setInput('source', source);

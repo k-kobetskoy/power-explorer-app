@@ -374,6 +374,43 @@ describe('CodeEditorComponent', () => {
     });
   });
 
+  describe('Parse while a field of the form has the focus (PER-248)', () => {
+    let panel: HTMLElement;
+    let field: HTMLInputElement;
+    const text = (value: string) => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
+
+    beforeEach(() => {
+      panel = document.body.appendChild(document.createElement('app-control-panel'));
+      field = panel.appendChild(document.createElement('input'));
+      // As a form that applies its text when the focus leaves
+      field.addEventListener('blur', () => nodeTree.getNodeTree().value.root.setAttribute(AttributeData.Root.Top, '7'));
+      field.focus();
+    });
+
+    afterEach(() => panel.remove());
+
+    it('parses what the field writes as the focus leaves it', () => {
+      fixture.componentInstance.parseXml();
+
+      expect(queryText()).toContain('top="7"');
+    });
+
+    it('does not replace the text to parse with what the field writes', () => {
+      text('<fetch top="3"><entity name="account"/></fetch>');
+
+      fixture.componentInstance.parseXml();
+
+      expect(queryText()).toContain('top="3"');
+    });
+
+    it('gives the focus back to the field when the text cannot be parsed', () => {
+      text('<fetch>');
+
+      expect(fixture.componentInstance.parseXml()!.success).toBe(false);
+      expect(document.activeElement).toBe(field);
+    });
+  });
+
   it('keeps the comments of the text through Parse, and the editor is not marked afterwards (PER-123)', () => {
     const commented = '<!-- top -->\n<fetch>\n  <entity name="account">\n    <attribute name="name" /> <!-- name -->\n    <!-- last -->\n  </entity>\n</fetch>\n<!-- end -->';
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: commented } });

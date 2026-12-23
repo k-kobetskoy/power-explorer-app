@@ -2,7 +2,6 @@ import { FloatFieldComponent } from '../../../../shared/float-field/float-field.
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, OnInit, inject, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { QueryNode } from '../../../models/query-node';
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
 
 import { FormShellComponent } from '../shared/form-shell.component';
@@ -12,13 +11,14 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
 import { OptionLabelPipe } from '../helpers/option-label.pipe';
-import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { NodeBinding } from '../helpers/node-binding';
 import { FieldErrorComponent } from '../shared/field-error.component';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { AggregateMismatchCardComponent } from '../shared/aggregate-mismatch-card.component';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { QueryStore } from '../../../store/query-store';
 
 @Component({
     imports: [
@@ -49,7 +49,10 @@ export class RootFormComponent implements OnInit {
 
   readonly dataSourceOptions = [{ value: '', label: '--' }, { value: 'retained', label: 'Retained (long-term retention)' }, { value: 'bin', label: 'Deleted (recycle bin)' }];
 
-    readonly selectedNode = input.required<QueryNode>();
+    readonly nodeId = input.required<string>();
+
+    private store = inject(QueryStore);
+    private node: NodeBinding;
 
     topFormControl = new FormControl('');
     distinctFormControl = new FormControl(false);
@@ -68,7 +71,8 @@ export class RootFormComponent implements OnInit {
     errors: FormErrors;
 
     ngOnInit() {
-        this.errors = this.formErrors.create(this.selectedNode(), {
+        this.node = new NodeBinding(this.store, this.nodeId(), this.destroyRef);
+        this.errors = this.formErrors.create(this.nodeId(), {
             [AttributeData.Root.Top.EditorName]: 'immediately',
             [AttributeData.Root.RecordsPerPage.EditorName]: 'immediately',
             [AttributeData.Root.Page.EditorName]: 'immediately'
@@ -88,20 +92,20 @@ export class RootFormComponent implements OnInit {
         this.advancedOpened = !!this.pagingCookieFormControl.value || !!this.dataSourceFormControl.value || !!this.useRawOrderByFormControl.value;
     }
 
-    // A number input holds a number while the node holds its text: the same number is not a change
+    // A number input holds a number while the node holds its text: the same number is not a change. While the number
+    // is not complete ('-', '1e') the input holds null, and the empty text of the node must not erase what is typed
     private bindText(control: FormControl<string | null>, attributeData: IAttributeData) {
         this.unparsedEdits.guardControls(control);
-        bindControlToAttribute(control, this.selectedNode(), attributeData, this.destroyRef, {
-            fromModel: value => value !== null && String(control.value) === value ? control.value : value,
+        this.node.bind(control, attributeData.EditorName, {
+            fromModel: value => String(control.value ?? '') === (value ?? '') ? control.value : value ?? null,
             changeDetector: this.cdr
         });
     }
 
     private bindCheckbox(control: FormControl<boolean | null>, attributeData: IAttributeData) {
         this.unparsedEdits.guardControls(control);
-        bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
+        this.node.bind<boolean>(control, attributeData.EditorName, {
             fromModel: value => isFetchXmlTrue(value),
-            toModel: value => value.toString(),
             changeDetector: this.cdr
         });
     }

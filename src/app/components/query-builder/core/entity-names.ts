@@ -1,12 +1,14 @@
 /** What the `entityname` of a condition or an order refers to, by the rule of models/entity-name-rule.ts. */
 import { AttributeNames } from '../models/constants/attribute-names';
-import { EntityNameScope, EntitySite, entityNameSiteProblem, findEntitySiteNamedBy, isInsideLinkSite } from '../models/entity-name-rule';
+import { EntityNameScope, EntitySite, entityNameSiteProblem, findEntitySiteNamedBy, isInsideLinkSite, linkSitesNamedBy } from '../models/entity-name-rule';
 import { ModelNode, attributeValue } from './model-node';
 import { TreeIndex } from './tree-index';
 
 export interface EntityNames {
   /** The node as the rules of link-entities and `entityname` see it. */
   siteOf(node: ModelNode): EntitySite;
+  /** The link-entities, in document order, that the `entityname` of this node may refer to. */
+  linksNamedBy(holder: ModelNode): ModelNode[];
   /** The entity the name refers to, or null when the query has none. */
   find(holder: ModelNode, entityName: string): ModelNode | null;
   /** The error of the name, or null when Dataverse accepts it. */
@@ -79,6 +81,9 @@ export function entityNamesOf(index: TreeIndex): EntityNames {
 
   return {
     siteOf,
+
+    linksNamedBy: holder => linkSitesNamedBy({ holder: siteOf(holder), main: index.main && siteOf(index.main), links: index.links.map(siteOf) })
+      .map(site => nodes.get(site)!),
 
     find: (holder, entityName) => cached(found, holder, entityName, () => {
       const site = findEntitySiteNamedBy(scopeOf(holder, entityName), entityName);

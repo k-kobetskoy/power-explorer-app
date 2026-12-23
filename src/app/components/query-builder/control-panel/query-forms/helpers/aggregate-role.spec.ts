@@ -11,7 +11,9 @@ import { XmlParseService } from '../../../services/xml-parsing-services/xml-pars
 import {
   applyDateGrouping, applyDistinct, applyRole, applyTimeZone, isGrouped, roleOf, roleText, suggestAlias, timeZoneOf
 } from './aggregate-role';
-import { findAggregateMismatches, firstMismatch, mismatchText } from '../../../services/aggregate-aliases';
+import { findAggregateMismatches as mismatchesOf, firstMismatch, mismatchText } from '../../../services/aggregate-aliases';
+
+const findAggregateMismatches = (root: QueryNode) => mismatchesOf(readOldTree(root).tree);
 
 describe('Aggregate role of an attribute (PER-66)', () => {
   let nodeTree: NodeTreeService;
@@ -265,7 +267,8 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       const mismatches = findAggregateMismatches(root());
       expect(mismatchText(mismatches)).toBe('2\u00A0attributes need Group by or a function. 1\u00A0order needs an alias.');
       // The tree keeps the orders of an entity before its attributes
-      expect(firstMismatch(mismatches)).toEqual({ node: orders()[0], focusId: 'order-alias' });
+      expect(firstMismatch(mismatches)!.node.id).toBe(orders()[0].id);
+      expect(firstMismatch(mismatches)!.focusId).toBe('order-alias');
       flush();
     }));
 

@@ -8,13 +8,13 @@ import { debounceTime, map, tap } from 'rxjs/operators';
 import { SessionStore } from 'src/app/services/session-store';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { AttributeData } from '../../../models/constants/attribute-data';
-import { QueryNode } from '../../../models/query-node';
 import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
 import { FormsModule } from '@angular/forms';
-import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { setAttribute } from '../../../core/field-commands';
+import { QueryStore } from '../../../store/query-store';
+import { NodeBinding } from '../helpers/node-binding';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { clearAndFocus } from '../helpers/clear-field';
 import { resolveEntityName, highlightedOption } from '../helpers/entity-name';
@@ -70,14 +70,15 @@ export class EntityFormComponent implements OnInit, OnDestroy {
     private formErrors = inject(FormErrorsFactory);
     private checks = inject(QueryChecksService);
     private session = inject(SessionStore);
-    private nodeTree = inject(NodeTreeService);
+    private store = inject(QueryStore);
     private attributeService = inject(AttributeEntityService);
     private hostElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private unparsedEdits = inject(UnparsedEditsService);
 
     errors: FormErrors;
 
-    readonly selectedNode = input.required<QueryNode>();
+    readonly nodeId = input.required<string>();
+    private node: NodeBinding;
     entityForm: FormGroup;
     filteredEntities$: Observable<EntityModel[]>;
 
@@ -99,7 +100,8 @@ export class EntityFormComponent implements OnInit, OnDestroy {
     private nameInputName = this.nameAttributeData.EditorName;
 
     ngOnInit() {
-        this.errors = this.formErrors.create(this.selectedNode(), { [AttributeData.Entity.Name.EditorName]: 'afterLeave' }, this.destroyRef);
+        this.node = new NodeBinding(this.store, this.nodeId(), this.destroyRef);
+        this.errors = this.formErrors.create(this.nodeId(), { [AttributeData.Entity.Name.EditorName]: 'afterLeave' }, this.destroyRef);
 
         this.entityForm = this.fb.group({
             [this.nameInputName]: ['']
@@ -109,7 +111,7 @@ export class EntityFormComponent implements OnInit, OnDestroy {
         this.unparsedEdits.guardControls(this.nameControl);
 
         // The node follows the field only when the name is committed; here the field follows the node
-        bindControlToAttribute(this.nameControl, this.selectedNode(), this.nameAttributeData, this.destroyRef, { canWrite: () => false, changeDetector: this.cdr });
+        this.node.follow(this.nameControl, this.nameInputName, { changeDetector: this.cdr });
 
         this.nameControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => {
             this.errors.field(this.nameInputName).typing();
@@ -121,7 +123,7 @@ export class EntityFormComponent implements OnInit, OnDestroy {
         this.setupEntityAutocomplete();
         this.setupEmptyReason();
         this.columnsNote$ = entityColumnsNote$(
-            this.selectedNode(), this.nodeTree, this.checks.entityName$(this.selectedNode().id), columnListSourceOf(this.attributeService));
+            this.nodeId(), this.store, this.checks.entityName$(this.nodeId()), columnListSourceOf(this.attributeService));
     }
 
     ngOnDestroy() {
@@ -133,7 +135,7 @@ export class EntityFormComponent implements OnInit, OnDestroy {
     }
 
     private currentName(): string {
-        return this.selectedNode().findAttribute(this.nameInputName)?.value$.value ?? '';
+        return this.node.value(this.nameInputName) ?? '';
     }
 
     /** The text of the field becomes the entity of the node. */
@@ -145,7 +147,7 @@ export class EntityFormComponent implements OnInit, OnDestroy {
             this.nameControl.setValue(current, { emitEvent: false });
             return;
         }
-        this.selectedNode().setAttribute(this.nameAttributeData, name);
+        this.node.dispatch(setAttribute(this.nodeId(), this.nameInputName, name));
     }
 
     /** Takes the text of the field as the entity when the field is left. */
