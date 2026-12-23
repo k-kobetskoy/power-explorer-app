@@ -1,7 +1,7 @@
 import type { MockedObject } from 'vitest';
 import { SessionStore } from 'src/app/services/session-store';
 import { sessionOf } from 'src/app/services/session-store.testing';
-import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
+import { TestBed, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
@@ -12,7 +12,6 @@ import { QueryRenderService } from '../query-render.service';
 import { QueryNode } from '../../models/query-node';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { ValidationResult } from '../validation.service';
 import { XmlExecutorService } from '../xml-executor.service';
 import { SkipValidationService } from '../skip-validation.service';
 import { NotificationService } from 'src/app/services/notification.service';
@@ -301,7 +300,7 @@ describe('Execute availability after Parse', () => {
   let renderService: QueryRenderService;
   let http: HttpTestingController;
   let view: EditorView;
-  let latest: ValidationResult;
+  let latest: boolean;
 
   function parse(text: string): XmlParseResult {
     view?.destroy();
@@ -333,7 +332,7 @@ describe('Execute availability after Parse', () => {
     const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(
       nodeTreeService, TestBed.inject(XmlExecutorService), renderService, TestBed.inject(SkipValidationService)));
     component.ngOnInit();
-    component.buttonDisabled$.subscribe(result => latest = result);
+    component.canExecute$.subscribe(open => latest = open);
     return component;
   }
 
@@ -350,31 +349,38 @@ describe('Execute availability after Parse', () => {
   const validQuery = '<fetch>\n  <entity name="account" />\n</fetch>';
   const unknownEntityQuery = '<fetch>\n  <entity name="nosuchentity" />\n</fetch>';
 
+  // The new result comes in a microtask after the change
+  function canExecuteNow(): boolean {
+    flushMicrotasks();
+    return latest;
+  }
+
   it('follows validation in both directions, with no timers involved', fakeAsync(() => {
     const component = createButtonBlock();
 
     parse(invalidQuery);
-    expect(latest.isValid).toBe(false);
+    expect(canExecuteNow()).toBe(false);
 
     parse(validQuery);
+    flushMicrotasks();
     answerEntityList();
-    expect(latest.isValid).toBe(true);
+    expect(canExecuteNow()).toBe(true);
 
     parse(unknownEntityQuery);
-    expect(latest.isValid).toBe(false);
+    expect(canExecuteNow()).toBe(false);
 
     parse(validQuery);
-    expect(latest.isValid).toBe(true);
+    expect(canExecuteNow()).toBe(true);
 
     parse(invalidQuery);
-    expect(latest.isValid).toBe(false);
+    expect(canExecuteNow()).toBe(false);
 
     // Fixing the parsed query in the tree enables Execute again, and breaking it disables it
     const entity = nodeTreeService.getNodeTree().value.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'contact');
-    expect(latest.isValid).toBe(true);
+    expect(canExecuteNow()).toBe(true);
     entity!.setAttribute(AttributeData.Entity.Name, 'nosuchentity');
-    expect(latest.isValid).toBe(false);
+    expect(canExecuteNow()).toBe(false);
 
     component.ngOnDestroy();
     http.verify();
@@ -385,15 +391,16 @@ describe('Execute availability after Parse', () => {
   it('is disabled while the new tree is still being validated against metadata', fakeAsync(() => {
     const component = createButtonBlock();
     parse(validQuery);
+    flushMicrotasks();
     answerEntityList();
-    expect(latest.isValid).toBe(true);
+    expect(canExecuteNow()).toBe(true);
 
     // The attribute list of the entity is not loaded yet, so the new tree has no verdict
     parse('<fetch>\n  <entity name="account">\n    <attribute name="nosuchattribute" />\n  </entity>\n</fetch>');
-    expect(latest.isValid).toBe(false);
+    expect(canExecuteNow()).toBe(false);
 
     http.expectOne(request => request.url.includes('/Attributes?')).flush({ value: [] });
-    expect(latest.isValid).toBe(false);
+    expect(canExecuteNow()).toBe(false);
 
     component.ngOnDestroy();
     tick(50);
@@ -403,6 +410,7 @@ describe('Execute availability after Parse', () => {
   it('executes the XML of the tree as it is at the moment of the click', fakeAsync(() => {
     const component = createButtonBlock();
     parse(validQuery);
+    flushMicrotasks();
     answerEntityList();
     let executed!: string;
     component.executeXmlRequest.subscribe(event => executed = event.xml);

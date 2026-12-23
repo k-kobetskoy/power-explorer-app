@@ -1,7 +1,7 @@
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { QueryNode } from '../../../models/query-node';
-import { linksNamedBy, mainEntityName } from '../../../services/attribute-services/validators/attributes/column-owner';
+import { linksNamedBy, mainEntityName } from '../../../services/column-owner';
 import { linkReference } from './entity-choices';
 
 const MAIN_ENTITY = 'the main entity';

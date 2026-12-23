@@ -1,6 +1,6 @@
 import { AttributeNames } from '../../../models/constants/attribute-names';
 import { QueryNode } from '../../../models/query-node';
-import { isInsideLink, linksNamedBy, mainEntityName } from '../../../services/attribute-services/validators/attributes/column-owner';
+import { isInsideLink, linksNamedBy, mainEntityName } from '../../../services/column-owner';
 
 /** One entry of the Entity list of a condition or an order. */
 export interface EntityChoice {

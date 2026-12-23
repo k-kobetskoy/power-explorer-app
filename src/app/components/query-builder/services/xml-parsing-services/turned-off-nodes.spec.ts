@@ -11,13 +11,13 @@ import { QueryHistoryService, HISTORY_SETTLE_MS } from '../query-history.service
 import { buildColumnPlan } from '../result-table/column-plan';
 import { findNodeWarnings } from '../query-warnings';
 import { sanitizeForTransmission } from '../fetch-xml-request';
-import { entityNameProblem } from '../attribute-services/validators/attributes/column-owner';
 import { activeNodes } from '../../models/active-nodes';
 import { LinkAttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
 import { QueryNode } from '../../models/query-node';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { currentChecks, errorsOfNode } from '../query-checks-testing';
 
 const stateOf = (text: string) => EditorState.create({ doc: text, extensions: [xml()] });
 
@@ -307,22 +307,20 @@ describe('Turned-off nodes (PER-177)', () => {
       it('does not let the errors of a turned-off node keep the query from running', fakeAsync(() => {
         parse('<fetch>\n  <entity name="account" />\n</fetch>');
         const entity = nodeAt('entity');
-        let valid!: boolean;
-        tree.validationResult$.subscribe(result => valid = result.isValid);
         tick(50);
-        expect(valid).toBe(true);
+        expect(currentChecks().canExecute).toBe(true);
         tree.addNode(QueryNodeData.Attribute.NodeName, entity);
         flushMicrotasks();
         tick(50);
-        expect(valid).toBe(false);
+        expect(currentChecks().canExecute).toBe(false);
 
         tree.setDisabled(entity.next!, true);
         tick(50);
 
-        expect(valid).toBe(true);
+        expect(currentChecks().canExecute).toBe(true);
         tree.setDisabled(entity.next!, false);
         tick(50);
-        expect(valid).toBe(false);
+        expect(currentChecks().canExecute).toBe(false);
         flush();
       }));
 
@@ -330,8 +328,8 @@ describe('Turned-off nodes (PER-177)', () => {
         parse('<fetch>\n  <entity name="account">\n    <!-- off: <link-entity name="contact" from="a" to="b" alias="c" /> -->\n    <filter>\n      <condition entityname="c" attribute="a" operator="null" />\n      <condition entityname="d" attribute="a" operator="null" />\n    </filter>\n  </entity>\n</fetch>');
         const [named, unknown] = [nodeAt('entity', 'filter').next, nodeAt('entity', 'filter').next!.next];
 
-        expect(entityNameProblem(named!, 'c')).toBe(`The link-entity 'c' is turned off. Turn it on, or clear Entity.`);
-        expect(entityNameProblem(unknown!, 'd')).toBe(`No link-entity with alias or name 'd'.`);
+        expect(errorsOfNode(named!)).toContain(`The link-entity 'c' is turned off. Turn it on, or clear Entity.`);
+        expect(errorsOfNode(unknown!)).toContain(`No link-entity with alias or name 'd'.`);
         flush();
       }));
     });

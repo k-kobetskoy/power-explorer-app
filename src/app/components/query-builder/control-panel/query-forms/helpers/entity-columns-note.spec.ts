@@ -12,6 +12,7 @@ import { AttributeEntityService } from '../../../services/entity-services/attrib
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 import {
   ColumnListSource, ColumnLists, EntityColumnsNote, columnListSourceOf, columnUsageOf, countMissingColumns, countNodesWithMissingColumns,
@@ -59,7 +60,8 @@ describe('Note about columns an entity does not have', () => {
       loadJoinColumns: entity => { joinLoads.push(entity); return joinAnswer(entity); },
       retryOn$: changes$
     };
-    subscriptions.push(entityColumnsNote$(node, nodeTree, source).subscribe(value => seen.push(value)));
+    const name$ = TestBed.inject(QueryChecksService).entityName$(node.id);
+    subscriptions.push(entityColumnsNote$(node, nodeTree, name$, source).subscribe(value => seen.push(value)));
     return { value: () => seen[seen.length - 1], seen };
   }
 
@@ -478,21 +480,22 @@ describe('Requests of the note about columns', () => {
       doc: '<fetch><entity name="account"><attribute name="nope"/><order attribute="nope"/></entity></fetch>', extensions: [xml()] }) });
     TestBed.inject(XmlParseService).parseXmlManually(view);
     const account = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'entity');
-    const validation = nodeTree.validationResult$.subscribe();
+    const checks = TestBed.inject(QueryChecksService);
     const attributeRequests = () => httpMock.match(request => request.url.includes('/Attributes?'));
 
     httpMock.match(request => request.url.includes('EntityDefinitions?')).forEach(request => request.flush({ value: [{ LogicalName: 'account' }] }));
+    checks.current();
     tick(200);
     // The validators ask once for both nodes
     expect(attributeRequests().length).toBe(1);
 
-    const note = entityColumnsNote$(account!, nodeTree, columnListSourceOf(TestBed.inject(AttributeEntityService))).subscribe();
+    const note = entityColumnsNote$(account!, nodeTree, checks.entityName$(account!.id), columnListSourceOf(TestBed.inject(AttributeEntityService)))
+      .subscribe();
     tick(200);
 
     expect(attributeRequests().length).toBe(0);
 
     note.unsubscribe();
-    validation.unsubscribe();
     view.destroy();
     flush();
   }));

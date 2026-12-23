@@ -19,6 +19,7 @@ import { VALUES_FIELD } from '../../models/node-errors';
 import { UnparsedEditsService } from '../../services/unparsed-edits.service';
 import { AttributeEntityService, isDateOnly } from '../../services/entity-services/attribute-entity.service';
 import { columnOwnerMetadata$ } from './helpers/entity-metadata';
+import { QueryChecksService } from '../../services/query-checks.service';
 
 /**
  * The operator and the value of a condition for one attribute. The form lives as long as the node and
@@ -32,6 +33,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
     protected multiValueNodesService = inject(MultiValueNodesService);
     protected destroyRef = inject(DestroyRef);
     protected cdr = inject(ChangeDetectorRef);
+    protected checks = inject(QueryChecksService);
     private unparsedEdits = inject(UnparsedEditsService);
     private focusInjector = inject(Injector);
     private attributeService = inject(AttributeEntityService);
@@ -107,7 +109,7 @@ export class OperatorValueBaseFormComponent implements OnInit {
     }
 
     private followOperatorFacts<T>(load: (entityName: string, loading?: Subject<boolean>) => Observable<T>, keep: (facts: T | undefined) => void) {
-        columnOwnerMetadata$<T | undefined>(this.selectedNode(), {
+        columnOwnerMetadata$<T | undefined>(this.checks, this.selectedNode(), {
             load,
             empty: undefined,
             retryOn$: this.attributeService.changes$

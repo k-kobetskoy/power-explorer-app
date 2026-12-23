@@ -9,7 +9,7 @@ import { FloatFieldComponent } from '../../../../shared/float-field/float-field.
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { QueryNode } from '../../../models/query-node';
-import { isInsideLink } from '../../../services/attribute-services/validators/attributes/column-owner';
+import { isInsideLink } from '../../../services/column-owner';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { bindControlToAttribute } from '../helpers/attribute-binding';

@@ -6,7 +6,7 @@ import { AttributeData } from '../models/constants/attribute-data';
 import { LinkTypeOptions } from '../models/constants/ui/link-type-options';
 import { EntityNameScope, EntitySite, entityNameSiteProblem, findEntitySiteNamedBy } from '../models/entity-name-rule';
 import { AttributeValidatorId, NODE_TYPES, NodeTag, isNodeTag } from '../models/node-types';
-import { FILTER_TYPES } from '../services/attribute-services/validators/attributes/filter-type-validator.service';
+import { FILTER_TYPES } from '../models/constants/ui/filter-static-data';
 
 type SyntaxNode = ReturnType<typeof syntaxTree>['topNode'];
 

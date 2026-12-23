@@ -7,6 +7,7 @@ import { QueryNodeTree } from 'src/app/components/query-builder/models/query-nod
 import { NodeTreeService } from '../services/node-tree.service';
 import { QueryNode } from '../models/query-node';
 import { QueryWarnings } from '../services/query-warnings';
+import { QueryChecks, QueryChecksService } from '../services/query-checks.service';
 import { CommonModule } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { STATUS_ICONS } from '../../shared/status-icons';
@@ -55,6 +56,7 @@ export class TreePanelComponent implements OnInit {
 dataSource$: Observable<QueryNodeTree>
 selectedNode$: Observable<QueryNode>
 warnings$: Observable<QueryWarnings>
+checks$: Observable<QueryChecks>
 
 private readonly unparsedEdits = inject(UnparsedEditsService)
 private readonly commands = inject(BuilderCommandsService)
@@ -62,6 +64,7 @@ private readonly destroyRef = inject(DestroyRef)
 private readonly treeElement = viewChild<ElementRef<HTMLElement>>('tree')
 private readonly uiEvents = inject(BuilderUiEventsService)
 private readonly injector = inject(Injector)
+private readonly checks = inject(QueryChecksService)
 
 /** The node whose row menu is open: its row keeps the action buttons. */
 menuNode: QueryNode | null = null
@@ -87,7 +90,8 @@ ngOnInit() {
 
   this.dataSource$ = this.nodeTreeProcessor.getNodeTree()
   this.selectedNode$ = this.nodeTreeProcessor.selectedNode$
-  this.warnings$ = this.nodeTreeProcessor.warnings$
+  this.warnings$ = this.checks.warnings$
+  this.checks$ = this.checks.checks$
 }
 
 selectNode(node: QueryNode) {

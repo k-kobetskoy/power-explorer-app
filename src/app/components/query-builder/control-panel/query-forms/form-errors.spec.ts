@@ -16,11 +16,12 @@ import { provideQueryBuilderTesting } from '../../services/query-builder-test-pr
 import { XmlParseService } from '../../services/xml-parsing-services/xml-parse.service';
 import { TreePanelComponent } from '../../tree-panel/tree-panel.component';
 import { ControlPanelComponent } from '../control-panel.component';
-import { describeError, errorsOf } from '../../models/node-errors';
-import { ValidationResult } from '../../models/validation-result';
+import { NodeError, describeError } from '../../models/node-errors';
+import { QueryChecksService, nodeErrorOf } from '../../services/query-checks.service';
 import { By } from '@angular/platform-browser';
-import { ALIAS_RULE_MESSAGE } from '../../services/attribute-services/validators/attributes/attribute-alias-value-validator.service';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
+
+const ALIAS_RULE_MESSAGE = 'Alias must start with a letter or underscore and contain only letters, digits, underscores and dots.';
 
 describe('Form errors', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
@@ -81,10 +82,11 @@ describe('Form errors', () => {
 
   const nodesOf = (tag: string) => [...nodeTree.getNodeTree().value].filter(node => node.tagName === tag);
 
-  function resultOf(node: QueryNode): ValidationResult {
-    let latest!: ValidationResult;
-    node.validationResult$.subscribe(result => latest = result).unsubscribe();
-    return latest;
+  // Also reads a change of the tree that waits
+  const checks = () => TestBed.inject(QueryChecksService);
+
+  function errorsOfNode(node: QueryNode): NodeError[] {
+    return checks().current()!.byNode.get(node.id)!.problems.map(nodeErrorOf);
   }
 
   describe('when they show', () => {
@@ -172,7 +174,14 @@ describe('Form errors', () => {
     const destroyRef = { onDestroy: (callback: () => void) => { callbacks.push(callback); return () => undefined; } } as unknown as DestroyRef;
 
     beforeEach(() => callbacks = []);
-    const messageOf = (errors: FormErrors, field: string) => { let latest: string; errors.field(field).message$.subscribe(m => latest = m); return () => latest; };
+    const messageOf = (errors: FormErrors, field: string) => {
+      let latest: string;
+      errors.field(field).message$.subscribe(m => latest = m);
+      return () => {
+        checks().current();
+        return latest;
+      };
+    };
 
     function newAttribute(): QueryNode {
       return nodeTree.addNode(QueryNodeData.Attribute.NodeName, nodeTree.getNodeTree().value.root.next);
@@ -181,7 +190,7 @@ describe('Form errors', () => {
     it('shows an error after leave, hides it on reset, and a field of a format at once', () => {
       const attribute = newAttribute();
       attribute.setAttribute(AttributeData.Attribute.Alias, '1 a');
-      const errors = new FormErrors(attribute, { name: 'afterLeave', alias: 'immediately' }, nodeTree, destroyRef);
+      const errors = new FormErrors(attribute, { name: 'afterLeave', alias: 'immediately' }, nodeTree, checks(), destroyRef);
       const name = messageOf(errors, 'name');
       const alias = messageOf(errors, 'alias');
 
@@ -195,7 +204,7 @@ describe('Form errors', () => {
 
     it('does not count a move inside the field as leaving it', () => {
       const attribute = newAttribute();
-      const errors = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef);
+      const errors = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, checks(), destroyRef);
       const name = messageOf(errors, 'name');
       const container = document.createElement('div');
       const inside = document.createElement('button');
@@ -209,7 +218,7 @@ describe('Form errors', () => {
 
     it('a field that Enter does not leave, and that typing does not hide, stays as the user left it', () => {
       const attribute = newAttribute();
-      const errors = new FormErrors(attribute, { name: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, nodeTree, destroyRef);
+      const errors = new FormErrors(attribute, { name: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, nodeTree, checks(), destroyRef);
       const name = messageOf(errors, 'name');
 
       errors.field('name').enter();
@@ -223,12 +232,12 @@ describe('Form errors', () => {
       const attribute = newAttribute();
       expect(nodeTree.isNewNode(attribute)).toBe(true);
 
-      const first = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef);
+      const first = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, checks(), destroyRef);
       expect(messageOf(first, 'name')()).toBe('');
       destroy();
 
       expect(nodeTree.isNewNode(attribute)).toBe(false);
-      expect(messageOf(new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef), 'name')()).not.toBe('');
+      expect(messageOf(new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, checks(), destroyRef), 'name')()).not.toBe('');
     });
 
     it('the node of Parse and the start entity: the entity of a started query is new, a parsed node is not', () => {
@@ -239,15 +248,16 @@ describe('Form errors', () => {
     it('puts an error of an attribute that the form has no input for on the last line, with the way to fix it', () => {
       const attribute = newAttribute();
       attribute.setAttribute(AttributeData.Attribute.UserTimeZone, 'maybe');
-      const errors = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, destroyRef);
+      const errors = new FormErrors(attribute, { name: 'afterLeave' }, nodeTree, checks(), destroyRef);
       let unplaced!: string[];
       errors.unplaced$.subscribe(lines => unplaced = lines);
+      checks().current();
 
       expect(unplaced).toContain('usertimezone="maybe": The value must be a boolean. No field for it here, edit it in the XML.');
     });
 
     it('asks for a field that the form does not have', () => {
-      const errors = new FormErrors(newAttribute(), { name: 'afterLeave' }, nodeTree, destroyRef);
+      const errors = new FormErrors(newAttribute(), { name: 'afterLeave' }, nodeTree, checks(), destroyRef);
       expect(() => errors.field('alias')).toThrowError(/no field 'alias'/);
     });
   });
@@ -264,7 +274,7 @@ describe('Form errors', () => {
 
           expect(text()).toContain(`${first} is not allowed here: the link to 'contact' only filters the parent rows. Delete this node.`);
           expect(text()).not.toContain('No field for it here');
-          const [error] = errorsOf(resultOf(node));
+          const [error] = errorsOfNode(node);
           expect(describeError(node, error)).toBe(`${first} is not allowed here: the link to 'contact' only filters the parent rows.`);
           finish();
         }));
@@ -365,9 +375,10 @@ describe('Form errors', () => {
           <attribute name="name" alias="${alias}" /><link-entity name="contact" from="a" to="b" alias="${alias}" /></entity></fetch>`);
         settle();
 
-        expect(resultOf(entity).errors, `entity '${alias}'`).toEqual([]);
-        expect(resultOf(attribute).errors.join(), `attribute '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
-        expect(resultOf(link).errors.join(), `link-entity '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
+        const messagesOf = (node: QueryNode) => errorsOfNode(node).map(error => error.message).join();
+        expect(messagesOf(entity), `entity '${alias}'`).toBe('');
+        expect(messagesOf(attribute), `attribute '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
+        expect(messagesOf(link), `link-entity '${alias}'`).toContain(ALIAS_RULE_MESSAGE);
       }
       finish();
     }));
@@ -389,12 +400,12 @@ describe('Form errors', () => {
         </entity>
       </fetch>`);
 
-      const withErrors = nodes.filter(node => !resultOf(node).isValid);
+      const withErrors = nodes.filter(node => errorsOfNode(node).length > 0);
       expect(withErrors.length).toBeGreaterThan(8);
 
       for (const node of withErrors) {
         select(node);
-        for (const error of errorsOf(resultOf(node))) {
+        for (const error of errorsOfNode(node)) {
           expect(text(), `${node.tagName}: ${error.message}`).toContain(error.message);
         }
       }
@@ -405,9 +416,9 @@ describe('Form errors', () => {
       const [, entity] = parse('<fetch><entity alias="1 a" /></fetch>');
       settle();
 
-      expect(errorsOf(resultOf(entity)).length).toBe(1);
+      expect(errorsOfNode(entity).length).toBe(1);
       select(entity);
-      expect(text()).toContain(errorsOf(resultOf(entity))[0].message);
+      expect(text()).toContain(errorsOfNode(entity)[0].message);
       finish();
     }));
   });

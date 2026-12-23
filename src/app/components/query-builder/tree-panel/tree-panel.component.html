@@ -54,19 +54,18 @@
 <ng-template #nodeIcons let-node>
   @let item = asNode(node);
   @let warnings = (warnings$|async)?.get(item);
-  @let result = item.validationResult$|async;
+  <!-- Undefined until the node is checked: no mark yet -->
+  @let checked = (checks$|async)?.byNode.get(item.id);
   <!-- A mark waits for its text: a tooltip that opens with an empty text does not open again when the text comes.
        A turned-off branch shows neither: it is not part of the query -->
   @if (isOff(item)) {
-  } @else if (result && !result.isValid) {
-    @if (result.errors?.length) {
-      <span class="error-icon" role="img" aria-label="error"
-        [hlmTooltip]="result.errors.join('
+  } @else if (checked?.errors.length) {
+    <span class="error-icon" role="img" aria-label="error"
+      [hlmTooltip]="checked.errors.join('
 ')" [showDelay]="400" position="bottom">
-        <ng-icon name="peIconError" size="14" class="icon-error" />
-      </span>
-    }
-  } @else if (result && warnings?.length) {
+      <ng-icon name="peIconError" size="14" class="icon-error" />
+    </span>
+  } @else if (checked && !checked.checkingFields.size && warnings?.length) {
     <span class="warning-icon" role="img" aria-label="warning"
       [hlmTooltip]="warnings.join('
 ')" [showDelay]="400" position="bottom">

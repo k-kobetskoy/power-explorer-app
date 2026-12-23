@@ -1,21 +1,47 @@
 import { Observable, combineLatest, of } from 'rxjs';
 import { distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
+import { ModelNode, attributeValue } from '../../../core/model-node';
+import { indexOf } from '../../../core/tree-index';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { QueryNode } from '../../../models/query-node';
 import { joinTypeWarnings } from '../../../services/join-type-compatibility';
+import type { QueryChecks } from '../../../services/query-checks.service';
 import { listOrEmpty$ } from './entity-metadata';
 
-/** The trimmed value of an attribute of a node, and whether it is valid; follows the attribute being added or removed. */
-function attributeState$(node: QueryNode, editorName: string): Observable<{ value: string; valid: boolean }> {
-  return node.attributes$.pipe(
-    map(attributes => attributes.find(attribute => attribute.editorName === editorName)),
-    distinctUntilChanged(),
-    switchMap(attribute => attribute
-      ? combineLatest([attribute.value$, attribute.validationResult$]).pipe(
-        map(([value, result]) => ({ value: (value ?? '').trim(), valid: result.isValid })))
-      : of({ value: '', valid: true }))
-  );
+/** The names a link-entity joins by. */
+interface Join {
+  entity: string;
+  from: string;
+  parentEntity: string;
+  to: string;
+}
+
+/** Null while one of the names is empty, not valid or not checked yet. */
+function joinOf({ tree, byNode }: QueryChecks, linkId: string): Join | null {
+  const { byId, ownerOf } = indexOf(tree);
+  const link = byId.get(linkId);
+  const parent = ownerOf.get(linkId);
+  if (!link || !parent) {
+    return null;
+  }
+
+  const validValue = (node: ModelNode, name: string): string => {
+    const { problems, checkingFields } = byNode.get(node.id)!;
+    const valid = !checkingFields.has(name) && !problems.some(problem => problem.field === name);
+    return valid ? (attributeValue(node, name) ?? '').trim() : '';
+  };
+
+  const join = {
+    entity: validValue(link, AttributeNames.entityName),
+    from: validValue(link, AttributeNames.linkFromAttribute),
+    parentEntity: validValue(parent, AttributeNames.entityName),
+    to: validValue(link, AttributeNames.linkToAttribute)
+  };
+  return join.entity && join.from && join.parentEntity && join.to ? join : null;
+}
+
+function sameJoin(a: Join | null, b: Join | null): boolean {
+  return a === b || (!!a && !!b && a.entity === b.entity && a.from === b.from && a.parentEntity === b.parentEntity && a.to === b.to);
 }
 
 /** Where the columns of an entity come from, and when a load that failed is tried again. */
@@ -29,31 +55,21 @@ export interface JoinColumnSource {
  * Nothing is loaded and nothing is said while the entity, its parent, From or To is empty or invalid, or without an
  * environment (the column lists are empty then). A list that fails to load counts as no warning.
  */
-export function linkJoinWarnings$(link: QueryNode, source: JoinColumnSource): Observable<string[]> {
+export function linkJoinWarnings$(checks$: Observable<QueryChecks>, linkId: string, source: JoinColumnSource): Observable<string[]> {
   const columns$ = (entityName: string) => listOrEmpty$(() => source.load(entityName),
     { empty: [] as AttributeModel[], retryOn$: source.retryOn$ }, `of entity ${entityName}`);
 
-  // The parent changes when a link is put above this one
-  return link.parentEntity$().pipe(
-    switchMap(parent => parent ? combineLatest([
-      attributeState$(link, AttributeNames.linkEntity),
-      attributeState$(link, AttributeNames.linkFromAttribute),
-      attributeState$(link, AttributeNames.linkToAttribute),
-      attributeState$(parent, AttributeNames.entityName)
-    ]) : of(null)),
-    switchMap(states => {
-      if (!states) {
+  return checks$.pipe(
+    map(checks => joinOf(checks, linkId)),
+    distinctUntilChanged(sameJoin),
+    switchMap(join => {
+      if (!join) {
         return of([] as string[]);
       }
 
-      const [entity, from, to, parentEntity] = states;
-      if ([entity, from, to, parentEntity].some(state => !state.value || !state.valid)) {
-        return of([] as string[]);
-      }
-
-      return combineLatest([columns$(entity.value), columns$(parentEntity.value)]).pipe(
+      return combineLatest([columns$(join.entity), columns$(join.parentEntity)]).pipe(
         map(([linkColumns, parentColumns]) => joinTypeWarnings(
-          columnOf(linkColumns, from.value), columnOf(parentColumns, to.value)))
+          columnOf(linkColumns, join.from), columnOf(parentColumns, join.to)))
       );
     }),
     distinctUntilChanged((a, b) => a.length === b.length && a.every((message, index) => message === b[index]))
