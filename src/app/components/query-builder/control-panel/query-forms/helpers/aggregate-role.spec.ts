@@ -122,7 +122,7 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       const node = open('<attribute name="name" alias="n" groupby="true" aggregate="count" />');
 
       expect(names(node)).toEqual(['name', 'alias', 'aggregate', 'groupby']);
-      expect(roleOf(node.value('aggregate')!, node.value('groupby'))).toBe('groupby+count');
+      expect(roleOf(node.value('aggregate')!, node.value('groupby')!)).toBe('groupby+count');
 
       dispatch(setAggregateRole(node.id, 'count'));
       expect(names(node)).toEqual(['name', 'alias', 'aggregate']);
