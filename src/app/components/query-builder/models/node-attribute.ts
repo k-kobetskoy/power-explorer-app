@@ -28,11 +28,7 @@ export class NodeAttribute {
         }
 
         this.attributeDisplayValues = new AttributeDisplayValues(
-            this,
-            this.value$,
             attributeData.EditorName,
-            attributeData.TreeViewName,
-            attributeData.TreeViewDisplayStyle,
             attributeData.IgnoreFalseValues ?? false
         );
     }

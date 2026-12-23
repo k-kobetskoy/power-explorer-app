@@ -81,3 +81,40 @@ test.describe('PER-151 where the selection goes after a delete, Parse and collap
     await expect(window.getByText('no data')).toHaveCount(0);
   });
 });
+
+// The number in Top and the multi-value condition have forms that could write when they open
+const variedQuery =
+  '<fetch top="3"><entity name="systemuser"><attribute name="fullname" alias="n"/><order attribute="fullname"/>' +
+  '<filter type="or"><condition attribute="fullname" operator="not-null"/>' +
+  '<condition attribute="domainname" operator="in"><value>a</value><value>b</value></condition></filter>' +
+  '<link-entity name="businessunit" from="businessunitid" to="businessunitid" alias="bu" link-type="outer">' +
+  '<all-attributes/></link-entity></entity></fetch>';
+
+test.describe('PER-247 selecting a node does not change the query', () => {
+  test('every node is selected with a click and with the keys, and the XML and the history stay', async ({ app, window }) => {
+    const editor = async () => withoutWhitespace(await editorText(window));
+    const empty = await editor();
+    await loadQuery(app, window, variedQuery);
+    await expect(treeRow(window, 'domainname').first()).toBeVisible();
+    const loaded = await editor();
+
+    const rows = window.locator('.tree-row');
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(9);
+    for (let index = 0; index < count; index++) {
+      await rows.nth(index).click();
+      await expect(rows.nth(index)).toHaveClass(/selected/);
+    }
+    await window.keyboard.press('Home');
+    await expect(rows.nth(0)).toHaveClass(/selected/);
+    for (let index = 1; index < count; index++) {
+      await window.keyboard.press('ArrowDown');
+      await expect(rows.nth(index)).toHaveClass(/selected/);
+    }
+    expect(await editor()).toBe(loaded);
+
+    // The load is the only step: one Undo is enough to leave the loaded query
+    await window.getByTestId('undo').click();
+    await expect.poll(editor).toBe(empty);
+  });
+});

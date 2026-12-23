@@ -50,6 +50,14 @@ export class QueryStore implements OnDestroy {
   readonly canUndo$ = this.history.canUndo$;
   readonly canRedo$ = this.history.canRedo$;
 
+  get canUndo(): boolean {
+    return this.history.canUndo;
+  }
+
+  get canRedo(): boolean {
+    return this.history.canRedo;
+  }
+
   /** Reads the old tree first when a change of it is waiting. */
   get state(): BuilderState {
     if (this.readScheduled) this.read();

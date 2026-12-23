@@ -129,7 +129,8 @@ export class OldTreePatcher {
     const wanted: NodeAttribute[] = model.attributes.map(({ name, value }) => {
       const attribute = current.find(candidate => candidate.editorName === name);
       if (!attribute) return this.factory.createAttribute(node, name, value);
-      if (attribute.value$.value !== value) attribute.value$.next(value);
+      // As text: a number input holds a number, and writing its text back would look like a change to the history
+      if (String(attribute.value$.value ?? '') !== value) attribute.value$.next(value);
       return attribute;
     });
 

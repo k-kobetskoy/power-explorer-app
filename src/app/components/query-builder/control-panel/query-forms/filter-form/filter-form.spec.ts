@@ -3,6 +3,8 @@ import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { AttributeData, getAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
+import { labelOf } from '../../../core/node-label';
+import { readOldTree } from '../../../store/old-tree-reader';
 import { QueryNode } from '../../../models/query-node';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { NodeTreeService } from '../../../services/node-tree.service';
@@ -54,11 +56,7 @@ describe('Filter form', () => {
     return filter;
   };
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
-  const label = (node: QueryNode): string => {
-    let text!: string;
-    node.nodeDisplayValue$.subscribe(next => text = next).unsubscribe();
-    return text;
-  };
+  const label = (node: QueryNode): string => labelOf(readOldTree(node).tree).text;
   const xml = () => renderFetchXml(nodeTree.getNodeTree().value.root);
 
   describe('type', () => {

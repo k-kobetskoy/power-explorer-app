@@ -9,7 +9,6 @@ import { NodeTag, canBeTurnedOff } from '../../../models/node-types';
 import { BuilderCommandsService } from '../../../services/builder-commands.service';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
-import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { canAddSiblingNode, conditionOperator$ } from '../helpers/condition-operator';
 @Component({
     selector: 'app-node-actions',
@@ -27,8 +26,6 @@ export class NodeActionsComponent {
   private nodeTreeProcessorService = inject(NodeTreeService);
 
   private changeDetector = inject(ChangeDetectorRef);
-
-  private unparsedEdits = inject(UnparsedEditsService);
 
   private commands = inject(BuilderCommandsService);
 
@@ -56,7 +53,7 @@ export class NodeActionsComponent {
   }
 
   toggleOff() {
-    this.commands.toggleOff(this.selectedNode());
+    this.commands.toggleOff(this.selectedNode().id);
   }
 
   canAddSibling(): boolean {
@@ -65,11 +62,11 @@ export class NodeActionsComponent {
 
   // Adds an empty node of the same type, not a copy
   addSiblingNode() {
-    this.commands.addNode(this.selectedNode().nodeName, this.selectedNode().parent);
+    this.commands.addNode(this.selectedNode().nodeName, this.selectedNode().parent?.id);
   }
 
 
   removeNode() {
-    this.unparsedEdits.run(() => this.nodeTreeProcessorService.removeNode(this.selectedNode()));
+    this.commands.remove(this.selectedNode().id);
   }
 }
