@@ -1,7 +1,7 @@
 import { TestBed, fakeAsync, flush, flushMicrotasks } from '@angular/core/testing';
 import { NodeTreeService } from './node-tree.service';
 import { HISTORY_SETTLE_MS, QueryHistoryService } from './query-history.service';
-import { QueryRenderService, renderFetchXml } from './query-render.service';
+import { queryText } from './query-model-testing';
 import { BuilderCommandsService } from './builder-commands.service';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 import { QueryNodeData } from '../models/constants/query-node-data';
@@ -15,7 +15,7 @@ describe('Duplicate and Move', () => {
 
   const root = () => tree.getNodeTree().value.root;
   const entity = () => root().next;
-  const xml = () => renderFetchXml(root());
+  const xml = () => queryText(root());
   const names = (parent: QueryNode) => childrenOf(parent).filter(node => node.tagName === 'attribute').map(node => node.attributes$.value[0]?.value$.value);
 
   function attribute(name: string, alias?: string): QueryNode {
@@ -28,7 +28,6 @@ describe('Duplicate and Move', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting(), { provide: HISTORY_SETTLE_MS, useValue: 0 }] });
     tree = TestBed.inject(NodeTreeService);
-    TestBed.inject(QueryRenderService);
     TestBed.inject(QueryHistoryService);
     commands = TestBed.inject(BuilderCommandsService);
   });

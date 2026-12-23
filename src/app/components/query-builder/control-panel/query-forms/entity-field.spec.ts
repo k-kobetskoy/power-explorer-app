@@ -14,7 +14,7 @@ import { LinkEntityService } from '../../services/entity-services/link-entity.se
 import { EditorTextService } from '../../services/editor-text.service';
 import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../services/query-render.service';
+import { queryText } from '../../services/query-model-testing';
 import { UnparsedEditsService } from '../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../services/unparsed-edits-testing';
 import { XmlParseService } from '../../services/xml-parsing-services/xml-parse.service';
@@ -95,7 +95,7 @@ describe('Entity field and hints of the forms', () => {
   const firstCondition = () => nodes('condition')[0];
   const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
   const element = () => fixture.nativeElement as HTMLElement;
-  const xmlText = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const xmlText = () => queryText();
 
   function select(node: QueryNode): void {
     nodeTree.selectedNode$ = node;
@@ -377,9 +377,9 @@ describe('Entity field and hints of the forms', () => {
     it('asks first, and Cancel leaves the Entity as it was', fakeAsync(() => {
       parse(query(link('name="contact" alias="c"') + `<filter>${condition()}</filter>`));
       select(firstCondition());
-      nodeTree.xmlRequest$.next(renderFetchXml(nodeTree.getNodeTree().value.root));
-      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, nodeTree);
-      editorText.publish(nodeTree.xmlRequest$.value);
+      editorText.giveTreeText(queryText());
+      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
+      editorText.publish(queryText());
       editorText.publish('<fetch top="99" />');
       const before = xmlText();
 

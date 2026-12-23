@@ -8,7 +8,8 @@ import { NodeTreeService } from './node-tree.service';
 import { XmlParseService } from './xml-parsing-services/xml-parse.service';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 import { errorDetailsOfNode, errorsOfNode } from './query-checks-testing';
-import { findNodeWarnings, findQueryWarnings } from './query-warnings';
+import { findWarnings, warningMessages } from '../core/warnings';
+import { modelOf } from './query-model-testing';
 
 const NO_AGGREGATE_ROLE = 'Choose Group by or a function. Every attribute of an aggregate query needs one.';
 const TWO_AGGREGATE_ROLES = 'Use either Group by or a function, not both.';
@@ -126,27 +127,27 @@ describe('Aggregate query rules (PER-66)', () => {
   describe('warnings that belong to a field', () => {
     const warningsOf = (text: string) => {
       parse(text);
-      return findNodeWarnings(root());
+      return findWarnings(modelOf());
     };
 
     it('says Date grouping does nothing without Group by', fakeAsync(() => {
       const warnings = warningsOf(query('<attribute name="createdon" alias="d" aggregate="count" dategrouping="month" />'));
 
-      expect(warnings.get(attributes()[0])).toEqual([{ message: 'Date grouping may have no effect without Group by.', field: 'dategrouping' }]);
+      expect(warnings.get(attributes()[0].id)).toEqual([{ message: 'Date grouping may have no effect without Group by.', field: 'dategrouping' }]);
       flush();
     }));
 
     it('says Distinct does nothing without countcolumn', fakeAsync(() => {
       const warnings = warningsOf(query('<attribute name="name" alias="n" aggregate="count" distinct="true" />'));
 
-      expect(warnings.get(attributes()[0])).toEqual([{ message: 'Distinct may have no effect without Count values (countcolumn).', field: 'distinct' }]);
+      expect(warnings.get(attributes()[0].id)).toEqual([{ message: 'Distinct may have no effect without Count values (countcolumn).', field: 'distinct' }]);
       flush();
     }));
 
     it('says a time zone does nothing without Date grouping', fakeAsync(() => {
       const warnings = warningsOf(query('<attribute name="name" alias="n" groupby="true" usertimezone="false" />'));
 
-      expect(warnings.get(attributes()[0])).toEqual([{ message: 'Time zone may have no effect without Date grouping.', field: 'usertimezone' }]);
+      expect(warnings.get(attributes()[0].id)).toEqual([{ message: 'Time zone may have no effect without Date grouping.', field: 'usertimezone' }]);
       flush();
     }));
 
@@ -172,7 +173,7 @@ describe('Aggregate query rules (PER-66)', () => {
     it('reaches the tree as the same messages', fakeAsync(() => {
       parse(query('<attribute name="createdon" alias="d" aggregate="count" dategrouping="month" />'));
 
-      expect(findQueryWarnings(root()).get(attributes()[0])).toEqual(['Date grouping may have no effect without Group by.']);
+      expect(warningMessages(findWarnings(modelOf())).get(attributes()[0].id)).toEqual(['Date grouping may have no effect without Group by.']);
       flush();
     }));
   });

@@ -54,7 +54,6 @@ export class QueryNode {
         }
     }
     visible: boolean;
-    entitySetName$: BehaviorSubject<string | null> = new BehaviorSubject<string | null>(null);
     nodeDisplayValue$: Observable<string>;
     /** The label cut into parts, so that the tree can style them: the entity of a column (`c` in `c.lastname`), the role of an attribute (`sum`). */
     nodeLabelParts$: Observable<LabelPart[]>;

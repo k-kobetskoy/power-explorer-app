@@ -1,6 +1,17 @@
 /**
- * Alias and column name collisions, by node id. The rules are those of findAliasCollisions in
- * services/query-warnings.ts, where they are explained.
+ * Alias and column name collisions, by node id. They are what Dataverse rejects, verified
+ * 2026-12-09 (docs/research/2026-12-09-PER-129-live-check.md in the notes repository).
+ * - Link aliases: one name space in the whole query, with the turned-off links too
+ *   (0x80041130 "alias names must be unique in the query hierarchy").
+ * - Column names: a column is named by its alias, else by its attribute, prefixed with its
+ *   link's alias. The result columns are one name space across the entities (0x8004701c,
+ *   0x80040203 "already present ... in either SelectList or SelectAllList"). A column
+ *   without an alias is named apart from the others under a link without an alias
+ *   (Dataverse makes up a different prefix) and under a filtering link (selects nothing).
+ * - In an aggregate query the names of one entity must be unique too, also under a filtering
+ *   link and also without aliases (0x8004110d "duplicate attribute_alias"). The names of two
+ *   entities are one name space only where the column is aliased or the link has an alias.
+ * - Of the filtering links only the columns of cross apply are part of the result.
  */
 import { AttributeNames } from '../models/constants/attribute-names';
 import { CROSS_APPLY_LINK_TYPE } from '../models/constants/ui/link-type-options';

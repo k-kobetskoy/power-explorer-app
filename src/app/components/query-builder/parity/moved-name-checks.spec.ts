@@ -28,6 +28,7 @@ import { BuilderDriver, DriverOptions } from './builder-driver';
 import { Expectation, ErrorsByNode, ExpectedError, ParityCase, ReportedError } from './case-types';
 import { account, at, attribute, condition, contactLink, filter, order } from './cases/case-xml';
 import { MOVED_NAME_CHECKS } from './cases/moved-name-checks.cases';
+import { entitySetName } from '../services/query-model-testing';
 
 function listedByExecute(errors: ErrorsByNode<ExpectedError>): ErrorsByNode {
   return Object.fromEntries(Object.entries(errors)
@@ -292,7 +293,7 @@ describe('Moved name checks: recovery after a required sign-in', () => {
     expect(listed).toEqual(['account']);
     expect([...ofEntity().checkingFields]).toEqual([]);
     expect(checks.current()!.canExecute).toBe(true);
-    expect(entity.entitySetName$.value).toBe('accounts');
+    expect(entitySetName()).toBe('accounts');
 
     entity.setAttribute(AttributeData.Entity.Name, 'missing');
     tick();

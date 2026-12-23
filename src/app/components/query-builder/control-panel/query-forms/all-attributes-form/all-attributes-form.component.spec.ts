@@ -6,7 +6,6 @@ import { ControlPanelComponent } from '../../control-panel.component';
 import { LinkAttributeData } from '../../../models/constants/attribute-data';
 import { QueryNode } from '../../../models/query-node';
 import { NodeTreeService } from '../../../services/node-tree.service';
-import { QueryRenderService } from '../../../services/query-render.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
 
@@ -42,7 +41,6 @@ describe('AllAttributesFormComponent (PER-197)', () => {
       providers: [...provideQueryBuilderTesting()]
     });
     nodeTree = TestBed.inject(NodeTreeService);
-    TestBed.inject(QueryRenderService);
     fixture = TestBed.createComponent(ControlPanelComponent);
     fixture.detectChanges();
   });

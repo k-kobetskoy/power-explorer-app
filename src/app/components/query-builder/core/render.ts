@@ -1,6 +1,10 @@
 /**
- * The tree as FetchXML text, with the place of every node in it. It writes the same text as
- * services/query-render.service.ts does from the old tree, and replaces it once the old model is gone.
+ * The tree as FetchXML text, with the place of every node in it.
+ * Two-space indent; a node without children is self-closing (` />`); a value node with a text
+ * attribute renders as `<value>text</value>`; attributes with an empty value are omitted.
+ * Comments come back where they were: before an element on their own lines, after it on its last line,
+ * inside it after its last child. A node with comments inside is never self-closing.
+ * A node that is turned off is written as a comment in its own place, see writeTurnedOff.
  */
 import { findAttributeType, holdsElementText } from '../models/node-types';
 import type { NodeSpan, TextRange } from '../models/rendered-xml';
@@ -105,6 +109,8 @@ function writeEnd(node: ModelNode, level: number, line: string, context: Context
 /**
  * A turned-off node and its subtree, as one comment where the node stands: on the line of the marker when the
  * element fits there, between the marker and the end otherwise. The comments of the node itself stay outside.
+ * `--` is not allowed in a comment, so it is written as a reference inside (see escapeCommentText). A turned-off
+ * node inside is written the same way, and the escaping nests.
  */
 function writeTurnedOff(node: ModelNode, level: number, context: Context): void {
   const { lines, spans } = context;

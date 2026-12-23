@@ -6,7 +6,7 @@ import { Observable, map } from 'rxjs';
 import { QueryNodeTree } from 'src/app/components/query-builder/models/query-node-tree';
 import { NodeTreeService } from '../services/node-tree.service';
 import { QueryNode } from '../models/query-node';
-import { QueryWarnings } from '../services/query-warnings';
+import { QueryWarnings } from '../core/warnings';
 import { QueryChecks, QueryChecksService } from '../services/query-checks.service';
 import { CommonModule } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';

@@ -7,13 +7,11 @@ import { ConditionAttributeData, IAttributeData, LinkAttributeData, ValueAttribu
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { NodeFactoryService } from './attribute-services/node-factory.service';
 import { AttributeNames } from '../models/constants/attribute-names';
-import { shareReplay, map, startWith } from 'rxjs/operators';
+import { map, startWith } from 'rxjs/operators';
 import { DefaultTopService } from 'src/app/services/default-top.service';
-import { ColumnPlan, buildColumnPlan } from './result-table/column-plan';
-import { NodeWarnings, findNodeWarnings, isAggregateQuery, usedSiblingNames } from './query-warnings';
+import { isAggregateQuery, usedSiblingNames } from './query-warnings';
 import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { DEFAULT_FILTER_LINK_TYPE } from '../models/filtering-link';
-import { RenderedXml } from '../models/rendered-xml';
 import { childrenOf, findNodeByPath, selectionPathOf } from './selection-path';
 import { NodeTag, canBeTurnedOff } from '../models/node-types';
 import { QueryTreeBuilderService } from './query-tree-builder.service';
@@ -26,11 +24,6 @@ export class NodeTreeService {
   // Null only until initializeNodeTree runs in the constructor, which also selects the root
   private _nodeTree$: BehaviorSubject<QueryNodeTree> = new BehaviorSubject<QueryNodeTree>(null!);
 
-  xmlRequest$: BehaviorSubject<string> = new BehaviorSubject<string>('');
-
-  /** The last render of the tree: the text of xmlRequest$ and the place of each node in it. Emits right after xmlRequest$. */
-  renderedXml$: BehaviorSubject<RenderedXml | null> = new BehaviorSubject<RenderedXml | null>(null);
-
   private _selectedNode$: BehaviorSubject<QueryNode> = new BehaviorSubject<QueryNode>(null!);
 
   /**
@@ -40,15 +33,6 @@ export class NodeTreeService {
   private readonly newNodes = new WeakSet<QueryNode>();
 
   private _treeChanged$ = new Subject<void>();
-
-  /**
-   * The structural warnings (see query-warnings.ts) with the field each is about. One run serves the tree
-   * (warnings$) and the forms, which show a warning under its field.
-   */
-  readonly fieldWarnings$: Observable<NodeWarnings> = merge(this._nodeTree$, this._treeChanged$).pipe(
-    map(() => findNodeWarnings(this._nodeTree$.value?.root)),
-    shareReplay({ bufferSize: 1, refCount: true })
-  );
 
   /**
    * Emits when the query changes: a node is added or removed, or an attribute of a node is added,
@@ -533,7 +517,7 @@ export class NodeTreeService {
    * Replaces the whole tree in one step (used by Parse). The new tree must be fully built and detached:
    * one nodeTree$ emission, the node at the path of the selected node becomes the selected node (the nearest
    * ancestor when the path breaks off), then the old tree is released. `selected` names the node to select instead.
-   * treeChanged$ is not emitted; the caller renders the XML itself.
+   * treeChanged$ is not emitted: the store sees the new tree on nodeTree$.
    */
   replaceNodeTree(newTree: QueryNodeTree, selected?: QueryNode) {
     const oldTree = this._nodeTree$.value;
@@ -576,11 +560,6 @@ export class NodeTreeService {
         return usedSiblingNames(node, root);
       })
     );
-  }
-
-  /** What the result columns are mapped from, read from the current tree. */
-  getColumnPlan(): ColumnPlan {
-    return buildColumnPlan(this._nodeTree$.value.root);
   }
 
   private cleanupNodeAndChildren(node: QueryNode): void {

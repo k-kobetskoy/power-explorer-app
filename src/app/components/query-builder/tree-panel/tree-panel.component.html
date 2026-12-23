@@ -53,7 +53,7 @@
      The actions take room only while the row is hovered, selected or has its menu open, so a long name is cut only then -->
 <ng-template #nodeIcons let-node>
   @let item = asNode(node);
-  @let warnings = (warnings$|async)?.get(item);
+  @let warnings = (warnings$|async)?.get(item.id);
   <!-- Undefined until the node is checked: no mark yet -->
   @let checked = (checks$|async)?.byNode.get(item.id);
   <!-- A mark waits for its text: a tooltip that opens with an empty text does not open again when the text comes.

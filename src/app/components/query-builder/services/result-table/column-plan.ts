@@ -2,12 +2,8 @@ import { entityNamesOf } from '../../core/entity-names';
 import { ModelNode, attributeValue } from '../../core/model-node';
 import { indexOf } from '../../core/tree-index';
 import { isFilteringSite } from '../../models/filtering-link';
-import { activeDescendants } from '../../models/active-nodes';
 import { AttributeNames } from '../../models/constants/attribute-names';
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
-import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
-import { isFilteringLink } from '../../models/filtering-link';
 
 export interface PlannedAttribute {
   readonly name: string | null;
@@ -43,66 +39,7 @@ export interface ColumnPlan {
 }
 
 /** Returns a plan without entities when the query has no named primary entity. */
-export function buildColumnPlan(root: QueryNode): ColumnPlan {
-  const attributesByNode = new Map<QueryNode, PlannedAttribute[]>();
-  const entityNodes: QueryNode[] = [];
-  const withAllAttributes = new Set<QueryNode>();
-
-  // pre-order, so an entity node comes before its attributes and entity nodes come in document order
-  for (const node of activeDescendants(root)) {
-    if (node.tagName === QueryNodeData.Link.TagName && isFilteringLink(node)) {
-      // Returns no columns, so it has no part in the plan (and must not take a generated prefix of another link)
-      continue;
-    }
-
-    if (node.tagName === QueryNodeData.Entity.TagName || node.tagName === QueryNodeData.Link.TagName) {
-      entityNodes.push(node);
-      attributesByNode.set(node, []);
-    } else if (node.tagName === QueryNodeData.AllAttributes.TagName) {
-      withAllAttributes.add(node.parent!);
-    } else if (node.tagName === QueryNodeData.Attribute.TagName) {
-      const name = valueOf(node, AttributeNames.attributeName);
-      const alias = valueOf(node, AttributeNames.attributeAlias);
-
-      if (name || alias) {
-        attributesByNode.get(node.parent!)?.push({
-          name,
-          alias,
-          aggregate: valueOf(node, AttributeNames.attributeAggregate),
-          groupBy: isFetchXmlTrue(valueOf(node, AttributeNames.attributeGroupBy))
-        });
-      }
-    }
-  }
-
-  const aggregate = !!root && isFetchXmlTrue(valueOf(root, AttributeNames.rootAggregate));
-
-  if (root?.next?.tagName !== QueryNodeData.Entity.TagName || !valueOf(root.next, AttributeNames.entityName)) {
-    return { aggregate, entities: [] };
-  }
-
-  const entities = entityNodes
-    .filter(node => valueOf(node, AttributeNames.entityName))
-    .map((node): PlannedEntity => {
-      const attributes = attributesByNode.get(node)!;
-
-      return {
-        entityName: valueOf(node, AttributeNames.entityName)!,
-        alias: valueOf(node, AttributeNames.entityAlias),
-        linkType: valueOf(node, AttributeNames.linkType)?.trim().toLowerCase() || null,
-        attributes,
-        allAttributes: !aggregate && (attributes.length === 0 || withAllAttributes.has(node))
-      };
-    });
-
-  return { aggregate, entities };
-}
-
-function valueOf(node: QueryNode, attributeName: string): string | null {
-  return node.findAttribute(attributeName)?.value$.value || null;
-}
-
-export function buildPlanOfTree(tree: ModelNode): ColumnPlan {
+export function buildColumnPlan(tree: ModelNode): ColumnPlan {
   const index = indexOf(tree);
   const { siteOf } = entityNamesOf(index);
   const attributesByNode = new Map<ModelNode, PlannedAttribute[]>();

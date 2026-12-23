@@ -8,13 +8,10 @@ import { AttributeData } from '../models/constants/attribute-data';
 import { NODE_TYPES, NodeTag, findNodeTypeByLabel } from '../models/node-types';
 import { QueryNode } from '../models/query-node';
 import { NodeSnapshot } from '../models/query-snapshot';
-import { NodeSpan } from '../models/rendered-xml';
 import { ROUND_TRIP_CASES } from '../parity/cases/round-trip.cases';
 import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { renderFetchXmlWithSpans } from '../services/query-render.service';
 import { snapshotOfNode } from '../services/query-snapshot-reader';
-import { QueryTreeBuilderService } from '../services/query-tree-builder.service';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
@@ -183,30 +180,14 @@ describe('Core against the old model', () => {
 
   const options = (extra: Partial<ParseOptions> = {}): ParseOptions => ({ newId: ids(), ...extra });
 
-  /** The places by node id, in the order of the nodes. */
-  const placesById = (root: ModelNode, spans: ReadonlyMap<string, NodeSpan>) =>
-    indexOf(root).nodes.map(node => [node.id, spans.get(node.id)]);
-
-  function expectSameRender(): void {
-    const old = renderFetchXmlWithSpans(oldRoot());
-    const model = oldTree();
-    const rendered = render(model);
-
-    expect(rendered.text).toBe(old.text);
-    expect(rendered.spans.size).toBe(old.spans.size);
-    expect(placesById(model, rendered.spans))
-      .toEqual(placesById(model, new Map([...old.spans].map(([node, span]) => [node.id, span]))));
-  }
-
   describe('parse and render', () => {
     for (const [name, text] of QUERIES) {
-      it(`gives the same tree, text and places for ${name}`, () => {
+      it(`puts the tree parse gives into the old tree for ${name}`, () => {
         expect(oldParse(text).errors).toEqual([]);
         const parsed = treeOf(parse(text, options()));
 
         expect(withoutIds(parsed)).toEqual(withoutIds(oldTree()));
-        expectSameRender();
-        expect(render(parsed).text).toBe(renderFetchXmlWithSpans(oldRoot()).text);
+        expect(render(parsed).text).toBe(render(oldTree()).text);
       });
     }
 
@@ -215,19 +196,6 @@ describe('Core against the old model', () => {
       const depth = (node: ModelNode): number => (node.disabled ? 1 : 0) + Math.max(0, ...node.children.map(depth));
 
       expect(depth(treeOf(parse(query, options())))).toBe(3);
-    });
-
-    it('renders CRLF comments of a tree,as they can only come from a snapshot, the same way', () => {
-      oldParse(nested);
-      const snapshot = snapshotOfNode(oldRoot());
-      const crlf = (node: NodeSnapshot): NodeSnapshot => ({
-        ...node,
-        comments: { before: [' a\r\n b '], after: node.nodeName === 'Fetch' ? [] : [' c\r d '], inside: [' e\r\n\r\n f '] },
-        children: node.children.map(crlf)
-      });
-      tree.replaceNodeTree(TestBed.inject(QueryTreeBuilderService).build(crlf(snapshot)));
-
-      expectSameRender();
     });
 
     it('reads the editor state it is given', () => {

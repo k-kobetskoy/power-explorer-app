@@ -8,7 +8,6 @@ import { xml } from '@codemirror/lang-xml';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { XmlParseResult, XmlParseService } from './xml-parse.service';
 import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
 import { QueryNode } from '../../models/query-node';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
@@ -20,11 +19,12 @@ import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
+import { queryText } from '../query-model-testing';
+import { QueryStore } from '../../store/query-store';
 
 describe('XmlParseService: atomic Parse, escaping and validation', () => {
   let parseService: XmlParseService;
   let nodeTreeService: NodeTreeService;
-  let renderService: QueryRenderService;
   let notifications: MockedObject<NotificationService>;
   let view: EditorView;
 
@@ -66,7 +66,6 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
     });
     parseService = TestBed.inject(XmlParseService);
     nodeTreeService = TestBed.inject(NodeTreeService);
-    renderService = TestBed.inject(QueryRenderService);
   });
 
   afterEach(() => view?.destroy());
@@ -96,11 +95,11 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
         let selected!: QueryNode;
         const selectedSub = nodeTreeService.selectedNode$.subscribe(node => selected = node);
         const selectedBefore = selected;
-        const xmlBefore = nodeTreeService.xmlRequest$.value;
+        const xmlBefore = queryText();
         let treeEmissions = 0;
         let xmlEmissions = 0;
         const treeSub = nodeTreeService.getNodeTree().subscribe(() => treeEmissions++);
-        const xmlSub = nodeTreeService.xmlRequest$.subscribe(() => xmlEmissions++);
+        const xmlSub = TestBed.inject(QueryStore).tree$.subscribe(() => xmlEmissions++);
         treeEmissions = 0;
         xmlEmissions = 0;
         notifications.showError.mockClear();
@@ -115,7 +114,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
         expect(nodeTreeService.getNodeTree().value).toBe(treeBefore);
         expect(nodes()).toEqual(nodesBefore);
         expect(selected).toBe(selectedBefore);
-        expect(nodeTreeService.xmlRequest$.value).toBe(xmlBefore);
+        expect(queryText()).toBe(xmlBefore);
         expect(treeEmissions).toBe(0);
         expect(xmlEmissions).toBe(0);
         expect(view.state.doc.toString()).toBe(text);
@@ -159,7 +158,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
       let treeEmissions = 0;
       let xmlEmissions = 0;
       const treeSub = nodeTreeService.getNodeTree().subscribe(() => treeEmissions++);
-      const xmlSub = nodeTreeService.xmlRequest$.subscribe(() => xmlEmissions++);
+      const xmlSub = TestBed.inject(QueryStore).tree$.subscribe(() => xmlEmissions++);
       treeEmissions = 0;
       xmlEmissions = 0;
 
@@ -172,7 +171,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
       expect(oldNodes).not.toContain(selected);
       expect(selected).toBe(nodeTreeService.getNodeTree().value.root.next);
       expect(disposed.every(d => d)).toBe(true);
-      expect(nodeTreeService.xmlRequest$.value).toBe(validQuery);
+      expect(queryText()).toBe(validQuery);
 
       selectedSub.unsubscribe();
       treeSub.unsubscribe();
@@ -184,14 +183,14 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
       parse(validQuery);
       tick(50);
       let xmlEmissions = 0;
-      const xmlSub = nodeTreeService.xmlRequest$.subscribe(() => xmlEmissions++);
+      const xmlSub = TestBed.inject(QueryStore).tree$.subscribe(() => xmlEmissions++);
       xmlEmissions = 0;
 
       parse('<fetch top="5"><entity name="account"><attribute name="name"/></entity></fetch>');
       tick(50);
 
       expect(xmlEmissions).toBe(1);
-      expect(nodeTreeService.xmlRequest$.value).toBe(validQuery);
+      expect(queryText()).toBe(validQuery);
       xmlSub.unsubscribe();
       flush();
     }));
@@ -206,7 +205,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
       const result = parse('<?xml version="1.0"?>\n<fetch>\n  <entity name="account" />\n</fetch>');
 
       expect(result).toEqual({ success: true, errors: [] });
-      expect(nodeTreeService.xmlRequest$.value).not.toContain('<?xml');
+      expect(queryText()).not.toContain('<?xml');
       expect(notifications.showWarning).toHaveBeenCalledExactlyOnceWith(
         'Parsed with a warning. The XML declaration "<?xml version="1.0"?>" is removed: only comments are kept.');
       flush();
@@ -275,7 +274,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
         condition!.setAttribute(AttributeData.Condition.Value, value);
         nodeTreeService.addValueNode(condition!, value);
 
-        const rendered = renderService.renderXmlRequest();
+        const rendered = queryText();
 
         const dom = new DOMParser().parseFromString(rendered, 'application/xml');
         expect(dom.getElementsByTagName('parsererror').length).toBe(0);
@@ -285,7 +284,7 @@ describe('XmlParseService: atomic Parse, escaping and validation', () => {
         expect(parse(rendered).success).toBe(true);
         expect(attributesOf(nodes().find(n => n.tagName === 'condition')!)['value']).toBe(value);
         expect(attributesOf(nodes().find(n => n.tagName === 'value')!)['valuenodeinnertext']).toBe(value);
-        expect(nodeTreeService.xmlRequest$.value).toBe(rendered);
+        expect(queryText()).toBe(rendered);
         tick(50);
         flush();
       }));
@@ -297,7 +296,6 @@ describe('Execute availability after Parse', () => {
   const envUrl = 'https://test.example.invalid';
   let parseService: XmlParseService;
   let nodeTreeService: NodeTreeService;
-  let renderService: QueryRenderService;
   let http: HttpTestingController;
   let view: EditorView;
   let latest: boolean;
@@ -322,7 +320,6 @@ describe('Execute availability after Parse', () => {
     });
     parseService = TestBed.inject(XmlParseService);
     nodeTreeService = TestBed.inject(NodeTreeService);
-    renderService = TestBed.inject(QueryRenderService);
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -330,7 +327,7 @@ describe('Execute availability after Parse', () => {
 
   function createButtonBlock(): QueryTreeButtonBlockComponent {
     const component = TestBed.runInInjectionContext(() => new QueryTreeButtonBlockComponent(
-      nodeTreeService, TestBed.inject(XmlExecutorService), renderService, TestBed.inject(SkipValidationService)));
+      nodeTreeService, TestBed.inject(XmlExecutorService), TestBed.inject(SkipValidationService)));
     component.ngOnInit();
     component.canExecute$.subscribe(open => latest = open);
     return component;

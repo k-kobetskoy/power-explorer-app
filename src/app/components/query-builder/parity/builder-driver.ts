@@ -21,10 +21,10 @@ import { QueryNode } from '../models/query-node';
 import { QueryTreeButtonBlockComponent } from '../query-tree-button-block/query-tree-button-block.component';
 import { NodeTreeService } from '../services/node-tree.service';
 import { QueryChecks, QueryChecksService, nodeErrorOf } from '../services/query-checks.service';
-import { QueryRenderService } from '../services/query-render.service';
 import { XmlParseResult, XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
 import { EnvironmentName, ErrorsByNode, NodePath, ParityEvent, QUERY, ReportedError, ServerBehaviour } from './case-types';
 import { ENVIRONMENT_URLS, FakeDataverse } from './fake-dataverse';
+import { queryText } from '../services/query-model-testing';
 
 export interface DriverOptions {
   environment?: EnvironmentName;
@@ -108,7 +108,7 @@ export class BuilderDriver {
   }
 
   xml(): string {
-    return TestBed.inject(QueryRenderService).renderXmlRequest();
+    return queryText();
   }
 
   canExecute(): boolean {

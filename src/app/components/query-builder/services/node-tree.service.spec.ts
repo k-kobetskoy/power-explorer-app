@@ -7,7 +7,7 @@ import { AttributeFactoryService } from './attribute-services/attribute-factory.
 import { DefaultTopService } from 'src/app/services/default-top.service';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
-import { renderFetchXml } from './query-render.service';
+import { queryText } from './query-model-testing';
 import { errorsOfNode } from './query-checks-testing';
 
 describe('NodeTreeService', () => {
@@ -82,7 +82,7 @@ describe('NodeTreeService', () => {
 
       nodeTreeService.removeNode(filter);
 
-      const text = renderFetchXml(nodeTreeService.getNodeTree().value.root);
+      const text = queryText();
       expect(text).not.toContain('filter');
       expect(text).not.toContain('condition');
       expect(tidy(text)).toBe('<fetch top="10"><entity><!-- kept --><attribute /><!-- in entity --></entity></fetch>');
@@ -96,7 +96,7 @@ describe('NodeTreeService', () => {
 
       nodeTreeService.removeNode(attribute);
 
-      expect(tidy(renderFetchXml(nodeTreeService.getNodeTree().value.root))).toBe('<fetch top="10"><entity><!-- note --></entity></fetch>');
+      expect(tidy(queryText())).toBe('<fetch top="10"><entity><!-- note --></entity></fetch>');
       flush();
     }));
 
@@ -349,7 +349,7 @@ describe('NodeTreeService', () => {
 
       nodeTreeService.insertLinkAbove(target, [[AttributeData.Link.Entity, 'accountleads'], [AttributeData.Link.Intersect, 'true']]);
 
-      const xml = renderFetchXml(nodeTreeService.getNodeTree().value.root).replace(/\s+/g, ' ');
+      const xml = queryText().replace(/\s+/g, ' ');
       expect(xml).toContain('<link-entity name="accountleads" intersect="true"> <link-entity name="lead"> <attribute name="subject" /> </link-entity> </link-entity>');
       flush();
     }));
