@@ -141,7 +141,7 @@ test.describe('PER-259 a false aggregate or groupby is no attribute', () => {
 
     await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
     await expect(window.locator('.tree-row .error-icon')).toHaveCount(0);
-    await expect(attributeRows(window).nth(0).locator('p')).toHaveAttribute('title', 'fullname');
+    await expect(attributeRows(window).nth(0).locator('p')).toHaveText('fullname');
     await expectRows(window);
   });
 
