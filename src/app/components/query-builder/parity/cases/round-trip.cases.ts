@@ -1,4 +1,5 @@
 /** Queries for the round trip XML, Parse, XML. A case without `expected` is already written as the renderer writes it. */
+import { generateFetchXml } from '../../services/xml-parsing-services/generate-fetch-xml';
 import { RoundTripCase } from '../case-types';
 
 export const ROUND_TRIP_CASES: RoundTripCase[] = [
@@ -198,4 +199,184 @@ export const ROUND_TRIP_CASES: RoundTripCase[] = [
   </entity>
 </fetch>`
   },
+  {
+    name: 'every place of a link, of a value and of a comment',
+    xml: `<fetch>
+  <entity name="account">
+    <all-attributes />
+    <link-entity name="contact" from="contactid" to="primarycontactid" alias="c">
+      <attribute name="fullname" />
+      <!-- off: <attribute name="lastname" /> -->
+      <link-entity name="task" from="regardingobjectid" to="contactid">
+        <order attribute="subject" />
+      </link-entity>
+    </link-entity>
+    <filter>
+      <condition attribute="name" operator="in">
+        <value>a</value>
+        <value />
+        <value><!-- only a comment --></value>
+        <value>b<!-- after the text --></value>
+      </condition>
+      <condition attribute="name" operator="null" />
+      <link-entity name="lead" from="parentaccountid" to="accountid" link-type="any">
+        <filter>
+          <condition attribute="subject" operator="null" />
+        </filter>
+      </link-entity>
+    </filter>
+  </entity>
+</fetch>`
+  },
+  {
+    name: 'comments before, after and inside every kind of element',
+    xml: `<!-- 1 --> <!-- 2 -->
+<fetch><!-- 3 -->
+  <!-- 4 --> <entity name="account"> <!-- 5 -->
+    <all-attributes><!-- 6 --></all-attributes> <!-- 7 --> <!-- 8 -->
+    <order attribute="name"><!-- 9 --></order><!-- 10 -->
+    <attribute name="name" /><!-- 11 -->
+    <link-entity name="contact" from="contactid" to="primarycontactid"><!-- 12 --></link-entity>
+    <filter><condition attribute="name" operator="eq" value="a"><!-- 13 --></condition><!-- 14 --></filter> <!-- 15 -->
+    <!-- 16 -->
+  </entity> <!-- 17 -->
+</fetch> <!-- 18 -->
+<!-- 19 -->`,
+    expected: `<!-- 1 -->
+<!-- 2 -->
+<fetch>
+  <!-- 3 -->
+  <!-- 4 -->
+  <entity name="account">
+    <!-- 5 -->
+    <all-attributes>
+      <!-- 6 -->
+    </all-attributes> <!-- 7 --> <!-- 8 -->
+    <order attribute="name">
+      <!-- 9 -->
+    </order> <!-- 10 -->
+    <attribute name="name" /> <!-- 11 -->
+    <link-entity name="contact" from="contactid" to="primarycontactid">
+      <!-- 12 -->
+    </link-entity>
+    <filter>
+      <condition attribute="name" operator="eq" value="a">
+        <!-- 13 -->
+      </condition> <!-- 14 -->
+    </filter> <!-- 15 -->
+    <!-- 16 -->
+  </entity> <!-- 17 -->
+</fetch>
+<!-- 18 -->
+<!-- 19 -->`
+  },
+  {
+    name: 'turned-off nodes with their own comments, nested three deep',
+    xml: `<fetch>
+  <entity name="account">
+    <!-- before --> <!-- off: <attribute name="name" /> --> <!-- after -->
+    <!-- off:
+      <link-entity name="contact" from="contactid" to="primarycontactid">
+        <!-&#45; off:
+          <filter>
+            <!-&amp;#45; off: <condition attribute="name" operator="eq" value="a-&amp;#45;b" /> -&amp;#45;>
+          </filter>
+        -&#45;>
+      </link-entity>
+    -->
+    <!-- off: <all-attributes /> -->
+  </entity>
+</fetch>`,
+    expected: `<fetch>
+  <entity name="account">
+    <!-- off: <all-attributes /> -->
+    <!-- before -->
+    <!-- off: <attribute name="name" /> --> <!-- after -->
+    <!-- off:
+      <link-entity name="contact" from="contactid" to="primarycontactid">
+        <!-&#45; off:
+          <filter>
+            <!-&amp;#45; off: <condition attribute="name" operator="eq" value="a-&amp;amp;#45;b" /> -&amp;#45;>
+          </filter>
+        -&#45;>
+      </link-entity>
+    -->
+  </entity>
+</fetch>`
+  },
+  {
+    name: 'CRLF line breaks in the text and in comments',
+    xml: '<fetch>\r\n  <!--\r\n two\r\n lines\r\n -->\r\n  <entity name="account">\r\n'
+      + '    <!-- off:\r\n      <filter>\r\n        <condition attribute="name" operator="null" />\r\n      </filter>\r\n    -->\r\n'
+      + '    <filter><condition attribute="name" operator="in"><value>a\r\nb</value></condition></filter>\r\n  </entity>\r\n</fetch>',
+    expected: `<fetch>
+  <!--
+ two
+ lines
+ -->
+  <entity name="account">
+    <!-- off:
+      <filter>
+        <condition attribute="name" operator="null" />
+      </filter>
+    -->
+    <filter>
+      <condition attribute="name" operator="in">
+        <value>a&#10;b</value>
+      </condition>
+    </filter>
+  </entity>
+</fetch>`
+  },
+  {
+    name: 'special characters written as references and as CDATA',
+    xml: `<fetch>
+  <entity name="account">
+    <filter>
+      <condition attribute="name" operator="eq" value="&amp; &lt; &gt; &quot; &apos; &#9;&#10;&#13; &#x1F680; --" />
+      <condition attribute="name" operator="in">
+        <value>&amp; &lt; &gt; " ' &#13; &#10; -- ]]&gt;</value>
+        <value><![CDATA[ <x> & -- ]]></value>
+      </condition>
+    </filter>
+  </entity>
+</fetch>`,
+    expected: `<fetch>
+  <entity name="account">
+    <filter>
+      <condition attribute="name" operator="eq" value="&amp; &lt; &gt; &quot; ' &#9;&#10;&#13; 🚀 --" />
+      <condition attribute="name" operator="in">
+        <value>&amp; &lt; &gt; " ' &#13; &#10; -- ]]&gt;</value>
+        <value> &lt;x&gt; &amp; -- </value>
+      </condition>
+    </filter>
+  </entity>
+</fetch>`
+  },
+  {
+    name: 'children and attributes out of order',
+    xml: `<fetch page="1" top="5">
+  <entity alias="a" name="account">
+    <filter><link-entity to="accountid" from="regardingobjectid" name="task" link-type="any" /><filter /><condition value="1" operator="eq" attribute="name" /></filter>
+    <link-entity name="contact" from="contactid" to="primarycontactid" />
+    <attribute alias="n" name="name" />
+    <order descending="true" attribute="name" />
+    <all-attributes />
+  </entity>
+</fetch>`,
+    expected: `<fetch top="5" page="1">
+  <entity name="account" alias="a">
+    <all-attributes />
+    <order attribute="name" descending="true" />
+    <attribute name="name" alias="n" />
+    <link-entity name="contact" from="contactid" to="primarycontactid" />
+    <filter>
+      <condition attribute="name" operator="eq" value="1" />
+      <link-entity name="task" from="regardingobjectid" to="accountid" link-type="any" />
+      <filter />
+    </filter>
+  </entity>
+</fetch>`
+  },
+  ...[50, 200, 1000].map((size): RoundTripCase => ({ name: `a query of ${size} nodes`, xml: generateFetchXml(size).text })),
 ];

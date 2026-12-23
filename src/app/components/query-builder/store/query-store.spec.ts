@@ -1,7 +1,9 @@
 import { TestBed, fakeAsync } from '@angular/core/testing';
+import { DEFAULT_TOP_STORAGE_KEY, DefaultTop, DefaultTopService } from 'src/app/services/default-top.service';
 import { removeAttribute, setAttribute } from '../core/field-commands';
 import { addValues, setOperator } from '../core/condition-commands';
 import { addTargetLink, pickManyToMany } from '../core/link-commands';
+import { render } from '../core/render';
 import { addNode, duplicateNode, moveNode, removeNode, setDisabled } from '../core/structure-commands';
 import { indexOf } from '../core/tree-index';
 import { collapseAll, select, toggleExpanded } from '../core/view-commands';
@@ -9,6 +11,7 @@ import { IAttributeData } from '../models/constants/attribute-data';
 import { ActionDriver } from '../parity/action-driver';
 import { NodePath } from '../parity/case-types';
 import { CommandDriver } from '../parity/command-driver';
+import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
 import { QueryStore } from './query-store';
 
 const XML = '<fetch top="50"><entity name="account"><attribute name="name" /><attribute name="revenue" alias="total" />'
@@ -37,6 +40,28 @@ function answer(driver: CommandDriver, choice: 'discard' | 'cancel' | 'parse'): 
 }
 
 describe('QueryStore', () => {
+  describe('the top of a new query', () => {
+    afterEach(() => localStorage.removeItem(DEFAULT_TOP_STORAGE_KEY));
+
+    function newQuery(setting?: DefaultTop): string {
+      TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
+      if (setting !== undefined) TestBed.inject(DefaultTopService).setTop(setting);
+      return render(TestBed.inject(QueryStore).state.tree).text;
+    }
+
+    it('is 10 by default', () => {
+      expect(newQuery()).toBe('<fetch top="10">\n  <entity />\n</fetch>');
+    });
+
+    it('is taken from the default top setting', () => {
+      expect(newQuery(250)).toBe('<fetch top="250">\n  <entity />\n</fetch>');
+    });
+
+    it('is missing when the setting is empty', () => {
+      expect(newQuery(null)).toBe('<fetch>\n  <entity />\n</fetch>');
+    });
+  });
+
   describe('new nodes', () => {
     it('marks as new what "add" made, so that its form does not show errors yet', fakeAsync(() => {
       const driver = startLoaded();

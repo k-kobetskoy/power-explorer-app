@@ -56,6 +56,18 @@ describe('Where the selection goes (PER-151)', () => {
       flush();
     }));
 
+    it('selects a collapsed link-entity, not a node hidden in it, when the node below it is removed', fakeAsync(() => {
+      const { link, inner, filter } = build();
+      nodeTreeService.toggleNode(link);
+      select(filter);
+
+      nodeTreeService.removeNode(filter);
+
+      expect(selected).toBe(link);
+      expect(inner.visible).toBe(false);
+      flush();
+    }));
+
     it('selects the parent when the removed node is the first child', fakeAsync(() => {
       const { a1 } = build();
       select(a1);

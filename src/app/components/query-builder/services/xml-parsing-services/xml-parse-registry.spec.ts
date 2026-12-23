@@ -9,6 +9,7 @@ import { SkipValidationService } from '../skip-validation.service';
 import { NODE_TAGS, NODE_TYPES, NodeTag } from '../../models/node-types';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { errorsOfNode } from '../query-checks-testing';
 import { queryText } from '../query-model-testing';
 import { TestNode, TestQuery, testQuery } from '../query-testing';
 
@@ -144,6 +145,16 @@ describe('Parse and the registry of node types', () => {
         flush();
       }));
     }
+
+    it('gives no error to its node when it is kept', fakeAsync(() => {
+      skipValidation.set(true);
+
+      expect(parse(queryWith('fetch', 'custom="x"')).errors).toEqual([]);
+      tick(50);
+
+      expect(errorsOfNode(nodeOf('fetch'))).toEqual([]);
+      flush();
+    }));
 
     it('is found by case: names are case-sensitive', fakeAsync(() => {
       const result = parse(queryWith('entity', 'Alias="a"'));
