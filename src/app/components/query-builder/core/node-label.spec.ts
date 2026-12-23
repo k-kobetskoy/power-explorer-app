@@ -33,6 +33,8 @@ const CASES: [NodeTag, Attributes, string, LabelPart[]?][] = [
     [{ text: 'createdon' }, muted(' · by fiscal period UTC')]],
   ['attribute', { name: 'ownerid', groupby: '1' }, 'ownerid · grouped', [{ text: 'ownerid' }, muted(' · grouped')]],
   ['attribute', { distinct: 'true' }, 'distinct', [muted('distinct')]],
+  ['attribute', { name: 'name', aggregate: 'false', groupby: 'false' }, 'name'],
+  ['attribute', { name: 'name', aggregate: '0' }, 'name'],
   ['link-entity', {}, 'Link Entity'],
   ['link-entity', { name: 'contact', from: 'contactid', to: 'primarycontactid' }, 'contact'],
   ['link-entity', { name: 'contact', 'link-type': 'outer', intersect: 'true', alias: 'c' }, 'contact outer M:M (c)'],
