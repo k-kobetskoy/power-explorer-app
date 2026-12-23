@@ -52,7 +52,7 @@ function groupState$(
   if (!entityNode) {
     return of({ status: 'none' });
   }
-  return validEntityMetadata$<ColumnsState>(checks, entityNode, {
+  return validEntityMetadata$<ColumnsState>(checks, entityNode.id, {
     load: entityName => columnsState$(load, entityName, retryOn$),
     empty: { status: 'none' },
     retryOn$

@@ -246,7 +246,7 @@ export class CommandDriver implements CaseDriver {
     } else if ('restoreRelation' in action) {
       this.dispatch(restoreRelation(id, this.leftRelations.get(id)!));
     } else if ('useSuggestedAlias' in action) {
-      this.dispatch(setAttribute(id, 'alias', suggestAlias(this.builder.node(action.on))!));
+      this.dispatch(setAttribute(id, 'alias', suggestAlias(this.store.state.tree, id)!));
     } else if (!('listEntities' in action)) {
       throw new Error(`Only a field can do ${JSON.stringify(action)}`);
     }

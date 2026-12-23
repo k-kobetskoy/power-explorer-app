@@ -315,6 +315,12 @@ The scenarios for PER-245:
 |---|---|---|
 | `validation-states.spec.ts`: while the columns of `account` are held back, a disabled Execute already lists a `top` that is out of range, and the column has no error icon; after the column list failed, an edit of one alias asks for it again and takes "Could not check" off the attribute, the condition and the order | PER-245 | metadata of `account` |
 
+The scenarios for PER-249:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `aggregate-forms.spec.ts`: a column with Group by, Date grouping Month and UTC is changed to Sum in the form: one click on Undo brings all three fields back, and Redo gives Sum again | PER-249 | metadata of `systemuser` |
+
 ### Spec files per step of the epic
 
 Run the files of the step on the branch of its task. A form that moves to another step takes its `form-state-*` file with it. Names are without `.spec.ts`.

@@ -2,10 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { ATTRIBUTE_RULES } from '../core/attribute-rules';
 import { isFetchXmlBoolean, isFetchXmlFalse, isFetchXmlTrue } from '../models/fetch-xml-boolean';
 import { NODE_TYPES } from '../models/node-types';
+import { usedSiblingNames } from '../control-panel/query-forms/helpers/hidden-suggestions';
 import { AttributeData } from '../models/constants/attribute-data';
+import { QueryNodeData } from '../models/constants/query-node-data';
 import { QueryNode } from '../models/query-node';
 import { NodeTreeService } from './node-tree.service';
-import { isAggregateQuery } from './query-warnings';
+import { modelOf } from './query-model-testing';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 
 describe('FetchXML boolean flags', () => {
@@ -42,8 +44,13 @@ describe('FetchXML boolean flags', () => {
     expect(flags('order')).toEqual(['descending']);
   });
 
-  it('treats aggregate="1" as an aggregate query', () => {
+  it('treats aggregate="1" as an aggregate query, where no column is hidden from the suggestions', () => {
+    const nodeTree = TestBed.inject(NodeTreeService);
+    const [first, second] = [1, 2].map(() => nodeTree.addNode(QueryNodeData.Attribute.NodeName, root.next));
+    first.setAttribute(AttributeData.Attribute.Name, 'name');
+    expect([...usedSiblingNames(modelOf(root), second.id)]).toEqual(['name']);
+
     root.setAttribute(AttributeData.Root.Aggregate, '1');
-    expect(isAggregateQuery(root)).toBe(true);
+    expect(usedSiblingNames(modelOf(root), second.id).size).toBe(0);
   });
 });

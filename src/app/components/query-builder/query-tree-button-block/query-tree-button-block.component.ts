@@ -25,13 +25,10 @@ import { BuilderCommandsService } from '../services/builder-commands.service';
 import { ShortcutOutcome } from '../services/shortcuts/shortcut-registry.service';
 import { tooltipWithKeys } from '../services/shortcuts/shortcut-table';
 import { ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
-import { ATTRIBUTE_WRITE_DEBOUNCE_MS } from '../control-panel/query-forms/helpers/attribute-binding';
 /** How long Parse and execute waits for the names of the new tree to be checked. */
 export const NAMES_CHECK_LIMIT_MS = 10000;
 /** The spinner is for a wait that is noticed: a check that ends sooner does not flash it. */
 const SPINNER_DELAY_MS = 200;
-/** After a field of the form is left, the time its text needs to reach the query tree. */
-export const FORM_WRITES_SETTLE_MS = ATTRIBUTE_WRITE_DEBOUNCE_MS + 30;
 
 // Define a safer event type
 export interface XmlRequestEvent {
@@ -168,15 +165,8 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
    * form, and the field applies its text as the focus leaves: the key does the same first. And the reason that Execute
    * is off is told, not shown in the tooltip, which the key cannot close again.
    */
-  private executeFromShortcut(): ShortcutOutcome | Promise<ShortcutOutcome> {
+  private executeFromShortcut(): ShortcutOutcome {
     const field = this.commands.leaveFormField();
-    if (!field) {
-      return this.executeNow(null);
-    }
-    return new Promise(resolve => setTimeout(() => resolve(this.executeNow(field)), FORM_WRITES_SETTLE_MS));
-  }
-
-  private executeNow(field: HTMLElement | null): ShortcutOutcome {
     if (!canRun(this.currentState())) {
       field?.focus();
       return { text: this.whyOff(), muted: true };

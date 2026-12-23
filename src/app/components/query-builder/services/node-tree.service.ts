@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Observable, Subject, merge } from 'rxjs';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { QueryNodeTree } from '../models/query-node-tree';
 import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
@@ -7,10 +7,7 @@ import { ConditionAttributeData, IAttributeData, LinkAttributeData, ValueAttribu
 import { FilterStaticData } from '../models/constants/ui/filter-static-data';
 import { NodeFactoryService } from './attribute-services/node-factory.service';
 import { AttributeNames } from '../models/constants/attribute-names';
-import { map, startWith } from 'rxjs/operators';
 import { DefaultTopService } from 'src/app/services/default-top.service';
-import { isAggregateQuery, usedSiblingNames } from './query-warnings';
-import { DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { DEFAULT_FILTER_LINK_TYPE } from '../models/filtering-link';
 import { childrenOf, findNodeByPath, selectionPathOf } from './selection-path';
 import { NodeTag, canBeTurnedOff } from '../models/node-types';
@@ -58,8 +55,7 @@ export class NodeTreeService {
 
   constructor(
     private nodeFactory: NodeFactoryService,
-    private defaultTopService: DefaultTopService,
-    private duplicateAttributes: DuplicateAttributesService
+    private defaultTopService: DefaultTopService
   ) {
     this.initializeNodeTree();
   }
@@ -551,25 +547,6 @@ export class NodeTreeService {
         node.dispose();
       }
     }
-  }
-
-  /**
-   * Names the list of an attribute or order node should not offer: the ones its neighbours already use.
-   * Empty unless the setting is Hide; attributes of an aggregate query are never filtered, because one column
-   * under several aliases is normal there.
-   */
-  hiddenSuggestions$(node: QueryNode): Observable<ReadonlySet<string>> {
-    const none: ReadonlySet<string> = new Set<string>();
-
-    return merge(this._nodeTree$, this._treeChanged$, this.duplicateAttributes.mode$).pipe(
-      startWith(null),
-      map(() => {
-        const root = this._nodeTree$.value?.root;
-        if (this.duplicateAttributes.mode !== 'hide' || !root) return none;
-        if (node.tagName === QueryNodeData.Attribute.TagName && isAggregateQuery(root)) return none;
-        return usedSiblingNames(node, root);
-      })
-    );
   }
 
   private cleanupNodeAndChildren(node: QueryNode): void {

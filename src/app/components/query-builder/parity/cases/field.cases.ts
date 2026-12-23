@@ -3,7 +3,7 @@
  * without leaving a list. Commands of the new model have no counterpart for most of these.
  */
 import { ActionCase } from '../action-types';
-import { accountQuery, attr, condition, filter, link } from './rendered-xml';
+import { accountQuery, attr, condition, filter, link, order } from './rendered-xml';
 
 const ATTRIBUTE = 'entity/attribute';
 const CONDITION = 'entity/filter/condition';
@@ -54,9 +54,8 @@ export const fieldCases: ActionCase[] = [
     xml: columns(''),
     action: { writeAndLeaveAtOnce: 'name', on: ATTRIBUTE, text: 'name' },
     expected: { xml: columns('name'), selected: ATTRIBUTE },
-    // The last letter arrives after the field was left, as a step of its own
-    undo: [{ xml: columns('nam'), selected: ATTRIBUTE }, ATTRIBUTE],
-    redo: [{ xml: columns('nam'), selected: ATTRIBUTE }, ATTRIBUTE],
+    // The last letter is written before the field is left, so the word is one step
+    undo: [ATTRIBUTE],
     quirk: 'D6',
   },
   {
@@ -69,19 +68,19 @@ export const fieldCases: ActionCase[] = [
     quirk: 'D7',
   },
   {
-    name: 'misses a name put in right before Undo, and undoes the step before it',
+    name: 'takes back a name put in right before Undo',
     xml: columns(''),
     before: [{ add: 'order', to: 'entity' }],
     action: { writeThen: 'undo', field: 'name', on: ATTRIBUTE, text: 'name' },
-    // Undo takes the step before: the order goes and the name is lost
-    expected: { xml: columns(''), selected: 'entity' },
+    // The name is written first, so Undo takes it back and the order stays
+    expected: { xml: accountQuery(order(''), attr('')), selected: ATTRIBUTE },
     quirk: 'D8',
   },
   {
-    name: 'loses a name put in right before the key of Parse',
+    name: 'keeps a name put in right before the key of Parse',
     xml: columns(''),
     action: { writeThen: 'parse-key', field: 'name', on: ATTRIBUTE, text: 'name' },
-    expected: { xml: columns(''), selected: ATTRIBUTE },
+    expected: { xml: columns('name'), selected: ATTRIBUTE },
     quirk: 'D8',
   },
 ];

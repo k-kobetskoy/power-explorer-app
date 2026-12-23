@@ -1,5 +1,5 @@
 import type { Mock } from 'vitest';
-import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
+import { TestBed, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
@@ -12,7 +12,8 @@ import { AttributeData } from '../models/constants/attribute-data';
 import { XmlParseService } from './xml-parsing-services/xml-parse.service';
 import { DuplicateAttributesService, DUPLICATE_ATTRIBUTES_STORAGE_KEY } from 'src/app/services/duplicate-attributes.service';
 import { filterByName } from '../control-panel/query-forms/helpers/suggestions';
-import { usedSiblingNames } from './query-warnings';
+import { hiddenSuggestions$, usedSiblingNames } from '../control-panel/query-forms/helpers/hidden-suggestions';
+import { QueryStore } from '../store/query-store';
 import { QueryWarnings, findWarnings, warningMessages } from '../core/warnings';
 import { modelOf } from './query-model-testing';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
@@ -161,8 +162,8 @@ describe('query warnings', () => {
     parse(`
       <fetch><entity name="account"><order entityname="p" attribute="accountnumber" /><order /><link-entity name="contact" from="a" to="b" alias="p" /></entity></fetch>`);
     const [linked, empty] = nodes('order');
-    expect(usedSiblingNames(empty, root()).has('accountnumber')).toBe(false);
-    expect(usedSiblingNames(linked, root()).size).toBe(0);
+    expect(usedSiblingNames(modelOf(root()), empty.id).has('accountnumber')).toBe(false);
+    expect(usedSiblingNames(modelOf(root()), linked.id).size).toBe(0);
     flush();
   }));
 
@@ -529,7 +530,8 @@ describe('query warnings', () => {
   describe('hidden suggestions', () => {
     let hidden: ReadonlySet<string>;
 
-    const watch = (node: QueryNode) => nodeTreeService.hiddenSuggestions$(node).subscribe(h => hidden = h);
+    const watch = (node: QueryNode) =>
+      hiddenSuggestions$(TestBed.inject(QueryStore), TestBed.inject(DuplicateAttributesService), node.id).subscribe(h => hidden = h);
 
     const setup = (text: string) => {
       parse(text);
@@ -559,6 +561,7 @@ describe('query warnings', () => {
       service.setMode('hide');
       expect([...hidden]).toEqual(['city']);
       city.setAttribute(AttributeData.Attribute.Name, 'phone');
+      flushMicrotasks();
       expect([...hidden]).toEqual(['phone']);
       flush();
     }));
