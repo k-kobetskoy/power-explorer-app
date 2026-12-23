@@ -18,7 +18,7 @@
         <app-filter-condition-form [nodeId]="node.id"></app-filter-condition-form>
       }
       @case (nodeTypes.Link.NodeName) {
-        <app-link-entity-form [selectedNode]="node"></app-link-entity-form>
+        <app-link-entity-form [nodeId]="node.id"></app-link-entity-form>
       }
       @case (nodeTypes.Order.NodeName) {
         <app-order-form [nodeId]="node.id"></app-order-form>

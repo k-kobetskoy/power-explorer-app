@@ -10,15 +10,17 @@ import { SessionStore } from 'src/app/services/session-store';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
-import { QueryNode } from '../../../models/query-node';
-import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { LinkEntityService } from '../../../services/entity-services/link-entity.service';
 import { LinkEntityResponseModel } from 'src/app/models/incoming/link/link-entity-response-model';
 import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
-import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { nodeOf } from '../../../core/command';
+import * as linkCommands from '../../../core/link-commands';
+import { isFilteringLink, linkPlaceOf, pairTypeOf } from '../../../core/link-place';
+import { ModelNode, attributeValue } from '../../../core/model-node';
+import { TreeIndex, indexOf } from '../../../core/tree-index';
+import { NodeBinding } from '../helpers/node-binding';
 import { EntityColumnsNote, columnListSourceOf, entityColumnsNote$ } from '../helpers/entity-columns-note';
 import { MetadataSource, entityNameIsValid$, listOrEmpty$, parentEntityMetadata$, validEntityMetadata$ } from '../helpers/entity-metadata';
 import { EmptyListReason, emptyListReason$ } from '../helpers/empty-list-reason';
@@ -51,15 +53,14 @@ import { QueryStore } from '../../../store/query-store';
 import { STATUS_ICONS } from '../../../../shared/status-icons';
 import { LinkRelationMemory } from './link-relation-memory';
 import {
-  EntityListMode, JoinCard, JoinNote, NO_ENVIRONMENT_TEXT, PairDissolved, PrimaryKeyOf, RelationKind, RelationOption, RelationshipsUnavailable,
-  defaultMode, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, parentNotCheckedText, relationOptions, relationshipsFailedText,
-  rankRelations, relationshipsUnavailable, secondHalves, sortRelations, targetJoin
+  EntityListMode, JoinCard, JoinColumns, JoinNote, NO_ENVIRONMENT_TEXT, PairDissolved, PrimaryKeyOf, RelationKind, RelationOption,
+  RelationshipsUnavailable, defaultMode, describeJoin, distributeLimit, findMatch, nodeJoin, offeredRelation, parentNotCheckedText,
+  relationOptions, relationshipsFailedText, rankRelations, relationshipsUnavailable, secondHalves, sortRelations, targetJoin
 } from './link-join';
-import { findTargetLink, isEmptyLink } from './link-pair';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { BuilderUiEventsService } from '../../../services/builder-ui-events.service';
 import { LinkTypeGroup, linkTypeGroups } from './link-type-groups';
-import { LinkPlace, isFilteringLink, linkPlaceOf, pairTypeOf } from '../../../models/filtering-link';
+import { LinkPlace } from '../../../models/filtering-link';
 
 /** The options of one kind in the Entity list. */
 export interface RelationGroup {
@@ -80,6 +81,16 @@ export interface FilteredRelations {
 
 /** What a link-entity node needs to say about the entity above it. */
 const NO_RELATIONSHIPS: LinkEntityResponseModel = { OneToManyRelationships: [], ManyToOneRelationships: [], ManyToManyRelationships: [] };
+
+function linkJoinOf(node: ModelNode): JoinColumns {
+  return {
+    entity: attributeValue(node, AttributeData.Link.Entity.EditorName) ?? '',
+    from: attributeValue(node, AttributeData.Link.From.EditorName) ?? '',
+    to: attributeValue(node, AttributeData.Link.To.EditorName) ?? ''
+  };
+}
+
+const sameJoin = (a: JoinColumns, b: JoinColumns) => a.entity === b.entity && a.from === b.from && a.to === b.to;
 
 @Component({
     imports: [
@@ -119,17 +130,17 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
   private relationMemory = inject(LinkRelationMemory);
-  private nodeTree = inject(NodeTreeService);
   private formErrors = inject(FormErrorsFactory);
   private checks = inject(QueryChecksService);
   private unparsedEdits = inject(UnparsedEditsService);
   private uiEvents = inject(BuilderUiEventsService);
   private session = inject(SessionStore);
   private store = inject(QueryStore);
+  private node: NodeBinding;
 
   errors: FormErrors;
 
-  readonly selectedNode = input.required<QueryNode>();
+  readonly nodeId = input.required<string>();
 
   /** The text of the Entity field. The node follows it when the user commits it (Enter, blur, a pick, a clear). */
   entityNameFormControl = new FormControl<string | null>('');
@@ -210,6 +221,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     // First: the lists below start from the text the fields hold
+    this.node = new NodeBinding(this.store, this.nodeId(), this.destroyRef);
     this.setupBindings();
     this.setupErrors();
     // setupErrors may have opened it already, for an error inside the block
@@ -222,7 +234,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     this.setupCard();
     this.setupTypeWarnings();
     this.columnsNote$ = entityColumnsNote$(
-      this.selectedNode().id, this.store, this.checks.entityName$(this.selectedNode().id), columnListSourceOf(this.attributeService));
+      this.nodeId(), this.store, this.checks.entityName$(this.nodeId()), columnListSourceOf(this.attributeService));
   }
 
   // ---- Mode ----
@@ -243,7 +255,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     ).subscribe(([parentIsValid, options]) => {
       if (!this.modeChosen) {
         const match = findMatch(options, this.currentName(), this.currentValue(AttributeData.Link.From), this.currentValue(AttributeData.Link.To));
-        const remembered = offeredRelation(options, this.relationMemory.get(this.selectedNode()), this.currentName());
+        const remembered = offeredRelation(options, this.relationMemory.get(this.nodeId()), this.currentName());
         this.mode$.next(defaultMode(parentIsValid, this.currentName(), match, remembered));
       }
     });
@@ -251,13 +263,13 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   private latestOptions$: Observable<RelationOption[]>;
 
-  // The parent changes when a link is put above this node (an N:N pair), so every stream follows it
-  private parentEntity$(): Observable<QueryNode | null> {
-    return this.selectedNode().parentEntity$();
+  // The parent changes when a link is put above this node (an N:N pair), so every stream follows it by id
+  private ownerId$(nodeId: string): Observable<string | undefined> {
+    return this.store.select(state => indexOf(state.tree).ownerOf.get(nodeId)?.id);
   }
 
   private parentValidity$(): Observable<boolean> {
-    return this.parentEntity$().pipe(switchMap(parent => entityNameIsValid$(this.checks, parent?.id)), distinctUntilChanged());
+    return this.ownerId$(this.nodeId()).pipe(switchMap(parentId => entityNameIsValid$(this.checks, parentId)), distinctUntilChanged());
   }
 
   private linkEntitiesSource(loading$?: BehaviorSubject<boolean>, failed$?: BehaviorSubject<boolean>): MetadataSource<LinkEntityResponseModel> {
@@ -284,27 +296,15 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     );
   }
 
-  /** The values a node holds for the three attributes of its join, as they change. */
-  private joinOf$(node: QueryNode) {
-    const value$ = (attributeData: IAttributeData) => node.attributes$.pipe(
-      map(attributes => attributes.find(attribute => attribute.editorName === attributeData.EditorName)),
-      distinctUntilChanged(),
-      switchMap(attribute => attribute ? attribute.value$ : of('')),
-      map(value => value ?? '')
-    );
-    return combineLatest([value$(AttributeData.Link.Entity), value$(AttributeData.Link.From), value$(AttributeData.Link.To)]).pipe(
-      map(([entity, from, to]) => ({ entity, from, to }))
-    );
-  }
-
   /** When the parent is the intersect link of an N:N pair of its own parent: the other half of that pair. */
   private secondHalves$(primaryKeys$: Observable<PrimaryKeyOf>): Observable<RelationOption[]> {
-    return this.parentEntity$().pipe(
-      switchMap(parent => parent?.tagName !== QueryNodeData.Link.TagName ? of([] as RelationOption[]) : parent.parentEntity$().pipe(
-        switchMap(grandparent => !grandparent ? of([] as RelationOption[]) : combineLatest([
-          parentEntityMetadata$<LinkEntityResponseModel>(this.checks, grandparent.id, this.linkEntitiesSource()),
+    return this.ownerId$(this.nodeId()).pipe(
+      switchMap(parentId => !parentId ? of([] as RelationOption[]) : this.ownerId$(parentId).pipe(
+        // The entity of the fetch has no entity above it, so a parent that has one is a link-entity
+        switchMap(grandparentId => !grandparentId ? of([] as RelationOption[]) : combineLatest([
+          parentEntityMetadata$<LinkEntityResponseModel>(this.checks, grandparentId, this.linkEntitiesSource()),
           primaryKeys$,
-          this.joinOf$(parent)
+          this.store.node$(parentId).pipe(map(linkJoinOf), distinctUntilChanged(sameJoin))
         ]).pipe(
           map(([linkEntities, keyOf, intersect]) => secondHalves(relationOptions(linkEntities, keyOf).manyToMany, intersect))
         ))
@@ -317,8 +317,8 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   private setupRelationships() {
     const primaryKeys$ = this.primaryKeys$();
 
-    this.linkEntities$ = this.parentEntity$().pipe(
-      switchMap(parent => parentEntityMetadata$<LinkEntityResponseModel>(this.checks, parent?.id, this.linkEntitiesSource(this.isLoadingLinkEntities$, this.relationshipsFailed$))),
+    this.linkEntities$ = this.ownerId$(this.nodeId()).pipe(
+      switchMap(parentId => parentEntityMetadata$<LinkEntityResponseModel>(this.checks, parentId, this.linkEntitiesSource(this.isLoadingLinkEntities$, this.relationshipsFailed$))),
       takeUntilDestroyed(this.destroyRef)
     );
 
@@ -335,12 +335,9 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
       })
     );
 
-    this.parentName$ = this.parentEntity$().pipe(
-      switchMap(parent => parent ? parent.attributes$.pipe(
-        map(attributes => attributes.find(attribute => attribute.editorName === AttributeData.Entity.Name.EditorName)),
-        distinctUntilChanged(),
-        switchMap(attribute => attribute ? attribute.value$ : of(''))
-      ) : of('')),
+    this.parentName$ = this.ownerId$(this.nodeId()).pipe(
+      switchMap(parentId => parentId ? this.store.attribute$(parentId, AttributeData.Entity.Name.EditorName) : of('')),
+      map(name => name ?? ''),
       distinctUntilChanged(),
       takeUntilDestroyed(this.destroyRef)
     );
@@ -388,14 +385,14 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   private setupFromAttributeAutocomplete() {
     // Only for a valid name: a name being typed is not looked up
-    const attributes$ = validEntityMetadata$(this.checks, this.selectedNode().id, this.joinAttributes(this.isLoadingFromAttributes$));
+    const attributes$ = validEntityMetadata$(this.checks, this.nodeId(), this.joinAttributes(this.isLoadingFromAttributes$));
 
     this.filteredFromAttributes$ = warm$(suggestions$(this.fromAttributeFormControl, attributes$), this.destroyRef);
   }
 
   private setupToAttributeAutocomplete() {
-    const attributes$ = this.parentEntity$().pipe(
-      switchMap(parent => parentEntityMetadata$(this.checks, parent?.id, this.joinAttributes(this.isLoadingToAttributes$))));
+    const attributes$ = this.ownerId$(this.nodeId()).pipe(
+      switchMap(parentId => parentEntityMetadata$(this.checks, parentId, this.joinAttributes(this.isLoadingToAttributes$))));
 
     this.filteredToAttributes$ = warm$(suggestions$(this.toAttributeFormControl, attributes$), this.destroyRef);
   }
@@ -452,12 +449,9 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   // ---- The card ----
 
   private setupCard() {
-    const name$ = this.attributeValue$(AttributeData.Link.Entity);
-    const from$ = this.attributeValue$(AttributeData.Link.From);
-    const to$ = this.attributeValue$(AttributeData.Link.To);
-
     const hasEnvironment$ = this.session.environment$.pipe(map(environment => !!environment), distinctUntilChanged());
-    const parentCouldNotCheck$ = this.parentEntity$().pipe(switchMap(parent => entityNameCouldNotBeChecked$(this.checks, parent)), distinctUntilChanged());
+    const parentCouldNotCheck$ = this.ownerId$(this.nodeId()).pipe(
+      switchMap(parentId => entityNameCouldNotBeChecked$(this.checks, parentId)), distinctUntilChanged());
 
     this.relationshipsUnavailable$ = combineLatest([
       hasEnvironment$, parentCouldNotCheck$, this.parentIsValid$, this.isLoadingLinkEntities$, this.relationshipsFailed$
@@ -469,26 +463,28 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     this.entitiesEmptyReason$ = emptyListReason$(hasEnvironment$, this.isLoadingEntities$, this.entitiesFailed$);
 
     this.card$ = combineLatest([
-      this.mode$, this.parentName$, this.parentIsValid$, this.isLoadingLinkEntities$, name$, from$, to$,
+      this.mode$, this.parentName$, this.parentIsValid$, this.isLoadingLinkEntities$,
+      // Name, From and To from one stream: a command changes them at once. The link to the target is under this node too
+      this.store.node$(this.nodeId()),
       // Before the relationships arrive the card already says that they are loading
       this.latestOptions$.pipe(startWith([] as RelationOption[])), this.note$, this.dissolved$,
-      // The link to the target under an intersect link is a node of its own: the card follows the tree
-      this.nodeTree.treeChanged$.pipe(startWith(undefined)),
       hasEnvironment$, parentCouldNotCheck$, this.relationshipsFailed$
     ]).pipe(
       // From and To that match a relationship make it the remembered one, whichever way they got there
-      tap(([, , , , name, from, to, options]) => {
-        const match = findMatch(options, name, from, to);
+      tap(([, , , , node, options]) => {
+        const { entity, from, to } = linkJoinOf(node);
+        const match = findMatch(options, entity, from, to);
         if (match) {
-          this.relationMemory.remember(this.selectedNode(), match);
+          this.relationMemory.remember(this.nodeId(), match);
         }
       }),
-      map(([mode, parentName, parentIsValid, loading, name, from, to, options, note, dissolved, , hasEnvironment, parentCouldNotCheck, relationshipsFailed]) => {
+      map(([mode, parentName, parentIsValid, loading, node, options, note, dissolved, hasEnvironment, parentCouldNotCheck, relationshipsFailed]) => {
+        const { entity: name, from, to } = linkJoinOf(node);
         const match = findMatch(options, name, from, to);
-        const targetLinkPresent = match?.kind === 'N:N' ? !!findTargetLink(this.selectedNode(), match) : undefined;
+        const targetLinkPresent = match?.kind === 'N:N' ? !!linkCommands.findTargetLink(node, targetJoin(match)) : undefined;
         // Relationships that are listed came from an environment, even while the session has just lost it
         return describeJoin({ mode, parentName, parentIsValid, loading, hasEnvironment: hasEnvironment || options.length > 0, parentCouldNotCheck, relationshipsFailed,
-          name, from, to, options, note, dissolved, targetLinkPresent, remembered: this.relationMemory.get(this.selectedNode()) });
+          name, from, to, options, note, dissolved, targetLinkPresent, remembered: this.relationMemory.get(this.nodeId()) });
       }),
       takeUntilDestroyed(this.destroyRef)
     );
@@ -501,7 +497,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     };
 
     // An error of From or To is the one to fix first: the warning waits
-    this.typeWarnings$ = combineLatest([linkJoinWarnings$(this.checks.checks$, this.selectedNode().id, source), this.fromError$, this.toError$]).pipe(
+    this.typeWarnings$ = combineLatest([linkJoinWarnings$(this.checks.checks$, this.nodeId(), source), this.fromError$, this.toError$]).pipe(
       map(([messages, fromError, toError]) => fromError || toError ? [] : messages),
       takeUntilDestroyed(this.destroyRef)
     );
@@ -513,7 +509,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   }
 
   private setupErrors() {
-    this.errors = this.formErrors.create(this.selectedNode().id, {
+    this.errors = this.formErrors.create(this.nodeId(), {
       [AttributeData.Link.Entity.EditorName]: 'afterLeave',
       [AttributeData.Link.From.EditorName]: 'immediately',
       [AttributeData.Link.To.EditorName]: 'immediately',
@@ -538,35 +534,33 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   }
 
   private setupLinkTypeList() {
-    const node = this.selectedNode();
-    // The parent and the type of the parent change without this node changing: the tree reports both
-    const nodeChanged$ = merge(node.attributes$, this.nodeTree.treeChanged$).pipe(startWith(null));
+    // The parent and the type of the parent change without this node changing, so the whole tree is followed
+    const tree$ = this.store.tree$;
 
-    this.linkPlace$ = nodeChanged$.pipe(map(() => linkPlaceOf(node)), distinctUntilChanged());
+    this.linkPlace$ = tree$.pipe(map(tree => linkPlaceOf(indexOf(tree), this.nodeId())), distinctUntilChanged());
     this.linkTypeGroups$ = combineLatest([this.linkPlace$, this.attributeValue$(AttributeData.Link.Type)]).pipe(
       map(([place, type]) => linkTypeGroups(place, type.trim()))
     );
 
-    this.filtersOnlyNote$ = combineLatest([nodeChanged$, this.errors.field(AttributeData.Link.Type.EditorName).message$]).pipe(
-      map(([, error]) => error ? '' : this.filtersOnlyNote(node)),
+    this.filtersOnlyNote$ = combineLatest([tree$, this.errors.field(AttributeData.Link.Type.EditorName).message$]).pipe(
+      map(([tree, error]) => error ? '' : this.filtersOnlyNote(indexOf(tree))),
       distinctUntilChanged()
     );
   }
 
-  private filtersOnlyNote(node: QueryNode): string {
-    const type = this.currentValue(AttributeData.Link.Type).trim().toLowerCase();
-    if (!isFilteringLink(node) && !['exists', 'in'].includes(type)) return '';
+  private filtersOnlyNote(index: TreeIndex): string {
+    const link = index.byId.get(this.nodeId());
+    const type = (link && attributeValue(link, AttributeData.Link.Type.EditorName) || '').trim().toLowerCase();
+    const filtering = isFilteringLink(index, this.nodeId());
+    if (!filtering && !['exists', 'in'].includes(type)) return '';
 
-    const pair = !type && isFilteringLink(node) ? pairTypeOf(node) : null;
+    const pair = !type && filtering ? pairTypeOf(index, this.nodeId()) : null;
     const note = 'Returns no columns of this table, only filters the parent rows';
     return pair ? `${note}. Link type of this N:N pair: ${pair.type}, set on ${pair.entity}` : note;
   }
 
   private attributeValue$(attributeData: IAttributeData): Observable<string> {
-    return this.selectedNode().attributes$.pipe(
-      map(attributes => attributes.find(attribute => attribute.editorName === attributeData.EditorName)),
-      distinctUntilChanged(),
-      switchMap(attribute => attribute ? attribute.value$ : of('')),
+    return this.store.attribute$(this.nodeId(), attributeData.EditorName).pipe(
       map(value => value ?? ''),
       takeUntilDestroyed(this.destroyRef)
     );
@@ -575,7 +569,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   // ---- Committing the entity ----
 
   private currentValue(attributeData: IAttributeData): string {
-    return this.selectedNode().findAttribute(attributeData.EditorName)?.value$.value ?? '';
+    return this.node.value(attributeData.EditorName) ?? '';
   }
 
   private currentName(): string {
@@ -612,22 +606,22 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     if (name.toLowerCase() === current.toLowerCase()) {
       // Only the case differs: the entity is the same, so From and To (and the remembered relation) stay,
       // but the name is sent as typed or picked, so it is written
-      this.selectedNode().setAttribute(AttributeData.Link.Entity, name);
+      this.node.dispatch(linkCommands.setLinkEntity(this.nodeId(), name));
       return;
     }
 
-    // The pair is read before From and To go; the name is written after them, so no relationship
-    // of the new entity that happens to use the same columns is remembered
-    const dissolved = this.dissolvePair();
-    if (dissolved) {
-      this.relationMemory.forget(this.selectedNode());
-    }
-    const cleared = this.clearJoinColumns();
-    this.selectedNode().setAttribute(AttributeData.Link.Entity, name);
+    this.unparsedEdits.run(() => {
+      const left = this.pairToLeave();
+      const cleared = !!(this.currentValue(AttributeData.Link.From) || this.currentValue(AttributeData.Link.To));
+      this.node.dispatch(linkCommands.setLinkEntity(this.nodeId(), name, { pairTarget: left?.target }));
+      if (left) {
+        this.relationMemory.forget(this.nodeId());
+      }
 
-    // Back to the entity of the remembered relationship: the card offers Restore instead of the note
-    const returned = !!offeredRelation(this.latestOptions, this.relationMemory.get(this.selectedNode()), name);
-    this.setNote(!returned && (cleared || dissolved) ? (name ? 'changed' : 'cleared') : null, dissolved);
+      // Back to the entity of the remembered relationship: the card offers Restore instead of the note
+      const returned = !!offeredRelation(this.latestOptions, this.relationMemory.get(this.nodeId()), name);
+      this.setNote(!returned && (cleared || left) ? (name ? 'changed' : 'cleared') : null, left?.dissolved);
+    });
   }
 
   private setNote(note: JoinNote, dissolved: PairDissolved | null = null) {
@@ -679,6 +673,9 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
     });
   }
 
+  // An action runs as a whole or not at all: after "Cancel" of the question about unparsed edits the memory,
+  // the card and the field stay as they were. Inside it a command is applied at once
+
   /** A real pick of a relationship: its entity, from and to are written together. */
   pickRelation(option: RelationOption) {
     this.unparsedEdits.run(() => {
@@ -687,50 +684,37 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
         return;
       }
 
-      // Before anything is overwritten: the pair this link was the intersect link of is read from it
-      const dissolved = this.dissolvePair();
+      const left = this.pairToLeave();
+      this.node.dispatch(linkCommands.pickRelation(this.nodeId(), nodeJoin(option), { pairTarget: left?.target }));
+      // Also when nothing changed: the field may still hold the search text
       this.entityNameFormControl.setValue(option.entity);
-      this.selectedNode().setAttribute(AttributeData.Link.Entity, option.entity);
-      this.selectedNode().setAttribute(AttributeData.Link.From, option.from);
-      this.selectedNode().setAttribute(AttributeData.Link.To, option.to);
-      this.relationMemory.remember(this.selectedNode(), option);
-      this.setNote('filled', dissolved);
+      this.relationMemory.remember(this.nodeId(), option);
+      this.setNote('filled', left?.dissolved);
     });
   }
 
   /** The N:N option this link is the intersect link of, as its values or, once they were edited, its memory say. */
   private currentJunctionOption(): RelationOption | null {
     const manyToMany = this.latestOptions.filter(option => option.kind === 'N:N');
-    const remembered = this.relationMemory.get(this.selectedNode());
+    const remembered = this.relationMemory.get(this.nodeId());
     return findMatch(manyToMany, this.currentName(), this.currentValue(AttributeData.Link.From), this.currentValue(AttributeData.Link.To))
       ?? (remembered?.kind === 'N:N' && nodeJoin(remembered).entity.toLowerCase() === this.currentName().toLowerCase() ? remembered : null);
   }
 
   /**
-   * A link that is the intersect link of an N:N pair stops being one: Intersect is cleared and the link to the
-   * target under it goes when it is empty. A link with anything in it is never removed.
+   * The N:N pair this link is the intersect link of and stops being with its next change: what the command is told,
+   * and what the card says. Read before the command, which removes the link to the target when it is empty.
    */
-  private dissolvePair(): PairDissolved | null {
-    const node = this.selectedNode();
+  private pairToLeave(): { target: JoinColumns; dissolved: PairDissolved } | null {
     const pair = this.currentJunctionOption();
     if (!pair) {
       return null;
     }
 
-    this.clearAttribute(node, AttributeData.Link.Intersect);
-    const targetLink = findTargetLink(node, pair);
-    const removedEmptyLink = !!targetLink && isEmptyLink(targetLink);
-    if (removedEmptyLink) {
-      this.nodeTree.removeNode(targetLink);
-    }
-
-    return { target: pair.entity, removedEmptyLink, keptLink: !!targetLink && !removedEmptyLink };
-  }
-
-  private clearAttribute(node: QueryNode, attributeData: IAttributeData) {
-    if (node.findAttribute(attributeData.EditorName)) {
-      node.removeAttribute(attributeData.EditorName);
-    }
+    const target = targetJoin(pair);
+    const link = linkCommands.findTargetLink(nodeOf(this.store.state, this.nodeId())!, target);
+    const removedEmptyLink = !!link && linkCommands.isEmptyLink(link);
+    return { target, dissolved: { target: pair.entity, removedEmptyLink, keptLink: !!link && !removedEmptyLink } };
   }
 
   /**
@@ -739,77 +723,43 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
    * changes to the new pair instead, and the link to the target under it follows.
    */
   private pickManyToMany(option: RelationOption) {
-    const node = this.selectedNode();
     const previous = this.currentJunctionOption();
     if (previous) {
-      this.changePair(node, previous, option);
+      this.changePair(previous, option);
       return;
     }
 
-    const linkType = this.currentValue(AttributeData.Link.Type);
-    const junction = option.junction!;
-    const intersectLink = this.nodeTree.insertLinkAbove(node, [
-      [AttributeData.Link.Entity, junction.entity],
-      [AttributeData.Link.From, junction.from],
-      [AttributeData.Link.To, junction.to],
-      [AttributeData.Link.Intersect, 'true'],
-      ...(linkType ? [[AttributeData.Link.Type, linkType] as [IAttributeData, string]] : [])
-    ]);
-
-    // The link type and Intersect belong to the intersect link now; only outer goes on to the target
-    this.clearAttribute(node, AttributeData.Link.Intersect);
-    if (linkType !== 'outer') {
-      this.clearAttribute(node, AttributeData.Link.Type);
-    }
-
+    const pair = { intersect: option.junction!, target: targetJoin(option) };
+    this.node.dispatch(linkCommands.pickManyToMany(this.nodeId(), pair));
     this.entityNameFormControl.setValue(option.entity);
-    node.setAttribute(AttributeData.Link.Entity, option.entity);
-    node.setAttribute(AttributeData.Link.From, option.from);
-    node.setAttribute(AttributeData.Link.To, option.to);
-    this.relationMemory.remember(intersectLink, option);
-    this.relationMemory.remember(node, { ...option, kind: 'N:N half' });
+    // The intersect link the command made is the parent of this node now
+    this.rememberPair(indexOf(this.store.state.tree).parentOf.get(this.nodeId())!.id, this.nodeId(), option);
     this.setNote('filled');
   }
 
-  private changePair(intersectLink: QueryNode, previous: RelationOption, option: RelationOption) {
-    const targetLink = findTargetLink(intersectLink, previous);
-    const junction = option.junction!;
+  private changePair(previous: RelationOption, option: RelationOption) {
+    const pair = { intersect: option.junction!, target: targetJoin(option) };
+    const hadTarget = !!linkCommands.findTargetLink(nodeOf(this.store.state, this.nodeId())!, targetJoin(previous));
 
-    this.entityNameFormControl.setValue(junction.entity);
-    intersectLink.setAttribute(AttributeData.Link.Entity, junction.entity);
-    intersectLink.setAttribute(AttributeData.Link.From, junction.from);
-    intersectLink.setAttribute(AttributeData.Link.To, junction.to);
-    intersectLink.setAttribute(AttributeData.Link.Intersect, 'true');
-    this.relationMemory.remember(intersectLink, option);
-
-    if (!targetLink) {
-      this.addTargetLink(option);
-      return;
+    this.node.dispatch(linkCommands.changePair(this.nodeId(), pair, targetJoin(previous)));
+    this.entityNameFormControl.setValue(pair.intersect.entity);
+    // The command selects the link to the target
+    this.rememberPair(this.nodeId(), this.store.state.selectedId, option);
+    if (!hadTarget) {
+      this.uiEvents.requestFormFocus('first-empty');
     }
+  }
 
-    const target = targetJoin(option);
-    targetLink.setAttribute(AttributeData.Link.Entity, target.entity);
-    targetLink.setAttribute(AttributeData.Link.From, target.from);
-    targetLink.setAttribute(AttributeData.Link.To, target.to);
-    this.relationMemory.remember(targetLink, { ...option, kind: 'N:N half' });
-    this.nodeTree.selectedNode$ = targetLink;
+  private rememberPair(intersectId: string, targetId: string, option: RelationOption) {
+    this.relationMemory.remember(intersectId, option);
+    this.relationMemory.remember(targetId, { ...option, kind: 'N:N half' });
   }
 
   /** Adds the link to the target of an N:N option under this intersect link and selects it. */
   addTargetLink(option: RelationOption) {
     this.unparsedEdits.run(() => {
-      const node = this.selectedNode();
-      const target = targetJoin(option);
-      const targetLink = this.nodeTree.addNode(QueryNodeData.Link.NodeName, node);
-
-      targetLink.setAttribute(AttributeData.Link.Entity, target.entity);
-      targetLink.setAttribute(AttributeData.Link.From, target.from);
-      targetLink.setAttribute(AttributeData.Link.To, target.to);
-      // A parent row without a pair stays in the result only when the link under it is outer too
-      if (this.currentValue(AttributeData.Link.Type) === 'outer') {
-        targetLink.setAttribute(AttributeData.Link.Type, 'outer');
-      }
-      this.relationMemory.remember(targetLink, { ...option, kind: 'N:N half' });
+      this.node.dispatch(linkCommands.addTargetLink(this.nodeId(), targetJoin(option)));
+      this.relationMemory.remember(this.store.state.selectedId, { ...option, kind: 'N:N half' });
       this.uiEvents.requestFormFocus('first-empty');
     });
   }
@@ -817,24 +767,11 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   /** Puts From and To back to the relationship the user left; the entity stays. */
   restoreRelation(option: RelationOption) {
     this.unparsedEdits.run(() => {
-      const join = nodeJoin(option);
-      this.selectedNode().setAttribute(AttributeData.Link.From, join.from);
-      this.selectedNode().setAttribute(AttributeData.Link.To, join.to);
+      this.node.dispatch(linkCommands.restoreRelation(this.nodeId(), nodeJoin(option)));
       this.setNote('restored');
     });
     // The button leaves with the broken card: the focus goes to the card, which says what happened
     this.focusField('link-join-status');
-  }
-
-  private clearJoinColumns(): boolean {
-    let cleared = false;
-    for (const column of [AttributeData.Link.From, AttributeData.Link.To]) {
-      if (this.currentValue(column)) {
-        this.selectedNode().setAttribute(column, '');
-        cleared = true;
-      }
-    }
-    return cleared;
   }
 
   // There is no event of a pick in the autocomplete: typing and picking both change its value. Enter is read
@@ -870,17 +807,13 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   // ---- Bindings and initial values ----
 
   private setupBindings() {
-    // The node follows the field only when it is committed; here the field follows the node
-    const selectedNode = this.selectedNode();
     // Before every subscriber of the controls: the question comes with the first change of a control
     this.unparsedEdits.guardControls(
       this.entityNameFormControl, this.fromAttributeFormControl, this.toAttributeFormControl, this.linkTypeFormControl,
       this.aliasFormControl, this.intersectFormControl, this.visibleFormControl);
 
-    bindControlToAttribute(this.entityNameFormControl, selectedNode, AttributeData.Link.Entity, this.destroyRef, {
-      canWrite: () => false,
-      changeDetector: this.cdr
-    });
+    // The node follows the field only when it is committed; here the field follows the node
+    this.node.follow(this.entityNameFormControl, AttributeData.Link.Entity.EditorName, { changeDetector: this.cdr });
 
     // Emptying the field clears the entity at once (a typed name is applied on Enter or blur)
     this.entityNameFormControl.valueChanges.pipe(
@@ -892,10 +825,10 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
       }
     });
 
-    bindControlToAttribute(this.fromAttributeFormControl, selectedNode, AttributeData.Link.From, this.destroyRef, { changeDetector: this.cdr });
-    bindControlToAttribute(this.toAttributeFormControl, selectedNode, AttributeData.Link.To, this.destroyRef, { changeDetector: this.cdr });
-    bindControlToAttribute(this.linkTypeFormControl, selectedNode, AttributeData.Link.Type, this.destroyRef, { changeDetector: this.cdr });
-    bindControlToAttribute(this.aliasFormControl, selectedNode, AttributeData.Link.Alias, this.destroyRef, { changeDetector: this.cdr });
+    this.node.bind(this.fromAttributeFormControl, AttributeData.Link.From.EditorName, { changeDetector: this.cdr });
+    this.node.bind(this.toAttributeFormControl, AttributeData.Link.To.EditorName, { changeDetector: this.cdr });
+    this.node.bind(this.linkTypeFormControl, AttributeData.Link.Type.EditorName, { changeDetector: this.cdr });
+    this.node.bind(this.aliasFormControl, AttributeData.Link.Alias.EditorName, { changeDetector: this.cdr });
 
     // An edit of From or To is the user's own: what the card said about the last change is out of date
     for (const control of [this.fromAttributeFormControl, this.toAttributeFormControl]) {
@@ -907,11 +840,7 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
   }
 
   private bindCheckbox(control: FormControl<boolean | null>, attributeData: IAttributeData) {
-    bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
-      fromModel: value => isFetchXmlTrue(value),
-      toModel: value => value.toString(),
-      canWrite: () => control.dirty
-    });
+    this.node.bind<boolean>(control, attributeData.EditorName, { fromModel: value => isFetchXmlTrue(value), changeDetector: this.cdr });
   }
 
   advancedSummary(): string {
