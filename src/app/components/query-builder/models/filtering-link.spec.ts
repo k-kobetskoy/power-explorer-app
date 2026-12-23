@@ -8,14 +8,13 @@ import { columnInFilteringLinkError, isFilteringLink, linkTypeError, pairTypeOf 
 import { canAddSiblingNode } from '../control-panel/query-forms/helpers/condition-operator';
 import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { ValidationResult } from '../services/validation.service';
+import { currentChecks, errorDetailsOfNode, errorsOfNode } from '../services/query-checks-testing';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
 
 describe('a link that only filters the parent rows (PER-70)', () => {
   let nodeTree: NodeTreeService;
   let parseService: XmlParseService;
   let view: EditorView;
-  let treeResult: ValidationResult;
 
   const link = (type: string, body = '', name = 'contact') =>
     `<link-entity name="${name}" from="parentcustomerid" to="accountid"${type ? ` link-type="${type}"` : ''}>${body}</link-entity>`;
@@ -27,7 +26,6 @@ describe('a link that only filters the parent rows (PER-70)', () => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     nodeTree = TestBed.inject(NodeTreeService);
     parseService = TestBed.inject(XmlParseService);
-    nodeTree.validationResult$.subscribe(result => treeResult = result);
   });
 
   afterEach(() => view?.destroy());
@@ -194,90 +192,69 @@ describe('a link that only filters the parent rows (PER-70)', () => {
     }));
   });
 
-  describe('the validators', () => {
-    const errorsOf = (node: QueryNode) => {
-      let latest: ValidationResult;
-      node.validationResult$.subscribe(result => latest = result);
-      tick(50);
-      return () => latest;
-    };
+  describe('the checks', () => {
+    const queryErrors = () => currentChecks().problems.map(problem => problem.message);
 
     it('mark a link of the wrong type on its Link type field, and Execute stays off until it is fixed', fakeAsync(() => {
       parse(query(filter(link('inner'))));
-      const result = errorsOf(links()[0]);
-
-      expect(result().errors).toContain(insideFilterMessage('inner'));
-      expect(result().targets![result().errors.indexOf(insideFilterMessage('inner'))].field).toBe('link-type');
-      expect(treeResult.isValid).toBe(false);
+      expect(errorDetailsOfNode(links()[0]).find(error => error.message === insideFilterMessage('inner'))?.field).toBe('link-type');
+      expect(currentChecks().canExecute).toBe(false);
 
       links()[0].setAttribute(LinkAttributeData.Type, 'any');
-      tick(50);
-      expect(result().errors).not.toContain(insideFilterMessage('inner'));
-      expect(treeResult.errors).not.toContain(insideFilterMessage('inner'));
+      expect(errorsOfNode(links()[0])).not.toContain(insideFilterMessage('inner'));
+      expect(queryErrors()).not.toContain(insideFilterMessage('inner'));
       flush();
     }));
 
     it('mark a link in a filter without a type, and clear it when a type is picked', fakeAsync(() => {
       parse(query(filter(link(''))));
-      const result = errorsOf(links()[0]);
-      expect(result().errors).toContain(NEEDS_TYPE);
+      expect(errorsOfNode(links()[0])).toContain(NEEDS_TYPE);
 
       links()[0].setAttribute(LinkAttributeData.Type, 'not all');
-      tick(50);
-      expect(result().errors).not.toContain(NEEDS_TYPE);
+      expect(errorsOfNode(links()[0])).not.toContain(NEEDS_TYPE);
       flush();
     }));
 
     it('mark a filter type under another link, and clear it when the link above gets another place', fakeAsync(() => {
       parse(query(link('outer', link('any'))));
       const inner = links()[1];
-      const result = errorsOf(inner);
-      expect(result().errors).toContain(typeMessage('any'));
+      expect(errorsOfNode(inner)).toContain(typeMessage('any'));
 
       inner.setAttribute(LinkAttributeData.Type, 'inner');
-      tick(50);
-      expect(result().errors).not.toContain(typeMessage('any'));
+      expect(errorsOfNode(inner)).not.toContain(typeMessage('any'));
       flush();
     }));
 
     it('mark the Attribute of a link when its type becomes a filter type, and clear it when the type changes back', fakeAsync(() => {
       parse(attributeInLink('outer'));
       const attribute = nodes('attribute')[1];
-      const result = errorsOf(attribute);
       const message = `Attribute is not allowed here: the link to 'contact' only filters the parent rows.`;
-      expect(result().errors).not.toContain(message);
+      expect(errorsOfNode(attribute)).not.toContain(message);
 
       links()[0].setAttribute(LinkAttributeData.Type, 'any');
-      tick(50);
-      expect(result().errors).toContain(message);
-      expect(result().targets?.[result().errors.indexOf(message)]?.field ?? '').toBe('');
-      expect(treeResult.isValid).toBe(false);
+      expect(errorDetailsOfNode(attribute).find(error => error.message === message)?.field).toBe('');
+      expect(currentChecks().canExecute).toBe(false);
 
       links()[0].setAttribute(LinkAttributeData.Type, 'outer');
-      tick(50);
-      expect(result().errors).not.toContain(message);
+      expect(errorsOfNode(attribute)).not.toContain(message);
       flush();
     }));
 
     it('mark an error of a link below when the type of the link above changes', fakeAsync(() => {
       parse(query(link('any', link(''))));
       const inner = links()[1];
-      const result = errorsOf(inner);
-      expect(result().errors).toEqual([]);
+      expect(errorsOfNode(inner)).toEqual([]);
 
       links()[0].setAttribute(LinkAttributeData.Type, 'outer');
       links()[1].setAttribute(LinkAttributeData.Type, 'all');
-      tick(50);
-      expect(result().errors).toContain(typeMessage('all'));
+      expect(errorsOfNode(inner)).toContain(typeMessage('all'));
       flush();
     }));
 
     it('mark Order and All Attributes of a filtering link too', fakeAsync(() => {
       parse(query(link('not any', '<all-attributes /><order attribute="fullname" />')));
-      const all = errorsOf(nodes('all-attributes')[0]);
-      const order = errorsOf(nodes('order')[0]);
-      expect(all().errors).toContain(`All Attributes is not allowed here: the link to 'contact' only filters the parent rows.`);
-      expect(order().errors).toContain(`Order is not allowed here: the link to 'contact' only filters the parent rows.`);
+      expect(errorsOfNode(nodes('all-attributes')[0])).toContain(`All Attributes is not allowed here: the link to 'contact' only filters the parent rows.`);
+      expect(errorsOfNode(nodes('order')[0])).toContain(`Order is not allowed here: the link to 'contact' only filters the parent rows.`);
       flush();
     }));
   });

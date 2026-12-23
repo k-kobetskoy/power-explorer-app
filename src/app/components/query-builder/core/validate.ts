@@ -3,7 +3,7 @@
  * A caller loads what `needs` lists and runs it again with the new metadata.
  */
 import { findAttributeType, NODE_TYPES } from '../models/node-types';
-import { couldNotCheck } from '../models/validation-result';
+import { couldNotCheckMessage } from '../models/could-not-check';
 import { ATTRIBUTE_RULES } from './attribute-rules';
 import { isConsequenceError } from './consequence-errors';
 import { Metadata, MetadataNeed } from './metadata';
@@ -103,7 +103,7 @@ function run(rule: () => readonly Finding[]): readonly Finding[] {
     return rule();
   } catch (error) {
     console.error('Validation rule failed:', error);
-    return [{ message: couldNotCheck(error).errors[0], couldNotCheck: true }];
+    return [{ message: couldNotCheckMessage(error), couldNotCheck: true }];
   }
 }
 

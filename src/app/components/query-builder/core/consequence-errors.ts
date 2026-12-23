@@ -1,6 +1,5 @@
 /**
  * Errors that only follow from another error, which is reported on its own node: Execute does not list them.
- * The same texts as services/attribute-services/validators/consequence-errors.ts, until the old validation is gone.
  */
 export const PARENT_ENTITY_NOT_VALID = 'Parent entity is not valid';
 export const LINK_ENTITY_NAME_NOT_VALID = 'Link entity name is not valid';

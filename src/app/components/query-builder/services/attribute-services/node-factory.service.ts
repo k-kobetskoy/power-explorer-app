@@ -5,11 +5,9 @@ import { INodeData, QueryNodeData } from '../../models/constants/query-node-data
 import { NODE_TYPES, findNodeTypeByLabel } from '../../models/node-types';
 import { AttributeTreeViewDisplayStyle } from '../../models/constants/attribute-tree-view-display-style';
 import { AttributeNames } from '../../models/constants/attribute-names';
-import { ValidationService } from '../../services/validation.service';
 import { Observable, switchMap, of, combineLatest, map, takeUntil, distinctUntilChanged, startWith, catchError } from 'rxjs';
 import { EntityEntityService } from '../entity-services/entity-entity.service';
 import { AttributeFactoryService } from './attribute-factory.service';
-import { ValidatorCatalogService } from './validator-catalog.service';
 
 /** Creates nodes and their attributes from the node type registry (models/node-types.ts). */
 @Injectable({ providedIn: 'root' })
@@ -17,8 +15,6 @@ export class NodeFactoryService {
 
   constructor(
     private attributeFactory: AttributeFactoryService,
-    private validatorCatalog: ValidatorCatalogService,
-    private validationService: ValidationService,
     private entityService: EntityEntityService,
   ) { }
 
@@ -26,17 +22,10 @@ export class NodeFactoryService {
     const nodeData: INodeData = QueryNodeData.getNodeData(nodeName);
     const nodeType = findNodeTypeByLabel(nodeName);
 
-    const node = new QueryNode(
-      nodeData,
-      this.attributeFactory,
-      this.validatorCatalog.getNodeValidators(nodeType?.validators),
-      rootNode
-    );
+    const node = new QueryNode(nodeData, this.attributeFactory, rootNode);
 
     node.nodeDisplayValue$ = this.createNodeDisplayValueObservable(node);
     node.nodeLabelParts$ = this.createNodeLabelPartsObservable(node);
-
-    node.validationResult$ = this.validationService.setupNodeValidation(node);
 
     if (nodeType && (nodeType.tag === NODE_TYPES.entity.tag || nodeType.tag === NODE_TYPES['link-entity'].tag)) {
       this.trackEntitySetName(node);
@@ -51,7 +40,7 @@ export class NodeFactoryService {
 
   /**
    * Keeps node.entitySetName$ in step with the entity name: null while the name is missing or is not an
-   * entity of the environment. Independent of validation, so it does not depend on who subscribes to it.
+   * entity of the environment. Independent of validation.
    */
   private trackEntitySetName(node: QueryNode): void {
     node.attributes$.pipe(
@@ -63,7 +52,7 @@ export class NodeFactoryService {
         map(entities => entities.find(entity => entity.logicalName === entityName)?.entitySetName ?? null),
         // Drops the previous name's value while the entity list is still loading
         startWith<string | null>(null),
-        // A failed request is reported by the name validation; the next name change asks again
+        // A failed request is reported by the checks of the name; the next name change asks again
         catchError(() => of<string | null>(null))
       )),
       takeUntil(node.destroyed$)

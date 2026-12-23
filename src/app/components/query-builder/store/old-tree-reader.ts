@@ -26,7 +26,8 @@ export function readOldTree(root: QueryNode): OldTreeContent {
   }
 
   const read = (node: QueryNode): ModelNode => createNode(node.id, node.tagName as NodeTag, {
-    attributes: node.attributes$.value.map(attribute => ({ name: attribute.editorName, value: attribute.value$.value })),
+    // A number input of a form writes a number, or null, into the old tree
+    attributes: node.attributes$.value.map(attribute => ({ name: attribute.editorName, value: String(attribute.value$.value ?? '') })),
     children: childrenByParent.get(node)?.map(read),
     comments: node.comments && { before: [...node.comments.before], after: [...node.comments.after], inside: [...node.comments.inside] },
     disabled: node.disabled

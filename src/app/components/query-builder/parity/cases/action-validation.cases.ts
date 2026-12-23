@@ -1,4 +1,4 @@
-/** What the checks say after an action, where the new model will say something else (D1, D2, D5). */
+/** What the checks say after an action. D1, D2 and D5 mark what the new validation changed on purpose. */
 import { Action, ActionVerdicts } from '../action-types';
 import { ServerBehaviour } from '../case-types';
 import { accountQuery, attr, condition, filter, link, off } from './rendered-xml';
@@ -30,8 +30,8 @@ export const actionValidationCases: ActionValidationCase[] = [
     name: 'turning off the link that a condition compares with',
     xml: comparesWithLink,
     actions: [{ turnOff: 'entity/link-entity', via: 'row' }],
-    // The checks start over, but the condition keeps its old verdict
-    expected: { ...valid, executableChanges: [false, true] },
+    // The condition that compares with the link is checked again
+    expected: { ...valid, executableChanges: [false], canExecute: false, errors: offLinkNamed },
     quirk: 'D1',
   },
   {
@@ -45,8 +45,8 @@ export const actionValidationCases: ActionValidationCase[] = [
     xml: accountQuery(attr('name')),
     serverThen: { columns: 'wait' },
     actions: [{ write: 'name', on: 'entity', text: 'contact' }],
-    // `contact` has no `name` column
-    expected: { ...valid, requests: ['columns:contact'] },
+    // Not an error yet: that `contact` has no `name` column is known when its list arrives
+    expected: { ...valid, executableChanges: [false], canExecute: false, checking: ['entity/attribute'], requests: ['columns:contact'] },
     quirk: 'D2',
   },
   {
@@ -54,7 +54,7 @@ export const actionValidationCases: ActionValidationCase[] = [
     xml: accountQuery(attr('name')),
     serverThen: { columns: 'wait' },
     actions: [{ write: 'name', on: 'entity', text: 'contact' }, { write: 'name', on: 'entity/attribute', text: 'nothing' }],
-    expected: { ...valid, requests: ['columns:contact'] },
+    expected: { ...valid, executableChanges: [false], canExecute: false, checking: ['entity/attribute'], requests: ['columns:contact'] },
     quirk: 'D2',
   },
   {
@@ -67,15 +67,15 @@ export const actionValidationCases: ActionValidationCase[] = [
     name: 'closing all nodes',
     xml: accountQuery(link(contactLink, attr('fullname'))),
     actions: [{ collapseAll: true }],
-    // Execute is off for a moment while the checks start over
-    expected: { ...valid, executableChanges: [false, true] },
+    // Closing a node checks nothing again
+    expected: valid,
     quirk: 'D5',
   },
   {
     name: 'opening all nodes',
     xml: accountQuery(link(contactLink, attr('fullname'))),
     actions: [{ expandAll: true }],
-    expected: { ...valid, executableChanges: [false, true] },
+    expected: valid,
     quirk: 'D5',
   },
 ];

@@ -3,7 +3,7 @@ import { BehaviorSubject, Observable, Subscription, filter, pairwise, take } fro
 import { isSameAccount } from 'src/app/services/data-sorage/cache-storage.service';
 import { SessionStore } from 'src/app/services/session-store';
 import { Lookup, Metadata, MetadataKey, NO_METADATA, metadataKeyId } from '../core/metadata';
-import { couldNotCheck } from '../models/validation-result';
+import { couldNotCheckMessage } from '../models/could-not-check';
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
 import { EntityEntityService } from './entity-services/entity-entity.service';
 
@@ -30,9 +30,10 @@ export class MetadataSnapshotService implements OnDestroy {
     const session = inject(SessionStore);
     this.snapshots = new BehaviorSubject(this.takeSnapshot());
     this.subscriptions.add(this.entityService.changes$.subscribe(() => this.reset()));
-    // The metadata cache drops its lists for another account, and so must this
+    // The metadata cache drops its lists for another account, and so must this. A logout clears the account before the
+    // environment: nothing is published then, or the lists would be asked for without an account
     this.subscriptions.add(session.account$.pipe(pairwise(), filter(([previous, next]) => !isSameAccount(previous, next)))
-      .subscribe(() => this.reset()));
+      .subscribe(([, next]) => next ? this.reset() : this.drop()));
   }
 
   get current(): Metadata {
@@ -42,6 +43,11 @@ export class MetadataSnapshotService implements OnDestroy {
   /** The current snapshot, then a new one after each change. */
   get metadata$(): Observable<Metadata> {
     return this.snapshots.asObservable();
+  }
+
+  /** A list that failed is being asked for again. */
+  get retrying(): boolean {
+    return [...this.requests.keys()].some(id => this.lookups.get(id)?.state === 'failed');
   }
 
   /** Asks for the lists that were not asked for yet. */
@@ -77,7 +83,7 @@ export class MetadataSnapshotService implements OnDestroy {
       // A stream of the loader says nothing while a sign-in is awaited: the lookup stays 'loading'
       const request = this.source(key).pipe(take(1)).subscribe({
         next: data => this.answer(id, { state: 'loaded', data }),
-        error: error => this.answer(id, { state: 'failed', message: couldNotCheck(error).errors[0] })
+        error: error => this.answer(id, { state: 'failed', message: couldNotCheckMessage(error) })
       });
       if (!request.closed) {
         this.requests.set(id, request);
@@ -112,10 +118,14 @@ export class MetadataSnapshotService implements OnDestroy {
   }
 
   private reset(): void {
+    this.drop();
+    this.publish();
+  }
+
+  private drop(): void {
     this.requests.forEach(request => request.unsubscribe());
     this.requests.clear();
     this.lookups.clear();
-    this.publish();
   }
 
   private publish(): void {

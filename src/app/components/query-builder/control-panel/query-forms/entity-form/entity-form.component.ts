@@ -32,6 +32,7 @@ import { EntityColumnsNoteComponent } from '../shared/entity-columns-note.compon
 import { EmptyEntitiesComponent } from '../shared/empty-entities.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 const ENTITY_INPUT_ID = 'entity-name';
@@ -67,6 +68,7 @@ export class EntityFormComponent implements OnInit, OnDestroy {
     private destroyRef = inject(DestroyRef);
     private cdr = inject(ChangeDetectorRef);
     private formErrors = inject(FormErrorsFactory);
+    private checks = inject(QueryChecksService);
     private session = inject(SessionStore);
     private nodeTree = inject(NodeTreeService);
     private attributeService = inject(AttributeEntityService);
@@ -118,7 +120,8 @@ export class EntityFormComponent implements OnInit, OnDestroy {
 
         this.setupEntityAutocomplete();
         this.setupEmptyReason();
-        this.columnsNote$ = entityColumnsNote$(this.selectedNode(), this.nodeTree, columnListSourceOf(this.attributeService));
+        this.columnsNote$ = entityColumnsNote$(
+            this.selectedNode(), this.nodeTree, this.checks.entityName$(this.selectedNode().id), columnListSourceOf(this.attributeService));
     }
 
     ngOnDestroy() {

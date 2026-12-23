@@ -303,13 +303,19 @@ The scenarios for PER-240 guard the move to the new query model (epic PER-7). Ea
 
 The Parse **key** is not covered. It reads the editor before the form has written to it, so it loses a name in the Entity field (also of a link-entity) and a value in the list of values, which are applied on Enter or when the field is left, and whatever was typed a moment earlier in another field. The number of Undo steps of an action is not fixed: a test presses Undo until the field shows the old value.
 
+The scenarios for PER-245:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `validation-states.spec.ts`: while the columns of `account` are held back, a disabled Execute already lists a `top` that is out of range, and the column has no error icon; after the column list failed, an edit of one alias asks for it again and takes "Could not check" off the attribute, the condition and the order | PER-245 | metadata of `account` |
+
 ### Spec files per step of the epic
 
 Run the files of the step on the branch of its task. A form that moves to another step takes its `form-state-*` file with it. Names are without `.spec.ts`.
 
 | Step | Task | Spec files |
 |---|---|---|
-| 2.1 validation and Execute | PER-245 | `attribute-validation`, `condition-validation`, `condition-unknown-column`, `condition-value-format`, `alias-collisions`, `metadata-validators`, `order-condition-columns`, `entity-columns-note`, `link-entity-messages`, `form-errors`, `error-icon-tooltip`, `fetch-top-paging`, `aggregate-forms`, `execute-editor-text`, `execute-parse-shortcuts`, `form-state-order`, `form-state-link-entity` |
+| 2.1 validation and Execute | PER-245 | `attribute-validation`, `condition-validation`, `condition-unknown-column`, `condition-value-format`, `alias-collisions`, `metadata-validators`, `order-condition-columns`, `entity-columns-note`, `link-entity-messages`, `form-errors`, `error-icon-tooltip`, `fetch-top-paging`, `aggregate-forms`, `execute-editor-text`, `execute-parse-shortcuts`, `form-state-order`, `form-state-link-entity`, `validation-states` |
 | 2.2 editor, render, warnings, result columns | PER-246 | `fetchxml-parsing`, `fetchxml-round-trip`, `xml-placement`, `editor-completion`, `editor-keyboard`, `node-highlight`, `unparsed-edits`, `execute-query`, `execute-editor-text`, `result-and-dialogs`, `result-alias-with-dot`, `total-count-advanced`, `sort-hints`, `link-entity-types`, `selection-rules`, all `form-state-*` |
 | 2.3 tree panel, selection, action buttons | PER-247 | `builder-actions`, `selection-rules`, `node-highlight`, `quick-actions`, `nested-filter`, `link-in-filter`, `error-icon-tooltip`, `metadata-validators`, `unparsed-edits`, `execute-parse-shortcuts`, all `form-state-*` |
 | 3.1 fetch, entity, filter, order forms | PER-248 | `form-state-fetch`, `form-state-entity`, `form-state-filter`, `form-state-order`, `fetch-top-paging`, `total-count-advanced`, `filter-form`, `form-errors`, `sort-hints`, `entityname-field`, `order-condition-columns`, `metadata-validators`, `suggestion-order`, `builder-actions` |

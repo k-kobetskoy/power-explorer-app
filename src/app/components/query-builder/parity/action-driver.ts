@@ -16,7 +16,7 @@ import { STATUS_ICONS } from '../../shared/status-icons';
 import { CodeEditorComponent } from '../code-editor/code-editor.component';
 import { ControlPanelComponent } from '../control-panel/control-panel.component';
 import { BuilderCommandsService } from '../services/builder-commands.service';
-import { NodeTreeService } from '../services/node-tree.service';
+import { QueryChecksService } from '../services/query-checks.service';
 import { ShortcutDispatcherService } from '../services/shortcuts/shortcut-dispatcher.service';
 import { UnparsedEditsChoice, UnparsedEditsService } from '../services/unparsed-edits.service';
 import { TreePanelComponent } from '../tree-panel/tree-panel.component';
@@ -119,7 +119,7 @@ export class ActionDriver {
 
     const driver = new ActionDriver(builder, panes.map(([fixture]) => fixture), page, tree, panel, editor);
     TestBed.inject(UnparsedEditsService).questionOpened$.subscribe(() => driver.questions++);
-    TestBed.inject(NodeTreeService).validationResult$.pipe(map(result => result.isValid), distinctUntilChanged())
+    TestBed.inject(QueryChecksService).checks$.pipe(map(checks => checks.canExecute), distinctUntilChanged())
       .subscribe(executable => driver.executableChanges.push(executable));
     driver.settle();
 

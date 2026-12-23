@@ -109,8 +109,8 @@ export interface ActionCase {
   /** The states Redo goes through. Default: one press to `expected`. */
   redo?: Step[];
   /**
-   * Current behaviour that looks wrong. `D1` to `D9` are changes the new model makes on purpose
-   * (design note of PER-236, section 8); any other text describes a suspected bug.
+   * `D1` to `D11` are changes the new model makes on purpose (design note of PER-236, section 8): a case shows
+   * the new behaviour where the change is already made. Any other text describes a suspected bug.
    */
   quirk?: string;
 }

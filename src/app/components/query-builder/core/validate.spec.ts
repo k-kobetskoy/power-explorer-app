@@ -2,7 +2,7 @@ import {
   COLUMN_ENTITY_COULD_NOT_BE_CHECKED,
   LINK_ENTITY_COULD_NOT_BE_CHECKED,
   PARENT_ENTITY_COULD_NOT_BE_CHECKED
-} from '../services/attribute-services/validators/consequence-errors';
+} from './consequence-errors';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
 import { ATTRIBUTE_RULES } from './attribute-rules';
 import { Lookup, Metadata, NO_METADATA } from './metadata';

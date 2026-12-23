@@ -71,13 +71,12 @@ export const SCENARIOS: Scenarios[] = [
         then: [{ event: { server: {} }, expected: valid }]
       },
       {
-        name: 'hides the errors that are already known from Execute',
+        name: 'lists in Execute the errors that are already known',
         quirk: 'D3',
         xml: fetchOf('top="0"', `<entity name="account">${attribute('name="name"')}</entity>`), server: { entities: 'wait' },
         expected: {
           ...nameChecking,
-          errors: { fetch: [at('top', 'Must be a whole number from 1 to 5000 (now "0").')] },
-          executeErrors: {}
+          errors: { fetch: [at('top', 'Must be a whole number from 1 to 5000 (now "0").')] }
         },
         then: [{
           event: { server: {} },
@@ -195,13 +194,13 @@ export const SCENARIOS: Scenarios[] = [
         then: [{ event: { environment: 'other' }, expected: valid }]
       },
       {
-        name: 'another environment: the old columns are used until the new ones arrive',
+        name: 'another environment: waits for the new columns instead of using the old ones',
         quirk: 'D4',
         xml: account(attribute('name="revenue"')),
         expected: valid,
         then: [
           { event: { server: { columns: 'wait' } }, expected: valid },
-          { event: { environment: 'other' }, expected: valid },
+          { event: { environment: 'other' }, expected: { canExecute: false, checking: ['entity/attribute'] } },
           { event: { server: {} }, expected: { canExecute: false, errors: { 'entity/attribute': [at('name', NOT_A_COLUMN('revenue'))] } } },
         ]
       },

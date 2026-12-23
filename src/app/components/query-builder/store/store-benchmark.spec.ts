@@ -2,8 +2,8 @@
  * What the store costs on large queries. Prints the times (`--reporters verbose` shows them) and asserts only that
  * each measured step did its work: a time limit would fail on a slow machine.
  *
- * "Alone" is the store's own work. The other rows include what listens to the old tree (the checks of the whole
- * query), which the app pays for the same change today.
+ * "Alone" is the store's own work. The other rows include the pass of the checks over the whole query, which the
+ * app pays for the same change.
  */
 import { TestBed } from '@angular/core/testing';
 import { xml } from '@codemirror/lang-xml';
@@ -18,6 +18,7 @@ import { QueryNode } from '../models/query-node';
 import { newNodeId } from '../models/query-snapshot';
 import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
+import { QueryChecksService } from '../services/query-checks.service';
 import { QueryTreeBuilderService } from '../services/query-tree-builder.service';
 import { readFetchXml } from '../services/xml-parsing-services/fetch-xml-reader';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
@@ -110,10 +111,21 @@ describe('Store benchmark', () => {
       refresh.mockRestore();
 
       let added: QueryNode;
-      row('old way: one value', measure(SLOW, batch, index => write(`o${index}`)));
+      const checks = TestBed.inject(QueryChecksService);
+      // A write reaches the checks a microtask later: `current()` runs the waiting pass inside the timed step
+      row('old way: one value', measure(SLOW, batch, index => {
+        write(`o${index}`);
+        checks.current();
+      }));
       row('old way: insert a link', measure(SLOW, batch,
-        () => { added = nodeTree.addNode('Link Entity', root.next); },
-        () => nodeTree.removeNode(added)));
+        () => {
+          added = nodeTree.addNode('Link Entity', root.next);
+          checks.current();
+        },
+        () => {
+          nodeTree.removeNode(added);
+          checks.current();
+        }));
 
       const store = TestBed.inject(QueryStore);
       row('dispatch with history: one value', measure(SLOW, batch, index => store.dispatch(setAttribute(target.id, 'alias', `d${index}`))));
@@ -125,6 +137,7 @@ describe('Store benchmark', () => {
 
       expect(indexOf(store.state.tree).nodes.length).toBe(nodes.length);
       expect(oldTarget.findAttribute('alias')!.value$.value).toMatch(/^d\d+$/);
+      expect(checks.current()?.tree).toBe(store.state.tree);
     }, 120_000);
   }
 });
