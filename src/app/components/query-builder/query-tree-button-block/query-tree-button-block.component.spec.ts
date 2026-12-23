@@ -1,8 +1,7 @@
 import type { MockedObject } from 'vitest';
 import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { BehaviorSubject, NEVER, Subject, of } from 'rxjs';
-import { ValidationResult } from '../models/validation-result';
+import { BehaviorSubject, NEVER, Observable, Subject, of } from 'rxjs';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { QueryNode } from '../models/query-node';
 import { EditorTextService } from '../services/editor-text.service';
@@ -17,15 +16,23 @@ import { XmlExecutorService } from '../services/xml-executor.service';
 import { NodeTreeService } from '../services/node-tree.service';
 import { QueryRenderService } from '../services/query-render.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
+import { QueryChecks, QueryChecksService } from '../services/query-checks.service';
+import { NodeErrors } from '../models/node-errors';
 
 describe('QueryTreeButtonBlockComponent', () => {
   beforeEach(() => localStorage.removeItem('power-explorer.skip-validation-execute-source'));
   afterEach(() => localStorage.removeItem('power-explorer.skip-validation-execute-source'));
 
-  const invalid: ValidationResult = { isValid: false, errors: ['Entity name is required'] };
-  const valid: ValidationResult = { isValid: true, errors: [] };
+  const verdict = (canExecute: boolean, ...errors: string[]) =>
+    ({ canExecute, retrying: false, problems: errors.map(message => ({ message })) }) as unknown as QueryChecks;
+  const invalid = verdict(false, 'Entity name is required');
+  const valid = verdict(true);
 
-  function create(options: { validation?: ValidationResult, entity?: boolean } = {}) {
+  /** The checks as the test decides them. `validation$` is what the button reads, `errors$` what its hint lists. */
+  const fakeChecks = (validation$: Observable<QueryChecks>, current: () => QueryChecks | null, errors$: Observable<NodeErrors[]> = of([])) =>
+    ({ checks$: validation$, executeErrors$: errors$, current }) as unknown as QueryChecksService;
+
+  function create(options: { validation?: QueryChecks, entity?: boolean } = {}) {
     const entityNode = {} as QueryNode;
     const executor = {
       execute: vi.fn().mockName('XmlExecutorService.execute'),
@@ -35,9 +42,10 @@ describe('QueryTreeButtonBlockComponent', () => {
       renderXmlRequest: vi.fn().mockName('QueryRenderService.renderXmlRequest')
     } as unknown as MockedObject<QueryRenderService>;
     render.renderXmlRequest.mockReturnValue('<fetch />');
+    const checks = fakeChecks(options.validation ? of(options.validation) : NEVER, () => options.validation ?? null);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: QueryChecksService, useValue: checks }] });
     const tree = {
-      validationResult$: options.validation ? of(options.validation) : NEVER,
-      errorGroups$: of([]),
       getNodeTree: () => new BehaviorSubject({ root: { next: options.entity === false ? null : entityNode } })
     };
     const skipValidation = new SkipValidationService();
@@ -352,15 +360,18 @@ describe('QueryTreeButtonBlockComponent', () => {
     const EDITED_XML = '<fetch top="3" />';
 
     let dialog: FakeDialogService;
-    let validation$: BehaviorSubject<ValidationResult>;
-    let errorGroups$: BehaviorSubject<unknown[]>;
+    let validation$: BehaviorSubject<QueryChecks>;
+    let errorGroups$: BehaviorSubject<NodeErrors[]>;
     let editor: ReturnType<typeof registerFakeEditor>['editor'];
 
     function createWithEdits() {
       dialog = new FakeDialogService();
-      TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }] });
-      validation$ = new BehaviorSubject<ValidationResult>(valid);
-      errorGroups$ = new BehaviorSubject<unknown[]>([]);
+      validation$ = new BehaviorSubject(valid);
+      errorGroups$ = new BehaviorSubject<NodeErrors[]>([]);
+      const checks = fakeChecks(validation$, () => validation$.value, errorGroups$);
+      TestBed.configureTestingModule({
+        providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }, { provide: QueryChecksService, useValue: checks }]
+      });
       const entityNode = {} as QueryNode;
       const executor = {
         execute: vi.fn().mockName('XmlExecutorService.execute'),
@@ -371,7 +382,7 @@ describe('QueryTreeButtonBlockComponent', () => {
       } as unknown as MockedObject<QueryRenderService>;
       render.renderXmlRequest.mockReturnValue(TREE_XML);
       const nodeTree = new BehaviorSubject({ root: { next: entityNode } });
-      const tree = { validationResult$: validation$, errorGroups$, treeChanged$: new Subject<void>(), getNodeTree: () => nodeTree };
+      const tree = { treeChanged$: new Subject<void>(), getNodeTree: () => nodeTree };
       const skipValidation = TestBed.inject(SkipValidationService);
       const editorText = TestBed.inject(EditorTextService);
       const realTree = TestBed.inject(NodeTreeService);
@@ -390,7 +401,7 @@ describe('QueryTreeButtonBlockComponent', () => {
     /** Parse replaces the tree: until the names are checked the query is not valid, with no error to list. */
     function parseStartsChecking(): void {
       editor.parse.mockImplementation(() => {
-        validation$.next({ isValid: false, errors: [] });
+        validation$.next(verdict(false));
         errorGroups$.next([]);
         return { success: true, errors: [] };
       });
@@ -461,8 +472,8 @@ describe('QueryTreeButtonBlockComponent', () => {
       component.onExecuteClick();
       dialog.answer('parse');
       flushMicrotasks();
-      errorGroups$.next([{ node: null, errors: ['Entity name is required'] }]);
-      validation$.next({ isValid: false, errors: ['Entity name is required'] });
+      errorGroups$.next([{ node: null, errors: [{ message: 'Entity name is required', field: '', afterLeave: false }] }]);
+      validation$.next(invalid);
 
       expect(executor.execute).not.toHaveBeenCalled();
       expect(showHint).toHaveBeenCalledTimes(1);

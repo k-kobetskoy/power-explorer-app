@@ -4,7 +4,7 @@ import { xml } from '@codemirror/lang-xml';
 import { EditorState } from '@codemirror/state';
 import { AttributeData } from '../models/constants/attribute-data';
 import { LinkTypeOptions } from '../models/constants/ui/link-type-options';
-import { FILTER_TYPES } from '../services/attribute-services/validators/attributes/filter-type-validator.service';
+import { FILTER_TYPES } from '../models/constants/ui/filter-static-data';
 import { MetadataNames, NameSuggestion, attributeValueCompletion, attributeValues, createAttributeValueCompletion } from './attribute-value-completion';
 import { fetchXmlElementSpecs } from './code-editor.component';
 

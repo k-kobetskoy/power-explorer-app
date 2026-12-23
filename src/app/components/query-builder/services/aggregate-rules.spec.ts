@@ -7,9 +7,11 @@ import { QueryNode } from '../models/query-node';
 import { NodeTreeService } from './node-tree.service';
 import { XmlParseService } from './xml-parsing-services/xml-parse.service';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
-import { ValidationResult } from './validation.service';
+import { errorDetailsOfNode, errorsOfNode } from './query-checks-testing';
 import { findNodeWarnings, findQueryWarnings } from './query-warnings';
-import { NO_AGGREGATE_ROLE, TWO_AGGREGATE_ROLES } from './attribute-services/validators/nodes/attribute-node-aggregate-role-validator.service';
+
+const NO_AGGREGATE_ROLE = 'Choose Group by or a function. Every attribute of an aggregate query needs one.';
+const TWO_AGGREGATE_ROLES = 'Use either Group by or a function, not both.';
 
 describe('Aggregate query rules (PER-66)', () => {
   let nodeTree: NodeTreeService;
@@ -41,11 +43,7 @@ describe('Aggregate query rules (PER-66)', () => {
     return result;
   };
 
-  function resultOf(node: QueryNode): ValidationResult {
-    let result!: ValidationResult;
-    node.validationResult$.subscribe(value => result = value).unsubscribe();
-    return result;
-  }
+  const fieldsOf = (node: QueryNode) => errorDetailsOfNode(node).map(({ field, afterLeave }) => ({ field, afterLeave }));
 
   const query = (attribute: string, fetch = 'aggregate="true"') =>
     `<fetch ${fetch}><entity name="account">${attribute}</entity></fetch>`;
@@ -54,40 +52,38 @@ describe('Aggregate query rules (PER-66)', () => {
     it('asks for Group by or a function, after the user leaves the field', fakeAsync(() => {
       parse(query('<attribute name="name" alias="n" />'));
 
-      const result = resultOf(attributes()[0]);
-      expect(result.errors).toEqual([NO_AGGREGATE_ROLE]);
-      expect(result.targets).toEqual([{ field: 'aggregate', afterLeave: true }]);
+      expect(errorsOfNode(attributes()[0])).toEqual([NO_AGGREGATE_ROLE]);
+      expect(fieldsOf(attributes()[0])).toEqual([{ field: 'aggregate', afterLeave: true }]);
       flush();
     }));
 
     it('accepts a function, with 1 as well as true for Group by', fakeAsync(() => {
       parse(query('<attribute name="name" alias="n" groupby="1" /><attribute name="revenue" alias="r" aggregate="sum" />'));
 
-      attributes().forEach(node => expect(resultOf(node).isValid).toBe(true));
+      attributes().forEach(node => expect(errorsOfNode(node)).toEqual([]));
       flush();
     }));
 
     it('rejects both, at once', fakeAsync(() => {
       parse(query('<attribute name="name" alias="n" groupby="true" aggregate="count" />'));
 
-      const result = resultOf(attributes()[0]);
-      expect(result.errors).toEqual([TWO_AGGREGATE_ROLES]);
-      expect(result.targets).toEqual([{ field: 'aggregate' }]);
+      expect(errorsOfNode(attributes()[0])).toEqual([TWO_AGGREGATE_ROLES]);
+      expect(fieldsOf(attributes()[0])).toEqual([{ field: 'aggregate', afterLeave: false }]);
       flush();
     }));
 
     it('takes groupby="false" and "0" alone for no role, and with a function for both (Dataverse rejects it)', fakeAsync(() => {
       parse(query('<attribute name="name" alias="n" groupby="false" /><attribute name="city" alias="c" groupby="0" aggregate="count" />'));
 
-      expect(resultOf(attributes()[0]).errors).toEqual([NO_AGGREGATE_ROLE]);
-      expect(resultOf(attributes()[1]).errors).toEqual([TWO_AGGREGATE_ROLES]);
+      expect(errorsOfNode(attributes()[0])).toEqual([NO_AGGREGATE_ROLE]);
+      expect(errorsOfNode(attributes()[1])).toEqual([TWO_AGGREGATE_ROLES]);
       flush();
     }));
 
     it('says nothing in a query without Aggregate, where the role is an error of its own', fakeAsync(() => {
       parse(query('<attribute name="name" alias="n" />', ''));
 
-      expect(resultOf(attributes()[0]).isValid).toBe(true);
+      expect(errorsOfNode(attributes()[0])).toEqual([]);
       flush();
     }));
 
@@ -96,33 +92,33 @@ describe('Aggregate query rules (PER-66)', () => {
       const node = attributes()[0];
 
       node.setAttribute(AttributeData.Attribute.GroupBy, '');
-      expect(resultOf(node).errors).toEqual([NO_AGGREGATE_ROLE]);
+      expect(errorsOfNode(node)).toEqual([NO_AGGREGATE_ROLE]);
 
       node.setAttribute(AttributeData.Attribute.Aggregate, '');
-      expect(resultOf(node).errors).toEqual([NO_AGGREGATE_ROLE]);
+      expect(errorsOfNode(node)).toEqual([NO_AGGREGATE_ROLE]);
 
       node.setAttribute(AttributeData.Attribute.Aggregate, 'sum');
-      expect(resultOf(node).isValid).toBe(true);
+      expect(errorsOfNode(node)).toEqual([]);
       flush();
     }));
 
     it('follows Aggregate on the Fetch node', fakeAsync(() => {
       parse(query('<attribute name="name" alias="n" />'));
       const node = attributes()[0];
-      expect(resultOf(node).isValid).toBe(false);
+      expect(errorsOfNode(node)).not.toEqual([]);
 
       root().setAttribute(AttributeData.Root.Aggregate, 'false');
-      expect(resultOf(node).isValid).toBe(true);
+      expect(errorsOfNode(node)).toEqual([]);
 
       root().setAttribute(AttributeData.Root.Aggregate, 'true');
-      expect(resultOf(node).isValid).toBe(false);
+      expect(errorsOfNode(node)).not.toEqual([]);
       flush();
     }));
 
     it('keeps the error of a function on a query without Aggregate', fakeAsync(() => {
       parse(query('<attribute name="name" alias="n" aggregate="count" />', ''));
 
-      expect(resultOf(attributes()[0]).errors).toEqual(['Turn on Aggregate on the Fetch node to use an aggregate function']);
+      expect(errorsOfNode(attributes()[0])).toEqual(['Turn on Aggregate on the Fetch node to use an aggregate function']);
       flush();
     }));
   });

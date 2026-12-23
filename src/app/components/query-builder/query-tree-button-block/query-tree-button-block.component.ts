@@ -4,7 +4,7 @@ import { BrnTooltip } from '@spartan-ng/brain/tooltip';
 import { NodeTreeService } from '../services/node-tree.service';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ValidationResult } from '../models/validation-result';
+import { QueryChecksService, isListedByExecute } from '../services/query-checks.service';
 import { SkipValidationService } from '../services/skip-validation.service';
 import { XmlExecutorService } from '../services/xml-executor.service';
 import { QueryRenderService } from '../services/query-render.service';
@@ -57,10 +57,6 @@ export interface XmlRequestEvent {
 export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   @Output() executeXmlRequest = new EventEmitter<XmlRequestEvent>();
 
-  // Use a BehaviorSubject for more control over the disabled state
-  private validationState = new BehaviorSubject<ValidationResult>({ isValid: false, errors: ['Initial state'] });
-  buttonDisabled$: Observable<ValidationResult> = this.validationState.asObservable();
-
   skipValidationControl: FormControl<boolean | null>;
 
   /** Why Execute is off: the errors per node, or a note. Null while it is on. */
@@ -89,6 +85,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   private readonly editorTextService = inject(EditorTextService);
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly queryActions = inject(QueryActionsService);
+  private readonly checks = inject(QueryChecksService);
   private unregisterExecute: (() => void) | undefined;
 
   /** The tooltip of an open button: its name, and the key as the user has it now. */
@@ -103,14 +100,14 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     this.skipValidationControl = new FormControl<boolean | null>(this.skipValidationService.value);
 
     const state$: Observable<ExecuteState> = combineLatest([
-      this.validationState,
+      this.checks.checks$.pipe(map(checks => checks.canExecute), startWith(false)),
       this.skipValidationService.changes$,
       this.nodeTreeProcessor.getNodeTree().pipe(map(tree => !!tree?.root?.next)),
       this.executeSourceService.source$,
       this.editorTextService.text$,
       this.unparsedEdits.hasEdits$
     ]).pipe(
-      map(([validation, skipValidation, hasEntity, source, editorText, unparsedEdits]) => ({ isValid: validation.isValid, skipValidation, hasEntity, source, editorText, unparsedEdits }))
+      map(([isValid, skipValidation, hasEntity, source, editorText, unparsedEdits]) => ({ isValid, skipValidation, hasEntity, source, editorText, unparsedEdits }))
     );
 
     this.canExecute$ = state$.pipe(map(canRun), distinctUntilChanged());
@@ -123,7 +120,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
 
   /** The errors per node, with what the tree shows for the node. Built from the verdicts the tree keeps. */
   private hintGroups$(): Observable<HintGroup[]> {
-    return this.nodeTreeProcessor.errorGroups$.pipe(
+    return this.checks.executeErrors$.pipe(
       switchMap(groups => groups.length === 0 ? of([] as HintGroup[]) : combineLatest(groups.map(group => {
         const text$: Observable<string> = group.node ? group.node.nodeDisplayValue$ : of('');
         return text$.pipe(
@@ -143,15 +140,6 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     this.skipValidationControl.valueChanges
       .pipe(takeUntil(this.destroy$))
       .subscribe(skip => this.skipValidationService.set(!!skip));
-
-    // One validation stream for the lifetime of NodeTreeService; it follows tree replacements by Parse
-    this.nodeTreeProcessor.validationResult$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(validation => {
-        if (validation) {
-          this.validationState.next(validation);
-        }
-      });
   }
 
   ngOnDestroy() {
@@ -250,9 +238,12 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       this.nodeTreeProcessor.getNodeTree().pipe(skip(1))
     );
 
-    this.namesWait = combineLatest([this.nodeTreeProcessor.validationResult$, this.nodeTreeProcessor.errorGroups$]).pipe(
-      filter(([validation, groups]) => !isStillChecking(validation.isValid, groups.reduce((sum, group) => sum + group.errors.length, 0))),
-      map(([validation]) => validation.isValid),
+    // The new tree is read now: the streams below would start with the result of the tree before Parse
+    this.checks.current();
+    this.namesWait = this.checks.checks$.pipe(
+      // A list that failed for the old tree is asked for again for the new one: its answer is awaited too
+      filter(checks => !checks.retrying && !isStillChecking(checks.canExecute, checks.problems.filter(isListedByExecute).length)),
+      map(checks => checks.canExecute),
       take(1),
       // No answer in time: the query does not go out later, by surprise
       timeout({ first: NAMES_CHECK_LIMIT_MS, with: () => of(false) }),
@@ -267,9 +258,10 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** For event handlers: it reads the query of this moment, not the last one that was checked. */
   private currentState(): ExecuteState {
     return {
-      isValid: this.validationState.value.isValid,
+      isValid: !!this.checks.current()?.canExecute,
       skipValidation: this.skipValidationService.value,
       hasEntity: !!this.nodeTreeProcessor.getNodeTree().value?.root?.next,
       source: this.executeSourceService.source,

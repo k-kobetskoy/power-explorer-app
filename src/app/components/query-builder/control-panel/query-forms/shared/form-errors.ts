@@ -2,9 +2,10 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
 import { distinctUntilChanged, map, shareReplay } from 'rxjs/operators';
-import { NO_FIELD_NOTE, NodeError, describeError, errorsOf } from '../../../models/node-errors';
+import { NO_FIELD_NOTE, NodeError, describeError } from '../../../models/node-errors';
 import { QueryNode } from '../../../models/query-node';
 import { NodeTreeService } from '../../../services/node-tree.service';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { NodeWarning } from '../../../services/query-warnings';
 
 /**
@@ -91,6 +92,7 @@ export class FormErrors {
     private readonly node: QueryNode,
     private readonly layout: FormLayout,
     nodeTree: NodeTreeService,
+    checks: QueryChecksService,
     private readonly destroyRef: DestroyRef
   ) {
     const fields = Object.keys(layout);
@@ -98,8 +100,7 @@ export class FormErrors {
     this.placed$ = new BehaviorSubject<ReadonlySet<string>>(new Set(fields));
     destroyRef.onDestroy(() => nodeTree.releaseNewNode(node));
 
-    this.all$ = node.validationResult$.pipe(
-      map(errorsOf),
+    this.all$ = checks.nodeErrors$(node.id).pipe(
       takeUntilDestroyed(destroyRef),
       shareReplay({ bufferSize: 1, refCount: true })
     );
@@ -188,8 +189,9 @@ export class FormErrors {
 @Injectable({ providedIn: 'root' })
 export class FormErrorsFactory {
   private readonly nodeTree = inject(NodeTreeService);
+  private readonly checks = inject(QueryChecksService);
 
   create(node: QueryNode, layout: FormLayout, destroyRef: DestroyRef): FormErrors {
-    return new FormErrors(node, layout, this.nodeTree, destroyRef);
+    return new FormErrors(node, layout, this.nodeTree, this.checks, destroyRef);
   }
 }

@@ -9,6 +9,7 @@ import { QueryNode } from '../../models/query-node';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { errorsOfNode } from '../query-checks-testing';
 
 describe('XmlParseService', () => {
   let parseService: XmlParseService;
@@ -174,9 +175,7 @@ describe('XmlParseService', () => {
       function fetchValidity(text: string): boolean {
         parse(text);
         tick(50);
-        let isValid!: boolean;
-        nodeTreeService.getNodeTree().value.root.validationResult$.subscribe(result => isValid = result.isValid).unsubscribe();
-        return isValid;
+        return errorsOfNode(nodeTreeService.getNodeTree().value.root).length === 0;
       }
 
       it('keeps 0 through Parse and render, and marks the fetch node invalid', fakeAsync(() => {

@@ -1,11 +1,9 @@
-import { INodeValidator } from '../services/attribute-services/abstract/i-node-validator';
 import { BehaviorSubject, Observable, Subject } from "rxjs";
 import { distinctUntilChanged, map, startWith } from "rxjs/operators";
 import { NodeAttribute } from "./node-attribute";
 import { INodeData, QueryNodeData } from "./constants/query-node-data";
 import { IAttributeData } from "./constants/attribute-data";
 import { IAttributeFactory } from "../services/attribute-services/abstract/i-attribute-validators-factory";
-import { ValidationResult } from './validation-result';
 import { newNodeId } from './query-snapshot';
 
 /** `owner`: the entity of a column, squeezed first; `rest`: what follows it; `muted`: a part that is less important. */
@@ -61,9 +59,6 @@ export class QueryNode {
     /** The label cut into parts, so that the tree can style them: the entity of a column (`c` in `c.lastname`), the role of an attribute (`sum`). */
     nodeLabelParts$: Observable<LabelPart[]>;
 
-    validators: INodeValidator[];
-    validationResult$: Observable<ValidationResult>;
-
     private readonly attributeFactory: IAttributeFactory;
 
     destroyed$ = new Subject<void>();
@@ -77,7 +72,6 @@ export class QueryNode {
     constructor(
         nodeData: INodeData,
         attributeFactory: IAttributeFactory,
-        nodeValidators: INodeValidator[],
         rootNode: QueryNode | null
     ) {
         this.expandable = false;
@@ -93,7 +87,6 @@ export class QueryNode {
         this.actions = nodeData.Actions;
 
         this.attributeFactory = attributeFactory;
-        this.validators = nodeValidators;
         this.rootNode = rootNode;
     }
 
