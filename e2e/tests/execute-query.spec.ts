@@ -27,6 +27,7 @@ test.describe('PER-246 the result columns belong to the query that was sent', ()
     await window.getByRole('button', { name: 'Execute' }).click();
     await expect.poll(() => held.length, { message: 'the query was not sent' }).toBe(1);
 
+    await window.locator('button.view-tab', { hasText: 'Xml' }).click();
     await loadQuery(app, window, query('later_column'));
     await held[0].continue();
     await window.locator('button.view-tab', { hasText: 'Result' }).click();
