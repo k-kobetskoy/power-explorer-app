@@ -8,7 +8,6 @@
  * makes no request the old one has not made by then.
  */
 import { TestBed } from '@angular/core/testing';
-import { BuilderDriver } from '../parity/builder-driver';
 import { EnvironmentName, ParityEvent, RequestKind, ServerAnswer, ServerBehaviour } from '../parity/case-types';
 import {
   account, aggregateAccount, attribute, condition, contactLink, fetchOf, filter, order
@@ -18,6 +17,7 @@ import { FakeDataverse } from '../parity/fake-dataverse';
 import { setAttributes } from '../core/tree-operations';
 import { indexOf } from '../core/tree-index';
 import { NodeTreeService } from './node-tree.service';
+import { OldValidationDriver } from './old-validation-testing';
 import { NewDriver, Outcome, oldOutcomeOf, watchAnswers } from './tree-validation-testing';
 
 interface Run {
@@ -112,7 +112,7 @@ function extraRequests(old: readonly string[], current: readonly string[]): stri
 
 function compare(run: Run): Compared {
   const { environment, server } = run;
-  const oldDriver = BuilderDriver.start({ environment, server });
+  const oldDriver = OldValidationDriver.start({ environment, server });
   const old = record(oldDriver, () => oldOutcomeOf(oldDriver), run);
 
   TestBed.resetTestingModule();
@@ -273,7 +273,7 @@ describe('TreeValidationService against the validation of the app', () => {
     const couldNotCheck = { field: 'name', message: 'Could not check: *' };
 
     it('is used by every node that needs it, where the old validation updates only the edited one', () => {
-      const old = BuilderDriver.start({ server: { entities: 'fail' } });
+      const old = OldValidationDriver.start({ server: { entities: 'fail' } });
       old.load(xml);
       old.apply({ server: {} });
       const entityName = TestBed.inject(NodeTreeService).getNodeTree().value.root.next!.findAttribute('name')!;

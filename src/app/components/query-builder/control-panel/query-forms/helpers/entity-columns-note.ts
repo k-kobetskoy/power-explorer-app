@@ -8,7 +8,8 @@ import { QueryNode } from '../../../models/query-node';
 import { NodeTreeService } from '../../../services/node-tree.service';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { hasColumn } from '../../../services/attribute-services/validators/attributes/column-name-check';
-import { findOwner, ownerStateOf$ } from '../../../services/attribute-services/validators/attributes/column-owner-state';
+import { findOwner } from '../../../services/attribute-services/validators/attributes/column-owner-state';
+import type { EntityNameState } from '../../../services/query-checks.service';
 import { listOrEmpty$ } from './entity-metadata';
 
 /** The column names the nodes of one entity use, one name per node. `to` of a link comes from the list of join columns. */
@@ -109,11 +110,13 @@ export function entityColumnsNoteText({ count, entityName }: EntityColumnsNote):
  * - A list that is empty counts as unknown: no environment, or a load that failed (it is tried again, see retryOn$).
  * - Edits of the tree are collected for a moment, so the number does not run while the user types.
  */
-export function entityColumnsNote$(entity: QueryNode, nodeTree: NodeTreeService, source: ColumnListSource): Observable<EntityColumnsNote | null> {
+export function entityColumnsNote$(
+  entity: QueryNode, nodeTree: NodeTreeService, name$: Observable<EntityNameState>, source: ColumnListSource
+): Observable<EntityColumnsNote | null> {
   const treeChange$ = merge(nodeTree.getNodeTree(), nodeTree.treeChanged$);
 
-  return ownerStateOf$({ entity }).pipe(
-    map(state => 'isValid' in state && state.isValid && state.entityLogicalName ? state.entityLogicalName : null),
+  return name$.pipe(
+    map(state => state.isValid && state.name ? state.name : null),
     distinctUntilChanged(),
     switchMap(entityName => entityName === null ? of(null) : noteOf$(entity, entityName, treeChange$, source).pipe(startWith(null))),
     distinctUntilChanged((a, b) => a?.count === b?.count && a?.entityName === b?.entityName)

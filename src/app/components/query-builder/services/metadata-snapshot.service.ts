@@ -44,6 +44,11 @@ export class MetadataSnapshotService implements OnDestroy {
     return this.snapshots.asObservable();
   }
 
+  /** A list that failed is being asked for again. */
+  get retrying(): boolean {
+    return [...this.requests.keys()].some(id => this.lookups.get(id)?.state === 'failed');
+  }
+
   /** Asks for the lists that were not asked for yet. */
   load(keys: readonly MetadataKey[]): void {
     this.request(keys.filter(key => !this.lookups.has(metadataKeyId(key))));

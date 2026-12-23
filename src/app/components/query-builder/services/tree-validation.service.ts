@@ -6,6 +6,13 @@ import { indexOf } from '../core/tree-index';
 import { Validation, validate } from '../core/validate';
 import { MetadataSnapshotService } from './metadata-snapshot.service';
 
+export interface TreeValidation extends Validation {
+  /** The tree the result was computed for. */
+  readonly tree: ModelNode;
+  /** A list that failed is asked for again: its "Could not check" may go away. */
+  readonly retrying: boolean;
+}
+
 /** For each list the rules lack, the nodes that asked for it, as they were then. */
 type Asked = ReadonlyMap<string, ReadonlyMap<string, ModelNode>>;
 
@@ -23,7 +30,7 @@ export class TreeValidationService {
    * The result for each tree, and again after each change of the metadata. With the lists at hand it comes at
    * once. A list that failed is asked for again when a node that needs it is new or was edited.
    */
-  validate$(tree$: Observable<ModelNode>): Observable<Validation> {
+  validate$(tree$: Observable<ModelNode>): Observable<TreeValidation> {
     return new Observable(subscriber => {
       let tree: ModelNode | undefined;
       let asked: Asked = new Map();
@@ -36,12 +43,13 @@ export class TreeValidationService {
         }
         evaluating = true;
         let snapshot: Metadata;
-        let result: Validation;
+        let result: TreeValidation;
         try {
           do {
             snapshot = this.metadata.current;
-            result = validate(tree, snapshot);
-            asked = this.ask(tree, result.needs, asked);
+            const validation = validate(tree, snapshot);
+            asked = this.ask(tree, validation.needs, asked);
+            result = { ...validation, tree, retrying: this.metadata.retrying };
           } while (snapshot !== this.metadata.current);
         } finally {
           evaluating = false;

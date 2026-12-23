@@ -22,6 +22,7 @@ import {
 } from '../helpers/aggregate-role';
 import { ATTRIBUTE_WRITE_DEBOUNCE_MS, bindControlToAttribute } from '../helpers/attribute-binding';
 import { parentEntityMetadata$ } from '../helpers/entity-metadata';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
@@ -72,6 +73,7 @@ export class AttributeFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private checks = inject(QueryChecksService);
 
   errors: FormErrors;
   readonly clearAndFocus = clearAndFocus;
@@ -154,7 +156,7 @@ export class AttributeFormComponent implements OnInit {
   }
 
   private setupAttributeAutocomplete() {
-    const attributes$ = this.columns$ = parentEntityMetadata$<AttributeModel[]>(this.selectedNode().getParentEntity(), {
+    const attributes$ = this.columns$ = parentEntityMetadata$<AttributeModel[]>(this.checks, this.selectedNode().getParentEntity(), {
       load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,

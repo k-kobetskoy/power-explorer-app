@@ -77,6 +77,8 @@ describe('NodeColumnNameServerValidatorService', () => {
       ]
     });
     nodeTree = TestBed.inject(NodeTreeService);
+    // The load counts include the checks of the whole query
+    nodeTree.validationResult$.subscribe();
     parseService = TestBed.inject(XmlParseService);
   });
 

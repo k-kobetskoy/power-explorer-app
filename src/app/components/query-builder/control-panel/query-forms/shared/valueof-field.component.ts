@@ -17,6 +17,7 @@ import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.direct
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { clearAndFocus } from '../helpers/clear-field';
 import { ColumnChoices, ColumnGroup, columnChoices$, visibleColumns } from '../helpers/column-choices';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { listSearch$, warm$ } from '../helpers/suggestions';
 import { FieldErrorComponent } from './field-error.component';
 import { FieldErrorsDirective } from './field-errors.directive';
@@ -123,6 +124,7 @@ interface ColumnListView {
 export class ValueOfFieldComponent implements OnInit {
   private readonly attributeService = inject(AttributeEntityService);
   private readonly nodeTree = inject(NodeTreeService);
+  private readonly checks = inject(QueryChecksService);
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -153,7 +155,7 @@ export class ValueOfFieldComponent implements OnInit {
     });
 
     const choices$ = columnChoices$(
-      node, this.attributeValue(), this.attributeType(),
+      this.checks, node, this.attributeValue(), this.attributeType(),
       entityName => this.attributeService.getAttributes(entityName),
       this.attributeService.changes$, this.nodeTree.treeChanged$
     );

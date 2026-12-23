@@ -19,6 +19,7 @@ import { CommonModule } from '@angular/common';
 import { FormShellComponent } from '../shared/form-shell.component';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { orderSortHint$ } from '../helpers/order-sort-hint';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -72,6 +73,7 @@ export class OrderFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private checks = inject(QueryChecksService);
   private unparsedEdits = inject(UnparsedEditsService);
 
   errors: FormErrors;
@@ -133,7 +135,7 @@ export class OrderFormComponent implements OnInit {
   }
 
   private setupAttributeAutocomplete() {
-    const attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.selectedNode(), {
+    const attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.checks, this.selectedNode(), {
       load: (entityName, loading) => this.attributeService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,

@@ -4,6 +4,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { NodeTreeService } from './node-tree.service';
+import { QueryChecksService } from './query-checks.service';
 import { QueryNode } from '../models/query-node';
 import { QueryNodeData } from '../models/constants/query-node-data';
 import { AttributeData } from '../models/constants/attribute-data';
@@ -170,7 +171,7 @@ describe('query warnings', () => {
   describe('warnings$', () => {
     let latest: QueryWarnings;
 
-    beforeEach(() => nodeTreeService.warnings$.subscribe(w => latest = w));
+    beforeEach(() => TestBed.inject(QueryChecksService).warnings$.subscribe(w => latest = w));
 
     it('follows edits, removal and Parse', fakeAsync(() => {
       const entity = root().next;
@@ -193,7 +194,7 @@ describe('query warnings', () => {
 
     it('does not touch validation: a duplicate keeps the query valid', fakeAsync(() => {
       let valid!: boolean;
-      nodeTreeService.validationResult$.subscribe(r => valid = r.isValid);
+      TestBed.inject(QueryChecksService).checks$.subscribe(checks => valid = checks.canExecute);
       parse('<fetch><entity name="account"><attribute name="a" /><attribute name="a" /></entity></fetch>');
       tick(50);
       expect(latest.size).toBe(2);
@@ -211,7 +212,7 @@ describe('query warnings', () => {
     beforeEach(() => {
       getJoinAttributes = vi.spyOn(TestBed.inject(AttributeEntityService), 'getJoinAttributes').mockImplementation((name: string) => of(
         name === 'contact' ? [column('parentcustomerid', 'Lookup')] : [column('name', 'String'), column('accountid', 'Uniqueidentifier')]));
-      nodeTreeService.warnings$.subscribe(w => latest = w);
+      TestBed.inject(QueryChecksService).warnings$.subscribe(w => latest = w);
     });
 
     const link = () => root().next!.next;
@@ -223,6 +224,7 @@ describe('query warnings', () => {
       expect(latest.get(link()!)![0]).toContain("'parentcustomerid' (Lookup) and 'name' (String) have different types");
 
       link()!.setAttribute(AttributeData.Link.To, 'accountid');
+      tick();
       expect(latest.has(link()!)).toBe(false);
       flush();
     }));
@@ -350,7 +352,7 @@ describe('query warnings', () => {
 
       it('follows the edit of From and the clearing of the entity', fakeAsync(() => {
         let latest!: QueryWarnings;
-        nodeTreeService.warnings$.subscribe(w => latest = w);
+        TestBed.inject(QueryChecksService).warnings$.subscribe(w => latest = w);
         parse(pair(''));
         const node = nodes('link-entity')[0];
         expect(latest.has(node)).toBe(true);
@@ -417,7 +419,7 @@ describe('query warnings', () => {
 
       it('goes away after a link is deleted, and comes back with the next one', fakeAsync(() => {
         let latest!: QueryWarnings;
-        nodeTreeService.warnings$.subscribe(w => latest = w);
+        TestBed.inject(QueryChecksService).warnings$.subscribe(w => latest = w);
         parse(entity(links(16)));
         const all = nodes('link-entity');
         expect(latest.has(all[15])).toBe(true);
@@ -485,7 +487,7 @@ describe('query warnings', () => {
     it('follows the tree and does not block Execute', fakeAsync(() => {
       let latest!: QueryWarnings;
       let valid!: boolean;
-      nodeTreeService.warnings$.subscribe(w => latest = w);
+      TestBed.inject(QueryChecksService).warnings$.subscribe(w => latest = w);
       nodeTreeService.validationResult$.subscribe(r => valid = r.isValid);
       parse(query('distinct="true"', ''));
       tick(50);

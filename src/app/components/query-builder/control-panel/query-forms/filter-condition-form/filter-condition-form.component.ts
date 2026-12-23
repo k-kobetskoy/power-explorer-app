@@ -20,6 +20,7 @@ import { MultiValueNodesService } from '../../../services/multi-value-nodes.serv
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
 import { bindControlToAttribute } from '../helpers/attribute-binding';
 import { columnOwnerMetadata$ } from '../helpers/entity-metadata';
+import { QueryChecksService } from '../../../services/query-checks.service';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon } from '@ng-icons/core';
@@ -70,6 +71,7 @@ export class FilterConditionFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
+  private checks = inject(QueryChecksService);
   private unparsedEdits = inject(UnparsedEditsService);
   /** The value of a pick that waits for the answer: the list is closed by the question, so the pick cannot be seen later. */
   private pickedAtQuestion: unknown = null;
@@ -149,7 +151,7 @@ export class FilterConditionFormComponent implements OnInit {
   }
 
   setupAttributesSubscription() {
-    this.attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.selectedNode(), {
+    this.attributes$ = columnOwnerMetadata$<AttributeModel[]>(this.checks, this.selectedNode(), {
       load: (entityName, loading) => this.attributeEntityService.getAttributes(entityName, loading),
       empty: [],
       loading$: this.isLoadingAttributes$,

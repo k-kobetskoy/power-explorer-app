@@ -6,7 +6,6 @@
 import { TestBed } from '@angular/core/testing';
 import { isConsequenceError } from '../services/attribute-services/validators/consequence-errors';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
-import { BuilderDriver } from '../parity/builder-driver';
 import { EnvironmentName, ParityCase } from '../parity/case-types';
 import {
   account, aggregateAccount, attribute, condition, contactLink, entityOf, filter, link, off, order, values, where
@@ -19,6 +18,7 @@ import { STRUCTURE_RULES } from '../parity/cases/structure-rules.cases';
 import { VALUE_RULES } from '../parity/cases/value-rules.cases';
 import { NODE_TYPES, NodeTag, canBeTurnedOff } from '../models/node-types';
 import { NewDriver, Outcome, oldOutcomeOf, outcomeOf, treeOf } from '../services/tree-validation-testing';
+import { OldValidationDriver } from '../services/old-validation-testing';
 import { NO_METADATA } from './metadata';
 import { IdSource, ModelAttribute, ModelNode, createNode } from './model-node';
 import { render } from './render';
@@ -292,7 +292,7 @@ function compare(queries: Query[], old: Outcome[], current: (name: string, xml: 
 
 /** One builder loads all of them. With an environment, each side has its own TestBed and so its own requests. */
 function expectSameOutcome(queries: Query[], environment: EnvironmentName = 'none'): void {
-  const driver = BuilderDriver.start({ environment });
+  const driver = OldValidationDriver.start({ environment });
   const old = queries.map(([name, xml]) => {
     expect(driver.load(xml).errors, name).toEqual([]);
     return oldOutcomeOf(driver);

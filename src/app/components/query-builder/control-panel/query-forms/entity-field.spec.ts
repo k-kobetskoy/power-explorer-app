@@ -55,6 +55,7 @@ describe('Entity field and hints of the forms', () => {
       Object.keys(COLUMNS).map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
     const attributeService = TestBed.inject(AttributeEntityService);
     vi.spyOn(attributeService, 'hasActiveEnvironment', 'get').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(EntityEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
     const columnsOf = (entity: string) => of(Object.entries(COLUMNS[entity] ?? {})
       .map(([logicalName, attributeType]) => ({ logicalName, displayName: '', attributeType })));
     vi.spyOn(attributeService, 'getAttributes').mockImplementation(columnsOf);

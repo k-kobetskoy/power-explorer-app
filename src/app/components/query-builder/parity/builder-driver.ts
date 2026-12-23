@@ -15,12 +15,12 @@ import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-se
 import { NotificationService } from 'src/app/services/notification.service';
 import { SessionStore } from 'src/app/services/session-store';
 import { sessionOf } from 'src/app/services/session-store.testing';
-import { NodeErrors, NodeError, errorsOf } from '../models/node-errors';
+import { NodeErrors, NodeError } from '../models/node-errors';
 import { NODE_TAGS, NODE_TYPES } from '../models/node-types';
 import { QueryNode } from '../models/query-node';
-import { ValidationResult } from '../models/validation-result';
 import { QueryTreeButtonBlockComponent } from '../query-tree-button-block/query-tree-button-block.component';
 import { NodeTreeService } from '../services/node-tree.service';
+import { QueryChecks, QueryChecksService, nodeErrorOf } from '../services/query-checks.service';
 import { QueryRenderService } from '../services/query-render.service';
 import { XmlParseResult, XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
 import { EnvironmentName, ErrorsByNode, NodePath, ParityEvent, QUERY, ReportedError, ServerBehaviour } from './case-types';
@@ -49,15 +49,24 @@ export function nodeAttributes(): [string, string][] {
 }
 
 export class BuilderDriver {
-  private readonly verdicts = new Map<QueryNode, ValidationResult>();
-  private readonly watched = new Set<QueryNode>();
   private listed: NodeErrors[] = [];
   private executeOpen = false;
 
-  private constructor(private readonly server: FakeDataverse) { }
+  protected constructor(protected readonly server: FakeDataverse) { }
 
   /** Configures TestBed, so only one driver can be started in a test. */
-  static start({ environment = 'main', server = {}, providers = [] }: DriverOptions = {}): BuilderDriver {
+  static start(options: DriverOptions = {}): BuilderDriver {
+    const driver = new BuilderDriver(BuilderDriver.configure(options));
+    TestBed.inject(QueryChecksService).executeErrors$.subscribe(groups => driver.listed = groups);
+
+    const button = TestBed.createComponent(QueryTreeButtonBlockComponent);
+    button.detectChanges();
+    button.componentInstance.canExecute$.subscribe(open => driver.executeOpen = open);
+
+    return driver;
+  }
+
+  protected static configure({ environment = 'main', server = {}, providers = [] }: DriverOptions): FakeDataverse {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withXhr()),
@@ -73,14 +82,7 @@ export class BuilderDriver {
 
     const fake = TestBed.inject(FakeDataverse);
     fake.behaviour = server;
-    const driver = new BuilderDriver(fake);
-    TestBed.inject(NodeTreeService).errorGroups$.subscribe(groups => driver.listed = groups);
-
-    const button = TestBed.createComponent(QueryTreeButtonBlockComponent);
-    button.detectChanges();
-    button.componentInstance.canExecute$.subscribe(open => driver.executeOpen = open);
-
-    return driver;
+    return fake;
   }
 
   /** Replaces the query with the FetchXML, through the real Parse. */
@@ -115,18 +117,18 @@ export class BuilderDriver {
 
   /** Every error of every node, the turned-off ones included, and of the query as a whole. */
   errors(): ErrorsByNode {
-    const paths = this.paths();
+    const { problems, byNode } = this.checks();
     const result: ErrorsByNode = {};
 
-    const query = this.listed.find(group => !group.node);
-    if (query) {
-      result[QUERY] = query.errors.map(report);
+    const ofQuery = problems.filter(problem => problem.nodeId === null);
+    if (ofQuery.length) {
+      result[QUERY] = ofQuery.map(problem => report(nodeErrorOf(problem)));
     }
 
-    for (const [node, path] of paths) {
-      const verdict = this.verdicts.get(node);
-      if (verdict?.errors.length) {
-        result[path] = errorsOf(verdict).map(report);
+    for (const [node, path] of this.paths()) {
+      const ofNode = byNode.get(node.id)?.problems;
+      if (ofNode?.length) {
+        result[path] = ofNode.map(problem => report(nodeErrorOf(problem)));
       }
     }
 
@@ -139,11 +141,13 @@ export class BuilderDriver {
     return Object.fromEntries(this.listed.map(group => [group.node ? paths.get(group.node) : QUERY, group.errors.map(report)]));
   }
 
+  /** The nodes that wait for metadata and have no error to show. */
   checking(): NodePath[] {
+    const { byNode } = this.checks();
     return [...this.paths()]
       .filter(([node]) => {
-        const verdict = this.verdicts.get(node);
-        return !verdict || (!verdict.isValid && verdict.errors.length === 0);
+        const checked = byNode.get(node.id);
+        return !checked || (checked.checkingFields.size > 0 && checked.errors.length === 0);
       })
       .map(([, path]) => path)
       .sort();
@@ -171,21 +175,16 @@ export class BuilderDriver {
 
   /** Answers the requests that wait. */
   settle(): void {
-    this.watch();
+    // Reads a waiting change of the tree first: its requests have to be there to be answered
+    TestBed.inject(QueryChecksService).current();
     this.server.answer();
   }
 
-  // Also the turned-off nodes, which the app checks only while their form is open
-  private watch(): void {
-    for (const node of this.paths().keys()) {
-      if (!this.watched.has(node)) {
-        this.watched.add(node);
-        node.validationResult$.subscribe(verdict => this.verdicts.set(node, verdict));
-      }
-    }
+  private checks(): QueryChecks {
+    return TestBed.inject(QueryChecksService).current()!;
   }
 
-  private paths(): Map<QueryNode, NodePath> {
+  protected paths(): Map<QueryNode, NodePath> {
     const paths = new Map<QueryNode, NodePath>();
     const siblings = new Map<string, number>();
 
@@ -206,7 +205,7 @@ export class BuilderDriver {
   }
 }
 
-function report({ message, field, afterLeave, remedy }: NodeError): ReportedError {
+export function report({ message, field, afterLeave, remedy }: NodeError): ReportedError {
   return {
     message: message.replace(COULD_NOT_CHECK, '$1*'),
     ...(field && { field }),
