@@ -4,17 +4,16 @@ import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { of } from 'rxjs';
-import { QueryNode } from '../../models/query-node';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../services/entity-services/link-entity.service';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { FakeDialogService } from '../../services/unparsed-edits-testing';
 import { XmlParseService } from '../../services/xml-parsing-services/xml-parse.service';
 import { ControlPanelComponent } from '../control-panel.component';
 import { orderSortHint } from './helpers/order-sort-hint';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 const BY_LABEL = 'Sorted by label, in your language. To sort by number, turn on "Sort choices by number" in Fetch, Advanced Options';
 const BY_NUMBER = 'Sorted by number, as set in Fetch, Advanced Options';
@@ -44,7 +43,7 @@ describe('orderSortHint', () => {
 
 describe('the sort hint of the Order form (PER-179)', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
 
@@ -72,7 +71,7 @@ describe('the sort hint of the Order form (PER-179)', () => {
     vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation(columnsOf);
     vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -93,13 +92,13 @@ describe('the sort hint of the Order form (PER-179)', () => {
     discardPeriodicTasks();
   }
 
-  function open(text: string): QueryNode {
+  function open(text: string): TestNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
     tick(50);
-    const orderNode = [...nodeTree.getNodeTree().value].find(node => node.tagName === 'order');
-    nodeTree.selectedNode$ = orderNode!;
+    const orderNode = nodeTree.nodes().find(node => node.tagName === 'order');
+    nodeTree.selectedNode = orderNode!;
     settle();
     return orderNode!;
   }
@@ -107,7 +106,7 @@ describe('the sort hint of the Order form (PER-179)', () => {
   const element = () => fixture.nativeElement as HTMLElement;
   const hint = () => element().querySelector('#order-sort-hint')?.textContent.trim() ?? null;
   const input = () => element().querySelector('#order-attribute') as HTMLInputElement;
-  const root = () => nodeTree.getNodeTree().value.root;
+  const root = () => nodeTree.root;
 
   it('says "by label" for a choice column, in the same way for Picklist, State and Status', fakeAsync(() => {
     for (const column of ['industrycode', 'statecode', 'statuscode']) {

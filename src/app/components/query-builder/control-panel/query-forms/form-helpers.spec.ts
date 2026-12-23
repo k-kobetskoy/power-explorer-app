@@ -7,11 +7,9 @@ import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-mode
 import { RelationshipModel, RelationshipType } from 'src/app/models/incoming/link/link-entity-response-model';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../services/entity-services/link-entity.service';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { TreePanelComponent } from '../../tree-panel/tree-panel.component';
 import { ControlPanelComponent } from '../control-panel.component';
@@ -22,13 +20,14 @@ import { SUGGESTION_LIMIT } from './helpers/suggestions';
 import { LinkEntityFormComponent } from './link-entity-form/link-entity-form.component';
 import { NodeActionsComponent } from './node-actions/node-actions.component';
 import { OrderFormComponent } from './order-form/order-form.component';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 const column = (logicalName: string, attributeType = 'String'): AttributeModel => ({ logicalName, displayName: '', attributeType });
 
 describe('Query forms: metadata of the parent entity, suggestions and node actions', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
   let columns: { [entity: string]: AttributeModel[] };
 
   const many = (count: number) => Array.from({ length: count }, (_, index) => column(`column${index}`));
@@ -63,8 +62,8 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     vi.spyOn(attributeService, 'getAttributes').mockImplementation(load);
     vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation(load);
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
 
@@ -74,8 +73,8 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     fixture.detectChanges();
   }
 
-  function select(node: QueryNode): void {
-    nodeTree.selectedNode$ = node;
+  function select(node: TestNode): void {
+    nodeTree.selectedNode = node;
     settle();
   }
 
@@ -102,7 +101,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     };
   }
 
-  const lists: { form: string, create: () => QueryNode, suggestions: () => Observable<AttributeModel[]> }[] = [
+  const lists: { form: string, create: () => TestNode, suggestions: () => Observable<AttributeModel[]> }[] = [
     {
       form: 'attribute',
       create: () => nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity),
@@ -225,7 +224,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     const added = condition.next;
     expect(added!.nodeName).toBe(QueryNodeData.Condition.NodeName);
     expect(added!.parent).toBe(entity);
-    expect(added!.findAttribute(AttributeData.Condition.Attribute.EditorName)).toBeUndefined();
+    expect(added!.value(AttributeData.Condition.Attribute.EditorName)).toBeUndefined();
     finish();
   }));
 
@@ -248,7 +247,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     select(entity);
     const tree = TestBed.createComponent(TreePanelComponent);
     tree.detectChanges();
-    const selected: QueryNode[] = [];
+    const selected: TestNode[] = [];
     const sub = nodeTree.selectedNode$.subscribe(node => selected.push(node));
     const click = (selector: string) => {
       const rows = tree.nativeElement.querySelectorAll('.tree-row');
@@ -271,7 +270,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
   }));
 
   it('offers to add an entity once it is removed while the root stays selected', fakeAsync(() => {
-    select(nodeTree.getNodeTree().value.root);
+    select(nodeTree.root);
     const quickActions = () => Array.from(fixture.nativeElement.querySelectorAll('app-quick-actions button'),
       (button: HTMLElement) => button.textContent.trim());
     expect(quickActions()).toEqual([]);
@@ -318,7 +317,7 @@ describe('Query forms: metadata of the parent entity, suggestions and node actio
     }));
 
     it('shows only the entity button for a root without an entity and nothing with one', fakeAsync(() => {
-      const root = nodeTree.getNodeTree().value.root;
+      const root = nodeTree.root;
       select(root);
       expect(toolbar()).toBeNull();
 

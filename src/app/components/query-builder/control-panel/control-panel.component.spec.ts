@@ -6,11 +6,11 @@ import { xml } from '@codemirror/lang-xml';
 import { ControlPanelComponent } from './control-panel.component';
 import { RootFormComponent } from './query-forms/root-form/root-form.component';
 import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
-import { QueryRenderService } from '../services/query-render.service';
-import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { renderFetchXml } from '../services/query-render.service';
-import { QueryNode } from '../models/query-node';
+import { queryText } from '../services/query-model-testing';
+import { render } from '../core/render';
+import { QueryStore } from '../store/query-store';
+import { TestNode, TestQuery, testQuery } from '../services/query-testing';
 
 describe('ControlPanelComponent after Parse', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
@@ -20,8 +20,8 @@ describe('ControlPanelComponent after Parse', () => {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
     // Parse keeps the selected path, so the root form shows only while the root is selected
-    const nodeTreeService = TestBed.inject(NodeTreeService);
-    nodeTreeService.selectedNode$ = nodeTreeService.getNodeTree().value.root;
+    const nodeTree = testQuery();
+    nodeTree.selectedNode = nodeTree.root;
     expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
     tick(50);
     fixture.detectChanges();
@@ -46,8 +46,7 @@ describe('ControlPanelComponent after Parse', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    TestBed.inject(NodeTreeService);
-    TestBed.inject(QueryRenderService);
+    testQuery();
     fixture = TestBed.createComponent(ControlPanelComponent);
     fixture.detectChanges();
   });
@@ -103,11 +102,9 @@ describe('ControlPanelComponent after Parse', () => {
     }));
 
     it('sorts choices by number: XML, form and XML again', fakeAsync(() => {
-      const nodeTree = TestBed.inject(NodeTreeService);
       const render = () => {
-        TestBed.inject(QueryRenderService).renderXmlRequest();
         tick(50);
-        return nodeTree.xmlRequest$.value;
+        return queryText();
       };
 
       parse(query('useraworderby="true"'));
@@ -138,7 +135,7 @@ describe('ControlPanelComponent after Parse', () => {
 
 describe('ControlPanelComponent opens the form of the node that Parse selects (PER-151)', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTreeService: NodeTreeService;
+  let nodeTree: TestQuery;
   let view: EditorView;
 
   const query = [
@@ -173,15 +170,14 @@ describe('ControlPanelComponent opens the form of the node that Parse selects (P
     fixture.detectChanges();
   }
 
-  const nodesOfTree = (): QueryNode[] => [...nodeTreeService.getNodeTree().value];
+  const nodesOfTree = (): TestNode[] => nodeTree.nodes();
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    nodeTreeService = TestBed.inject(NodeTreeService);
-    TestBed.inject(QueryRenderService);
+    nodeTree = testQuery();
     fixture = TestBed.createComponent(ControlPanelComponent);
     fixture.detectChanges();
   });
@@ -190,13 +186,14 @@ describe('ControlPanelComponent opens the form of the node that Parse selects (P
 
   it('does not change the query when the form of any kind of node opens by itself', fakeAsync(() => {
     parse(query);
-    const canonical = renderFetchXml(nodeTreeService.getNodeTree().value.root);
+    const canonical = queryText();
     const tags = new Set<string>();
 
     for (let index = 0; index < nodesOfTree().length; index++) {
       const node = nodesOfTree()[index];
-      tags.add(node.tagName);
-      nodeTreeService.selectedNode$ = node;
+      const tag = node.tagName;
+      tags.add(tag);
+      nodeTree.selectedNode = node;
       fixture.detectChanges();
 
       parse(canonical);
@@ -205,12 +202,12 @@ describe('ControlPanelComponent opens the form of the node that Parse selects (P
       tick(200);
 
       const reselected = nodesOfTree()[index];
-      let selected!: QueryNode;
-      nodeTreeService.selectedNode$.subscribe(current => selected = current).unsubscribe();
+      let selected!: TestNode;
+      nodeTree.selectedNode$.subscribe(current => selected = current).unsubscribe();
       expect(selected).toBe(reselected);
-      expect(selected.tagName).toBe(node.tagName);
-      expect(renderFetchXml(nodeTreeService.getNodeTree().value.root), `the form of <${node.tagName}> #${index}`).toBe(canonical);
-      expect(nodeTreeService.xmlRequest$.value, `the editor text after <${node.tagName}> #${index}`).toBe(canonical);
+      expect(selected.tagName).toBe(tag);
+      expect(queryText(), `the form of <${tag}> #${index}`).toBe(canonical);
+      expect(render(TestBed.inject(QueryStore).state.tree).text, `the editor text after <${tag}> #${index}`).toBe(canonical);
     }
 
     expect([...tags].sort()).toEqual(['all-attributes', 'attribute', 'condition', 'entity', 'fetch', 'filter', 'link-entity', 'order', 'value']);

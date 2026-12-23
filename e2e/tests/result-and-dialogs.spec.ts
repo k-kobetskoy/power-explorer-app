@@ -124,7 +124,7 @@ test.describe('round trip of a larger query', () => {
   // In the order the tree writes: order first, then attributes (alias before groupby), link-entities, filters
   const nested =
     '<fetch aggregate="true"><entity name="account">' +
-    '<order attribute="name" descending="1"/>' +
+    '<order alias="n" descending="1"/>' +
     '<attribute name="name" alias="n" groupby="true"/>' +
     '<attribute name="accountid" alias="c" aggregate="count"/>' +
     '<link-entity name="contact" from="parentcustomerid" to="accountid" link-type="outer" alias="ct">' +

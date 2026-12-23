@@ -2,13 +2,15 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, Subject, of, defer, switchMap, catchError, BehaviorSubject, map, startWith, take, takeUntil, tap, throwIfEmpty, filter, merge, forkJoin } from 'rxjs';
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { NodeTreeService } from './node-tree.service';
+import { QueryStore } from '../store/query-store';
 import { AttributeEntityService } from './entity-services/attribute-entity.service';
 import { EntityEntityService } from './entity-services/entity-entity.service';
-import { QueryNode } from '../models/query-node';
+import { MetadataSnapshotService } from './metadata-snapshot.service';
+import { entitySetNameOf } from '../core/entity-set-name';
+import { ModelNode, attributeValue } from '../core/model-node';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { ErrorDialogService } from 'src/app/services/error-dialog.service';
-import { ColumnPlan } from './result-table/column-plan';
+import { ColumnPlan, buildColumnPlan } from './result-table/column-plan';
 import { buildColumnPlanFromText } from './result-table/column-plan-from-text';
 import { EntityMetadata, RowData, entitiesNeedingMetadata, shapeResult } from './result-table/shape-result';
 import { SessionStore } from 'src/app/services/session-store';
@@ -89,7 +91,7 @@ interface ExecutionSource {
 }
 
 type ExecutionRequest =
-  | { kind: 'execute'; xml: string; source: ExecutionSource | null }
+  | { kind: 'execute'; xml: string; source: ExecutionSource }
   | { kind: 'loadMore'; rows: RowsWithContinuation };
 
 // Define an interface for the Dataverse response
@@ -131,6 +133,8 @@ function readTotalRecordCount(response: DataverseExecuteXmlResponse, sentXml: st
 export class XmlExecutorService {
   private readonly httpClient = inject(HttpClient);
   private readonly entityEntityService = inject(EntityEntityService);
+  private readonly metadata = inject(MetadataSnapshotService);
+  private readonly store = inject(QueryStore);
   private rawDataverseResultSubject = new BehaviorSubject<DataverseExecuteXmlResponse | null>(null);
 
   private readonly executionRequests$ = new Subject<ExecutionRequest>();
@@ -140,7 +144,6 @@ export class XmlExecutorService {
 
   constructor(
     private attributeEntityService: AttributeEntityService,
-    private nodeTreeService: NodeTreeService,
     private errorDialogService: ErrorDialogService,
     private session: SessionStore
   ) {
@@ -156,9 +159,9 @@ export class XmlExecutorService {
     return this.rawDataverseResultSubject;
   }
 
-  /** Starts a query execution. The outcome is published on state$. */
-  execute(xml: string, entityNode: QueryNode): void {
-    this.executionRequests$.next({ kind: 'execute', xml, source: entityNode ? this.treeSource(entityNode) : null });
+  /** Starts a query execution of a tree and its text. The outcome is published on state$. */
+  execute(xml: string, tree: ModelNode): void {
+    this.executionRequests$.next({ kind: 'execute', xml, source: this.treeSource(tree) });
   }
 
   /**
@@ -169,10 +172,12 @@ export class XmlExecutorService {
     this.executionRequests$.next({ kind: 'execute', xml, source: this.textSource(xml) });
   }
 
-  private treeSource(entityNode: QueryNode): ExecutionSource {
+  private treeSource(tree: ModelNode): ExecutionSource {
+    const entitySetName = entitySetNameOf(tree, this.metadata.current);
+
     return {
-      entitySetName: () => of(entityNode.entitySetName$?.value),
-      columnPlan: () => this.nodeTreeService.getColumnPlan()
+      entitySetName: () => of(entitySetName),
+      columnPlan: () => buildColumnPlan(tree)
     };
   }
 
@@ -222,7 +227,7 @@ export class XmlExecutorService {
    * the environment while the first page is requested or processed cancels the execution and returns
    * the panel to the empty state: the answer would belong to an environment the user has left.
    */
-  private runExecution(xml: string, source: ExecutionSource | null): Observable<ExecutionState> {
+  private runExecution(xml: string, source: ExecutionSource): Observable<ExecutionState> {
     // Both are subscribed together, so they compare with the environment the execution started in
     const environmentChanged$ = defer(() => {
       const startedIn = this.session.environment?.url;
@@ -240,7 +245,7 @@ export class XmlExecutorService {
     );
   }
 
-  private executeFirstPage(xml: string, source: ExecutionSource | null): Observable<ExecutionState> {
+  private executeFirstPage(xml: string, source: ExecutionSource): Observable<ExecutionState> {
     const executionId = ++this.lastExecutionId;
     let entitySetName: string | null = null;
 
@@ -254,7 +259,7 @@ export class XmlExecutorService {
         return of<ExecutionState>({ status: 'requestError', message: 'Connect to an environment to run the query' });
       }
 
-      if (!xml || !source) {
+      if (!xml) {
         throw new Error('XML and entity information are required. Please ensure you have a valid query with entity information before executing');
       }
 
@@ -443,20 +448,13 @@ export class XmlExecutorService {
   private extractQueryOptions(): FetchXmlQueryOptions {
     const options: FetchXmlQueryOptions = {};
 
-    const fetchNode = this.nodeTreeService.getNodeTree().value.root;
-    if (!fetchNode) {
-      return options;
+    const { tree } = this.store.state;
+    const top = attributeValue(tree, 'top');
+    if (top) {
+      options.maxPageSize = parseInt(top, 10);
     }
 
-    const topAttribute = fetchNode.attributes$.value.find(attr => attr.editorName === 'top');
-    if (topAttribute?.value$.value) {
-      options.maxPageSize = parseInt(topAttribute.value$.value, 10);
-    }
-
-    const hasAnnotations = this.nodeTreeService.getNodeTree().value.root.attributes$.value
-      .some(attr => attr.editorName === 'name' && attr.value$.value?.includes('annotation'));
-
-    if (hasAnnotations) {
+    if (attributeValue(tree, 'name')?.includes('annotation')) {
       options.includeAnnotations = true;
     }
     return options;
