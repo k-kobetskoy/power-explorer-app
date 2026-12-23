@@ -25,6 +25,22 @@ export interface NetworkWatch {
   closeApp(): Promise<void>;
 }
 
+/** Lists and tooltips open where there is room, so every run uses one window size. See e2e/README.md. */
+const WINDOW_SIZE = [1536, 816];
+
+async function setWindowSize(app: ElectronApplication): Promise<void> {
+  await app.firstWindow();
+  const actual = await app.evaluate(({ BrowserWindow }, [width, height]) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    window.setSize(width, height);
+    return window.getSize();
+  }, WINDOW_SIZE);
+
+  if (actual.join('x') !== WINDOW_SIZE.join('x')) {
+    console.warn(`[e2e] The window is ${actual.join('x')}, not ${WINDOW_SIZE.join('x')}. Lists and tooltips may cover other elements.`);
+  }
+}
+
 /**
  * Starts the built app with the test profile, or with the throwaway copy of it that is named.
  * Both the fixture and a test that restarts the app use it.
@@ -40,7 +56,9 @@ export async function launchApp(profileCopy?: string): Promise<ElectronApplicati
     env[E2E_PROFILE_ENV] = profileCopy;
   }
 
-  return electron.launch({ args: ['.'], cwd: REPO_ROOT, env });
+  const app = await electron.launch({ args: ['.'], cwd: REPO_ROOT, env });
+  await setWindowSize(app);
+  return app;
 }
 
 /** The requests that the main process of the app cancelled, as it reports them. */

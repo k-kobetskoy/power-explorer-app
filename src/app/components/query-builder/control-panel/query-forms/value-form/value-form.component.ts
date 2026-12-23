@@ -2,16 +2,16 @@ import { FloatFieldComponent } from '../../../../shared/float-field/float-field.
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { AttributeData } from '../../../models/constants/attribute-data';
-import { QueryNode } from '../../../models/query-node';
 
 import { FormShellComponent } from '../shared/form-shell.component';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
-import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { NodeBinding } from '../helpers/node-binding';
 import { FieldErrorComponent } from '../shared/field-error.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
+import { QueryStore } from '../../../store/query-store';
 
 @Component({
     imports: [
@@ -33,21 +33,20 @@ export class ValueFormComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
   private unparsedEdits = inject(UnparsedEditsService);
+  private store = inject(QueryStore);
 
   errors: FormErrors;
 
   valueFormControl = new FormControl('');
 
-  readonly selectedNode = input.required<QueryNode>();
+  readonly nodeId = input.required<string>();
 
   ngOnInit() {
-    this.errors = this.formErrors.create(this.selectedNode(), { [AttributeData.Value.InnerText.EditorName]: 'afterLeave' }, this.destroyRef);
+    const node = new NodeBinding(this.store, this.nodeId(), this.destroyRef);
+    this.errors = this.formErrors.create(this.nodeId(), { [AttributeData.Value.InnerText.EditorName]: 'afterLeave' }, this.destroyRef);
 
     this.unparsedEdits.guardControls(this.valueFormControl);
 
-    bindControlToAttribute(this.valueFormControl, this.selectedNode(), AttributeData.Value.InnerText, this.destroyRef, {
-      canWrite: value => value !== undefined,
-      changeDetector: this.cdr
-    });
+    node.bind(this.valueFormControl, AttributeData.Value.InnerText.EditorName, { changeDetector: this.cdr });
   }
 }

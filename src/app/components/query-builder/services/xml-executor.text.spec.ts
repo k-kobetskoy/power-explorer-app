@@ -5,7 +5,6 @@ import { HttpTestingController, TestRequest } from '@angular/common/http/testing
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
-import { NodeTreeService } from './node-tree.service';
 import { ExecutionState, RowsState, XmlExecutorService } from './xml-executor.service';
 
 describe('XmlExecutorService executing text', () => {
@@ -22,7 +21,6 @@ describe('XmlExecutorService executing text', () => {
   let service: XmlExecutorService;
   let http: HttpTestingController;
   let dialog: MockedObject<HlmDialogService>;
-  let nodeTree: NodeTreeService;
   let states: ExecutionState[];
 
   const isExecute = (url: string) => url.includes('?fetchXml=');
@@ -46,8 +44,7 @@ describe('XmlExecutorService executing text', () => {
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    vi.spyOn(nodeTree, 'getColumnPlan').mockImplementation(() => {
+    vi.spyOn(XmlExecutorService.prototype as any, 'treeSource').mockImplementation(() => {
       throw new Error('the query tree must not be read');
     });
     TestBed.inject(SessionStore).setEnvironment({ url: 'https://first.example.com' } as EnvironmentModel);

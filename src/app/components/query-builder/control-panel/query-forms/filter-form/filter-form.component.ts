@@ -2,12 +2,13 @@ import { FloatFieldComponent } from '../../../../shared/float-field/float-field.
 import { isFetchXmlFalse, isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { combineLatest, Observable, of } from 'rxjs';
-import { distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
-import { QueryNode } from '../../../models/query-node';
 import { AttributeData, IAttributeData } from '../../../models/constants/attribute-data';
+import { Command } from '../../../core/command';
+import { setQuickFind, setQuickFindOverride } from '../../../core/field-commands';
+import { attributeValue } from '../../../core/model-node';
+import { QueryStore } from '../../../store/query-store';
 
 import { FormShellComponent } from '../shared/form-shell.component';
 import {FormsModule} from '@angular/forms';
@@ -15,7 +16,7 @@ import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { OptionLabelPipe } from '../helpers/option-label.pipe';
-import { bindControlToAttribute } from '../helpers/attribute-binding';
+import { NodeBinding } from '../helpers/node-binding';
 import { FieldErrorComponent } from '../shared/field-error.component';
 import { FieldErrorsDirective } from '../shared/field-errors.directive';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
@@ -48,10 +49,12 @@ export class FilterFormComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   private formErrors = inject(FormErrorsFactory);
   private unparsedEdits = inject(UnparsedEditsService);
+  private store = inject(QueryStore);
+  private node: NodeBinding;
 
   errors: FormErrors;
 
-  readonly selectedNode = input.required<QueryNode>();
+  readonly nodeId = input.required<string>();
 
   filterTypeFormControl = new FormControl<string | undefined>(AttributeData.Filter.Type.DefaultValue);
   isQuickFindFieldsFormControl = new FormControl(false);
@@ -61,7 +64,9 @@ export class FilterFormComponent implements OnInit {
   readonly filterTypeOptions = FilterStaticData.FilterTypes;
 
   ngOnInit() {
-    this.errors = this.formErrors.create(this.selectedNode(), {
+    const id = this.nodeId();
+    this.node = new NodeBinding(this.store, id, this.destroyRef);
+    this.errors = this.formErrors.create(id, {
       [AttributeData.Filter.Type.EditorName]: 'immediately',
       [AttributeData.Filter.IsQuickFind.EditorName]: 'immediately',
       [AttributeData.Filter.OverrideRecordLimit.EditorName]: 'immediately',
@@ -70,23 +75,25 @@ export class FilterFormComponent implements OnInit {
 
     this.unparsedEdits.guardControls(this.filterTypeFormControl);
 
-    bindControlToAttribute(this.filterTypeFormControl, this.selectedNode(), AttributeData.Filter.Type, this.destroyRef, {
+    this.node.bind(this.filterTypeFormControl, AttributeData.Filter.Type.EditorName, {
       fromModel: value => value?.trim() ? value : AttributeData.Filter.Type.DefaultValue,
       changeDetector: this.cdr
     });
 
-    this.bindCheckbox(this.isQuickFindFieldsFormControl, AttributeData.Filter.IsQuickFind);
-    this.bindCheckbox(this.overrideQuickFindRecordLimitEnabledFormControl, AttributeData.Filter.OverrideRecordLimit);
-    this.bindCheckbox(this.overrideQuickFindRecordLimitDisabledFormControl, AttributeData.Filter.BypassQuickFind);
+    this.bindCheckbox(this.isQuickFindFieldsFormControl, AttributeData.Filter.IsQuickFind, on => setQuickFind(id, on));
+    this.bindCheckbox(this.overrideQuickFindRecordLimitEnabledFormControl, AttributeData.Filter.OverrideRecordLimit,
+      on => setQuickFindOverride(id, 'enabled', on));
+    this.bindCheckbox(this.overrideQuickFindRecordLimitDisabledFormControl, AttributeData.Filter.BypassQuickFind,
+      on => setQuickFindOverride(id, 'disabled', on));
 
     this.limitQuickFindFlags();
   }
 
-  private bindCheckbox(control: FormControl<boolean | null>, attributeData: IAttributeData) {
+  private bindCheckbox(control: FormControl<boolean | null>, attributeData: IAttributeData, command: (on: boolean) => Command) {
     this.unparsedEdits.guardControls(control);
-    bindControlToAttribute<boolean>(control, this.selectedNode(), attributeData, this.destroyRef, {
+    this.node.bind<boolean>(control, attributeData.EditorName, {
       fromModel: value => isFetchXmlTrue(value),
-      toModel: value => value.toString(),
+      command,
       changeDetector: this.cdr
     });
   }
@@ -96,16 +103,15 @@ export class FilterFormComponent implements OnInit {
    * An override with any value but a missing, empty or false one stays available, so the form can fix it.
    */
   private limitQuickFindFlags() {
-    const overrides = [this.overrideQuickFindRecordLimitEnabledFormControl, this.overrideQuickFindRecordLimitDisabledFormControl];
+    const overrides = [
+      { control: this.overrideQuickFindRecordLimitEnabledFormControl, name: AttributeData.Filter.OverrideRecordLimit.EditorName },
+      { control: this.overrideQuickFindRecordLimitDisabledFormControl, name: AttributeData.Filter.BypassQuickFind.EditorName }
+    ];
 
-    combineLatest([
-      this.value$(AttributeData.Filter.IsQuickFind),
-      this.value$(AttributeData.Filter.OverrideRecordLimit),
-      this.value$(AttributeData.Filter.BypassQuickFind)
-    ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([quickFindValue, ...overrideValues]) => {
-      const isQuickFind = isFetchXmlTrue(quickFindValue);
-      overrides.forEach((control, index) => {
-        const value = overrideValues[index]?.trim();
+    this.store.node$(this.nodeId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(node => {
+      const isQuickFind = isFetchXmlTrue(attributeValue(node, AttributeData.Filter.IsQuickFind.EditorName));
+      overrides.forEach(({ control, name }) => {
+        const value = attributeValue(node, name)?.trim();
         const available = isQuickFind || (!!value && !isFetchXmlFalse(value));
         if (available === control.enabled) {
           return;
@@ -118,28 +124,5 @@ export class FilterFormComponent implements OnInit {
         this.cdr.markForCheck();
       });
     });
-
-    // Unlike the writes of the form to the node, these clear a flag that is set, so they emit
-    const clearOthers = (checked: boolean | null, others: FormControl<boolean | null>[]) => {
-      if (checked) {
-        others.filter(other => other.value).forEach(other => other.setValue(false));
-      }
-    };
-
-    this.overrideQuickFindRecordLimitEnabledFormControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(checked => clearOthers(checked, [this.overrideQuickFindRecordLimitDisabledFormControl]));
-    this.overrideQuickFindRecordLimitDisabledFormControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(checked => clearOthers(checked, [this.overrideQuickFindRecordLimitEnabledFormControl]));
-    this.isQuickFindFieldsFormControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(checked => clearOthers(!checked, overrides));
-  }
-
-  private value$(attributeData: IAttributeData): Observable<string | null> {
-    return this.selectedNode().attributes$.pipe(
-      map(attributes => attributes.find(attribute => attribute.editorName === attributeData.EditorName)),
-      distinctUntilChanged(),
-      switchMap(attribute => attribute ? attribute.value$ : of<string | null>(null)),
-      distinctUntilChanged()
-    );
   }
 }
