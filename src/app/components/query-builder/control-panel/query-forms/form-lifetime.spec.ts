@@ -4,24 +4,23 @@ import { of } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
 import { BooleanEntityService } from '../../services/entity-services/boolean-entity.service';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
 import { PicklistEntityService } from '../../services/entity-services/picklist-entity.service';
 import { StatusEntityService } from '../../services/entity-services/status-entity.service';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { ControlPanelComponent } from '../control-panel.component';
 import { AttributeFormComponent } from './attribute-form/attribute-form.component';
 import { FilterConditionFormComponent } from './filter-condition-form/filter-condition-form.component';
 import { OptionValueFormComponent } from './filter-condition-form/option-value-form/option-value-form.component';
 import { StringFormComponent } from './filter-condition-form/string-form/string-form.component';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 describe('Query forms live as long as their node', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
 
   const column = (logicalName: string, attributeType: string): AttributeModel => ({ logicalName, displayName: '', attributeType });
   const columns = [
@@ -40,8 +39,8 @@ describe('Query forms live as long as their node', () => {
     vi.spyOn(attributeService, 'getAttributes').mockReturnValue(of(columns));
     vi.spyOn(attributeService, 'getJoinAttributes').mockReturnValue(of(columns));
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -52,8 +51,8 @@ describe('Query forms live as long as their node', () => {
     fixture.detectChanges();
   }
 
-  function select(node: QueryNode): void {
-    nodeTree.selectedNode$ = node;
+  function select(node: TestNode): void {
+    nodeTree.selectedNode = node;
     settle();
   }
 
@@ -67,7 +66,7 @@ describe('Query forms live as long as their node', () => {
     return fixture.debugElement.query(By.directive(type))?.componentInstance;
   }
 
-  function addCondition(attribute: string, operator = 'eq'): QueryNode {
+  function addCondition(attribute: string, operator = 'eq'): TestNode {
     const condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, entity);
     condition.setAttribute(AttributeData.Condition.Attribute, attribute);
     condition.setAttribute(AttributeData.Condition.Operator, operator);
@@ -190,8 +189,8 @@ describe('Query forms live as long as their node', () => {
       form.valueFormControl.setValue('2');
       settle();
 
-      expect(condition.findAttribute('operator')!.value$.value).toBe('ne');
-      expect(condition.findAttribute('value')!.value$.value).toBe('2');
+      expect(condition.value('operator')).toBe('ne');
+      expect(condition.value('value')).toBe('2');
       finish();
     }));
   });

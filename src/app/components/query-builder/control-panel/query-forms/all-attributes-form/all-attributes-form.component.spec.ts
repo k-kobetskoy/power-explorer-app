@@ -4,34 +4,32 @@ import { EditorView } from '@codemirror/view';
 import { xml } from '@codemirror/lang-xml';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { LinkAttributeData } from '../../../models/constants/attribute-data';
-import { QueryNode } from '../../../models/query-node';
-import { NodeTreeService } from '../../../services/node-tree.service';
-import { QueryRenderService } from '../../../services/query-render.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { XmlParseService } from '../../../services/xml-parsing-services/xml-parse.service';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
 
 describe('AllAttributesFormComponent (PER-197)', () => {
   const NOTE = 'Returns all columns of this entity.';
   const ERROR = `All Attributes is not allowed here: the link to 'contact' only filters the parent rows. Delete this node.`;
 
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let view: EditorView;
 
   const query = (linkType: string) => `<fetch><entity name="account"><attribute name="name" />` +
     `<link-entity name="contact" from="parentcustomerid" to="accountid" link-type="${linkType}"><all-attributes /></link-entity>` +
     `</entity></fetch>`;
 
-  const nodes = (): QueryNode[] => [...nodeTree.getNodeTree().value];
+  const nodes = (): TestNode[] => nodeTree.nodes();
   const text = () => (fixture.nativeElement as HTMLElement).textContent.replace(/\s+/g, ' ').trim();
 
-  function openAllAttributes(linkType: string): QueryNode {
+  function openAllAttributes(linkType: string): TestNode {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: query(linkType), extensions: [xml()] }) });
     expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
     tick(50);
     const node = nodes().find(candidate => candidate.tagName === 'all-attributes');
-    nodeTree.selectedNode$ = node!;
+    nodeTree.selectedNode = node!;
     fixture.detectChanges();
     return node!;
   }
@@ -41,8 +39,7 @@ describe('AllAttributesFormComponent (PER-197)', () => {
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    nodeTree = TestBed.inject(NodeTreeService);
-    TestBed.inject(QueryRenderService);
+    nodeTree = testQuery();
     fixture = TestBed.createComponent(ControlPanelComponent);
     fixture.detectChanges();
   });

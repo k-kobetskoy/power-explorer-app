@@ -6,15 +6,13 @@ import { xml } from '@codemirror/lang-xml';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { of } from 'rxjs';
 import { DuplicateAttributesService, DUPLICATE_ATTRIBUTES_STORAGE_KEY } from 'src/app/services/duplicate-attributes.service';
-import { QueryNode } from '../../models/query-node';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../services/entity-services/link-entity.service';
 import { EditorTextService } from '../../services/editor-text.service';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
-import { renderFetchXml } from '../../services/query-render.service';
+import { queryText } from '../../services/query-model-testing';
 import { UnparsedEditsService } from '../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../services/unparsed-edits-testing';
 import { XmlParseService } from '../../services/xml-parsing-services/xml-parse.service';
@@ -24,11 +22,12 @@ import { FilterConditionFormComponent } from './filter-condition-form/filter-con
 import { OrderFormComponent } from './order-form/order-form.component';
 import { ScalarValueFormComponent } from './filter-condition-form/scalar-value-form/scalar-value-form.component';
 import { StringFormComponent } from './filter-condition-form/string-form/string-form.component';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 // PER-142: the Entity field of a condition and an order, and the hints of the forms
 describe('Entity field and hints of the forms', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let editorText: EditorTextService;
   let dialog: FakeDialogService;
@@ -55,13 +54,14 @@ describe('Entity field and hints of the forms', () => {
       Object.keys(COLUMNS).map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName }))));
     const attributeService = TestBed.inject(AttributeEntityService);
     vi.spyOn(attributeService, 'hasActiveEnvironment', 'get').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(EntityEntityService), 'hasActiveEnvironment', 'get').mockReturnValue(true);
     const columnsOf = (entity: string) => of(Object.entries(COLUMNS[entity] ?? {})
       .map(([logicalName, attributeType]) => ({ logicalName, displayName: '', attributeType })));
     vi.spyOn(attributeService, 'getAttributes').mockImplementation(columnsOf);
     vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation(columnsOf);
     vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
 
-    nodeTree = TestBed.inject(NodeTreeService);
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
     editorText = TestBed.inject(EditorTextService);
     fixture = TestBed.createComponent(ControlPanelComponent);
@@ -90,14 +90,14 @@ describe('Entity field and hints of the forms', () => {
     tick(50);
   }
 
-  const nodes = (tag: string): QueryNode[] => [...nodeTree.getNodeTree().value].filter(node => node.tagName === tag);
+  const nodes = (tag: string): TestNode[] => nodeTree.nodes().filter(node => node.tagName === tag);
   const firstCondition = () => nodes('condition')[0];
-  const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
+  const value = (node: TestNode, name: string) => node.value(name);
   const element = () => fixture.nativeElement as HTMLElement;
-  const xmlText = () => renderFetchXml(nodeTree.getNodeTree().value.root);
+  const xmlText = () => queryText();
 
-  function select(node: QueryNode): void {
-    nodeTree.selectedNode$ = node;
+  function select(node: TestNode): void {
+    nodeTree.selectedNode = node;
     settle();
   }
 
@@ -376,9 +376,9 @@ describe('Entity field and hints of the forms', () => {
     it('asks first, and Cancel leaves the Entity as it was', fakeAsync(() => {
       parse(query(link('name="contact" alias="c"') + `<filter>${condition()}</filter>`));
       select(firstCondition());
-      nodeTree.xmlRequest$.next(renderFetchXml(nodeTree.getNodeTree().value.root));
-      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, nodeTree);
-      editorText.publish(nodeTree.xmlRequest$.value);
+      editorText.giveTreeText(queryText());
+      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
+      editorText.publish(queryText());
       editorText.publish('<fetch top="99" />');
       const before = xmlText();
 

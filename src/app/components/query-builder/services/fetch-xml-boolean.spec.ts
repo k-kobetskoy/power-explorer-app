@@ -1,36 +1,24 @@
 import { TestBed } from '@angular/core/testing';
-import { Observable } from 'rxjs';
+import { ATTRIBUTE_RULES } from '../core/attribute-rules';
 import { isFetchXmlBoolean, isFetchXmlFalse, isFetchXmlTrue } from '../models/fetch-xml-boolean';
 import { NODE_TYPES } from '../models/node-types';
+import { usedSiblingNames } from '../control-panel/query-forms/helpers/hidden-suggestions';
 import { AttributeData } from '../models/constants/attribute-data';
-import { NodeAttribute } from '../models/node-attribute';
-import { QueryNode } from '../models/query-node';
-import { ValidationResult } from '../models/validation-result';
-import { AttributeFactoryService } from './attribute-services/attribute-factory.service';
-import { ValidatorCatalogService } from './attribute-services/validator-catalog.service';
-import { NodeTreeService } from './node-tree.service';
-import { isAggregateQuery } from './query-warnings';
+import { QueryNodeData } from '../models/constants/query-node-data';
+import { modelOf } from './query-model-testing';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
+import { TestNode, testQuery } from './query-testing';
 
 describe('FetchXML boolean flags', () => {
-  let root: QueryNode;
-  let factory: AttributeFactoryService;
-  let catalog: ValidatorCatalogService;
+  let root: TestNode;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    root = TestBed.inject(NodeTreeService).getNodeTree().value.root;
-    factory = TestBed.inject(AttributeFactoryService);
-    catalog = TestBed.inject(ValidatorCatalogService);
+    root = testQuery().root;
   });
 
-  function result(validator: 'boolean' | 'filterType', value: string): ValidationResult {
-    const attribute: NodeAttribute = factory.createAttribute('top', root, value);
-    let last!: ValidationResult;
-    (catalog.getAttributeValidators([validator])[0].validate(attribute) as Observable<ValidationResult>)
-      .subscribe(r => last = r).unsubscribe();
-    return last;
-  }
+  // These two rules read the value alone
+  const accepts = (rule: 'boolean' | 'filterType', value: string) => ATTRIBUTE_RULES[rule](value, undefined!, undefined!).length === 0;
 
   it('reads true and 1 as on, false and 0 as off', () => {
     for (const value of ['true', '1', ' 1 ']) { expect(isFetchXmlTrue(value)).toBe(true); }
@@ -40,23 +28,28 @@ describe('FetchXML boolean flags', () => {
   });
 
   it('accepts true, false, 1, 0 and empty as a boolean, and nothing else', () => {
-    for (const value of ['true', 'false', '1', '0', '']) { expect(result('boolean', value).isValid, value).toBe(true); }
-    for (const value of ['yes', 'True', '2']) { expect(result('boolean', value).isValid, value).toBe(false); }
+    for (const value of ['true', 'false', '1', '0', '']) { expect(accepts('boolean', value), value).toBe(true); }
+    for (const value of ['yes', 'True', '2']) { expect(accepts('boolean', value), value).toBe(false); }
   });
 
   it('accepts only lower case and / or as a filter type', () => {
-    for (const value of ['and', 'or', '']) { expect(result('filterType', value).isValid, value).toBe(true); }
-    for (const value of ['AND', 'xor', 'Or']) { expect(result('filterType', value).isValid, value).toBe(false); }
+    for (const value of ['and', 'or', '']) { expect(accepts('filterType', value), value).toBe(true); }
+    for (const value of ['AND', 'xor', 'Or']) { expect(accepts('filterType', value), value).toBe(false); }
   });
 
-  it('checks the flags of filter and order with the boolean validator', () => {
+  it('checks the flags of filter and order with the boolean rule', () => {
     const flags = (tag: 'filter' | 'order') => NODE_TYPES[tag].attributes.filter(a => a.validators?.includes('boolean')).map(a => a.name);
     expect(flags('filter')).toEqual(['isquickfindfields', 'overridequickfindrecordlimitenabled', 'overridequickfindrecordlimitdisabled']);
     expect(flags('order')).toEqual(['descending']);
   });
 
-  it('treats aggregate="1" as an aggregate query', () => {
+  it('treats aggregate="1" as an aggregate query, where no column is hidden from the suggestions', () => {
+    const nodeTree = testQuery();
+    const [first, second] = [1, 2].map(() => nodeTree.addNode(QueryNodeData.Attribute.NodeName, root.next));
+    first.setAttribute(AttributeData.Attribute.Name, 'name');
+    expect([...usedSiblingNames(modelOf(root), second.id)]).toEqual(['name']);
+
     root.setAttribute(AttributeData.Root.Aggregate, '1');
-    expect(isAggregateQuery(root)).toBe(true);
+    expect(usedSiblingNames(modelOf(root), second.id).size).toBe(0);
   });
 });
