@@ -6,7 +6,7 @@ import { duplicate, insert, move, moveTarget, remove, setAttributes, setDisabled
 const node = (id: string, tag: NodeTag, attributes: Record<string, string> = {}, ...children: ModelNode[]): ModelNode =>
   createNode(id, tag, { attributes: Object.entries(attributes).map(([name, value]) => ({ name, value })), children });
 
-/** An operation that writes into the old tree throws. */
+/** An operation that writes into the tree it was given throws. */
 function frozen<T>(value: T): T {
   if (value && typeof value === 'object') {
     Object.values(value).forEach(frozen);

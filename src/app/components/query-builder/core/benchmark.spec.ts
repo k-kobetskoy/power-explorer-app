@@ -1,6 +1,6 @@
 /**
- * The core against the old tree on the same queries, in turns in one run, and the whole of one key press with the
- * real editor. Prints the times and asserts only what was written: a time limit would fail on a slow machine.
+ * The steps of the core and the whole of one key press with the real editor. Prints the times and asserts only
+ * what was written: a time limit would fail on a slow machine.
  */
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -13,10 +13,7 @@ import { BehaviorSubject } from 'rxjs';
 import { SessionStore } from 'src/app/services/session-store';
 import { sessionOf } from 'src/app/services/session-store.testing';
 import { CodeEditorComponent } from '../code-editor/code-editor.component';
-import { QueryNodeTree } from '../models/query-node-tree';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { snapshotOfModel } from '../services/query-snapshot-reader';
-import { QueryTreeBuilderService } from '../services/query-tree-builder.service';
 import { ParsedElement, readFetchXml } from '../services/xml-parsing-services/fetch-xml-reader';
 import { generateFetchXml } from '../services/xml-parsing-services/generate-fetch-xml';
 import { TreeValidationService } from '../services/tree-validation.service';
@@ -101,14 +98,7 @@ describe('Core benchmark: validate', () => {
   }
 });
 
-describe('Core benchmark: old and new in turns', () => {
-  let builder: QueryTreeBuilderService;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    builder = TestBed.inject(QueryTreeBuilderService);
-  });
-
+describe('Core benchmark: read, build and render', () => {
   for (const size of [50, 200, 1000]) {
     it(`reads, builds and renders ${size} nodes`, () => {
       const { text, nodeCount } = generateFetchXml(size);
@@ -117,42 +107,30 @@ describe('Core benchmark: old and new in turns', () => {
       const read = () => readFetchXml(EditorState.create({ doc: text, extensions: [xml()] })).root!;
 
       let parsed: ParsedElement = read();
-      let newTree: ModelNode;
-      let newText = '';
+      let tree: ModelNode;
+      let rendered = '';
       let lastId = 0;
       const newId = () => `node-${++lastId}`;
-      const dispose = (tree: QueryNodeTree) => [...tree].forEach(node => node.dispose());
+      const steps: [string, () => void][] = [
+        ['read', () => { parsed = read(); }],
+        ['tree', () => { tree = treeFrom(parsed, newId); }],
+        ['render', () => { rendered = render(tree).text; }]
+      ];
 
       for (let iteration = 0; iteration < WARMUP + SAMPLES; iteration++) {
-        const built: QueryNodeTree[] = [];
-        const snapshot = snapshotOfModel(treeFrom(parsed, newId));
-        const steps: [string, () => void][][] = [
-          [['read', () => { parsed = read(); }]],
-          [
-            ['tree, old', () => { built.push(builder.build(snapshot)); }],
-            ['tree, new', () => { newTree = treeFrom(parsed, newId); }]
-          ],
-          [['render', () => { newText = render(newTree).text; }]]
-        ];
-
-        for (const pair of steps) {
-          // Neither side always goes first
-          for (const [label, run] of iteration % 2 ? [...pair].reverse() : pair) {
-            const time = measure(batch, run);
-            if (iteration >= WARMUP) (samples[label] ??= []).push(time);
-          }
+        for (const [label, run] of steps) {
+          const time = measure(batch, run);
+          if (iteration >= WARMUP) (samples[label] ??= []).push(time);
         }
-
-        built.forEach(dispose);
       }
 
-      const rows = ['read', 'tree, old', 'tree, new', 'render'].map(label => {
+      const rows = steps.map(([label]) => {
         const { median, p95 } = timesOf(samples[label]);
         return `| ${nodeCount} | ${label} | ${median.toFixed(2)} | ${p95.toFixed(2)} |`;
       });
       console.log(`[core benchmark] ms, ${SAMPLES} samples of ${batch} run(s)\n| nodes | step | median | p95 |\n|---|---|---|---|\n${rows.join('\n')}`);
 
-      expect(newText).toBe(text);
+      expect(rendered).toBe(text);
     }, 60_000);
   }
 });

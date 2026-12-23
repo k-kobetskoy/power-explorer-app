@@ -9,7 +9,6 @@ import { changeState, removeNodes } from '../core/command';
 import { ModelNode, attributeValue, createNode } from '../core/model-node';
 import { addNode, duplicateNode, moveNode, setDisabled } from '../core/structure-commands';
 import { removeAttribute, setAttribute } from '../core/field-commands';
-import { reconcile } from '../core/reconcile';
 import { indexOf } from '../core/tree-index';
 import { canDuplicate, insertAll, moveTarget, wrap } from '../core/tree-operations';
 import { collapseAll, expandAll, select, toggleExpanded } from '../core/view-commands';
@@ -47,8 +46,13 @@ export class TestNode {
 
   /** Only Parse writes comments in the app. */
   set comments(comments: ModelNode['comments']) {
-    const visit = (node: ModelNode): ModelNode => node.id === this.id ? { ...node, comments } : { ...node, children: node.children.map(visit) };
-    this.query.store.dispatch(state => ({ state: changeState(state, { tree: reconcile(state.tree, visit(state.tree)) }) }));
+    // The nodes off the path to this one stay the same objects, as after a command
+    const visit = (node: ModelNode): ModelNode => {
+      if (node.id === this.id) return { ...node, comments };
+      const children = node.children.map(visit);
+      return children.every((child, index) => child === node.children[index]) ? node : { ...node, children };
+    };
+    this.query.store.dispatch(state => ({ state: changeState(state, { tree: visit(state.tree) }) }));
   }
 
   /** What the node type offers to add under it. */

@@ -68,9 +68,11 @@ export class AggregateMismatchCardComponent implements OnInit {
       if (field) {
         field.focus();
       } else if (++tries < FOCUS_TRIES) {
+        // eslint-disable-next-line no-restricted-globals -- waits for the field to be drawn
         setTimeout(focus, 50);
       }
     };
+    // eslint-disable-next-line no-restricted-globals -- waits for the form to be drawn
     setTimeout(focus);
   }
 }

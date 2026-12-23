@@ -31,6 +31,7 @@ export class ShortcutHintService {
     const repeated = previous && previous.id === hint.id && previous.text === hint.text && previous.pane === hint.pane;
     this.hintSubject.next({ ...hint, count: repeated ? previous.count + 1 : 1 });
     clearTimeout(this.timer);
+    // eslint-disable-next-line no-restricted-globals -- hides the hint
     this.timer = setTimeout(() => this.hintSubject.next(null), HINT_VISIBLE_MS);
   }
 

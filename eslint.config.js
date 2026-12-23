@@ -4,6 +4,8 @@ const eslint = require("@eslint/js");
 const tseslint = require("typescript-eslint");
 const angular = require("angular-eslint");
 
+const timers = ["setTimeout", "setInterval", "setImmediate", "queueMicrotask", "requestAnimationFrame", "requestIdleCallback"];
+
 // Soft starting rule set: the recommended presets stay on, but every rule the
 // existing code already breaks is downgraded to "warn" so `npm run lint`
 // passes without a mass rewrite. Fix the warnings gradually and move a rule
@@ -80,6 +82,24 @@ module.exports = defineConfig(
     },
   },
   {
+    // The query changes at once, in the order of the calls: no timer puts events of the builder in order.
+    // A call that only waits for the page (focus, drawing, hiding a message) is allowed on its line, with the reason.
+    // Stands before the block of the core, which replaces this rule with a stricter one.
+    files: ["src/app/components/query-builder/**/*.ts"],
+    ignores: ["**/*.spec.ts"],
+    // checkGlobalObject finds `window.setTimeout` only when the rule knows that `window` is a global
+    languageOptions: { globals: { window: "readonly", self: "readonly" } },
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        {
+          globals: timers.map((name) => ({ name, message: "The query builder must not use timers." })),
+          checkGlobalObject: true,
+        },
+      ],
+    },
+  },
+  {
     // The core of the query model is plain functions over plain data: no streams, no Angular, no timers.
     // Only direct imports are checked, so a module allowed here must not pull any of those in itself.
     files: ["src/app/components/query-builder/core/**/*.ts"],
@@ -91,7 +111,6 @@ module.exports = defineConfig(
           patterns: [
             { regex: "^rxjs($|/)", message: "The core must not use rxjs." },
             { regex: "^@angular/", message: "The core must not use Angular." },
-            { regex: "(^|/)models/(query-node|query-node-tree|node-attribute)$", message: "The core must not use the old node model." },
             {
               regex: "(^|/)services($|/(?!xml-parsing-services/(fetch-xml-reader|turned-off-comment)$))",
               message: "The core may use only fetch-xml-reader and turned-off-comment from services.",
@@ -101,8 +120,7 @@ module.exports = defineConfig(
       ],
       "no-restricted-globals": [
         "error",
-        ...["setTimeout", "setInterval", "setImmediate", "queueMicrotask", "requestAnimationFrame", "requestIdleCallback"]
-          .map((name) => ({ name, message: "The core must not use timers." })),
+        ...timers.map((name) => ({ name, message: "The core must not use timers." })),
         ...["window", "globalThis", "self"].map((name) => ({ name, message: "The core must not reach into the host." })),
       ],
     },

@@ -9,6 +9,7 @@ import { SkipValidationService } from '../skip-validation.service';
 import { NODE_TAGS, NODE_TYPES, NodeTag } from '../../models/node-types';
 import { NotificationService } from 'src/app/services/notification.service';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { errorsOfNode } from '../query-checks-testing';
 import { queryText } from '../query-model-testing';
 import { TestNode, TestQuery, testQuery } from '../query-testing';
 
@@ -35,7 +36,7 @@ function queryWith(tag: NodeTag, attributes: string): string {
 
 describe('Parse and the registry of node types', () => {
   let parseService: XmlParseService;
-  let nodeTreeService: TestQuery;
+  let nodeTree: TestQuery;
   let skipValidation: SkipValidationService;
   let view: EditorView;
 
@@ -46,7 +47,7 @@ describe('Parse and the registry of node types', () => {
   }
 
   function nodes(): TestNode[] {
-    return nodeTreeService.nodes();
+    return nodeTree.nodes();
   }
 
   function nodeOf(tag: NodeTag): TestNode {
@@ -68,7 +69,7 @@ describe('Parse and the registry of node types', () => {
           } }]
     });
     parseService = TestBed.inject(XmlParseService);
-    nodeTreeService = testQuery();
+    nodeTree = testQuery();
     skipValidation = TestBed.inject(SkipValidationService);
   });
 
@@ -122,14 +123,14 @@ describe('Parse and the registry of node types', () => {
     for (const tag of NODE_TAGS) {
       it(`on <${tag}> is refused by Parse, which changes nothing`, fakeAsync(() => {
         parse(queryWith('fetch', 'top="3"'));
-        const before = nodeTreeService.state.tree;
+        const before = nodeTree.state.tree;
 
         const result = parse(queryWith(tag, 'foo="1"'));
         const line = queryWith(tag, 'foo="1"').split('\n').findIndex(text => text.includes('foo=')) + 1;
 
         expect(result.success).toBe(false);
         expect(result.errors).toEqual([`Line ${line}: unknown attribute foo on <${tag}>.`]);
-        expect(nodeTreeService.state.tree).toBe(before);
+        expect(nodeTree.state.tree).toBe(before);
         flush();
       }));
 
@@ -144,6 +145,16 @@ describe('Parse and the registry of node types', () => {
         flush();
       }));
     }
+
+    it('gives no error to its node when it is kept', fakeAsync(() => {
+      skipValidation.set(true);
+
+      expect(parse(queryWith('fetch', 'custom="x"')).errors).toEqual([]);
+      tick(50);
+
+      expect(errorsOfNode(nodeOf('fetch'))).toEqual([]);
+      flush();
+    }));
 
     it('is found by case: names are case-sensitive', fakeAsync(() => {
       const result = parse(queryWith('entity', 'Alias="a"'));

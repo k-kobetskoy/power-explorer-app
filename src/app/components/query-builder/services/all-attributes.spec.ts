@@ -10,19 +10,19 @@ import { modelOf, queryText } from './query-model-testing';
 import { TestNode, TestQuery, testQuery } from './query-testing';
 
 describe('<all-attributes/>', () => {
-  let nodeTreeService: TestQuery;
+  let nodeTree: TestQuery;
   let parseService: XmlParseService;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTreeService = testQuery();
+    nodeTree = testQuery();
     parseService = TestBed.inject(XmlParseService);
   });
 
   afterEach(() => view?.destroy());
 
-  const root = () => nodeTreeService.root;
+  const root = () => nodeTree.root;
 
   function parse(text: string): TestNode {
     view?.destroy();
@@ -81,11 +81,11 @@ describe('<all-attributes/>', () => {
     expect(entity!.actions).toContain('All Attributes');
     expect(link!.actions).toContain('All Attributes');
 
-    nodeTreeService.addNode('All Attributes', entity);
-    nodeTreeService.addNode('All Attributes', link);
+    nodeTree.addNode('All Attributes', entity);
+    nodeTree.addNode('All Attributes', link);
     expect(all().map(node => node.parent)).toEqual([entity, link]);
 
-    nodeTreeService.removeNode(all()[0]);
+    nodeTree.removeNode(all()[0]);
     expect(all().length).toBe(1);
     flush();
   }));

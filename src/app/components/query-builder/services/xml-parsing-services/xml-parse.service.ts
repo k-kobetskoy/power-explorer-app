@@ -5,7 +5,7 @@ import { QueryStore } from '../../store/query-store';
 import { SkipValidationService } from '../skip-validation.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { parseState } from '../../core/parse';
-import { newNodeId } from '../../models/query-snapshot';
+import { newNodeId } from '../../store/node-id';
 import { FetchXmlDiagnostic } from './fetch-xml-reader';
 
 export { PARSER_NODE_NAMES, decodeXmlEntities } from './fetch-xml-reader';

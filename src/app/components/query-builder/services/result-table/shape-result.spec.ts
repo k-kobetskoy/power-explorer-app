@@ -25,13 +25,13 @@ describe('result columns', () => {
   ]);
 
   let parseService: XmlParseService;
-  let nodeTreeService: TestQuery;
+  let nodeTree: TestQuery;
   let view: EditorView;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
     parseService = TestBed.inject(XmlParseService);
-    nodeTreeService = testQuery();
+    nodeTree = testQuery();
   });
 
   afterEach(() => view?.destroy());
@@ -40,7 +40,7 @@ describe('result columns', () => {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text.trim(), extensions: [xml()] }) });
     expect(parseService.parseXmlManually(view).success).toBe(true);
-    const columnPlan = buildColumnPlan(nodeTreeService.state.tree);
+    const columnPlan = buildColumnPlan(nodeTree.state.tree);
     flush();
     return columnPlan;
   }

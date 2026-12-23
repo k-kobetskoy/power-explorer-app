@@ -20,7 +20,6 @@ import {
 } from '../core/field-commands';
 import { LinkJoin, PairJoin, addTargetLink, changePair, pickManyToMany, pickRelation, restoreRelation, setLinkEntity } from '../core/link-commands';
 import { ModelNode, attributeValue } from '../core/model-node';
-import { reconcile } from '../core/reconcile';
 import { addNode, duplicateNode, moveNode, removeNode, setDisabled } from '../core/structure-commands';
 import { indexOf } from '../core/tree-index';
 import { collapseAll, expandAll, select, toggleExpanded } from '../core/view-commands';

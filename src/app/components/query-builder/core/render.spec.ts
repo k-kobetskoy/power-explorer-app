@@ -7,11 +7,11 @@ import { render } from './render';
 import { TestNode, TestQuery, testQuery } from '../services/query-testing';
 
 describe('render', () => {
-  let nodeTreeService: TestQuery;
+  let nodeTree: TestQuery;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
-    nodeTreeService = testQuery();
+    nodeTree = testQuery();
   });
 
   it('renders the default tree as fetch with a self-closing entity', fakeAsync(() => {
@@ -24,7 +24,7 @@ describe('render', () => {
   }));
 
   it('keeps top, count and page equal to 0', fakeAsync(() => {
-    const root = nodeTreeService.root;
+    const root = nodeTree.root;
     root.setAttribute(AttributeData.Root.Top, '0');
     root.setAttribute(AttributeData.Root.RecordsPerPage, '0');
     root.setAttribute(AttributeData.Root.Page, '0');
@@ -37,20 +37,20 @@ describe('render', () => {
   }));
 
   it('renders attributes, nesting and self-closing tags, children sorted by node order', fakeAsync(() => {
-    const entity = nodeTreeService.root.next;
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
 
-    const attribute = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+    const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
     attribute.setAttribute(AttributeData.Attribute.Name, 'name');
 
-    const order = nodeTreeService.addNode(QueryNodeData.Order.NodeName, entity);
+    const order = nodeTree.addNode(QueryNodeData.Order.NodeName, entity);
     order.setAttribute(AttributeData.Order.Attribute, 'createdon');
     order.setAttribute(AttributeData.Order.Desc, 'true');
 
     expect(queryText()).toBe([
       '<fetch top="10">',
       '  <entity name="account">',
-      // Order (node order 2) is placed before Attribute (node order 3) by NodeTreeService.
+      // Order sorts before Attribute, whatever was added first
       '    <order attribute="createdon" descending="true" />',
       '    <attribute name="name" />',
       '  </entity>',
@@ -60,7 +60,7 @@ describe('render', () => {
   }));
 
   it('omits attributes whose value is empty', fakeAsync(() => {
-    const entity = nodeTreeService.root.next;
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'contact');
     entity!.setAttribute(AttributeData.Entity.Alias, '');
 
@@ -69,7 +69,7 @@ describe('render', () => {
   }));
 
   it('writes the value an attribute has now', fakeAsync(() => {
-    const entity = nodeTreeService.root.next;
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
     expect(queryText()).toContain('<entity name="account" />');
 
@@ -79,13 +79,13 @@ describe('render', () => {
   }));
 
   it('shows text typed into an empty value node without a structural change', fakeAsync(() => {
-    const entity = nodeTreeService.root.next;
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
-    const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+    const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     const condition = filter.next;
     condition!.setAttribute(AttributeData.Condition.Attribute, 'industrycode');
     condition!.setAttribute(AttributeData.Condition.Operator, 'in');
-    const valueNode = nodeTreeService.addValueNode(condition!);
+    const valueNode = nodeTree.addValueNode(condition!);
     expect(queryText()).toContain('        <value />');
 
     valueNode.setAttribute(AttributeData.Value.InnerText, '42');
@@ -97,14 +97,14 @@ describe('render', () => {
   }));
 
   it('escapes &, <, > and " in attribute values and &, <, > in value text', fakeAsync(() => {
-    const entity = nodeTreeService.root.next;
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
-    const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+    const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     const condition = filter.next;
     condition!.setAttribute(AttributeData.Condition.Attribute, 'name');
     condition!.setAttribute(AttributeData.Condition.Operator, 'eq');
     condition!.setAttribute(AttributeData.Condition.Value, 'Smith & "Sons" <1>');
-    nodeTreeService.addValueNode(condition!, 'a & "b" <c>');
+    nodeTree.addValueNode(condition!, 'a & "b" <c>');
 
     const xml = queryText();
     expect(xml).toContain('value="Smith &amp; &quot;Sons&quot; &lt;1&gt;"');
@@ -114,13 +114,13 @@ describe('render', () => {
 
   describe('comments (PER-123)', () => {
     function addAttribute(entity: TestNode, name: string): TestNode {
-      const node = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+      const node = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
       node.setAttribute(AttributeData.Attribute.Name, name);
       return node;
     }
 
     function entityNode(): TestNode {
-      const entity = nodeTreeService.root.next;
+      const entity = nodeTree.root.next;
       entity!.setAttribute(AttributeData.Entity.Name, 'account');
       return entity!;
     }
@@ -145,7 +145,7 @@ describe('render', () => {
     }));
 
     it('writes the comments around the root on lines of their own', fakeAsync(() => {
-      const root = nodeTreeService.root;
+      const root = nodeTree.root;
       root.comments = { before: [' top '], after: [' one ', ' two '], inside: [] };
 
       expect(queryText()).toBe([
@@ -198,12 +198,12 @@ describe('render', () => {
 
     it('writes the comments inside a value on its line, with its text', fakeAsync(() => {
       const entity = entityNode();
-      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+      const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
       const condition = filter.next;
       condition!.setAttribute(AttributeData.Condition.Attribute, 'a');
       condition!.setAttribute(AttributeData.Condition.Operator, 'in');
-      const withText = nodeTreeService.addValueNode(condition!, '1');
-      const empty = nodeTreeService.addValueNode(condition!);
+      const withText = nodeTree.addValueNode(condition!, '1');
+      const empty = nodeTree.addValueNode(condition!);
       withText.comments = { before: [], after: [' after '], inside: [' in '] };
       empty.comments = { before: [], after: [], inside: [' only '] };
 
@@ -224,13 +224,13 @@ describe('render', () => {
 
   describe('where the nodes sit in the text (PER-178)', () => {
     function entityNode(): TestNode {
-      const entity = nodeTreeService.root.next;
+      const entity = nodeTree.root.next;
       entity!.setAttribute(AttributeData.Entity.Name, 'account');
       return entity!;
     }
 
     function addAttribute(entity: TestNode, name: string): TestNode {
-      const node = nodeTreeService.addNode(QueryNodeData.Attribute.NodeName, entity);
+      const node = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
       node.setAttribute(AttributeData.Attribute.Name, name);
       return node;
     }
@@ -265,7 +265,7 @@ describe('render', () => {
     }));
 
     it('gives fetch and entity their own tag lines, and the block of fetch is the whole text', fakeAsync(() => {
-      const root = nodeTreeService.root;
+      const root = nodeTree.root;
       const entity = entityNode();
       addAttribute(entity, 'name');
       const text = queryText();
@@ -277,7 +277,7 @@ describe('render', () => {
     }));
 
     it('leaves the comments before a node and after the root out of its block, and keeps the comments inside it', fakeAsync(() => {
-      const root = nodeTreeService.root;
+      const root = nodeTree.root;
       const entity = entityNode();
       root.comments = { before: [' top '], after: [' end '], inside: [] };
       entity.comments = { before: [' before '], after: [' after '], inside: [' last '] };
@@ -310,12 +310,12 @@ describe('render', () => {
     }));
 
     it('keeps a value with a line break on one line, and a value with comments inside it', fakeAsync(() => {
-      const filter = nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entityNode());
+      const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entityNode());
       const condition = filter.next;
       condition!.setAttribute(AttributeData.Condition.Attribute, 'a');
       condition!.setAttribute(AttributeData.Condition.Operator, 'in');
-      const multiline = nodeTreeService.addValueNode(condition!, 'one\ntwo');
-      const commented = nodeTreeService.addValueNode(condition!, '1');
+      const multiline = nodeTree.addValueNode(condition!, 'one\ntwo');
+      const commented = nodeTree.addValueNode(condition!, '1');
       commented.comments = { before: [], after: [' after '], inside: [' in '] };
       queryText();
 
@@ -327,10 +327,10 @@ describe('render', () => {
     it('places every node of the tree, each on a line that starts with its tag', fakeAsync(() => {
       const entity = entityNode();
       addAttribute(entity, 'name');
-      nodeTreeService.addNode(QueryNodeData.Filter.NodeName, entity);
+      nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
       const { spans } = render(modelOf());
 
-      const nodes = nodeTreeService.nodes();
+      const nodes = nodeTree.nodes();
       expect(spans.size).toBe(nodes.length);
       nodes.forEach(node => expect(placed(node).tags[0].trimStart()).toMatch(new RegExp(`^<${node.tagName}[ >/]`)));
       flush();
@@ -338,7 +338,7 @@ describe('render', () => {
   });
 
   it('writes the tree as it is at the moment of the call', fakeAsync(() => {
-    const entity = nodeTreeService.root.next;
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'account');
 
     expect(queryText()).toBe('<fetch top="10">\n  <entity name="account" />\n</fetch>');

@@ -20,8 +20,8 @@ describe('ControlPanelComponent after Parse', () => {
     view?.destroy();
     view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
     // Parse keeps the selected path, so the root form shows only while the root is selected
-    const nodeTreeService = testQuery();
-    nodeTreeService.selectedNode = nodeTreeService.root;
+    const nodeTree = testQuery();
+    nodeTree.selectedNode = nodeTree.root;
     expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
     tick(50);
     fixture.detectChanges();
@@ -135,7 +135,7 @@ describe('ControlPanelComponent after Parse', () => {
 
 describe('ControlPanelComponent opens the form of the node that Parse selects (PER-151)', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTreeService: TestQuery;
+  let nodeTree: TestQuery;
   let view: EditorView;
 
   const query = [
@@ -170,14 +170,14 @@ describe('ControlPanelComponent opens the form of the node that Parse selects (P
     fixture.detectChanges();
   }
 
-  const nodesOfTree = (): TestNode[] => nodeTreeService.nodes();
+  const nodesOfTree = (): TestNode[] => nodeTree.nodes();
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ControlPanelComponent],
       providers: [...provideQueryBuilderTesting()]
     });
-    nodeTreeService = testQuery();
+    nodeTree = testQuery();
     fixture = TestBed.createComponent(ControlPanelComponent);
     fixture.detectChanges();
   });
@@ -193,7 +193,7 @@ describe('ControlPanelComponent opens the form of the node that Parse selects (P
       const node = nodesOfTree()[index];
       const tag = node.tagName;
       tags.add(tag);
-      nodeTreeService.selectedNode = node;
+      nodeTree.selectedNode = node;
       fixture.detectChanges();
 
       parse(canonical);
@@ -203,7 +203,7 @@ describe('ControlPanelComponent opens the form of the node that Parse selects (P
 
       const reselected = nodesOfTree()[index];
       let selected!: TestNode;
-      nodeTreeService.selectedNode$.subscribe(current => selected = current).unsubscribe();
+      nodeTree.selectedNode$.subscribe(current => selected = current).unsubscribe();
       expect(selected).toBe(reselected);
       expect(selected.tagName).toBe(tag);
       expect(queryText(), `the form of <${tag}> #${index}`).toBe(canonical);
