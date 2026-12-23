@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Injector, OnInit, afterNextRender, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, inject, input, output, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -10,11 +10,12 @@ import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { merge } from 'rxjs';
 import { FloatFieldComponent } from '../../../../../shared/float-field/float-field.component';
 import { VALUES_FIELD } from '../../../../models/node-errors';
-import { QueryNode } from '../../../../models/query-node';
-import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
-import { NodeTreeService } from '../../../../services/node-tree.service';
+import { removeValues, textOf, toggleOptionValues, valueNodesOf } from '../../../../core/condition-commands';
+import { ModelNode } from '../../../../core/model-node';
+import { QueryStore } from '../../../../store/query-store';
 import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
 import { focusKeepingListClosed, returnFocusToAfterQuestion } from '../../helpers/clear-field';
+import { NodeBinding } from '../../helpers/node-binding';
 import { OptionLabelPipe, SelectOption, sameBooleanOptionValue, sameOptionValue } from '../../helpers/option-label.pipe';
 import { FieldErrorComponent } from '../../shared/field-error.component';
 import { FieldErrorsDirective } from '../../shared/field-errors.directive';
@@ -58,13 +59,14 @@ interface Choice {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class OptionMultiSelectComponent implements OnInit {
-  private readonly nodeTree = inject(NodeTreeService);
-  private readonly multiValueNodes = inject(MultiValueNodesService);
+  private readonly store = inject(QueryStore);
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
-  readonly selectedNode = input.required<QueryNode>();
+  /** The id of the condition. */
+  readonly nodeId = input.required<string>();
   readonly errors = input.required<FormErrors>();
   readonly source = input.required<OptionSource>();
   readonly options = input<SelectOption[], SelectOption[] | null>([], { transform: options => options ?? [] });
@@ -82,18 +84,21 @@ export class OptionMultiSelectComponent implements OnInit {
   /** Read by screen readers: the live region is always in the page. */
   announcement = '';
 
+  private node: NodeBinding;
+
   constructor() {
     // Before the subscriber below: the question about unparsed edits holds the check back, and Cancel shows the tree again
     this.unparsedEdits.guardControl(this.selection);
     this.selection.valueChanges.pipe(takeUntilDestroyed()).subscribe(values => this.applyDifference(values ?? []));
 
-    merge(this.nodeTree.treeChanged$, toObservable(this.options), toObservable(this.loading))
+    merge(toObservable(this.options), toObservable(this.loading))
       .pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
     this.unparsedEdits.questionOpened$.pipe(takeUntilDestroyed()).subscribe(() => this.select()?.close());
   }
 
   ngOnInit(): void {
-    this.refresh();
+    this.node = new NodeBinding(this.store, this.nodeId(), this.destroyRef);
+    this.store.node$(this.nodeId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh());
   }
 
   get triggerId(): string {
@@ -128,25 +133,31 @@ export class OptionMultiSelectComponent implements OnInit {
   }
 
   onRemoved(removal: ChipRemoval): void {
-    const node = removal.id as QueryNode;
-    const text = this.multiValueNodes.valueOf(node);
-    const left = this.multiValueNodes.getValueNodes(this.selectedNode()).length - 1;
+    const id = removal.id as string;
+    const values = this.values();
+    const removed = values.find(value => value.id === id);
+    const text = removed ? textOf(removed) : '';
+    const left = values.length - 1;
     // The mouse leaves the focus where it is. From the keyboard it goes to the next chip, or to the field when there is none
     const focusTarget = removal.viaKeyboard ? removal.focusNext ?? this.trigger() : null;
 
     this.change(focusTarget, () => {
-      this.nodeTree.removeNodes([node]);
+      this.node.dispatch(removeValues(this.nodeId(), [id]));
       this.announcement = `Removed ${text === '' ? 'empty value' : text}. ${left} ${left === 1 ? 'value' : 'values'} left.`;
     });
   }
 
   removeAll(): void {
-    const nodes = this.multiValueNodes.getValueNodes(this.selectedNode());
+    const ids = this.values().map(value => value.id);
 
     this.change(this.trigger(), () => {
-      this.nodeTree.removeNodes(nodes);
+      this.node.dispatch(removeValues(this.nodeId(), ids));
       this.announcement = 'All values removed.';
     });
+  }
+
+  private values(): ModelNode[] {
+    return valueNodesOf(this.store.state, this.nodeId());
   }
 
   private refresh(): void {
@@ -163,23 +174,23 @@ export class OptionMultiSelectComponent implements OnInit {
   private build(): Choice {
     const options = this.options();
     const matches = this.matches;
-    const nodes = this.multiValueNodes.getValueNodes(this.selectedNode());
+    const nodes = this.values();
     const known = options.length > 0 && !this.loading();
 
     const chips = nodes.map((node): ValueChip => {
-      const text = this.multiValueNodes.valueOf(node);
+      const text = textOf(node);
       const option = text === '' ? undefined : options.find(candidate => matches(candidate.value, text));
 
       if (option) {
-        return { id: node, text: this.optionLabel(option), code: String(option.value) };
+        return { id: node.id, text: this.optionLabel(option), code: String(option.value) };
       }
-      return known && text !== '' ? { id: node, text, code: NOT_IN_LIST, notInList: true } : { id: node, text };
+      return known && text !== '' ? { id: node.id, text, code: NOT_IN_LIST, notInList: true } : { id: node.id, text };
     });
 
     return {
       chips,
-      checked: options.filter(option => nodes.some(node => matches(option.value, this.multiValueNodes.valueOf(node)))).map(option => String(option.value)),
-      count: nodes.filter(node => this.multiValueNodes.valueOf(node) !== '').length
+      checked: options.filter(option => nodes.some(node => matches(option.value, textOf(node)))).map(option => String(option.value)),
+      count: nodes.filter(node => textOf(node) !== '').length
     };
   }
 
@@ -187,17 +198,14 @@ export class OptionMultiSelectComponent implements OnInit {
   private applyDifference(next: string[]): void {
     const matches = this.matches;
     const options = this.options();
-    const nodes = this.multiValueNodes.getValueNodes(this.selectedNode());
-    const had = options.filter(option => nodes.some(node => matches(option.value, this.multiValueNodes.valueOf(node))));
+    const nodes = this.values();
+    const had = options.filter(option => nodes.some(node => matches(option.value, textOf(node))));
 
     const unchecked = had.filter(option => !next.some(value => sameOptionValue(option.value, value)));
     const checked = next.filter(value => !had.some(option => sameOptionValue(option.value, value)));
-    const removed = nodes.filter(node => unchecked.some(option => matches(option.value, this.multiValueNodes.valueOf(node))));
+    const removed = nodes.filter(node => unchecked.some(option => matches(option.value, textOf(node))));
 
-    if (removed.length) {
-      this.nodeTree.removeNodes(removed);
-    }
-    this.nodeTree.addValueNodes(this.selectedNode(), checked);
+    this.node.dispatch(toggleOptionValues(this.nodeId(), { remove: removed.map(node => node.id), add: checked }));
     // The list keeps the focus: the error waits until the user leaves the group
     this.errors().field(VALUES_FIELD).reset();
   }

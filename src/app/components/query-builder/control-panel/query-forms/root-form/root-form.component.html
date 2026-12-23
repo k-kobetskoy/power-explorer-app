@@ -1,4 +1,4 @@
-<app-form-shell [selectedNode]="selectedNode()">
+<app-form-shell [nodeId]="nodeId()">
                 <div class="form-flex">
                     <div class="flex flex-col gap-1.5 input-full-width">
                       <app-float-field label="Top" for="root-top" [appFieldErrors]="errors.field('top')">
@@ -47,7 +47,7 @@
                       <label hlmLabel for="late-materialize-checkbox">Late materialize</label>
                     </div>
 
-                    <app-aggregate-mismatch-card class="input-full-width" [node]="selectedNode()" />
+                    <app-aggregate-mismatch-card class="input-full-width" />
 
                     <!-- Advanced options in expansion panel -->
                     <hlm-accordion class="input-full-width">

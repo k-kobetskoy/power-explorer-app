@@ -2,25 +2,24 @@ import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, flus
 import { DestroyRef } from '@angular/core';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { MultiValueFormComponent } from './multi-value-form.component';
-import { MultiValueNodesService } from '../../../../services/multi-value-nodes.service';
-import { NodeTreeService } from '../../../../services/node-tree.service';
+import { valueNodes, valueText } from '../../../../services/value-nodes-testing';
 import { EditorTextService } from '../../../../services/editor-text.service';
 import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
 import { FakeDialogService, registerFakeEditor } from '../../../../services/unparsed-edits-testing';
 import { QueryNodeData } from '../../../../models/constants/query-node-data';
 import { AttributeData, ValueAttributeData } from '../../../../models/constants/attribute-data';
-import { QueryNode } from '../../../../models/query-node';
 import { provideQueryBuilderTesting } from '../../../../services/query-builder-test-providers';
 import { FormErrors, FormErrorsFactory } from '../../shared/form-errors';
 import { VALUES_FIELD } from '../../../../models/node-errors';
+import { queryText } from '../../../../services/query-model-testing';
+import { TestNode, TestQuery, testQuery } from '../../../../services/query-testing';
 
 describe('MultiValueFormComponent', () => {
   let dialog: FakeDialogService;
   let fixture: ComponentFixture<MultiValueFormComponent>;
   let el: HTMLElement;
-  let condition: QueryNode;
-  let service: MultiValueNodesService;
-  let tree: NodeTreeService;
+  let condition: TestNode;
+  let tree: TestQuery;
   let errors: FormErrors;
 
   function setup(operator = 'in', initial: string[] = []) {
@@ -29,17 +28,16 @@ describe('MultiValueFormComponent', () => {
       imports: [MultiValueFormComponent],
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]
     });
-    tree = TestBed.inject(NodeTreeService);
-    service = TestBed.inject(MultiValueNodesService);
-    const entity = tree.getNodeTree().value.root.next;
+    tree = testQuery();
+    const entity = tree.root.next;
     condition = tree.addNode(QueryNodeData.Filter.NodeName, entity).next!;
     condition.setAttribute(AttributeData.Condition.Attribute, 'name');
     condition.setAttribute(AttributeData.Condition.Operator, operator);
     tree.addValueNodes(condition, initial);
     fixture = TestBed.createComponent(MultiValueFormComponent);
     errors = TestBed.inject(FormErrorsFactory).create(
-      condition, { [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, TestBed.inject(DestroyRef));
-    fixture.componentRef.setInput('selectedNode', condition);
+      condition.id, { [VALUES_FIELD]: { timing: 'afterLeave', enter: false, hideWhileTyping: false } }, TestBed.inject(DestroyRef));
+    fixture.componentRef.setInput('nodeId', condition.id);
     fixture.componentRef.setInput('errors', errors);
     fixture.componentRef.setInput('operator', operator);
     el = fixture.nativeElement;
@@ -59,7 +57,7 @@ describe('MultiValueFormComponent', () => {
   }
 
   const field = () => el.querySelector('#multi-values') as HTMLInputElement;
-  const values = () => service.getValueNodes(condition).map(node => service.valueOf(node));
+  const values = () => valueNodes(condition).map(node => valueText(node));
   const chipTexts = () => Array.from(el.querySelectorAll('li:not([hidden]) .chip-text')).map(chip => chip.textContent.trim());
   const removeButtons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('li:not([hidden]) .chip-remove'));
   const counter = () => el.querySelector('.h-6')?.textContent.replace(/\s+/g, ' ').trim();
@@ -89,8 +87,9 @@ describe('MultiValueFormComponent', () => {
 
   function editInEditor(): void {
     const editorText = TestBed.inject(EditorTextService);
-    registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText, tree);
-    editorText.publish(tree.xmlRequest$.value);
+    editorText.giveTreeText(queryText());
+    registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
+    editorText.publish(queryText());
     editorText.publish('<fetch top="99" />');
   }
 
@@ -141,12 +140,12 @@ describe('MultiValueFormComponent', () => {
     it('follows a value that is removed or changed in the tree while the form is open', fakeAsync(() => {
       setup('in', ['a', 'b', 'c']);
 
-      tree.removeNodes([service.getValueNodes(condition)[1]]);
+      tree.removeNodes([valueNodes(condition)[1]]);
       settle();
       expect(chipTexts()).toEqual(['a', 'c']);
       expect(counter()).toContain('2 values');
 
-      service.getValueNodes(condition)[0].setAttribute(AttributeData.Value.InnerText, 'z');
+      valueNodes(condition)[0].setAttribute(AttributeData.Value.InnerText, 'z');
       settle();
       expect(chipTexts()).toEqual(['z', 'c']);
       finish();
@@ -154,13 +153,13 @@ describe('MultiValueFormComponent', () => {
 
     it('removes only the chip that was clicked when values repeat', fakeAsync(() => {
       setup('in', ['a', 'a', 'b']);
-      const [first, second] = service.getValueNodes(condition);
+      const [first, second] = valueNodes(condition);
 
       removeButtons()[1].click();
       settle();
 
-      expect(service.getValueNodes(condition)).toEqual([first, expect.anything()]);
-      expect(service.getValueNodes(condition)).not.toContain(second);
+      expect(valueNodes(condition)).toEqual([first, expect.anything()]);
+      expect(valueNodes(condition)).not.toContain(second);
       expect(values()).toEqual(['a', 'b']);
       finish();
     }));
@@ -255,7 +254,7 @@ describe('MultiValueFormComponent', () => {
     it('Remove all removes every value in one change and puts the focus in the field', fakeAsync(() => {
       setup('in', ['a', 'b', 'c']);
       let changes = 0;
-      tree.getNodeTree().subscribe(() => changes++);
+      tree.store.tree$.subscribe(() => changes++);
       changes = 0;
 
       button('Remove all')!.click();
@@ -492,7 +491,7 @@ describe('MultiValueFormComponent', () => {
     it('adds a pasted list of many values in one change of the tree', fakeAsync(() => {
       setup('in');
       let changes = 0;
-      tree.getNodeTree().subscribe(() => changes++);
+      tree.store.tree$.subscribe(() => changes++);
       changes = 0;
 
       paste(Array.from({ length: 200 }, (_, index) => `v${index}`).join('\n'));
@@ -574,7 +573,7 @@ describe('MultiValueFormComponent', () => {
     it('writes nothing when the form opens, with or without values', fakeAsync(() => {
       setup('between', ['1']);
       let changes = 0;
-      tree.treeChanged$.subscribe(() => changes++);
+      tree.changes$.subscribe(() => changes++);
 
       settle();
       tick(100);
@@ -865,7 +864,7 @@ describe('MultiValueFormComponent', () => {
     it('follows a value that is changed in the tree while the form is open', fakeAsync(() => {
       setup('between', ['1', '2']);
 
-      service.getValueNodes(condition)[1].setAttribute(ValueAttributeData.InnerText, '9');
+      valueNodes(condition)[1].setAttribute(ValueAttributeData.InnerText, '9');
       settle();
 
       expect(second().value).toBe('9');

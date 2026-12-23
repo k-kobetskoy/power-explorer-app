@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import { QueryNode } from '../../../models/query-node';
 import { RelationOption } from './link-join';
 
 /**
@@ -12,15 +11,15 @@ import { RelationOption } from './link-join';
 export class LinkRelationMemory {
   private readonly relations = new Map<string, RelationOption>();
 
-  get(node: QueryNode): RelationOption | null {
-    return this.relations.get(node.id) ?? null;
+  get(nodeId: string): RelationOption | null {
+    return this.relations.get(nodeId) ?? null;
   }
 
-  remember(node: QueryNode, option: RelationOption) {
-    this.relations.set(node.id, option);
+  remember(nodeId: string, option: RelationOption) {
+    this.relations.set(nodeId, option);
   }
 
-  forget(node: QueryNode) {
-    this.relations.delete(node.id);
+  forget(nodeId: string) {
+    this.relations.delete(nodeId);
   }
 }

@@ -346,12 +346,13 @@ test.describe('PER-177 Ctrl+Z in a field of the form', () => {
     await attribute.fill('domainname');
     await expect(window.locator('hlm-autocomplete-item').first()).toBeVisible({ timeout: WAIT });
     await attribute.press('Enter');
-    // The pick clears the value of the old column: that is the last step
+    // The pick clears the value of the old column
     await expect.poll(() => xml(window)).toContain('attribute="domainname"operator="eq"/>');
 
     await window.keyboard.press('Control+Z');
 
-    await expect.poll(() => xml(window)).toContain('attribute="domainname"operator="eq"value="no-such-user-for-per-177"');
+    // The typed column and what the pick clears are one step
+    await expect.poll(() => xml(window)).toContain('attribute="fullname"operator="eq"value="no-such-user-for-per-177"');
     await expect.poll(() => focusedId(window)).toBe('condition-attribute');
     await expect(window.getByTestId('shortcut-hint')).toHaveText(/Undo/);
   });
