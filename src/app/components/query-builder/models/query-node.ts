@@ -6,12 +6,6 @@ import { IAttributeData } from "./constants/attribute-data";
 import { IAttributeFactory } from "../services/attribute-services/abstract/i-attribute-validators-factory";
 import { newNodeId } from './query-snapshot';
 
-/** `owner`: the entity of a column, squeezed first; `rest`: what follows it; `muted`: a part that is less important. */
-export interface LabelPart {
-    text: string;
-    kind?: 'owner' | 'rest' | 'muted';
-}
-
 /**
  * XML comments of an element, as written between `<!--` and `-->`. `before` and `after` are the comments next to
  * the element, `inside` the ones after its last child (or in an element without children). Not shown in the UI.
@@ -54,10 +48,6 @@ export class QueryNode {
         }
     }
     visible: boolean;
-    nodeDisplayValue$: Observable<string>;
-    /** The label cut into parts, so that the tree can style them: the entity of a column (`c` in `c.lastname`), the role of an attribute (`sum`). */
-    nodeLabelParts$: Observable<LabelPart[]>;
-
     private readonly attributeFactory: IAttributeFactory;
 
     destroyed$ = new Subject<void>();

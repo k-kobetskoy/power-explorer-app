@@ -8,6 +8,8 @@ import { QueryNodeData } from '../models/constants/query-node-data';
 import { AttributeAttriubuteData, ConditionAttributeData, LinkAttributeData } from '../models/constants/attribute-data';
 import { QueryNode } from '../models/query-node';
 import { childrenOf } from './selection-path';
+import { QueryStore } from '../store/query-store';
+import { treeRowsOf } from '../tree-panel/tree-rows';
 
 describe('Duplicate and Move', () => {
   let tree: NodeTreeService;
@@ -81,7 +83,7 @@ describe('Duplicate and Move', () => {
     it('does not copy the fetch, the entity or a value', () => {
       expect(tree.canDuplicate(root())).toBe(false);
       expect(tree.canDuplicate(entity()!)).toBe(false);
-      expect(commands.duplicate(entity()!)).toBe(false);
+      expect(commands.duplicate(entity()!.id)).toBe(false);
     });
 
     it('is one step of the history', fakeAsync(() => {
@@ -89,7 +91,7 @@ describe('Duplicate and Move', () => {
       flushMicrotasks();
       const before = xml();
 
-      commands.duplicate(original);
+      commands.duplicate(original.id);
       flushMicrotasks();
       expect(xml()).not.toBe(before);
 
@@ -127,7 +129,7 @@ describe('Duplicate and Move', () => {
 
       expect(tree.moveNode(first, -1)).toBe(false);
       expect(tree.moveNode(last, 1)).toBe(false);
-      expect(commands.move(first, -1)).toBe(false);
+      expect(commands.move(first.id, -1)).toBe(false);
       expect(names(entity()!)).toEqual(['a', 'b']);
     });
 
@@ -163,7 +165,7 @@ describe('Duplicate and Move', () => {
       tree.selectedNode$ = second;
       const before = xml();
 
-      commands.move(second, -1);
+      commands.move(second.id, -1);
       flushMicrotasks();
       expect(tree.selectedNode).toBe(second);
       expect(xml()).not.toBe(before);
@@ -182,14 +184,14 @@ describe('Duplicate and Move', () => {
       const last = attribute('c');
       tree.selectedNode$ = middle;
 
-      commands.remove(middle);
+      commands.remove(middle.id, 'next');
       expect(tree.selectedNode).toBe(last);
 
-      commands.remove(last);
+      commands.remove(last.id, 'next');
       expect(names(entity()!)).toEqual(['a']);
       expect(tree.selectedNode.attributes$.value[0].value$.value).toBe('a');
 
-      commands.remove(tree.selectedNode);
+      commands.remove(tree.selectedNode.id, 'next');
       expect(tree.selectedNode).toBe(entity());
     });
   });
@@ -263,7 +265,7 @@ describe('Duplicate and Move', () => {
 
       expect(filter.visible).toBe(true);
       expect(condition.visible).toBe(true);
-      expect(commands.visibleNodes.length).toBe(5);
+      expect(treeRowsOf(TestBed.inject(QueryStore).state).filter(row => row.visible).length).toBe(5);
     });
 
     it('is not a step of the history', fakeAsync(() => {

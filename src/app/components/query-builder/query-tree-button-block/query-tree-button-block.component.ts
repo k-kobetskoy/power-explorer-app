@@ -117,20 +117,13 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
     );
   }
 
-  /** The errors per node, with what the tree shows for the node. Built from the verdicts the tree keeps. */
+  /** The errors per node, with what the tree shows for the node. */
   private hintGroups$(): Observable<HintGroup[]> {
-    return this.checks.executeErrors$.pipe(
-      switchMap(groups => groups.length === 0 ? of([] as HintGroup[]) : combineLatest(groups.map(group => {
-        const text$: Observable<string> = group.node ? group.node.nodeDisplayValue$ : of('');
-        return text$.pipe(
-          map((text): HintGroup => ({
-            type: group.node?.nodeName ?? 'Query',
-            text: (text ?? '').trim(),
-            errors: group.errors.map(error => describeError(group.node, error))
-          }))
-        );
-      })))
-    );
+    return this.checks.executeErrors$.pipe(map(groups => groups.map((group): HintGroup => ({
+      type: group.node?.nodeName ?? 'Query',
+      text: group.label.trim(),
+      errors: group.errors.map(error => describeError(group.node, error))
+    }))));
   }
 
   ngOnInit() {

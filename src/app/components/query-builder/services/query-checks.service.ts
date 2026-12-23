@@ -3,6 +3,7 @@ import { BehaviorSubject, Observable } from 'rxjs';
 import { distinctUntilChanged, filter, map, shareReplay } from 'rxjs/operators';
 import { ModelNode, attributeValue } from '../core/model-node';
 import { indexOf } from '../core/tree-index';
+import { labelOf } from '../core/node-label';
 import { Checking, Problem } from '../core/validate';
 import { NodeWarnings, QueryWarnings, findWarnings, warningMessages } from '../core/warnings';
 import { treeJoinWarnings } from '../control-panel/query-forms/helpers/join-type-warnings';
@@ -158,7 +159,7 @@ export class QueryChecksService implements OnDestroy {
     return names;
   }
 
-  private executeErrorsOf({ problems }: QueryChecks): NodeErrors[] {
+  private executeErrorsOf({ tree, problems }: QueryChecks): NodeErrors[] {
     const byNodeId = new Map<string | null, NodeError[]>();
     for (const problem of problems.filter(isListedByExecute)) {
       const errors = byNodeId.get(problem.nodeId);
@@ -169,10 +170,12 @@ export class QueryChecksService implements OnDestroy {
     if (!byNodeId.size) return [];
 
     const nodes = new Map([...this.nodeTree.getNodeTree().value].map(node => [node.id, node] as const));
+    const { byId } = indexOf(tree);
     return [...byNodeId].flatMap(([id, errors]) => {
       const node = id === null ? null : nodes.get(id);
+      const label = id === null ? '' : labelOf(byId.get(id)!).text;
       // A node removed just now: the result of the new tree is on its way
-      return node === undefined ? [] : [{ node, errors }];
+      return node === undefined ? [] : [{ node, label, errors }];
     });
   }
 

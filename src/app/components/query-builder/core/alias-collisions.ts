@@ -1,17 +1,20 @@
 /**
- * Alias and column name collisions, by node id. They are what Dataverse rejects, verified
- * 2026-12-09 (docs/research/2026-12-09-PER-129-live-check.md in the notes repository).
- * - Link aliases: one name space in the whole query, with the turned-off links too
- *   (0x80041130 "alias names must be unique in the query hierarchy").
- * - Column names: a column is named by its alias, else by its attribute, prefixed with its
- *   link's alias. The result columns are one name space across the entities (0x8004701c,
- *   0x80040203 "already present ... in either SelectList or SelectAllList"). A column
- *   without an alias is named apart from the others under a link without an alias
- *   (Dataverse makes up a different prefix) and under a filtering link (selects nothing).
- * - In an aggregate query the names of one entity must be unique too, also under a filtering
- *   link and also without aliases (0x8004110d "duplicate attribute_alias"). The names of two
- *   entities are one name space only where the column is aliased or the link has an alias.
- * - Of the filtering links only the columns of cross apply are part of the result.
+ * Alias and column name collisions, by node id. Dataverse rejects the whole query for them, so they are errors of
+ * the nodes, not warnings. Every node of a group gets the message, and a node is in one group only: link-entities
+ * by alias, attributes by result column name, ignoring case.
+ *
+ * Only link-entity aliases count: Dataverse accepts an entity alias, even one equal to a link-entity alias.
+ * The same attribute twice without an alias is accepted too, so it stays a duplicate warning (see warnings.ts).
+ * An attribute alias equal to a link-entity alias, or to the name of another attribute that has its own
+ * alias, is accepted as well.
+ *
+ * A link-entity of type `matchfirstrowusingcrossapply` returns its columns without a prefix, so a column of it
+ * without an alias is named by its `name` and joins the group of the main entity's columns. That also holds
+ * for the primary key of the main entity, which Dataverse returns on its own: `primaryKeyOf` gives it, and
+ * without it the key is not checked. Dataverse does not add the key to a `distinct` or an `aggregate`
+ * query, so the key is not checked there (sandbox, PER-223). An alias on such a column is an error of its own:
+ * Dataverse rejects the query (sandbox, PER-149). The exception is `aggregate="count"` in an aggregate query,
+ * which Dataverse accepts with an alias (sandbox, PER-223); the alias is then the column name as usual.
  */
 import { AttributeNames } from '../models/constants/attribute-names';
 import { CROSS_APPLY_LINK_TYPE } from '../models/constants/ui/link-type-options';
