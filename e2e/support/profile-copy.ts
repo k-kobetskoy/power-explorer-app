@@ -42,6 +42,14 @@ export async function removeProfileCopy(copy: string): Promise<void> {
   await fs.promises.rm(copy, REMOVE_OPTIONS);
 }
 
+/**
+ * Every test starts without the tabs of the one before it. The folder holds those and the settings of the window;
+ * the sign-in is not in it. Call it while no app uses the profile.
+ */
+export async function forgetSavedTabs(profile: string): Promise<void> {
+  await fs.promises.rm(path.join(profile, 'Local Storage'), REMOVE_OPTIONS);
+}
+
 /** Removes what an interrupted run left behind. */
 export function removeStaleProfileCopies(): void {
   fs.rmSync(PROFILE_COPIES_DIR, REMOVE_OPTIONS);

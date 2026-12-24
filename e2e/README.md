@@ -85,6 +85,7 @@ The hook copy on the machine is not updated by a pull. After `scripts/e2e/agent-
 
 A test that changes the active environment or signs out would damage the sign-in of the test profile. Such a test runs on a copy: `test.use({ disposableProfile: true })` (see `e2e/support/fixtures.ts`).
 
+- Every test, on the profile and on a copy, starts without the tabs of the one before it: the fixture removes the `Local Storage` folder, which also resets the settings of the window (theme, keys, hints). A restart inside a test keeps them. The sessions of further tabs are in the settings file, so close extra tabs before you close the `e2e:login` window.
 - Before the test, `e2e/support/profile-copy.ts` copies the test profile into `%USERPROFILE%\.power-explorer-e2e\profile-copies\copy-<random>` (browser caches and logs are left out). The app starts on the copy through `POWER_EXPLORER_E2E_PROFILE`. The copy is removed when the test ends, also after a failure, and `global-setup.ts` removes what a killed run left. The copy is made while the run holds the machine-wide lock, so no app uses the profile at that moment.
 - The app accepts such a profile only in the e2e mode and only when it exists inside `profile-copies`. Any other folder, including the test profile itself, stops the app with exit code 1 (`disposable-profile.spec.ts`).
 - The token cache is encrypted by the operating system, so the copy works only for the Windows user who signed in. The files are copied as they are and the app decrypts them as usual.
@@ -418,3 +419,9 @@ The scenarios for PER-287 (tabs). All of them run on a copy of the profile. The 
 | Spec | Task | Needs |
 |---|---|---|
 | `tabs.spec.ts`: two tabs keep their own queries, a result arrives in a hidden tab while its spinner is on the strip, Execute and Undo act on the tab on screen only; the keys open, switch and close tabs and closing the last one leaves a new tab; signing one tab out leaves the other tab of the account signed in; a start screen left in a hidden tab drops an account signed out meanwhile; two tabs on two environments send their requests each to its own | PER-287 | the profile connected to the sandbox, rows of `systemuser` and `businessunit`; the last test needs `secondEnvironmentUrl` |
+
+The scenarios for PER-288 (tabs after a restart), all on a copy of the profile:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `restore-tabs.spec.ts`: two tabs come back with their queries and the active one, with nothing to undo; text that was not parsed comes back, also from a tab that was not opened in between; a closed tab does not come back; a change made right before the app is closed is kept; without the token cache the tab shows the sign-in bar and no sign-in opens by itself | PER-288 | the profile connected to the sandbox, rows of `systemuser` |
