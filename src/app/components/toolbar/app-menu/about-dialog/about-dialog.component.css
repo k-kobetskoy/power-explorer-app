@@ -32,10 +32,8 @@ h1 {
   font-weight: var(--font-weight-semibold);
 }
 
-h2 {
-  font-size: 18px;
+.about-content h1 {
   margin-bottom: 20px;
-  font-weight: var(--font-weight-medium);
 }
 
 p {
@@ -84,8 +82,7 @@ p {
 }
 
 .dialog-footer {
-  display: flex;
-  justify-content: space-between;
+  text-align: right;
   font-size: 14px;
   color: var(--muted-foreground);
   margin-top: 30px;
