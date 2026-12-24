@@ -1,5 +1,5 @@
 import { Page } from '@playwright/test';
-import { loadQuery, nodeRow, treeRow } from '../support/builder';
+import { loadQuery, nodeRow, pressHistory, treeRow } from '../support/builder';
 import { editorText, withoutWhitespace } from '../support/editor';
 import { expect, test } from '../support/fixtures';
 
@@ -114,7 +114,7 @@ test.describe('PER-247 selecting a node does not change the query', () => {
     expect(await editor()).toBe(loaded);
 
     // The load is the only step: one Undo is enough to leave the loaded query
-    await window.getByTestId('undo').click();
+    await pressHistory(window, 'undo');
     await expect.poll(editor).toBe(empty);
   });
 });

@@ -1,5 +1,5 @@
 import { Page } from '@playwright/test';
-import { loadQuery, nodeRow, treeRow } from '../support/builder';
+import { loadQuery, nodeRow, pressHistory, treeRow } from '../support/builder';
 import { editorText, withoutWhitespace } from '../support/editor';
 import { expect, test } from '../support/fixtures';
 
@@ -75,7 +75,7 @@ test.describe('PER-251 the link-entity form on the query store', () => {
     await pickTeamRelationship(window);
     await expect.poll(() => xmlOf(window)).toContain('name="teammembership"');
 
-    await window.getByTestId('undo').click();
+    await pressHistory(window, 'undo');
 
     await expect.poll(() => xmlOf(window)).toBe(before);
   });
