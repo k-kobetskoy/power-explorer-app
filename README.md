@@ -70,3 +70,13 @@ When adding new TypeScript files to the Electron part:
 2. Import them using ES module syntax (`import ... from ...`)
 3. Export using `export default` or named exports
 4. Run `npm run build:electron` to compile them
+
+## License
+
+Power Explorer is licensed under the [Apache License 2.0](LICENSE).
+
+If you distribute this code, or a product based on it, keep the text from [NOTICE](NOTICE) with it (section 4(d) of the license).
+
+Please also give a visible link to [this project](https://github.com/k-kobetskoy/power-explorer-app). This is a request, not a condition of the license.
+
+The components in `src/app/ui/` come from [spartan/ui](https://github.com/spartan-ng/spartan), and part of the pagination code comes from [ngx-pagination](https://github.com/michaelbromley/ngx-pagination). Both are under the MIT license.
