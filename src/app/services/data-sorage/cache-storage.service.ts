@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Observable, pairwise } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BehaviorSubject, Observable, distinctUntilChanged, pairwise, skip } from 'rxjs';
 import { MetadataCacheSettingsService } from '../metadata-cache-settings.service';
 import { SessionStore } from '../session-store';
 import { isSameEnvironment } from '../environment-url';
@@ -33,7 +34,7 @@ export function isSameAccount(previous: AccountInfo | null, next: AccountInfo | 
   return identity(previous) === identity(next);
 }
 
-@Injectable({ providedIn: 'root', })
+@Injectable()
 export class CacheStorageService {
 
   private settings = inject(MetadataCacheSettingsService);
@@ -60,16 +61,20 @@ export class CacheStorageService {
   constructor() {
     const session = inject(SessionStore);
 
+    // The setting is shared by the tabs, so each tab loads again under the new one
+    this.settings.enabled$.pipe(distinctUntilChanged(), skip(1), takeUntilDestroyed())
+      .subscribe(() => this.reload());
+
     // Metadata is kept for one environment: another one drops it, while the same environment
     // published again keeps it. Logging out drops it as well (the environment becomes null)
-    session.environment$.pipe(pairwise()).subscribe(([previous, next]) => {
+    session.environment$.pipe(pairwise(), takeUntilDestroyed()).subscribe(([previous, next]) => {
       if (previous && (!next || !isSameEnvironment(previous, next))) {
         this.clear();
       }
     });
 
     // Another account may have other permissions: what was loaded for the previous one is not kept
-    session.account$.pipe(pairwise()).subscribe(([previous, next]) => {
+    session.account$.pipe(pairwise(), takeUntilDestroyed()).subscribe(([previous, next]) => {
       if (!isSameAccount(previous, next)) {
         this.clear();
       }

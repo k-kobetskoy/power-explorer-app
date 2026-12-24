@@ -328,6 +328,32 @@ describe('Link entity form', () => {
       finish();
     }));
 
+    it('stays on All entities after a press of it while it is already on, before the relationships arrive', fakeAsync(() => {
+      const relationships$ = new Subject<typeof linkEntities>();
+      vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(relationships$);
+      const linkForm = select(addLink());
+      expect(mode(linkForm)).toBe('all');
+
+      (fixture.nativeElement.querySelector('[aria-label="Entity list"] button[value="all"]') as HTMLButtonElement).click();
+      relationships$.next(linkEntities);
+      settle();
+
+      expect(mode(linkForm)).toBe('all');
+      finish();
+    }));
+
+    it('goes to Relationships when they arrive and no mode was pressed', fakeAsync(() => {
+      const relationships$ = new Subject<typeof linkEntities>();
+      vi.spyOn(TestBed.inject(LinkEntityService), 'getLinkEntities').mockReturnValue(relationships$);
+      const linkForm = select(addLink());
+
+      relationships$.next(linkEntities);
+      settle();
+
+      expect(mode(linkForm)).toBe('relationships');
+      finish();
+    }));
+
     it('does not keep fetchallentities of a parsed query on the node or in the XML', fakeAsync(() => {
       const parser = TestBed.inject(XmlParseService);
       const view = new EditorView({ state: EditorState.create({ extensions: [xml()], doc:
@@ -564,6 +590,34 @@ describe('Link entity form', () => {
         expect(value(link, 'to') ?? '').toBe('');
         finish();
       }));
+
+      // PER-266, and PER-262: the keys of Parse and Execute are Enter too
+      for (const [keys, modifiers] of [['Enter', {}], ['Ctrl+Enter', { ctrlKey: true }], ['Ctrl+Shift+Enter', { ctrlKey: true, shiftKey: true }]] as const) {
+        it(`takes the typed entity on ${keys} in All entities, not the one under the resting pointer`, fakeAsync(() => {
+          vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(['contact', 'pet_contact']
+            .map(logicalName => ({ logicalName, displayName: '', entitySetName: logicalName, primaryIdAttribute: `${logicalName}id` }))));
+          const link = addLink();
+          select(link).onModeChange('all');
+          settle();
+          const input = openList();
+          input.focus();
+          input.value = 'contact';
+          input.dispatchEvent(new Event('input'));
+          settle();
+          document.querySelector('hlm-autocomplete-item[data-link-option="entity:pet_contact"]')!.dispatchEvent(new MouseEvent('mouseenter'));
+          settle();
+
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true, ...modifiers }));
+          settle();
+          expect(value(link, 'name')).toBe('contact');
+
+          input.blur();
+          settle();
+          expect(value(link, 'name')).toBe('contact');
+          expect(input.value).toBe('contact');
+          finish();
+        }));
+      }
     });
   });
 
@@ -1033,7 +1087,7 @@ describe('Link entity form', () => {
       getLinkEntities().mockReturnValue(throwError(() => new Error('offline')));
       show('zzz', { name: 'contact' });
 
-      const text = 'Could not load the relationships of account. Use Reload metadata at the top of the panel to try again.';
+      const text = 'Could not load the relationships of account. Use Reload metadata in the menu of the tab to try again.';
       expect(empty()).toBe(text);
       expect(cardText()).toContain(text);
       finish();
@@ -1043,7 +1097,7 @@ describe('Link entity form', () => {
       (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(throwError(() => new Error('offline')));
       show('zzz');
 
-      expect(empty()).toBe('The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata at the top of the panel to try again, or switch to All entities.');
+      expect(empty()).toBe('The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata in the menu of the tab to try again, or switch to All entities.');
       expect(cardText()).toContain('The parent entity could not be checked, so there are no relationships to offer.');
       finish();
     }));
@@ -1086,7 +1140,7 @@ describe('Link entity form', () => {
         (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(throwError(() => new Error('offline')));
         showAll('zzz');
 
-        expect(empty()).toBe('Could not load the entities. Use Reload metadata at the top of the panel to try again.');
+        expect(empty()).toBe('Could not load the entities. Use Reload metadata in the menu of the tab to try again.');
         finish();
       }));
     });

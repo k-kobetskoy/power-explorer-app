@@ -21,7 +21,7 @@ const comparesWithLink = accountQuery(link(contactLink), filter(condition('attri
 const valid: ActionVerdicts = { executableChanges: [], canExecute: true, errors: {}, checking: [], requests: [] };
 const offLinkNamed: ActionVerdicts['errors'] = {
   'entity/filter/condition': [
-    { field: 'valueof', message: "'c' cannot be reached from inside this link-entity. Use the alias of a link-entity around it, or the name of the main entity." }
+    { field: 'valueof', message: "The link-entity 'c' is turned off. Turn it on, or pick another column." }
   ]
 };
 

@@ -245,7 +245,7 @@ describe('Moved name checks: recovery after a required sign-in', () => {
         signedIn = true;
         return Promise.resolve({ success: true });
       },
-      activeAccountChanged$: NEVER
+      activeAccountChanged$: NEVER, signInCompleted$: NEVER
     };
 
     TestBed.configureTestingModule({

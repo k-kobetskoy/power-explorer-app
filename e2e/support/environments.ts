@@ -1,14 +1,14 @@
 import { Locator, Page, expect, test } from '@playwright/test';
+import { expectEnvironment, openSessionMenu } from './tabs';
 
 export const CONNECT_WAIT = 60_000;
 
 /** The part of an environment address that tells it from the others: the name of the organization. */
 export const environmentLabel = (origin: string): string => new URL(origin).hostname.split('.')[0];
 
-export const toolbarName = (window: Page): Locator => window.locator('app-connections .env-name');
-
 export async function openEnvironmentDialog(window: Page): Promise<Locator> {
-  await window.locator('app-connections a.envName').click();
+  const menu = await openSessionMenu(window);
+  await menu.getByRole('menuitem', { name: /^(Change|Choose) environment/ }).click();
   return window.getByRole('dialog');
 }
 
@@ -75,4 +75,21 @@ export async function connectByUrl(window: Page, origin: string, friendlyName: s
   await dialog.locator('#environment-friendly-name').fill(friendlyName);
   await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
   await waitUntilConnected(dialog, name);
+}
+
+/** Opens a tab for the account that is signed in and connects it to the environment */
+export async function newTabOn(window: Page, origin: string, name: string): Promise<void> {
+  await window.getByRole('button', { name: 'New tab', exact: true }).click();
+  const startScreen = window.locator('app-start-screen');
+  await startScreen.getByRole('list', { name: 'Signed in' }).getByRole('button').first().click();
+
+  const section = await availableEnvironments(startScreen);
+  const entry = section.getByRole('listitem').filter({ hasText: environmentLabel(origin) }).first();
+  if (await entry.count() === 0 || /\(disabled\)/.test(await entry.innerText())) {
+    test.skip(true, `The ${name} is not offered to the signed-in account.`);
+  }
+  await entry.getByRole('button', { name: environmentLabel(origin) }).click();
+
+  await expect(startScreen).toHaveCount(0, { timeout: CONNECT_WAIT });
+  await expectEnvironment(window);
 }

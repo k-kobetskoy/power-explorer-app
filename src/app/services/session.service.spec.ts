@@ -11,6 +11,7 @@ import { ErrorDialogService } from './error-dialog.service';
 import { NotificationService } from './notification.service';
 import { AccountInfo } from '../models/account-info';
 import { CacheStorageService } from './data-sorage/cache-storage.service';
+import { FIRST_SESSION_ID } from '../../../shared/sessions';
 
 describe('SessionService sign-in prompt', () => {
   const environment = { url: 'https://org.crm.dynamics.com', friendlyName: 'Test' } as EnvironmentModel;
@@ -21,6 +22,8 @@ describe('SessionService sign-in prompt', () => {
   let login: Mock;
   let finishLogin: (result: { success: boolean }) => void;
   let service: SessionService;
+  let signInCompleted$: Subject<string>;
+  let dismiss: Mock;
 
   beforeEach(() => {
     session = sessionOf(environment);
@@ -29,14 +32,16 @@ describe('SessionService sign-in prompt', () => {
     } as unknown as MockedObject<ErrorDialogService>;
     dialog.showError.mockImplementation(() => {
       closed$ = new Subject<boolean>();
-      return { afterClosed: () => closed$ } as any;
+      return { afterClosed: () => closed$, dismiss } as any;
     });
+    dismiss = vi.fn().mockName('dismiss');
+    signInCompleted$ = new Subject<string>();
     login = vi.fn().mockName('login').mockImplementation(() => new Promise(resolve => finishLogin = resolve));
 
     TestBed.configureTestingModule({
       providers: [
         { provide: SessionStore, useValue: session },
-        { provide: AuthProvider, useValue: { login, activeAccountChanged$: NEVER } },
+        { provide: AuthProvider, useValue: { login, activeAccountChanged$: NEVER, signInCompleted$ } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: dialog },
         { provide: NotificationService, useValue: {
@@ -75,7 +80,7 @@ describe('SessionService sign-in prompt', () => {
     answer(true);
     service.offerSignIn(environment);
 
-    expect(login).toHaveBeenCalledExactlyOnceWith(environment);
+    expect(login).toHaveBeenCalledExactlyOnceWith(FIRST_SESSION_ID, environment);
     expect(dialog.showError).toHaveBeenCalledTimes(1);
 
     finishLogin({ success: false });
@@ -85,6 +90,18 @@ describe('SessionService sign-in prompt', () => {
     expect(dialog.showError).toHaveBeenCalledTimes(2);
     // a failed sign-in keeps the environment
     expect(session.environment).toBe(environment);
+  });
+
+  it('closes the prompt when another tab signs the account in', () => {
+    service.offerSignIn(environment);
+    signInCompleted$.next('another session');
+
+    expect(dismiss).not.toHaveBeenCalled();
+
+    signInCompleted$.next(FIRST_SESSION_ID);
+
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(login).not.toHaveBeenCalled();
   });
 });
 
@@ -100,7 +117,7 @@ describe('SessionService logout', () => {
       TestBed.configureTestingModule({
         providers: [
           { provide: SessionStore, useValue: session },
-          { provide: AuthProvider, useValue: { logout, activeAccountChanged$: NEVER } },
+          { provide: AuthProvider, useValue: { logout, activeAccountChanged$: NEVER, signInCompleted$: NEVER } },
           { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
           { provide: ErrorDialogService, useValue: {} },
           { provide: NotificationService, useValue: {
@@ -129,7 +146,7 @@ describe('SessionService signIn', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: SessionStore, useValue: session },
-        { provide: AuthProvider, useValue: { signIn: () => Promise.resolve({ success: true, account: signedIn }), activeAccountChanged$: NEVER } },
+        { provide: AuthProvider, useValue: { signIn: () => Promise.resolve({ success: true, account: signedIn }), activeAccountChanged$: NEVER, signInCompleted$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: {} },
         { provide: NotificationService, useValue: {

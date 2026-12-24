@@ -1,0 +1,42 @@
+:host {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--background);
+  font-size: 13px;
+}
+
+ng-icon {
+  flex: none;
+}
+
+.text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin-right: 10px;
+}
+
+.who {
+  color: var(--muted-foreground);
+}
+
+.error {
+  color: var(--destructive);
+}
+
+.action {
+  flex: none;
+  height: 28px;
+  min-width: 72px;
+}

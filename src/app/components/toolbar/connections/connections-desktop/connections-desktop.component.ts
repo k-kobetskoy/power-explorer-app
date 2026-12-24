@@ -11,6 +11,7 @@ import { EnvironmentModel } from 'src/app/models/environment-model';
 import { SessionStore } from 'src/app/services/session-store';
 import { AccountInfo } from 'src/app/models/account-info';
 import { SessionService } from 'src/app/services/session.service';
+import { SESSION_ID } from 'src/app/services/session-id';
 import { NotificationService } from 'src/app/services/notification.service';
 import { isSameEnvironment, parseEnvironmentUrl } from 'src/app/services/environment-url';
 import { EnvironmentDiscovery } from 'src/app/platform/environment-discovery';
@@ -34,7 +35,10 @@ export const MANUAL_ENTRY = 'manual';
     selector: 'app-connections-desktop',
     templateUrl: './connections-desktop.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { class: 'flex max-h-[min(800px,calc(100vh-2rem))] min-w-0 flex-col' },
+    host: {
+        class: 'flex min-w-0 flex-col',
+        '[style.max-height]': "inDialog ? 'min(800px, calc(100vh - 2rem))' : null"
+    },
     providers: [provideIcons({ lucideChevronDown, lucideChevronRight, lucideRefreshCw, lucideTrash2 })],
     imports: [
         FloatFieldComponent,
@@ -51,11 +55,14 @@ export class ConnectionsDesktopComponent implements OnInit {
   readonly manualEntry = MANUAL_ENTRY;
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly sessionId = inject(SESSION_ID);
   private destroyed = false;
   private discoveryRequest = 0;
+  /** The list is a dialog of its own, or a part of the start screen */
+  private readonly dialogRef = inject(BrnDialogRef, { optional: true });
+  readonly inDialog = !!this.dialogRef;
 
-  constructor(private dialogRef: BrnDialogRef,
-    private notificationService: NotificationService,
+  constructor(private notificationService: NotificationService,
     private authService: SessionService,
     private environmentDiscovery: EnvironmentDiscovery,
     session: SessionStore) {
@@ -136,7 +143,7 @@ export class ConnectionsDesktopComponent implements OnInit {
   loadDiscovery(): void {
     const request = ++this.discoveryRequest;
     this.discovery.set(null);
-    this.environmentDiscovery.discover()
+    this.environmentDiscovery.discover(this.sessionId)
       .catch((error): DiscoveryResult => ({ success: false, error: error?.message || error?.error || 'The list of environments could not be loaded.' }))
       .then(result => {
         if (request === this.discoveryRequest) {
@@ -149,9 +156,13 @@ export class ConnectionsDesktopComponent implements OnInit {
     if (this.busy()) {
       return;
     }
+    // When the account was turned down, another one may help; otherwise the account of the session is expected
+    const signIn$ = this.discovery()?.signInMayHelp
+      ? this.authService.signInWithAnotherAccount()
+      : this.authService.signIn();
     this.signingIn.set(true);
     this.signInError.set(null);
-    this.authService.signIn().subscribe(result => {
+    signIn$.subscribe(result => {
       this.signingIn.set(false);
       if (result.success) {
         this.loadDiscovery();
@@ -166,7 +177,7 @@ export class ConnectionsDesktopComponent implements OnInit {
       return;
     }
     if (this.isActive(environment)) {
-      this.dialogRef.close();
+      this.dialogRef?.close();
       return;
     }
 
@@ -186,7 +197,7 @@ export class ConnectionsDesktopComponent implements OnInit {
           this.notificationService.showError(`Failed to connect to ${friendlyName}. ${result.error}`);
         }
       } else if (result.success) {
-        this.dialogRef.close();
+        this.dialogRef?.close();
       } else {
         this.failure.set({ entry, message: result.error ?? '' });
         // Connecting may have signed an account in, which makes the list available

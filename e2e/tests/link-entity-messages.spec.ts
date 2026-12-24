@@ -1,17 +1,12 @@
 import { Locator, Page } from '@playwright/test';
 import { dismissErrorDialog, errorIcon, errorText, loadQuery, nodeRow, openSettings } from '../support/builder';
-import { toolbarName } from '../support/environments';
 import { expect, test } from '../support/fixtures';
-import { ENTITY_LIST, columnList } from '../support/requests';
+import { expectEnvironment, reloadMetadata } from '../support/tabs';
+import { ENTITY_LIST, columnList, relationshipsOf } from '../support/requests';
 
 const METADATA_WAIT = 60_000;
 const RESULT_WAIT = 60_000;
 
-/** The relationships of a table, as the link-entity form asks for them. */
-const relationshipsOf = (entity: string): RegExp =>
-  new RegExp(`/EntityDefinitions\\(LogicalName='${entity}'\\)\\?\\$select=LogicalName&\\$expand=`);
-
-const reloadMetadata = (window: Page): Promise<void> => window.getByRole('button', { name: 'Reload metadata' }).click();
 const card = (window: Page): Locator => window.locator('#link-join-status');
 const entityList = (window: Page): Locator => window.locator('[data-testid="link-entity-empty"]');
 const execute = (window: Page): Locator => window.getByRole('button', { name: 'Execute' });
@@ -35,7 +30,7 @@ async function switchMode(window: Page, label: 'Relationships' | 'All entities')
 }
 
 async function waitForStart(window: Page): Promise<void> {
-  await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
+  await expectEnvironment(window);
 }
 
 /** Makes the list of tables fail, as an offline request would, and asks for it again. */
@@ -54,7 +49,7 @@ test.describe('PER-153 the messages say the real reason', () => {
     await loadQuery(app, window, accountWithLink(contactLink));
     await nodeRow(window, 'link entity').click();
 
-    const failed = 'Could not load the relationships of account. Use Reload metadata at the top of the panel to try again.';
+    const failed = 'Could not load the relationships of account. Use Reload metadata in the menu of the tab to try again.';
     await expect(card(window)).toContainText(failed, { timeout: METADATA_WAIT });
     await dismissErrorDialog(window);
     await expect(card(window)).not.toContainText('No relationship between');
@@ -140,7 +135,7 @@ test.describe('PER-153 the messages say the real reason', () => {
     await closeEntityList(window);
     await switchMode(window, 'All entities');
     await entity.fill('zzzz');
-    await expect(entityList(window)).toHaveText('Could not load the entities. Use Reload metadata at the top of the panel to try again.');
+    await expect(entityList(window)).toHaveText('Could not load the entities. Use Reload metadata in the menu of the tab to try again.');
   });
 
   test('the Intersect line and the Duplicate attributes setting say what they do', async ({ app, window }) => {

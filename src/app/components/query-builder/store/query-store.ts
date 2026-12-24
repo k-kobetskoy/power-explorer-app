@@ -2,19 +2,22 @@ import { Injectable, OnDestroy, inject } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { distinctUntilChanged, filter, map } from 'rxjs/operators';
 import { DefaultTopService } from 'src/app/services/default-top.service';
+import { TabActivity } from 'src/app/tabs/tab-activity';
 import { BuilderState, Command, CommandResult } from '../core/command';
 import { ModelNode, attributeValue, createNode } from '../core/model-node';
 import { indexOf } from '../core/tree-index';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { newNodeId } from './node-id';
-import { ChangeOrigin, QueryHistory } from './query-history';
+import { ChangeOrigin, QueryHistory, sameQuery } from './query-history';
 
 export interface DispatchOptions {
   /** The epoch the form of the command was built in. The command is dropped when the query was replaced since. */
   epoch?: number;
   /** Runs after the command changed something, also after "Discard edits". Not after Cancel or Parse. */
   after?: () => void;
+  /** Written by a form when it is left: part of the step before it, never a step of its own. */
+  onLeave?: boolean;
 }
 
 interface Step {
@@ -23,12 +26,14 @@ interface Step {
 }
 
 /** The query: the one place to read and change it. */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class QueryStore implements OnDestroy {
+  private readonly tab = inject(TabActivity);
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly defaultTop = inject(DefaultTopService);
 
   private current = this.initialState();
+  private readonly startTree = this.current.tree;
   /** Nodes made by "add" whose form was not closed yet: the form does not show their missing values. */
   private readonly newNodes = new Set([this.current.selectedId]);
   private readonly history = new QueryHistory(this.current);
@@ -43,7 +48,9 @@ export class QueryStore implements OnDestroy {
   readonly canUndo$: Observable<boolean> = this.availability$.pipe(map(state => state.canUndo), distinctUntilChanged());
   readonly canRedo$: Observable<boolean> = this.availability$.pipe(map(state => state.canRedo), distinctUntilChanged());
 
-  private readonly leaveField = (event: Event) => this.history.leave(event.target);
+  private readonly leaveField = (event: Event) => {
+    if (this.tab.active) this.history.leave(event.target);
+  };
 
   constructor() {
     // Bubble phase: the handlers of the field run first, and what they write is still part of its typing
@@ -93,10 +100,10 @@ export class QueryStore implements OnDestroy {
    * One command is one change and one undo step. A command that changes the query asks first when the XML editor
    * holds text that was not parsed; after "Discard edits" it is computed again from the state of that moment.
    */
-  dispatch(command: Command, { epoch, after }: DispatchOptions = {}): void {
+  dispatch(command: Command, { epoch, after, onLeave }: DispatchOptions = {}): void {
     this.assertIdle();
     const fromForm = epoch !== undefined;
-    const origin: ChangeOrigin = { event: this.unparsedEdits.heldEvent ?? window.event, fromForm };
+    const origin: ChangeOrigin = { event: this.unparsedEdits.heldEvent ?? window.event, fromForm, onLeave };
     const step = this.compute(command, epoch);
     if (!step) return;
 
@@ -123,6 +130,20 @@ export class QueryStore implements OnDestroy {
   replaceTree(tree: ModelNode): void {
     this.assertIdle();
     this.publish(this.history.replace(this.current, tree));
+  }
+
+  /** Puts back the query of an earlier run. This one starts with it: there is nothing to undo. */
+  restore(tree: ModelNode): void {
+    this.assertIdle();
+    const next = this.history.replace(this.current, tree);
+    this.history.clear();
+    this.publish(next);
+  }
+
+  /** Whether the query is the one a new tab starts with. */
+  get isUntouched(): boolean {
+    // Also the start with another default top, which may have been set since
+    return sameQuery(this.current.tree, this.startTree) || sameQuery(this.current.tree, this.initialState().tree);
   }
 
   undo(): void {

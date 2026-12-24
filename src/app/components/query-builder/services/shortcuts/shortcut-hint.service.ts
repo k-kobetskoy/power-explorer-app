@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, OnDestroy, inject } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { ShortcutHintsService } from 'src/app/services/shortcut-hints.service';
 import { ActivePane } from '../active-pane.service';
@@ -17,8 +17,8 @@ export interface ShortcutHint {
 }
 
 /** The hint of the key that was just pressed. It shows for a short time, and a repeat adds a count. */
-@Injectable({ providedIn: 'root' })
-export class ShortcutHintService {
+@Injectable()
+export class ShortcutHintService implements OnDestroy {
   private readonly settings = inject(ShortcutHintsService);
   private readonly hintSubject = new BehaviorSubject<ShortcutHint | null>(null);
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -38,5 +38,9 @@ export class ShortcutHintService {
   clear(): void {
     clearTimeout(this.timer);
     this.hintSubject.next(null);
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.timer);
   }
 }

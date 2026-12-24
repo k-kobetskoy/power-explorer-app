@@ -6,7 +6,7 @@ import { BehaviorSubject, Observable } from 'rxjs';
  * Parse keeps attributes FetchXML does not know instead of refusing them, and the editor shows such an attribute
  * as a warning. Validation itself keeps running. Off at every start: it is not saved.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class SkipValidationService {
   private readonly skip$ = new BehaviorSubject<boolean>(false);
 

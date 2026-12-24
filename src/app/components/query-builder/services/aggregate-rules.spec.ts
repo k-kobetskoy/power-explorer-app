@@ -72,11 +72,13 @@ describe('Aggregate query rules (PER-66)', () => {
       flush();
     }));
 
-    it('takes groupby="false" and "0" alone for no role, and with a function for both (Dataverse rejects it)', fakeAsync(() => {
-      parse(query('<attribute name="name" alias="n" groupby="false" /><attribute name="city" alias="c" groupby="0" aggregate="count" />'));
+    it('takes groupby and aggregate that are "false" or "0" for no attribute, as the render does', fakeAsync(() => {
+      parse(query('<attribute name="name" alias="n" groupby="false" /><attribute name="city" alias="c" groupby="0" aggregate="count" />'
+        + '<attribute name="fax" alias="f" aggregate="false" />'));
 
       expect(errorsOfNode(attributes()[0])).toEqual([NO_AGGREGATE_ROLE]);
-      expect(errorsOfNode(attributes()[1])).toEqual([TWO_AGGREGATE_ROLES]);
+      expect(errorsOfNode(attributes()[1])).toEqual([]);
+      expect(errorsOfNode(attributes()[2])).toEqual([NO_AGGREGATE_ROLE]);
       flush();
     }));
 

@@ -236,6 +236,15 @@ export class CodeEditorComponent implements AfterViewInit, OnDestroy {
       showTree: () => this.runReplacingEdits(() => this.showTree()),
       reveal: position => this.reveal(position)
     });
+    this.showRestoredText();
+  }
+
+  // Text of an earlier run that was not parsed: it takes the place of the tree text, as the user's edits do
+  private showRestoredText() {
+    const text = this.editorText.takeRestored();
+    if (text !== null) {
+      this.replaceText(this.editorView.state.doc.toString(), inEditorForm(text));
+    }
   }
 
   /** The keys of the builder commands that work in the editor: the user's keys, or the defaults of the shortcut table. */

@@ -14,7 +14,7 @@ const MISSING = { state: 'missing' } as const;
  * are asked for once also with the metadata cache off. A change of the environment, a Reload, a completed sign-in
  * or another account drops all of them, and nothing is asked for again until a caller asks.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class MetadataSnapshotService implements OnDestroy {
   private readonly entityService = inject(EntityEntityService);
   private readonly attributeService = inject(AttributeEntityService);

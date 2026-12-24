@@ -8,6 +8,8 @@ import { SkipValidationService } from '../services/skip-validation.service';
 import { XmlExecutorService } from '../services/xml-executor.service';
 import { render } from '../core/render';
 import { QueryStore } from '../store/query-store';
+import { SignInState } from '../../../tabs/sign-in-state';
+import { TabActivity } from '../../../tabs/tab-activity';
 import { EditorTextService } from '../services/editor-text.service';
 import { SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -85,6 +87,8 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   private readonly checks = inject(QueryChecksService);
   private readonly store = inject(QueryStore);
   private readonly commands = inject(BuilderCommandsService);
+  private readonly tab = inject(TabActivity);
+  private readonly signIn = inject(SignInState);
   private unregisterExecute: (() => void) | undefined;
 
   /** The tooltip of an open button: its name, and the key as the user has it now. */
@@ -107,10 +111,12 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
       map(([isValid, skipValidation, hasEntity, source, editorText, unparsedEdits]) => ({ isValid, skipValidation, hasEntity, source, editorText, unparsedEdits }))
     );
 
-    this.canExecute$ = state$.pipe(map(canRun), distinctUntilChanged());
+    // While a sign-in is needed Execute is open: it asks for it. Nothing can be checked until then
+    this.canExecute$ = combineLatest([state$, this.signIn.needed$]).pipe(
+      map(([state, signInNeeded]) => signInNeeded || canRun(state)), distinctUntilChanged());
 
-    this.hint$ = combineLatest([state$, this.hintGroups$()]).pipe(
-      map(([state, groups]) => buildHint(state, groups)),
+    this.hint$ = combineLatest([state$, this.hintGroups$(), this.signIn.needed$]).pipe(
+      map(([state, groups, signInNeeded]) => signInNeeded ? null : buildHint(state, groups)),
       shareReplay({ bufferSize: 1, refCount: true })
     );
   }
@@ -144,6 +150,11 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
    * looks at the state of this moment, not at what was last drawn: a query that is not valid runs nothing.
    */
   onExecuteClick() {
+    if (this.signIn.isNeeded) {
+      this.signIn.ask();
+      return;
+    }
+
     const state = this.currentState();
     if (!canRun(state)) {
       this.showHint();
@@ -166,7 +177,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
    */
   private executeFromShortcut(): ShortcutOutcome {
     const field = this.commands.leaveFormField();
-    if (!canRun(this.currentState())) {
+    if (!this.signIn.isNeeded && !canRun(this.currentState())) {
       field?.focus();
       return { text: this.whyOff(), muted: true };
     }
@@ -247,7 +258,8 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
 
   // The tooltip has no method to open it: hover and focus open it through delay(), and so does a click
   showHint() {
-    this.executeTooltip()?.['delay'](true, 0);
+    // The tooltip of a hidden tab would open over the tab on screen
+    if (this.tab.active) this.executeTooltip()?.['delay'](true, 0);
   }
 
   /** Two tooltips side by side would be too much: the hint makes room for the one of Skip validation. */

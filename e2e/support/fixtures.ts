@@ -2,7 +2,7 @@ import { _electron as electron, test as base, expect, ElectronApplication, Page 
 import { isDataverseHost } from '../../shared/dataverse-hosts';
 import { E2E_ENV_FLAG, E2E_PROFILE_ENV, forbiddenOrigins } from '../../shared/e2e-guard';
 import { PROFILE_DIR, REPO_ROOT, Sandbox, loadSandbox } from './e2e-home';
-import { createProfileCopy, removeProfileCopy, signInFingerprint } from './profile-copy';
+import { createProfileCopy, forgetSavedTabs, removeProfileCopy, signInFingerprint } from './profile-copy';
 
 interface BlockedRequest {
   method: string;
@@ -98,6 +98,7 @@ export const test = base.extend<Fixtures & Options>({
 
   profileDir: async ({ disposableProfile }, use) => {
     if (!disposableProfile) {
+      await forgetSavedTabs(PROFILE_DIR);
       await use(PROFILE_DIR);
       return;
     }
@@ -105,6 +106,7 @@ export const test = base.extend<Fixtures & Options>({
     const signInBefore = signInFingerprint();
     const copy = await createProfileCopy();
     try {
+      await forgetSavedTabs(copy);
       await use(copy);
     } finally {
       await removeProfileCopy(copy);

@@ -16,7 +16,6 @@ import { DuplicateAttributesMode, DuplicateAttributesService } from 'src/app/ser
 import { SkipValidationExecuteSource, SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
 import { ResultValueFormat, ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
-import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 import { KeyboardSettingsComponent } from './keyboard-settings.component';
 
 interface SettingsSection {
@@ -46,7 +45,6 @@ const SETTINGS_SECTIONS: SettingsSection[] = [
 export class SettingsDialogComponent {
   private readonly themeService = inject(ThemeService);
   private readonly cacheSettings = inject(MetadataCacheSettingsService);
-  private readonly cacheStorage = inject(CacheStorageService);
   private readonly defaultTopService = inject(DefaultTopService);
   private readonly valueFormatService = inject(ResultValueFormatService);
   private readonly duplicateAttributesService = inject(DuplicateAttributesService);
@@ -95,8 +93,6 @@ export class SettingsDialogComponent {
 
   onCacheMetadataChange(enabled: boolean) {
     this.cacheSettings.setEnabled(enabled);
-    // What was loaded under the old setting is dropped, and the open lists load again under the new one
-    this.cacheStorage.reload();
   }
 
   /** Called on change and blur of the field, not on every key. Empty means a new query has no top. */

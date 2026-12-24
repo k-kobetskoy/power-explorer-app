@@ -1,10 +1,11 @@
 import { Page } from '@playwright/test';
 import { dismissErrorDialog, errorIcon, errorText, loadQuery, nodeRow, treeRow } from '../support/builder';
 import { editorText, withoutWhitespace } from '../support/editor';
+import { openEnvironmentDialog } from '../support/environments';
 import { expect, test } from '../support/fixtures';
+import { reloadMetadata } from '../support/tabs';
 
 const METADATA_WAIT = 60_000;
-const reloadMetadata = (window: Page) => window.getByRole('button', { name: 'Reload metadata' }).click();
 
 test.describe('PER-74 primary keys are valid attribute names', () => {
   test('accountid is accepted while an unknown column is still rejected', async ({ app, window }) => {
@@ -172,7 +173,7 @@ test.describe('metadata that cannot be loaded, then reloaded (PER-134, PER-100)'
     await expect(errorIcon(unknown)).toBeVisible({ timeout: METADATA_WAIT });
     await expect(errorIcon(nodeRow(window, 'attribute'))).toHaveCount(0);
 
-    await window.locator('app-connections a.envName').click();
+    await openEnvironmentDialog(window);
     await window.getByRole('dialog').getByRole('region', { name: 'Recent environments' }).getByRole('button').first().click();
     await window.getByRole('dialog').getByRole('button', { name: 'Close' }).click({ timeout: 10_000 }).catch(() => undefined);
 

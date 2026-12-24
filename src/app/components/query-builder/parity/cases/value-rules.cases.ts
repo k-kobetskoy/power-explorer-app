@@ -63,10 +63,17 @@ export const VALUE_RULES: RuleCases[] = [
         expected: invalid(attributeNode, 'aggregate', '\'SUM\' is not a valid aggregate function name')
       },
       { name: 'an empty function is no function', xml: account(attribute('name="name" aggregate=""')), expected: valid },
+      { name: '"false" is no function', xml: account(attribute('name="name" aggregate="false"')), expected: valid },
+      { name: '"0" is no function', xml: account(attribute('name="name" aggregate="0"')), expected: valid },
       {
-        name: '"false" is taken for a function name', xml: account(attribute('name="name" aggregate="false"')),
-        quirk: 'aggregate="false" is an error, although the renderer leaves it out of the query',
-        expected: invalid(attributeNode, 'aggregate', '\'false\' is not a valid aggregate function name')
+        name: '"false" in an aggregate query leaves the attribute without a role',
+        xml: aggregateAccount(attribute('name="name" alias="n" aggregate="false"')),
+        expected: {
+          canExecute: false,
+          errors: {
+            [attributeNode]: [at('aggregate', 'Choose Group by or a function. Every attribute of an aggregate query needs one.', { afterLeave: true })]
+          }
+        }
       },
     ],
   },
@@ -88,13 +95,10 @@ export const VALUE_RULES: RuleCases[] = [
     ],
     boundary: [
       { name: 'case is not judged', xml: where(condition('attribute="name" operator="EQ" value="a"')), expected: valid },
+      // A missing operator is told by conditionRequiredParts
       {
         name: 'a value without an operator', xml: where(condition('attribute="name" value="a"')),
-        quirk: 'a condition with a value but without an operator gets no error', expected: valid
-      },
-      {
-        name: 'an empty operator with a value', xml: where(condition('attribute="name" operator="" value="a"')),
-        quirk: 'a condition with a value but without an operator gets no error', expected: valid
+        expected: invalid(conditionNode, 'operator', 'Attribute \'operator\' is required.')
       },
     ],
   },

@@ -11,6 +11,11 @@ const IpcChannels = {
     AUTH_LOGOUT: 'logout',
     AUTH_GET_ACTIVE_ACCOUNT: 'getActiveAccount',
     AUTH_SIGN_IN: 'signInAccount',
+    AUTH_SIGN_IN_ANOTHER: 'signInAnotherAccount',
+    AUTH_GET_ACCOUNTS: 'getAccounts',
+    AUTH_USE_ACCOUNT: 'useAccount',
+    SESSION_CLOSE: 'closeSession',
+    SESSION_START: 'startSession',
     ENV_GET_MODELS: 'getEnvironmentModels',
     ENV_DELETE_MODEL: 'deleteEnvironmentModel',
     ENV_SET_ACTIVE: 'setActiveEnvironment',
@@ -25,7 +30,7 @@ const IpcChannels = {
 // Events the window may listen to
 const validChannels = [
     'update-available', 'update-not-available', 'update-error', 'update-progress', 'update-downloaded',
-    'account-changed', 'environment-changed', 'sign-in-started'
+    'account-changed', 'environment-changed', 'sign-in-started', 'sign-in-completed'
 ] as const satisfies RendererEvent[];
 
 // Create the main electron API object
@@ -37,18 +42,23 @@ const electronAPI: ElectronAPI = {
         }
     },
     auth: {
-        login: (environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.AUTH_LOGIN, environmentModel),
-        signIn: () => ipcRenderer.invoke(IpcChannels.AUTH_SIGN_IN),
-        getToken: (environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.AUTH_GET_TOKEN, environmentModel),
-        logout: () => ipcRenderer.invoke(IpcChannels.AUTH_LOGOUT),
-        getActiveAccount: () => ipcRenderer.invoke(IpcChannels.AUTH_GET_ACTIVE_ACCOUNT)
+        login: (sessionId: string, environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.AUTH_LOGIN, sessionId, environmentModel),
+        signIn: (sessionId: string) => ipcRenderer.invoke(IpcChannels.AUTH_SIGN_IN, sessionId),
+        signInWithAnotherAccount: (sessionId: string) => ipcRenderer.invoke(IpcChannels.AUTH_SIGN_IN_ANOTHER, sessionId),
+        getAccounts: () => ipcRenderer.invoke(IpcChannels.AUTH_GET_ACCOUNTS),
+        useAccount: (sessionId: string, accountId: string) => ipcRenderer.invoke(IpcChannels.AUTH_USE_ACCOUNT, sessionId, accountId),
+        getToken: (sessionId: string, environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.AUTH_GET_TOKEN, sessionId, environmentModel),
+        logout: (sessionId: string) => ipcRenderer.invoke(IpcChannels.AUTH_LOGOUT, sessionId),
+        closeSession: (sessionId: string) => ipcRenderer.invoke(IpcChannels.SESSION_CLOSE, sessionId),
+        startSession: (tabIds: string[]) => ipcRenderer.invoke(IpcChannels.SESSION_START, tabIds),
+        getActiveAccount: (sessionId: string) => ipcRenderer.invoke(IpcChannels.AUTH_GET_ACTIVE_ACCOUNT, sessionId)
     },
     environment: {
         getModels: () => ipcRenderer.invoke(IpcChannels.ENV_GET_MODELS),
         deleteModel: (environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.ENV_DELETE_MODEL, environmentModel),
-        setActive: (environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.ENV_SET_ACTIVE, environmentModel),
-        getActive: () => ipcRenderer.invoke(IpcChannels.ENV_GET_ACTIVE),
-        discover: () => ipcRenderer.invoke(IpcChannels.ENV_DISCOVER)
+        setActive: (sessionId: string, environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.ENV_SET_ACTIVE, sessionId, environmentModel),
+        getActive: (sessionId: string) => ipcRenderer.invoke(IpcChannels.ENV_GET_ACTIVE, sessionId),
+        discover: (sessionId: string) => ipcRenderer.invoke(IpcChannels.ENV_DISCOVER, sessionId)
     },
     updater: {
         checkForUpdates: () => ipcRenderer.invoke(IpcChannels.UPDATE_CHECK),
