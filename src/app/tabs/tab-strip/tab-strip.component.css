@@ -1,0 +1,269 @@
+:host {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  height: 48px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--tab-strip);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* The padding leaves room for the focus ring, which the scrolling would cut */
+.tab-list {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 4px;
+  margin: 0 -4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab-list[data-fade-left] {
+  mask-image: linear-gradient(to right, transparent, black 24px);
+}
+
+.tab-list[data-fade-right] {
+  mask-image: linear-gradient(to left, transparent, black 24px);
+}
+
+.tab-list[data-fade-left][data-fade-right] {
+  mask-image: linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 128px;
+  max-width: 240px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: color-mix(in oklab, var(--foreground) 4%, transparent);
+  color: var(--field-label);
+  transition: background-color 150ms, color 150ms;
+}
+
+.tab:hover {
+  background-color: color-mix(in oklab, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+
+.tab.active {
+  min-width: 176px;
+  max-width: 280px;
+  border-color: var(--tab-active-border);
+  background-color: var(--tab-active);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+
+:host-context(.dark) .tab.active {
+  box-shadow: none;
+}
+
+.tab-button {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 4px 0 6px;
+  border-radius: 7px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tab-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.tab-avatar {
+  position: relative;
+  flex: none;
+  margin-right: 8px;
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: oklch(0.985 0 0);
+  font-size: 10px;
+  font-weight: var(--font-weight-medium);
+}
+
+.avatar.small {
+  width: 20px;
+  height: 20px;
+}
+
+.avatar.empty {
+  border: 1px dashed var(--muted-foreground);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.tab-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--foreground);
+  box-shadow: 0 0 0 2px var(--tab-strip);
+}
+
+.tab-dot[data-kind='failed'] {
+  background-color: var(--error-icon);
+}
+
+.tab-label {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-suffix {
+  flex: none;
+  white-space: pre;
+}
+
+.tab[data-narrow] .tab-suffix {
+  display: none;
+}
+
+.tab-chevron {
+  flex: none;
+  width: 20px;
+  font-size: 14px;
+}
+
+/* The slot of the close button. A squeezed resting tab gives it to the name */
+.tab-room {
+  flex: 0 1000 20px;
+  min-width: 0;
+}
+
+.tab.active .tab-room,
+.tab.busy .tab-room,
+.tab.closable:hover .tab-room {
+  flex-shrink: 0;
+}
+
+.tab-end {
+  position: absolute;
+  top: 7px;
+  right: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+
+.tab-spinner {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.tab-close {
+  border-radius: 5px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  visibility: hidden;
+}
+
+.tab.active:not(.busy) .tab-close,
+.tab:hover .tab-close {
+  visibility: visible;
+}
+
+.tab.busy:hover .tab-spinner {
+  visibility: hidden;
+}
+
+.tab-close:hover {
+  background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+}
+
+.strip-button,
+app-menu {
+  flex: none;
+}
+
+.strip-button {
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+
+.strip-button:hover {
+  background-color: color-mix(in oklab, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+
+.strip-button ng-icon {
+  font-size: 16px;
+}
+
+app-menu {
+  margin-left: auto;
+}
+
+.menu-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.menu-header > ng-icon {
+  flex: none;
+  font-size: 16px;
+}
+
+.menu-lines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.menu-title,
+.menu-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-title {
+  font-size: 14px;
+  font-weight: var(--font-weight-medium);
+}
+
+.menu-detail {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}

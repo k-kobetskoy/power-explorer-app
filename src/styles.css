@@ -69,6 +69,9 @@
   --row-selected: oklch(0.216 0.006 56 / 10%);
   --toggle-on: oklch(0.216 0.006 56 / 10%);
   --tree-guide: oklch(0.216 0.006 56 / 12%);
+  --tab-strip: oklch(0.955 0.002 106.4);
+  --tab-active: oklch(1 0 0);
+  --tab-active-border: oklch(0.216 0.006 56 / 18%);
   --sidebar: var(--muted);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -125,6 +128,9 @@
   --row-selected: oklch(1 0 0 / 10%);
   --toggle-on: oklch(1 0 0 / 12%);
   --tree-guide: oklch(1 0 0 / 10%);
+  --tab-strip: oklch(0.2 0.007 34.3);
+  --tab-active: oklch(0.275 0.007 34.3);
+  --tab-active-border: oklch(1 0 0 / 16%);
   --sidebar: var(--muted);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -258,7 +264,6 @@
   height: var(--height);
   display: flex;
   flex-direction: column;
-  gap: 10px; /* Add spacing between toolbar and content */
   background-color: var(--background);
 }
 
@@ -299,9 +304,16 @@ router-outlet {
   display: none !important;
 }
 
-/* The page of a tab is created inside the route component and fills it the same way */
+.tab-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The page of a tab is created under the tab strip and fills the rest the same way */
 router-outlet+*,
-app-query-tab-host > * {
+.tab-page > * {
   display: flex !important;
   flex-direction: column !important;
   flex: 1 1 auto !important;

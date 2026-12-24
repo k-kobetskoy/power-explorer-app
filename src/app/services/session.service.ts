@@ -1,8 +1,8 @@
 import { DestroyRef, Inject, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { Observable, from, of } from 'rxjs';
-import { map, catchError, tap, filter, finalize, switchMap } from 'rxjs/operators';
+import { BehaviorSubject, Observable, from, of } from 'rxjs';
+import { map, catchError, tap, filter, finalize, switchMap, distinctUntilChanged } from 'rxjs/operators';
 import { AccountInfo } from '../models/account-info';
 import { EnvironmentModel } from '../models/environment-model';
 import { NotificationService } from './notification.service';
@@ -17,8 +17,11 @@ import { ConnectResult, connectFailure } from '../../../shared/connect-environme
 
 export class SessionService {
   private signInPromptOpen = false;
-  private signInsInProgress = 0;
+  private readonly signInsInProgress = new BehaviorSubject(0);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Whether a connect or a sign-in of this session is running */
+  readonly connecting$: Observable<boolean> = this.signInsInProgress.pipe(map(count => count > 0), distinctUntilChanged());
 
   constructor(
     private store: SessionStore,
@@ -71,10 +74,10 @@ export class SessionService {
   /** A failure is returned, not announced: the caller shows it next to what the user picked */
   setActiveEnvironment(environmentModel: EnvironmentModel): Observable<ConnectResult> {
     // Connecting may sign in by itself: no prompt on top of it
-    this.signInsInProgress++;
+    this.countSignIns(1);
 
     return from(this.connectionStore.connect(this.sessionId, environmentModel)).pipe(
-      finalize(() => this.signInsInProgress--),
+      finalize(() => this.countSignIns(-1)),
       tap(result => {
         if (result.success) {
           this.publishEnvironment(environmentModel);
@@ -121,11 +124,15 @@ export class SessionService {
     return from(this.authProvider.closeSession(this.sessionId));
   }
 
+  private countSignIns(change: 1 | -1): void {
+    this.signInsInProgress.next(this.signInsInProgress.value + change);
+  }
+
   private signInWith(signIn: () => Promise<LoginResult>): Observable<LoginResult> {
-    this.signInsInProgress++;
+    this.countSignIns(1);
 
     return from(signIn()).pipe(
-      finalize(() => this.signInsInProgress--),
+      finalize(() => this.countSignIns(-1)),
       tap(result => {
         if (result.success) {
           this.store.setAccount(result.account ?? null);
@@ -170,11 +177,11 @@ export class SessionService {
    * Initiate the login process
    */
   login(environmentModel: EnvironmentModel): Observable<boolean> {
-    this.signInsInProgress++;
+    this.countSignIns(1);
 
     // A failed or abandoned sign-in leaves the active environment and account as they are
     return from(this.authProvider.login(this.sessionId, environmentModel)).pipe(
-      finalize(() => this.signInsInProgress--),
+      finalize(() => this.countSignIns(-1)),
       tap(result => {
         if (result.success) {
           this.store.setAccount(result.account ?? null);
@@ -199,7 +206,7 @@ export class SessionService {
    * so any number of failed requests produce one prompt.
    */
   offerSignIn(environmentModel: EnvironmentModel): void {
-    if (this.signInPromptOpen || this.signInsInProgress > 0) {
+    if (this.signInPromptOpen || this.signInsInProgress.value > 0) {
       return;
     }
     this.signInPromptOpen = true;

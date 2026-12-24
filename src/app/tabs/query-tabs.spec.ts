@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, ChangeDetectionStrategy, Component, Type, ViewChild, ViewContainerRef } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, Type, ViewChild, ViewContainerRef } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
 import { undoDepth } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
@@ -14,6 +14,7 @@ import { render } from '../components/query-builder/core/render';
 import { addNode } from '../components/query-builder/core/structure-commands';
 import { select } from '../components/query-builder/core/view-commands';
 import { PageSizePreference } from '../components/query-builder/result-table/page-size';
+import { ConnectionsDesktopComponent } from '../components/toolbar/connections/connections-desktop/connections-desktop.component';
 import { BuilderCommandsService } from '../components/query-builder/services/builder-commands.service';
 import { MetadataSnapshotService } from '../components/query-builder/services/metadata-snapshot.service';
 import { QueryActionsService } from '../components/query-builder/services/shortcuts/query-actions.service';
@@ -185,6 +186,8 @@ describe('QueryTabs', () => {
   const editorOf = (tab: OpenTab) => EditorView.findFromDOM(tab.element.querySelector<HTMLElement>('.cm-editor')!)!;
   const treeOf = (tab: OpenTab) => tab.element.querySelector<HTMLElement>('.tree')!;
   const resultRows = (tab: OpenTab) => tab.element.querySelectorAll('tr.result-row').length;
+
+  const openConnections = (tab: OpenTab) => service(tab, HlmDialogService).open(ConnectionsDesktopComponent);
 
   function execute(tab: OpenTab): void {
     service(tab, QueryActionsService).get('execute')!.run();
@@ -379,7 +382,7 @@ describe('QueryTabs', () => {
     const b = await openTab('b');
     await show(a);
 
-    (a.element.querySelector('app-connections a') as HTMLElement).click();
+    openConnections(a);
     await settle();
 
     const dialog = document.querySelector('app-connections-desktop')!;
@@ -483,6 +486,19 @@ describe('QueryTabs', () => {
     await openTab('b');
 
     expect(document.querySelector('.cdk-overlay-container [role="listbox"]')).toBeNull();
+  });
+
+  it('closes the menu of a tree node when its tab is hidden', async () => {
+    const a = await openTab('a');
+    await buildQuery(a, 1);
+    const row = a.element.querySelector<HTMLElement>('.tree [role="treeitem"]')!;
+    row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await settle();
+    expect(document.querySelector('.cdk-overlay-container [role="menu"]')).not.toBeNull();
+
+    await openTab('b');
+
+    expect(document.querySelector('.cdk-overlay-container [role="menu"]')).toBeNull();
   });
 
   it('closes an open select when its tab is hidden and comes back to it', async () => {
@@ -592,7 +608,7 @@ describe('QueryTabs', () => {
 
     // The first tab makes the shared services and what they listen to, the CDK ones on the first overlay
     const a = await openTab('a');
-    (a.element.querySelector('app-connections a') as HTMLElement).click();
+    openConnections(a);
     await settle();
     const before = { listening: listening(), observers: observers() };
 
@@ -600,7 +616,7 @@ describe('QueryTabs', () => {
     await buildQuery(b, 2);
     execute(b);
     await settle();
-    (b.element.querySelector('app-connections a') as HTMLElement).click();
+    openConnections(b);
     await settle();
     // A request that is not answered, a metadata request among them, and a hint on screen
     service(b, XmlExecutorService).executeText('<fetch><entity name="account" /></fetch>');
@@ -624,22 +640,106 @@ describe('QueryTabs', () => {
     expect(listening()).toEqual(before.listening);
   });
 
-  it('opens one tab on the route of the query builder and closes it with the page', async () => {
-    const session = fakeSession('route');
-    const element = document.body.appendChild(document.createElement('app-query-tab-host'));
-    const page = await createApplication({ providers: [appConfig.providers, session.providers] });
-    const component = page.bootstrap(QueryTabHostComponent, element);
-    await wait();
-    await page.whenStable();
+  describe('on the route of the query builder', () => {
+    let page: ApplicationRef;
+    let element: HTMLElement;
+    let session: FakeSession;
+    let component: ComponentRef<QueryTabHostComponent>;
+    let closed: string[];
 
-    expect(element.querySelectorAll('app-query-builder').length).toBe(1);
-    expect(element.textContent).toContain('Environment route');
+    beforeEach(async () => {
+      session = fakeSession('route');
+      closed = [];
+      const auth = (session.providers[0] as { useValue: object }).useValue;
+      Object.assign(auth, { closeSession: async (id: string) => { closed.push(id); } });
+      element = document.body.appendChild(document.createElement('app-query-tab-host'));
+      page = await createApplication({ providers: [appConfig.providers, session.providers] });
+      component = page.bootstrap(QueryTabHostComponent, element);
+      await rest();
+    });
 
-    component.destroy();
+    afterEach(() => {
+      page.destroy();
+      element.remove();
+    });
 
-    expect(element.querySelector('app-query-builder')).toBeNull();
-    expect(session.environmentChanged$.observed).toBe(false);
-    page.destroy();
-    element.remove();
+    async function rest(): Promise<void> {
+      await wait();
+      await page.whenStable();
+    }
+
+    const strip = () => element.querySelectorAll<HTMLButtonElement>('app-tab-strip [role="tab"]');
+    const labels = () => Array.from(strip(), tab => tab.querySelector('.tab-label')!.textContent!.trim());
+    const selected = () => Array.from(strip(), tab => tab.getAttribute('aria-selected') === 'true');
+    const button = (name: string) => element.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+
+    async function addTab(): Promise<void> {
+      button('New tab').click();
+      await rest();
+    }
+
+    it('opens one tab and closes it with the page', () => {
+      expect(element.querySelectorAll('app-query-builder').length).toBe(1);
+      expect(labels()).toEqual(['Environment route']);
+      expect(document.title).toBe('Environment route - Power Explorer');
+
+      component.destroy();
+
+      expect(element.querySelector('app-query-builder')).toBeNull();
+      expect(session.environmentChanged$.observed).toBe(false);
+    });
+
+    it('adds a tab at the end and switches between the tabs by click', async () => {
+      await addTab();
+
+      expect(labels()).toEqual(['Environment route', 'Environment route (2)']);
+      expect(selected()).toEqual([false, true]);
+
+      strip()[0].click();
+      await rest();
+
+      expect(selected()).toEqual([true, false]);
+      expect(element.querySelectorAll('app-query-builder').length).toBe(1);
+      expect(element.querySelector('.tab-page')!.getAttribute('aria-labelledby')).toBe(strip()[0].id);
+    });
+
+    it('closes a tab with its session, shows the neighbour and keeps the focus in the strip', async () => {
+      await addTab();
+      await addTab();
+      strip()[1].click();
+      await rest();
+      const ids = Array.from(strip(), tab => tab.id.slice('tab-'.length));
+      strip()[1].focus();
+
+      strip()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
+      await rest();
+
+      expect(closed).toEqual([ids[1]]);
+      expect(Array.from(strip(), tab => tab.id.slice('tab-'.length))).toEqual([ids[0], ids[2]]);
+      expect(selected()).toEqual([false, true]);
+      expect(document.activeElement).toBe(strip()[1]);
+    });
+
+    it('leaves a new tab when the last one is closed', async () => {
+      const [first] = Array.from(strip(), tab => tab.id);
+
+      element.querySelector<HTMLButtonElement>('.tab-close')!.click();
+      await rest();
+
+      expect(closed).toEqual([first.slice('tab-'.length)]);
+      expect(strip().length).toBe(1);
+      expect(strip()[0].id).not.toBe(first);
+    });
+
+    it('opens the menu of the session on the active tab', async () => {
+      strip()[0].click();
+      await rest();
+
+      const menu = document.querySelector('.cdk-overlay-container [role="menu"]')!;
+      expect(menu.textContent).toContain(session.environment.url);
+      expect(menu.textContent).toContain(session.account.username);
+      expect(Array.from(menu.querySelectorAll('[role="menuitem"]'), item => item.textContent!.trim()))
+        .toEqual(['Change environment…', 'Reload metadata', 'Sign out of this tab']);
+    });
   });
 });

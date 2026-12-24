@@ -8,9 +8,6 @@ import { QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-but
 import { TreePanelComponent } from './tree-panel/tree-panel.component';
 import { ControlPanelComponent } from './control-panel/control-panel.component';
 import { ResultTableComponent, ResultViewOptions } from './result-table/result-table.component';
-import { ConnectionsComponent } from '../toolbar/connections/connections.component';
-import { SettingsComponent } from '../toolbar/settings/settings.component';
-import { AppMenuComponent } from '../toolbar/app-menu/app-menu.component';
 import { BrnTabsImports } from '@spartan-ng/brain/tabs';
 import { ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { UnparsedEditsService } from './services/unparsed-edits.service';
@@ -38,9 +35,6 @@ export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
         QueryTreeButtonBlockComponent,
         TreePanelComponent,
         ControlPanelComponent,
-        ConnectionsComponent,
-        AppMenuComponent,
-        SettingsComponent,
         BrnTabsImports,
         BrnToggle,
         NgIcon
