@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MAX_KEYS_PER_COMMAND, SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from './shortcut-keys.service';
 import { shortcutById } from './shortcut-table';
+import { PlatformInfo } from '../../../../platform/platform-info';
 
 describe('ShortcutKeysService (PER-126)', () => {
   beforeEach(() => localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY));
@@ -25,7 +26,8 @@ describe('ShortcutKeysService (PER-126)', () => {
   });
 
   it('lists the commands that can change, in the order of the table', () => {
-    expect(create().editableRows.map(row => row.id)).toEqual(['execute', 'parse', 'undo', 'redo', 'toggle-off', 'duplicate', 'move-up', 'move-down', 'delete-node', 'open-settings']);
+    expect(create().editableRows.map(row => row.id)).toEqual(['execute', 'parse', 'undo', 'redo', 'toggle-off', 'duplicate', 'move-up', 'move-down', 'delete-node',
+      'new-tab', 'close-tab', 'next-tab', 'previous-tab', 'open-settings']);
   });
 
   describe('keeps only what the user changed', () => {
@@ -54,6 +56,14 @@ describe('ShortcutKeysService (PER-126)', () => {
 
       // The default of `execute` is read from the table at each read: it is not a copy made when the user changed Parse
       expect(keys.keysOf('execute')).toBe(shortcutById('execute').keys);
+    });
+
+    it('gives the extension its own tab keys (PER-287)', () => {
+      TestBed.overrideProvider(PlatformInfo, { useValue: { kind: 'extension' } });
+      const keys = create();
+
+      expect(keys.keysOf('new-tab')).toEqual(['Alt+T']);
+      expect(keys.defaultKeysOf('next-tab')).toEqual(['Alt+PageDown']);
     });
   });
 

@@ -14,6 +14,7 @@ import { render } from '../components/query-builder/core/render';
 import { addNode } from '../components/query-builder/core/structure-commands';
 import { select } from '../components/query-builder/core/view-commands';
 import { PageSizePreference } from '../components/query-builder/result-table/page-size';
+import { isMacPlatform } from '../components/query-builder/services/shortcuts/shortcut-table';
 import { ConnectionsDesktopComponent } from '../components/toolbar/connections/connections-desktop/connections-desktop.component';
 import { BuilderCommandsService } from '../components/query-builder/services/builder-commands.service';
 import { MetadataSnapshotService } from '../components/query-builder/services/metadata-snapshot.service';
@@ -779,6 +780,59 @@ describe('QueryTabs', () => {
       expect(strip().length).toBe(1);
       expect(strip()[0].id).not.toBe(first);
       expect(element.querySelector('.tab-close')).toBeNull();
+    });
+
+    async function pressKeys(key: string, shiftKey = false): Promise<void> {
+      const mac = isMacPlatform();
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent('keydown', { key, shiftKey, ctrlKey: !mac, metaKey: mac, bubbles: true, cancelable: true }));
+      await rest();
+    }
+
+    /** The metadata requests of this page get no answer, so it says so in a dialog, and the tab keys wait for it */
+    async function closeErrorDialog(): Promise<void> {
+      document.querySelector<HTMLButtonElement>('app-error-dialog button')!.click();
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+    }
+
+    it('leaves the tab keys alone while a dialog is open', async () => {
+      await pressKeys('t');
+
+      expect(strip().length).toBe(1);
+    });
+
+    it('opens, switches and closes tabs with the keys, also from the start screen', async () => {
+      await closeErrorDialog();
+
+      await pressKeys('t');
+
+      expect(selected()).toEqual([false, true]);
+      expect(element.querySelector('app-start-screen')).not.toBeNull();
+
+      await pressKeys('1');
+
+      expect(selected()).toEqual([true, false]);
+
+      await pressKeys('9');
+
+      expect(selected()).toEqual([false, true]);
+
+      await pressKeys('w');
+
+      expect(labels()).toEqual(['Environment route']);
+      expect(closed.length).toBe(1);
+    });
+
+    it('leaves the tab keys alone while a menu is open', async () => {
+      await closeErrorDialog();
+      strip()[0].click();
+      await rest();
+
+      expect(document.querySelector('[role="menu"]')).not.toBeNull();
+
+      await pressKeys('t');
+
+      expect(strip().length).toBe(1);
     });
 
     const startScreen = () => element.querySelector('app-start-screen')!;

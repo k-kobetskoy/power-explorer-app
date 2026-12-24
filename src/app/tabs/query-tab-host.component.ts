@@ -7,6 +7,8 @@ import {
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { Observable, combineLatest, filter, map, shareReplay, switchMap, tap } from 'rxjs';
 import { FIRST_SESSION_ID } from '../../../shared/sessions';
+import { ShortcutKeysService } from '../components/query-builder/services/shortcuts/shortcut-keys.service';
+import { isMacPlatform, keysLabel } from '../components/query-builder/services/shortcuts/shortcut-table';
 import { ConnectionsDesktopComponent } from '../components/toolbar/connections/connections-desktop/connections-desktop.component';
 import { AuthProvider } from '../platform/auth-provider';
 import { CacheStorageService } from '../services/data-sorage/cache-storage.service';
@@ -14,6 +16,7 @@ import { SessionStore } from '../services/session-store';
 import { SessionService } from '../services/session.service';
 import { QueryTab, QueryTabs, TabList } from './query-tabs';
 import { TabAccounts } from './tab-accounts';
+import { TabActions, TabCommands } from './tab-commands';
 import { TabLabels } from './tab-labels';
 import { TabScreen } from './tab-screen';
 import { TabState, tabState$ } from './tab-state';
@@ -30,7 +33,7 @@ interface StripView {
   imports: [AsyncPipe, TabStripComponent],
   template: `
     @if (view$ | async; as view) {
-      <app-tab-strip [tabs]="view.tabs" [activeId]="view.activeId" (activate)="activate($event)" (closeTab)="close($event)"
+      <app-tab-strip [tabs]="view.tabs" [activeId]="view.activeId" [newTabKeys]="(newTabKeys$ | async) ?? ''" (activate)="activate($event)" (closeTab)="close($event)"
         (newTab)="openNew()" (changeEnvironment)="changeEnvironment()" (reloadMetadata)="reloadMetadata()" (signOut)="signOut()" />
     }
     <div class="tab-page" id="tab-page" role="tabpanel" [attr.aria-labelledby]="activeTabId">
@@ -49,12 +52,15 @@ export class QueryTabHostComponent implements OnInit {
   private readonly authProvider = inject(AuthProvider);
   private readonly tabAccounts = inject(TabAccounts);
   private readonly announcer = inject(LiveAnnouncer);
+  private readonly commands = inject(TabCommands);
   private readonly labels = new TabLabels();
   private readonly announced = new Map<string, string | undefined>();
   private tabs: QueryTabs;
 
   view$: Observable<StripView>;
   activeTabId: string | null = null;
+  readonly newTabKeys$ = inject(ShortcutKeysService).keys$('new-tab').pipe(
+    map(keys => keys[0] ? `(${keysLabel(keys[0], isMacPlatform())})` : ''));
 
   async ngOnInit(): Promise<void> {
     this.tabs = new QueryTabs(this.outlet, this.injector);
@@ -64,9 +70,12 @@ export class QueryTabHostComponent implements OnInit {
       tap(view => this.showTitle(view)),
       shareReplay({ bufferSize: 1, refCount: true }));
 
+    this.commands.actions = this.keyActions();
+
     let destroyed = false;
     this.destroyRef.onDestroy(() => {
       destroyed = true;
+      this.commands.actions = null;
       this.tabs.closeAll();
     });
 
@@ -143,6 +152,28 @@ export class QueryTabHostComponent implements OnInit {
 
   private tab(id: string): QueryTab | undefined {
     return this.tabs.list.tabs.find(tab => tab.id === id);
+  }
+
+  private keyActions(): TabActions {
+    const show = (index: number) => {
+      const tab = this.tabs.list.tabs.at(index);
+      if (tab) {
+        this.tabs.show(tab);
+      }
+    };
+    return {
+      newTab: () => this.openNew(),
+      canClose: () => {
+        const { tabs, shown } = this.tabs.list;
+        return tabs.length > 1 || !!shown?.injector.get(TabScreen).builderShown;
+      },
+      closeActive: () => this.close(this.tabs.list.shown!.id),
+      step: by => {
+        const { tabs, shown } = this.tabs.list;
+        show((tabs.indexOf(shown!) + by) % tabs.length);
+      },
+      activate: place => show(place === 'last' ? -1 : place - 1)
+    };
   }
 
   private view({ tabs, shown }: TabList, states: TabState[]): StripView {

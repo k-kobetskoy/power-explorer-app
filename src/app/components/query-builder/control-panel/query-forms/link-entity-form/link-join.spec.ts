@@ -218,14 +218,14 @@ describe('link-join, the reasons the relationships are missing (PER-153)', () =>
 
   it('says that the relationships did not load, and how to try again', () => {
     expect(text({ relationshipsFailed: true, name: 'contact' }))
-      .toBe('Could not load the relationships of account. Use Reload metadata at the top of the panel to try again.');
+      .toBe('Could not load the relationships of account. Use Reload metadata in the menu of the tab to try again.');
   });
 
   it('says that the parent could not be checked, in each mode', () => {
     expect(text({ parentIsValid: false, parentCouldNotCheck: true })).toBe(
-      'The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata at the top of the panel to try again, or switch to All entities.');
+      'The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata in the menu of the tab to try again, or switch to All entities.');
     expect(text({ mode: 'all', parentIsValid: false, parentCouldNotCheck: true })).toBe(
-      'The parent entity could not be checked, so To has no columns to offer. Use Reload metadata at the top of the panel to try again.');
+      'The parent entity could not be checked, so To has no columns to offer. Use Reload metadata in the menu of the tab to try again.');
   });
 
   it('keeps the text of a parent that is not valid', () => {

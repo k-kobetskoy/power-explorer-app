@@ -74,7 +74,7 @@ interface ColumnListView {
                   @case ('loading') {
                     <span class="flex items-center justify-center gap-2"><hlm-spinner /> Loading the columns…</span>
                   }
-                  @case ('load-failed') { Could not load the columns. Use Reload metadata at the top of the panel to try again. }
+                  @case ('load-failed') { Could not load the columns. Use Reload metadata in the menu of the tab to try again. }
                   @case ('none-to-offer') { There is no other {{ attributeType() }} column to compare with. Type alias.column for a column of a linked table. }
                   @default { No {{ attributeType() }} column matches "{{ control.value }}". Type alias.column for a column of a linked table. }
                 }

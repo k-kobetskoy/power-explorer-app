@@ -364,7 +364,7 @@ describe('Entity form (the name field)', () => {
       getEntities.mockReturnValue(throwError(() => new Error('offline')));
       show('acount');
 
-      expect(empty()).toBe('Could not load the entities. Use Reload metadata at the top of the panel to try again.');
+      expect(empty()).toBe('Could not load the entities. Use Reload metadata in the menu of the tab to try again.');
       finish();
     }));
   });

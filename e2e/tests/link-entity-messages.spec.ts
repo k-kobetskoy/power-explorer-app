@@ -50,7 +50,7 @@ test.describe('PER-153 the messages say the real reason', () => {
     await loadQuery(app, window, accountWithLink(contactLink));
     await nodeRow(window, 'link entity').click();
 
-    const failed = 'Could not load the relationships of account. Use Reload metadata at the top of the panel to try again.';
+    const failed = 'Could not load the relationships of account. Use Reload metadata in the menu of the tab to try again.';
     await expect(card(window)).toContainText(failed, { timeout: METADATA_WAIT });
     await dismissErrorDialog(window);
     await expect(card(window)).not.toContainText('No relationship between');
@@ -136,7 +136,7 @@ test.describe('PER-153 the messages say the real reason', () => {
     await closeEntityList(window);
     await switchMode(window, 'All entities');
     await entity.fill('zzzz');
-    await expect(entityList(window)).toHaveText('Could not load the entities. Use Reload metadata at the top of the panel to try again.');
+    await expect(entityList(window)).toHaveText('Could not load the entities. Use Reload metadata in the menu of the tab to try again.');
   });
 
   test('the Intersect line and the Duplicate attributes setting say what they do', async ({ app, window }) => {

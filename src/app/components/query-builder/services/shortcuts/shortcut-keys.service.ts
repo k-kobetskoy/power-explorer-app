@@ -1,6 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Observable, distinctUntilChanged, map } from 'rxjs';
-import { SHORTCUT_TABLE, ShortcutDefinition, isMacPlatform, sameKeys, shortcutById } from './shortcut-table';
+import { PlatformInfo } from '../../../../platform/platform-info';
+import { KeyHost, SHORTCUT_TABLE, ShortcutDefinition, defaultKeys, isMacPlatform, sameKeys, shortcutById } from './shortcut-table';
 import { isWellFormedKeys, refusalOf } from './shortcut-validation';
 
 export const SHORTCUT_KEYS_STORAGE_KEY = 'power-explorer.shortcut-keys';
@@ -27,7 +28,10 @@ export interface AssignResult {
  */
 @Injectable({ providedIn: 'root' })
 export class ShortcutKeysService {
-  private readonly isMac = isMacPlatform();
+  readonly host: KeyHost = {
+    isMac: isMacPlatform(),
+    inBrowser: inject(PlatformInfo, { optional: true })?.kind === 'extension'
+  };
 
   /** The rows Settings lists, in table order. */
   readonly editableRows: readonly ShortcutDefinition[] = SHORTCUT_TABLE.filter(row => !!row.editable);
@@ -43,7 +47,7 @@ export class ShortcutKeysService {
   /** The keys the row has now. A twin in the editor has the keys of the row it mirrors. */
   keysOf(id: string): readonly string[] {
     const owner = ownerOf(shortcutById(id));
-    return this.changes[owner.id] ?? owner.keys;
+    return this.changes[owner.id] ?? defaultKeys(owner, this.host);
   }
 
   keys$(id: string): Observable<readonly string[]> {
@@ -54,7 +58,7 @@ export class ShortcutKeysService {
   }
 
   defaultKeysOf(id: string): readonly string[] {
-    return ownerOf(shortcutById(id)).keys;
+    return defaultKeys(ownerOf(shortcutById(id)), this.host);
   }
 
   isChanged(id: string): boolean {
@@ -119,7 +123,8 @@ export class ShortcutKeysService {
   /** Writes the keys of a row into `changes`, or drops the row from it when the keys are its default. */
   private store(changes: Record<string, readonly string[]>, id: string, keys: readonly string[]): void {
     const owner = ownerOf(shortcutById(id));
-    const isDefault = keys.length === owner.keys.length && keys.every((own, index) => own === owner.keys[index]);
+    const defaults = defaultKeys(owner, this.host);
+    const isDefault = keys.length === defaults.length && keys.every((own, index) => own === defaults[index]);
     if (isDefault) {
       delete changes[owner.id];
     } else {
@@ -164,14 +169,14 @@ export class ShortcutKeysService {
   private isUsable(row: ShortcutDefinition, keys: unknown): keys is string[] {
     return Array.isArray(keys)
       && keys.length <= MAX_KEYS_PER_COMMAND
-      && keys.every(one => isWellFormedKeys(one) && refusalOf(one, { isMac: this.isMac, row }) === null)
+      && keys.every(one => isWellFormedKeys(one) && refusalOf(one, { ...this.host, row }) === null)
       && keys.every((one, index) => keys.findIndex(other => sameKeys(other, one)) === index);
   }
 
   /** A key that two commands have after a new default came in: the one the user changed gives it up, the default stays. */
   private withoutSharedKeys(changes: Record<string, readonly string[]>): Record<string, readonly string[]> {
     const result: Record<string, readonly string[]> = {};
-    const keysOf = (row: ShortcutDefinition) => changes[row.id] ?? row.keys;
+    const keysOf = (row: ShortcutDefinition) => changes[row.id] ?? defaultKeys(row, this.host);
     for (const [id, keys] of Object.entries(changes)) {
       const taken = this.editableRows.some(row => row.id !== id && !(row.id in changes) && keysOf(row).some(own => keys.some(mine => sameKeys(own, mine))));
       if (!taken) {

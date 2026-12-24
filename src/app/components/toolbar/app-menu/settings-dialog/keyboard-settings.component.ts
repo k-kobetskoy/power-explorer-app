@@ -64,8 +64,9 @@ export class KeyboardSettingsComponent {
   readonly maxKeys = MAX_KEYS_PER_COMMAND;
 
   /** The keys of the tree that Settings cannot change, so that all of them can be read in one place. */
-  readonly fixedKeys = SHORTCUT_TABLE.filter(row => !row.editable && !row.mirrors)
+  readonly fixedKeys = SHORTCUT_TABLE.filter(row => !row.editable && !row.mirrors && row.pane !== 'any')
     .map(row => ({ label: row.label, keys: row.keys.map(keys => this.label(keys)).join(', ') }));
+  readonly tabNumberKeys = `${this.label(this.keys.defaultKeysOf('tab-1')[0])} to 8, ${this.label(this.keys.defaultKeysOf('tab-last')[0])}`;
 
   recording: Recording | null = null;
   /** Why the last key was not taken, under the row that is recorded. */
@@ -150,7 +151,7 @@ export class KeyboardSettingsComponent {
       return;
     }
 
-    const judgement = judgeKeyPress(event, { isMac: this.isMac, row });
+    const judgement = judgeKeyPress(event, { ...this.keys.host, row });
     switch (judgement.status) {
       case 'waiting':
         this.recording!.typed = judgement.typed;

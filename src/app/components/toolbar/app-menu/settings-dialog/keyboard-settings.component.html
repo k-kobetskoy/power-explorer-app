@@ -84,6 +84,12 @@
         </p>
       }
     }
+    @if (group.name === 'Tabs') {
+      <div class="text-muted-foreground flex min-h-7 items-center pl-2 text-sm" data-testid="fixed-shortcut">
+        <span class="flex-1">Tab 1 to 8, last tab</span>
+        <span class="pr-14 text-xs">{{ tabNumberKeys }}</span>
+      </div>
+    }
   </div>
 }
 
