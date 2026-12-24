@@ -58,6 +58,7 @@ export class StartScreenComponent implements OnInit {
   pending: string | null = null;
   error: { key: string, message: string } | null = null;
   choosingAccount = false;
+  private first: HTMLElement | undefined;
 
   ngOnInit(): void {
     // Another tab may have signed an account in or out while this one was hidden
@@ -79,16 +80,16 @@ export class StartScreenComponent implements OnInit {
     return avatarColor(accountName(account));
   }
 
-  useAccount(id: string): void {
-    this.run(id, this.session.useAccount(id));
+  useAccount(id: string, button: HTMLElement): void {
+    this.run(id, button, this.session.useAccount(id));
   }
 
-  signIn(): void {
-    this.run(SIGN_IN, this.session.signIn());
+  signIn(button: HTMLElement): void {
+    this.run(SIGN_IN, button, this.session.signIn());
   }
 
-  signInWithAnotherAccount(): void {
-    this.run(ANOTHER, this.session.signInWithAnotherAccount());
+  signInWithAnotherAccount(button: HTMLElement): void {
+    this.run(ANOTHER, button, this.session.signInWithAnotherAccount());
   }
 
   continueWithoutEnvironment(): void {
@@ -100,14 +101,16 @@ export class StartScreenComponent implements OnInit {
     this.error = null;
   }
 
-  /** The first button of the account step takes the focus when it appears */
+  /** The first button of the account step takes the focus when it appears. The setter also runs on later changes */
   @ViewChild('first') set firstButton(button: ElementRef<HTMLElement> | undefined) {
-    if (button && this.tab.active) {
-      button.nativeElement.focus();
+    const element = button?.nativeElement;
+    if (element && element !== this.first && this.tab.active) {
+      element.focus();
     }
+    this.first = element;
   }
 
-  private run(key: string, signIn$: Observable<LoginResult>): void {
+  private run(key: string, button: HTMLElement, signIn$: Observable<LoginResult>): void {
     this.pending = key;
     this.error = null;
     signIn$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
@@ -117,8 +120,18 @@ export class StartScreenComponent implements OnInit {
         this.signedIn$.next();
       } else {
         this.error = { key, message: `Sign-in was not completed. ${(result.error ?? '').split('\n')[0]}` };
+        this.returnFocus(button);
       }
       this.changeDetector.markForCheck();
     });
+  }
+
+  /** A disabled button loses the focus. It goes back unless the user has moved it elsewhere */
+  private returnFocus(button: HTMLElement): void {
+    // Enables the button again
+    this.changeDetector.detectChanges();
+    if (this.tab.active && (document.activeElement === button || document.activeElement === document.body)) {
+      button.focus();
+    }
   }
 }

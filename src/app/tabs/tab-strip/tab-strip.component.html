@@ -25,8 +25,11 @@
         </span>
         <span class="tab-label">
           <span class="tab-name">{{ tab.name }}</span>
-          @if (tab.suffix) {
-            <span class="tab-suffix">{{ tab.suffix }}</span>
+          @if (tab.user) {
+            <span class="tab-user">{{ tab.user }}</span>
+          }
+          @if (tab.number) {
+            <span class="tab-number">{{ tab.number }}</span>
           }
         </span>
         @if (hasMenu(tab)) {

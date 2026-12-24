@@ -63,6 +63,11 @@ ul {
   opacity: 0.5;
 }
 
+/* The pressed button shows that the sign-in waits, so it stays readable */
+.pending:disabled {
+  opacity: 1;
+}
+
 .avatar {
   display: flex;
   align-items: center;

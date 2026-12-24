@@ -17,7 +17,7 @@ import { SessionService } from '../services/session.service';
 import { QueryTab, QueryTabs, TabList } from './query-tabs';
 import { TabAccounts } from './tab-accounts';
 import { TabActions, TabCommands } from './tab-commands';
-import { TabLabels } from './tab-labels';
+import { TabLabels, fullLabel } from './tab-labels';
 import { TabScreen } from './tab-screen';
 import { TabState, tabState$ } from './tab-state';
 import { StripTab, TabStripComponent } from './tab-strip/tab-strip.component';
@@ -196,9 +196,10 @@ export class QueryTabHostComponent implements OnInit {
 
   /** A screen reader hears a new dot; nothing takes the focus */
   private announceMarks(tabs: StripTab[]): void {
-    for (const { id, name, suffix, mark } of tabs) {
+    for (const tab of tabs) {
+      const { id, mark } = tab;
       if (mark && this.announced.get(id) !== mark.reason) {
-        void this.announcer.announce(`${name}${suffix}: ${mark.reason.toLowerCase()}`, 'polite');
+        void this.announcer.announce(`${fullLabel(tab)}: ${mark.reason.toLowerCase()}`, 'polite');
       }
       this.announced.set(id, mark?.reason);
     }
@@ -207,7 +208,7 @@ export class QueryTabHostComponent implements OnInit {
   private showTitle({ tabs, activeId }: StripView): void {
     this.activeTabId = `tab-${activeId}`;
     const active = tabs.find(tab => tab.id === activeId)!;
-    document.title = active.environment ? `${active.name}${active.suffix} - Power Explorer` : 'Power Explorer';
+    document.title = active.environment ? `${fullLabel(active)} - Power Explorer` : 'Power Explorer';
     this.tabAccounts.list$.next(tabs.map(tab => ({ sessionId: tab.id, accountId: tab.account?.homeAccountId ?? tab.account?.username })));
     this.announceMarks(tabs);
     this.changeDetector.markForCheck();

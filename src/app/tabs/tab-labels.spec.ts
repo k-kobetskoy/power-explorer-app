@@ -1,4 +1,4 @@
-import { LabelledTab, TabLabels } from './tab-labels';
+import { LabelledTab, TabLabels, fullLabel } from './tab-labels';
 
 const environment = (name: string) =>
   ({ url: `https://${name}.example.com`, apiUrl: `https://${name}.example.com`, friendlyName: name, urlName: name });
@@ -8,7 +8,7 @@ const tab = (id: string, env: string | null, user: string | null = null, usernam
   ({ id, environment: env ? environment(env) : null, account: user ? account(user, username) : null, isNew: false });
 
 describe('TabLabels', () => {
-  const full = (labels: TabLabels, tabs: LabelledTab[]) => [...labels.of(tabs).values()].map(label => label.name + label.suffix);
+  const full = (labels: TabLabels, tabs: LabelledTab[]) => [...labels.of(tabs).values()].map(fullLabel);
 
   it('names a tab after its environment', () => {
     expect(full(new TabLabels(), [tab('a', 'Contoso', 'Anna Lee'), tab('b', 'Fabrikam', 'Anna Lee')]))
@@ -38,6 +38,12 @@ describe('TabLabels', () => {
     expect(full(labels, [a, b, c])).toEqual(['Contoso', 'Contoso (2)', 'Contoso (3)']);
     expect(full(labels, [a, c])).toEqual(['Contoso', 'Contoso (3)']);
     expect(full(labels, [a, c, d])).toEqual(['Contoso', 'Contoso (3)', 'Contoso (2)']);
+  });
+
+  it('keeps the user and the number apart, since only the user may be dropped from the strip', () => {
+    const tabs = [tab('a', 'Contoso', 'Anna Lee'), tab('b', 'Contoso', 'Boris Kay'), tab('c', 'Contoso', 'Anna Lee')];
+
+    expect(new TabLabels().of(tabs).get('c')).toEqual({ name: 'Contoso', user: ' · Anna', number: ' (2)' });
   });
 
   it('gives a new number to a tab that moves to another environment', () => {

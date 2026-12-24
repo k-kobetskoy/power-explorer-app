@@ -20,7 +20,8 @@ import { TabMark } from '../tab-attention';
 export interface StripTab {
   id: string;
   name: string;
-  suffix: string;
+  user: string;
+  number: string;
   environment: EnvironmentModel | null;
   account: AccountInfo | null;
   isNew: boolean;
@@ -29,6 +30,17 @@ export interface StripTab {
   /** Metadata is loading, so it cannot be asked for again */
   reloading: boolean;
   mark: TabMark | null;
+}
+
+/** The name keeps 48 px, or all of itself when it is shorter. 1 px is for the rounding of widths */
+function userFits(tab: HTMLElement): boolean {
+  const user = tab.querySelector('.tab-user');
+  if (!user) {
+    return true;
+  }
+  const width = (element: Element | null) => element?.getBoundingClientRect().width ?? 0;
+  const room = width(tab.querySelector('.tab-label')) - width(user) - width(tab.querySelector('.tab-number'));
+  return room >= Math.min(tab.querySelector('.tab-name')!.scrollWidth, 48) - 1;
 }
 
 /** The tabs above the page. It only shows what it is given and says what the user asked for */
@@ -64,7 +76,8 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
 
   private unfitted = false;
 
-  private readonly sizes = new ResizeObserver(() => this.fit());
+  private readonly refit = () => this.fit();
+  private readonly sizes = new ResizeObserver(this.refit);
 
   ngOnChanges(changes: SimpleChanges): void {
     this.unfitted = true;
@@ -77,6 +90,8 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
     this.sizes.observe(this.list.nativeElement);
     this.items.forEach(item => this.sizes.observe(item.nativeElement));
     this.items.changes.subscribe(() => this.items.forEach(item => this.sizes.observe(item.nativeElement)));
+    // What fits depends on the width of the text, which a web font changes when it arrives
+    document.fonts.addEventListener('loadingdone', this.refit);
   }
 
   ngAfterViewChecked(): void {
@@ -86,12 +101,13 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
     }
     if (this.revealActive) {
       this.revealActive = false;
-      this.button(this.activeId)?.parentElement!.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      this.reveal(this.activeId);
     }
   }
 
   ngOnDestroy(): void {
     this.sizes.disconnect();
+    document.fonts.removeEventListener('loadingdone', this.refit);
   }
 
   get active(): StripTab | undefined {
@@ -109,6 +125,8 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
 
   focusTab(id: string): void {
     this.button(id)?.focus();
+    // Focus alone leaves a tab that is partly visible where it is, under the fade
+    this.reveal(id);
   }
 
   hasMenu(tab: StripTab): boolean {
@@ -125,13 +143,13 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
 
   ariaLabel(tab: StripTab): string {
     const state = tab.mark?.reason.toLowerCase() ?? (tab.busy ? 'running' : '');
-    return [tab.environment?.friendlyName ?? tab.name, tab.account?.name, tab.account?.username, state]
+    return [this.environmentTitle(tab), tab.account?.name, tab.account?.username, state]
       .filter(Boolean).join(', ');
   }
 
   tooltip(tab: StripTab): string {
     return [
-      tab.environment?.friendlyName ?? tab.name, tab.environment?.url,
+      this.environmentTitle(tab), tab.environment?.url,
       tab.account?.name, tab.account?.username, tab.mark?.reason
     ].filter(Boolean).join('\n');
   }
@@ -189,13 +207,25 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
     list.toggleAttribute('data-fade-right', list.scrollLeft + list.clientWidth < list.scrollWidth - 1);
   }
 
-  /** A tab below 160 px drops its suffix. It is measured with the suffix in place, so it can take it back */
+  private environmentTitle(tab: StripTab): string {
+    return tab.environment ? tab.environment.friendlyName + tab.number : tab.name;
+  }
+
+  /** Drops the user from the tabs where it would leave the name too little. The number always stays */
   private fit(): void {
+    const list = this.list.nativeElement;
     const tabs = this.items.map(item => item.nativeElement);
-    tabs.forEach(tab => tab.removeAttribute('data-narrow'));
-    const narrow = tabs.filter(tab => tab.offsetWidth < 160);
-    narrow.forEach(tab => tab.setAttribute('data-narrow', ''));
+    // Measured with every user in place, and as if the pointer was on no tab, so a hover changes nothing
+    list.setAttribute('data-measuring', '');
+    tabs.forEach(tab => tab.removeAttribute('data-user-hidden'));
+    const crowded = tabs.filter(tab => !userFits(tab));
+    crowded.forEach(tab => tab.setAttribute('data-user-hidden', ''));
+    list.removeAttribute('data-measuring');
     this.updateFades();
+  }
+
+  private reveal(id: string): void {
+    this.button(id)?.parentElement!.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   private button(id: string): HTMLElement | null {

@@ -683,11 +683,13 @@ describe('QueryTabs', () => {
     let component: ComponentRef<QueryTabHostComponent>;
     let closed: string[];
     let accounts: AccountInfo[];
+    let auth: object;
 
     beforeEach(async () => {
       session = fakeSession('route');
       closed = [];
-      const [auth, connections] = session.providers.slice(0, 2).map(provider => (provider as { useValue: object }).useValue);
+      const [fakeAuth, connections] = session.providers.slice(0, 2).map(provider => (provider as { useValue: object }).useValue);
+      auth = fakeAuth;
       // Only the stored session has an account and an environment, a new one has nothing
       const signedIn = new Set(['route']);
       accounts = [session.account];
@@ -888,6 +890,29 @@ describe('QueryTabs', () => {
 
       expect(startButton(session.account.username!)).toBeUndefined();
       expect(startButton('Sign in')).toBeDefined();
+    });
+
+    it('keeps the focus on the account whose sign-in failed, and only that row stays clear while it waits', async () => {
+      const other = { name: 'Other User', username: 'other@example.com', homeAccountId: 'other' };
+      accounts = [session.account, other];
+      let answer: (result: { success: boolean, error?: string }) => void;
+      Object.assign(auth, { useAccount: () => new Promise(resolve => answer = resolve) });
+      await addTab();
+      const first = startButton(session.account.username!);
+      const pressed = startButton(other.username);
+
+      pressed.focus();
+      pressed.click();
+      await rest();
+
+      expect(getComputedStyle(pressed).opacity).toBe('1');
+      expect(getComputedStyle(first).opacity).toBe('0.5');
+
+      answer!({ success: false, error: 'Refused' });
+      await rest();
+
+      expect(startScreen().textContent).toContain('Sign-in was not completed. Refused');
+      expect(document.activeElement).toBe(pressed);
     });
 
     it('opens the query builder without an environment', async () => {

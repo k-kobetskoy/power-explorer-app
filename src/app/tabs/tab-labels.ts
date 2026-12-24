@@ -9,11 +9,15 @@ export interface LabelledTab {
   isNew: boolean;
 }
 
-/** `suffix` tells apart tabs of one environment. It is never cut, `name` is */
+/** `user` and `number` tell apart tabs of one environment. The strip may drop `user`, never `number` */
 export interface TabLabel {
   name: string;
-  suffix: string;
+  user: string;
+  number: string;
 }
+
+/** The label with nothing cut or dropped */
+export const fullLabel = ({ name, user, number }: TabLabel): string => name + user + number;
 
 const identity = (account: AccountInfo | null): string =>
   account?.homeAccountId ?? account?.username ?? account?.name ?? '';
@@ -52,19 +56,16 @@ export class TabLabels {
 
   private label(tab: LabelledTab, tabs: LabelledTab[]): TabLabel {
     if (!tab.environment) {
-      return { name: tab.isNew && !tab.account ? 'New tab' : 'No environment', suffix: '' };
+      return { name: tab.isNew && !tab.account ? 'New tab' : 'No environment', user: '', number: '' };
     }
-    let suffix = '';
+    let user = '';
     const others = tabs.filter(other => other.account && other.environment?.apiUrl === tab.environment!.apiUrl
       && identity(other.account) !== identity(tab.account));
     if (tab.account && others.length) {
       const sharedFirstName = others.some(other => firstName(other.account!) === firstName(tab.account!));
-      suffix = ` · ${sharedFirstName ? (tab.account.username ?? '').split('@')[0] : firstName(tab.account)}`;
+      user = ` · ${sharedFirstName ? (tab.account.username ?? '').split('@')[0] : firstName(tab.account)}`;
     }
     const number = this.numbers.get(tab.id)!.number;
-    if (number > 1) {
-      suffix += ` (${number})`;
-    }
-    return { name: tab.environment.friendlyName, suffix };
+    return { name: tab.environment.friendlyName, user, number: number > 1 ? ` (${number})` : '' };
   }
 }

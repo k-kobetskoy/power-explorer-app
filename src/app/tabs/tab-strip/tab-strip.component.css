@@ -43,6 +43,8 @@
   min-width: 128px;
   max-width: 240px;
   height: 36px;
+  /* So a tab that is scrolled into view comes out from under the fade */
+  scroll-margin-inline: 28px;
   border: 1px solid transparent;
   border-radius: 8px;
   background-color: color-mix(in oklab, var(--foreground) 4%, transparent);
@@ -140,12 +142,13 @@
   text-overflow: ellipsis;
 }
 
-.tab-suffix {
+.tab-user,
+.tab-number {
   flex: none;
   white-space: pre;
 }
 
-.tab[data-narrow] .tab-suffix {
+.tab[data-user-hidden] .tab-user {
   display: none;
 }
 
@@ -167,6 +170,10 @@
 .tab.busy .tab-room,
 .tab.closable:hover .tab-room {
   flex-shrink: 0;
+}
+
+.tab-list[data-measuring] .tab:not(.active):not(.busy) .tab-room {
+  flex-shrink: 100000;
 }
 
 .tab-end {

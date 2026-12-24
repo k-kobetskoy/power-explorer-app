@@ -16,8 +16,8 @@
       <ul aria-labelledby="signed-in">
         @for (row of rows; track row.id) {
           <li>
-            <button #first type="button" class="row" [attr.data-autofocus]="$first ? '' : null" [disabled]="!!pending"
-              (click)="useAccount(row.id)">
+            <button #first #account type="button" class="row" [class.pending]="pending === row.id"
+              [attr.data-autofocus]="$first ? '' : null" [disabled]="!!pending" (click)="useAccount(row.id, account)">
               <span class="avatar" [style.background-color]="colorOf(row.account)" aria-hidden="true">{{ initialsOf(row.account) }}</span>
               @if (pending === row.id) {
                 <span class="waiting" role="status"><hlm-spinner /> Waiting for sign-in in the browser…</span>
@@ -40,7 +40,8 @@
         }
       </ul>
       <hr />
-      <button type="button" class="row" [disabled]="!!pending" (click)="signInWithAnotherAccount()">
+      <button #another type="button" class="row" [class.pending]="pending === anotherKey" [disabled]="!!pending"
+        (click)="signInWithAnotherAccount(another)">
         <span class="avatar empty" aria-hidden="true"><ng-icon name="lucideUserPlus" /></span>
         @if (pending === anotherKey) {
           <span class="waiting" role="status"><hlm-spinner /> Waiting for sign-in in the browser…</span>
@@ -53,7 +54,8 @@
       }
     } @else {
       <p>Sign in to choose an environment.</p>
-      <button #first hlmBtn type="button" data-autofocus [disabled]="!!pending" (click)="signIn()">
+      <button #first #only hlmBtn type="button" data-autofocus [class.pending]="pending === signInKey" [disabled]="!!pending"
+        (click)="signIn(only)">
         @if (pending === signInKey) {
           <hlm-spinner /> Waiting for sign-in in the browser…
         } @else {
