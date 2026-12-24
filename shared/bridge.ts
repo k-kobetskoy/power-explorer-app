@@ -27,6 +27,11 @@ export type IpcChannel =
     | 'logout'
     | 'getActiveAccount'
     | 'signInAccount'
+    | 'signInAnotherAccount'
+    | 'getAccounts'
+    | 'useAccount'
+    | 'closeSession'
+    | 'startSession'
     | 'getEnvironmentModels'
     | 'deleteEnvironmentModel'
     | 'setActiveEnvironment'
@@ -37,11 +42,12 @@ export type IpcChannel =
     | 'download-update'
     | 'quit-and-install';
 
-/** Every event the main process sends to the window */
+/** Every event the main process sends to the window. The session events carry the session id first */
 export type RendererEvent =
     | 'account-changed'
     | 'environment-changed'
     | 'sign-in-started'
+    | 'sign-in-completed'
     | 'update-available'
     | 'update-not-available'
     | 'update-error'
@@ -63,19 +69,24 @@ export interface ProgressInfo {
 }
 
 export interface ElectronAuthAPI {
-    login: (environmentModel: EnvironmentModel) => Promise<AuthResponse>;
-    signIn: () => Promise<AuthResponse>;
-    getToken: (environmentModel: EnvironmentModel) => Promise<TokenResponse>;
-    logout: () => Promise<GenericResponse>;
-    getActiveAccount: () => Promise<AccountInfo | null>;
+    login: (sessionId: string, environmentModel: EnvironmentModel) => Promise<AuthResponse>;
+    signIn: (sessionId: string) => Promise<AuthResponse>;
+    signInWithAnotherAccount: (sessionId: string) => Promise<AuthResponse>;
+    getAccounts: () => Promise<AccountInfo[]>;
+    useAccount: (sessionId: string, accountId: string) => Promise<AuthResponse>;
+    getToken: (sessionId: string, environmentModel: EnvironmentModel) => Promise<TokenResponse>;
+    logout: (sessionId: string) => Promise<GenericResponse>;
+    closeSession: (sessionId: string) => Promise<GenericResponse>;
+    startSession: () => Promise<string>;
+    getActiveAccount: (sessionId: string) => Promise<AccountInfo | null>;
 }
 
 export interface ElectronEnvironmentAPI {
     getModels: () => Promise<EnvironmentsResponse>;
     deleteModel: (environmentModel: EnvironmentModel) => Promise<GenericResponse>;
-    setActive: (environmentModel: EnvironmentModel) => Promise<ConnectResult>;
-    discover: () => Promise<DiscoveryResult>;
-    getActive: () => Promise<EnvironmentResponse>;
+    setActive: (sessionId: string, environmentModel: EnvironmentModel) => Promise<ConnectResult>;
+    discover: (sessionId: string) => Promise<DiscoveryResult>;
+    getActive: (sessionId: string) => Promise<EnvironmentResponse>;
 }
 
 export interface ElectronUpdaterAPI {

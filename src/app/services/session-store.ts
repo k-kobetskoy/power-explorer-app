@@ -7,7 +7,7 @@ import { EnvironmentModel } from '../models/environment-model';
  * The environment and the account the app works with. Everyone reads it through the streams and
  * getters below; the writers are meant for `SessionService` only (and for tests that need a session).
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class SessionStore {
   private readonly environmentSubject = new BehaviorSubject<EnvironmentModel | null>(null);
   private readonly accountSubject = new BehaviorSubject<AccountInfo | null>(null);

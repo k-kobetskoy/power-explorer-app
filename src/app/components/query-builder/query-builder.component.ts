@@ -8,9 +8,6 @@ import { QueryTreeButtonBlockComponent, XmlRequestEvent } from './query-tree-but
 import { TreePanelComponent } from './tree-panel/tree-panel.component';
 import { ControlPanelComponent } from './control-panel/control-panel.component';
 import { ResultTableComponent, ResultViewOptions } from './result-table/result-table.component';
-import { ConnectionsComponent } from '../toolbar/connections/connections.component';
-import { SettingsComponent } from '../toolbar/settings/settings.component';
-import { AppMenuComponent } from '../toolbar/app-menu/app-menu.component';
 import { BrnTabsImports } from '@spartan-ng/brain/tabs';
 import { ResultValueFormatService } from 'src/app/services/result-value-format.service';
 import { UnparsedEditsService } from './services/unparsed-edits.service';
@@ -38,9 +35,6 @@ export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
         QueryTreeButtonBlockComponent,
         TreePanelComponent,
         ControlPanelComponent,
-        ConnectionsComponent,
-        AppMenuComponent,
-        SettingsComponent,
         BrnTabsImports,
         BrnToggle,
         NgIcon
@@ -66,7 +60,7 @@ export class QueryBuilderComponent {
     private cdr: ChangeDetectorRef,
     private valueFormatService: ResultValueFormatService
   ) {
-    // Starts the one key handler of the page
+    // Starts the one key handler of the tab
     inject(ShortcutDispatcherService);
     // The text a failed Parse points to is on the Xml tab
     inject(UnparsedEditsService).showEditor$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => this.switchToTab(0));
@@ -95,6 +89,7 @@ export class QueryBuilderComponent {
     this.copied = true;
     this.announcer.announce('XML copied');
     clearTimeout(this.copiedTimer);
+    // eslint-disable-next-line no-restricted-globals -- hides the "Copied" mark
     this.copiedTimer = setTimeout(() => {
       this.copied = false;
       this.cdr.markForCheck();

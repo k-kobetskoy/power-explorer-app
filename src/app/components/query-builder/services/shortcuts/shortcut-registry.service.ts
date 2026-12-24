@@ -1,12 +1,17 @@
 import { Injectable, inject } from '@angular/core';
+import { nodeOf } from '../../core/command';
+import { ModelNode } from '../../core/model-node';
+import { QueryStore } from '../../store/query-store';
 import { BuilderCommandsService } from '../builder-commands.service';
-import { NodeTreeService } from '../node-tree.service';
 import { UnparsedEditsService } from '../unparsed-edits.service';
-import { NodeTag, canBeTurnedOff } from '../../models/node-types';
+import { canBeTurnedOff } from '../../models/node-types';
 import { SettingsLauncherService } from './settings-launcher.service';
 import { BuilderUiEventsService } from '../builder-ui-events.service';
 import { ActivePaneService } from '../active-pane.service';
 import { QueryActionResult, QueryActionsService } from './query-actions.service';
+import { TabActions, TabCommands } from '../../../../tabs/tab-commands';
+
+const OPEN_OVERLAY = '.cdk-overlay-container :is([role="dialog"], [role="alertdialog"], [role="menu"])';
 
 /** What a shortcut did, for the hint and for the screen reader. A refusal is muted. */
 export interface ShortcutOutcome {
@@ -21,17 +26,24 @@ export interface ShortcutHandler {
 }
 
 /** Binds the ids of SHORTCUT_TABLE to the commands. A new shortcut is a row in the table plus a handler here. */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class ShortcutRegistryService {
   private readonly commands = inject(BuilderCommandsService);
-  private readonly nodeTree = inject(NodeTreeService);
+  private readonly store = inject(QueryStore);
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly settings = inject(SettingsLauncherService);
   private readonly uiEvents = inject(BuilderUiEventsService);
   private readonly activePane = inject(ActivePaneService);
   private readonly queryActions = inject(QueryActionsService);
+  private readonly tabCommands = inject(TabCommands);
 
   private readonly handlers: Record<string, ShortcutHandler> = {
+    'new-tab': this.tabAction(actions => actions.newTab()),
+    'close-tab': this.tabAction(actions => actions.closeActive(), actions => actions.canClose()),
+    'next-tab': this.tabAction(actions => actions.step(1)),
+    'previous-tab': this.tabAction(actions => actions.step(-1)),
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(place => [`tab-${place}`, this.tabAction(actions => actions.activate(place))])),
+    'tab-last': this.tabAction(actions => actions.activate('last')),
     // The buttons register the code a click runs: a key does the same
     'execute': this.queryAction('execute'),
     'execute-in-editor': this.queryAction('execute'),
@@ -42,11 +54,11 @@ export class ShortcutRegistryService {
     // The editor keeps its own text history: these run only when it has none to give
     'undo-in-editor': { run: () => this.undoFromEditor() },
     'redo-in-editor': { run: () => this.redoFromEditor() },
-    'toggle-off': { canRun: () => !!this.nodeTree.selectedNode, run: () => this.toggleOff() },
-    'duplicate': { canRun: () => !!this.nodeTree.selectedNode, run: () => this.duplicate() },
-    'move-up': { canRun: () => !!this.nodeTree.selectedNode, run: () => this.move(-1) },
-    'move-down': { canRun: () => !!this.nodeTree.selectedNode, run: () => this.move(1) },
-    'delete-node': { canRun: () => !!this.nodeTree.selectedNode, run: () => this.deleteSelected() },
+    'toggle-off': { run: () => this.toggleOff() },
+    'duplicate': { run: () => this.duplicate() },
+    'move-up': { run: () => this.move(-1) },
+    'move-down': { run: () => this.move(1) },
+    'delete-node': { run: () => this.deleteSelected() },
     'tree-next': { run: () => this.commands.navigate('next') },
     'tree-previous': { run: () => this.commands.navigate('previous') },
     'tree-first': { run: () => this.commands.navigate('first') },
@@ -64,6 +76,17 @@ export class ShortcutRegistryService {
     return this.handlers[id];
   }
 
+  /** The tab keys wait while a dialog or a menu is open */
+  private tabAction(run: (actions: TabActions) => void, possible: (actions: TabActions) => boolean = () => true): ShortcutHandler {
+    return {
+      canRun: () => {
+        const { actions } = this.tabCommands;
+        return !!actions && !document.querySelector(OPEN_OVERLAY) && possible(actions);
+      },
+      run: () => run(this.tabCommands.actions!)
+    };
+  }
+
   private queryAction(name: 'execute' | 'parse'): ShortcutHandler {
     return {
       canRun: () => {
@@ -74,16 +97,25 @@ export class ShortcutRegistryService {
     };
   }
 
-  private undo(text: string): ShortcutOutcome {
-    if (!this.commands.canUndo) return { text: 'Nothing to undo', muted: true };
-    this.keepFormFocus(() => this.commands.undo());
-    return { text };
+  /**
+   * The outcome of a command that was just called. With unparsed edits the command waits for an answer, and this waits
+   * behind it: the outcome comes after "Discard edits" and never after "Cancel" or "Parse edits".
+   */
+  private whenDone(outcome: () => ShortcutOutcome): QueryActionResult {
+    if (!this.unparsedEdits.hasEdits) return outcome();
+    return new Promise(resolve => this.unparsedEdits.run(() => resolve(outcome())));
   }
 
-  private redo(text: string): ShortcutOutcome {
+  private undo(text: string): QueryActionResult {
+    if (!this.commands.canUndo) return { text: 'Nothing to undo', muted: true };
+    this.keepFormFocus(() => this.commands.undo());
+    return this.whenDone(() => ({ text }));
+  }
+
+  private redo(text: string): QueryActionResult {
     if (!this.commands.canRedo) return { text: 'Nothing to redo', muted: true };
     this.keepFormFocus(() => this.commands.redo());
-    return { text };
+    return this.whenDone(() => ({ text }));
   }
 
   // The form is built again for the restored node, so a field that had the focus loses it: put it back on the field with the
@@ -98,45 +130,50 @@ export class ShortcutRegistryService {
   }
 
   // Text that was typed and not parsed is not in the query, so the builder has nothing to undo for it
-  private undoFromEditor(): ShortcutOutcome {
+  private undoFromEditor(): QueryActionResult {
     return this.unparsedEdits.hasEdits ? { text: 'Nothing to undo', muted: true } : this.undo('Undo in builder');
   }
 
-  private redoFromEditor(): ShortcutOutcome {
+  private redoFromEditor(): QueryActionResult {
     return this.unparsedEdits.hasEdits ? { text: 'Nothing to redo', muted: true } : this.redo('Redo in builder');
   }
 
-  private duplicate(): ShortcutOutcome {
-    const node = this.nodeTree.selectedNode;
-    if (!this.commands.duplicate(node)) {
-      return { text: `Can't duplicate ${node.tagName}`, muted: true };
-    }
-    return { text: 'Duplicate' };
+  private get selectedNode(): ModelNode {
+    const { state } = this.store;
+    return nodeOf(state, state.selectedId)!;
   }
 
-  private move(offset: -1 | 1): ShortcutOutcome {
-    const node = this.nodeTree.selectedNode;
-    if (!this.commands.move(node, offset)) {
+  private duplicate(): QueryActionResult {
+    const node = this.selectedNode;
+    if (!this.commands.duplicate(node.id)) {
+      return { text: `Can't duplicate ${node.tag}`, muted: true };
+    }
+    return this.whenDone(() => ({ text: 'Duplicate' }));
+  }
+
+  private move(offset: -1 | 1): QueryActionResult {
+    if (!this.commands.move(this.selectedNode.id, offset)) {
       return { text: offset < 0 ? 'Already first' : 'Already last', muted: true };
     }
-    return { text: offset < 0 ? 'Move up' : 'Move down' };
+    return this.whenDone(() => ({ text: offset < 0 ? 'Move up' : 'Move down' }));
   }
 
-  private deleteSelected(): ShortcutOutcome {
-    const node = this.nodeTree.selectedNode;
-    if (!node.parent) {
-      return { text: `Can't delete ${node.tagName}`, muted: true };
+  private deleteSelected(): QueryActionResult {
+    const node = this.selectedNode;
+    if (node.id === this.store.state.tree.id) {
+      return { text: `Can't delete ${node.tag}`, muted: true };
     }
-    this.commands.remove(node);
-    return { text: 'Delete' };
+    this.commands.remove(node.id, 'next');
+    return this.whenDone(() => ({ text: 'Delete' }));
   }
 
-  private toggleOff(): ShortcutOutcome {
-    const node = this.nodeTree.selectedNode;
-    if (!canBeTurnedOff(node.tagName as NodeTag)) {
-      return { text: `Can't turn off ${node.tagName}`, muted: true };
+  private toggleOff(): QueryActionResult {
+    const { id, tag } = this.selectedNode;
+    if (!canBeTurnedOff(tag)) {
+      return { text: `Can't turn off ${tag}`, muted: true };
     }
-    this.commands.toggleOff(node);
-    return { text: node.disabled ? 'Turn off' : 'Turn on' };
+    this.commands.toggleOff(id);
+    // Read after the command: before it, the text would be the other way round
+    return this.whenDone(() => ({ text: nodeOf(this.store.state, id)!.disabled ? 'Turn off' : 'Turn on' }));
   }
 }

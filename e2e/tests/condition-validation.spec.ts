@@ -1,6 +1,7 @@
 import { Locator, Page } from '@playwright/test';
-import { expectError, loadQuery, nodeRow, setSkipValidation, treeRow } from '../support/builder';
+import { chooseOption, expectError, loadQuery, nodeRow, setSkipValidation, treeRow } from '../support/builder';
 import { expect, test } from '../support/fixtures';
+import { QUERY_REQUEST } from '../support/requests';
 
 const METADATA_WAIT = 60_000;
 const baseQuery = '<fetch top="5"><entity name="account"><attribute name="name"/></entity></fetch>';
@@ -99,6 +100,44 @@ test.describe('PER-64 a condition needs a column, a value and the right number o
 
     await setSkipValidation(window, false);
     await expect(execute(window)).toBeDisabled();
+  });
+});
+
+test.describe('PER-258 a condition needs an operator', () => {
+  const NEEDS_OPERATOR = `Attribute 'operator' is required.`;
+
+  test('a value without an operator is an error under Operator and Execute is off, picking one clears it', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="name" value="a"/>');
+
+    await expect(window.locator('#error-operator')).toContainText(NEEDS_OPERATOR, { timeout: METADATA_WAIT });
+    await expectError(window, conditionRow(window), NEEDS_OPERATOR);
+    await expect(execute(window)).toBeDisabled();
+
+    await chooseOption(window, 'string-operator', 'Equal');
+
+    await expect(window.locator('#error-operator')).toHaveCount(0);
+    await expect(conditionRow(window).locator('.error-icon')).toHaveCount(0);
+    await expect(execute(window)).toBeEnabled();
+  });
+
+  test('without a value the error names the operator, not the value', async ({ app, window }) => {
+    await openCondition(app, window, '<condition attribute="name" operator=""/>');
+
+    await expect(window.locator('#error-operator')).toContainText(NEEDS_OPERATOR, { timeout: METADATA_WAIT });
+    await expect(window.locator('#error-value')).toHaveCount(0);
+    await expect(execute(window)).toBeDisabled();
+  });
+});
+
+test.describe('PER-259 valueof is not read for an operator without a value', () => {
+  test('a column of another type on Null is not an error, and Dataverse runs the query', async ({ app, window }) => {
+    await loadQuery(app, window, query('<condition attribute="name" operator="null" valueof="numberofemployees"/>'));
+
+    await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
+    await expect(conditionRow(window).locator('.error-icon')).toHaveCount(0);
+    const answer = window.waitForResponse(response => QUERY_REQUEST.test(response.url()) && response.request().method() === 'GET');
+    await execute(window).click();
+    expect((await answer).status()).toBe(200);
   });
 });
 

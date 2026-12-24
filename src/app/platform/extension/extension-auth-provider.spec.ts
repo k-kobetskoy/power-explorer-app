@@ -1,10 +1,12 @@
 import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { AccountInfo } from '../../models/account-info';
+import { DISCOVERY_ORIGIN } from '../../../../shared/discovery';
 import { EnvironmentModel } from '../../models/environment-model';
+import { SessionAccount } from '../auth-provider';
 import { CHROME_API } from './chrome-api';
 import { ExtensionAuthProvider } from './extension-auth-provider';
-import { FakeChrome } from './fake-chrome';
+import { FakeChrome, fakeLocks } from './fake-chrome';
+import { PAGE_LOCKS } from './page-locks';
 
 describe('ExtensionAuthProvider', () => {
   const environment: EnvironmentModel = {
@@ -19,10 +21,11 @@ describe('ExtensionAuthProvider', () => {
     friendlyName: 'Other',
     urlName: 'other'
   };
-  // {"name":"Zoë Tester"}, UTF-8, base64url
-  const ID_TOKEN = `header.${base64Url(JSON.stringify({ name: 'Zoë Tester' }))}.signature`;
+  const discovery: EnvironmentModel = { ...environment, url: DISCOVERY_ORIGIN, apiUrl: DISCOVERY_ORIGIN };
+  const ACCOUNT = { name: 'Zoë Tester', username: 'zoe@example.com', homeAccountId: 'oid-1.tid' };
 
   let chrome: FakeChrome;
+  let heldLocks: Set<string>;
   let provider: ExtensionAuthProvider;
   let fetchSpy: Mock;
   let tokenRequests: URLSearchParams[];
@@ -30,6 +33,7 @@ describe('ExtensionAuthProvider', () => {
 
   beforeEach(() => {
     chrome = new FakeChrome();
+    heldLocks = new Set();
     tokenRequests = [];
     tokenAnswers = [];
     fetchSpy = vi.spyOn(window, 'fetch').mockImplementation(async (_url, init) => {
@@ -37,7 +41,11 @@ describe('ExtensionAuthProvider', () => {
       return new Response(JSON.stringify(tokenAnswers.shift() ?? {}));
     });
     TestBed.configureTestingModule({
-      providers: [ExtensionAuthProvider, { provide: CHROME_API, useValue: chrome }]
+      providers: [
+        ExtensionAuthProvider,
+        { provide: CHROME_API, useValue: chrome },
+        { provide: PAGE_LOCKS, useValue: fakeLocks(heldLocks) }
+      ]
     });
     provider = TestBed.inject(ExtensionAuthProvider);
   });
@@ -47,61 +55,70 @@ describe('ExtensionAuthProvider', () => {
     return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
+  const idToken = (claims: object) => `header.${base64Url(JSON.stringify(claims))}.signature`;
+
+  const tokens = (suffix: string, expiresIn = 3600, oid = 'oid-1', username = 'zoe@example.com') => ({
+    access_token: `access-${suffix}`,
+    refresh_token: `refresh-${suffix}`,
+    expires_in: expiresIn,
+    id_token: idToken({ name: 'Zoë Tester', preferred_username: username, oid, tid: 'tid' })
+  });
+
+  const accountOf = (oid: string) => ({ name: oid, username: `${oid}@example.com`, homeAccountId: `${oid}.tid` });
+
+  function signedIn(sessionId = 'first', oid = 'oid-0', connected = environment): void {
+    const account = accountOf(oid);
+    chrome.sessionData[`account:${account.homeAccountId}`] = { refreshToken: `refresh-${oid}`, account };
+    chrome.sessionData[`session:${sessionId}`] = account.homeAccountId;
+    chrome.localData[`environment:${sessionId}`] = connected;
+  }
+
   function redirectWith(params: (authorize: URLSearchParams) => Record<string, string | null>): void {
-    chrome.onWindowOpened = url => chrome.navigate(FakeChrome.SIGN_IN_TAB,
+    chrome.onWindowOpened = (url, tabId) => chrome.navigate(tabId,
       'http://localhost:47615/?' + new URLSearchParams(
         Object.entries(params(new URL(url).searchParams)).map(([key, value]) => [key, String(value)])));
   }
 
-  const tokens = (suffix: string, expiresIn = 3600) =>
-    ({ access_token: `access-${suffix}`, refresh_token: `refresh-${suffix}`, expires_in: expiresIn, id_token: ID_TOKEN });
+  const approveSignIn = () => redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
 
-  function signedIn(): void {
-    chrome.sessionData['auth'] = { refreshToken: 'refresh-0', account: { name: 'Tester' } };
+  const windowParams = (index = 0) => new URL(chrome.createdWindows[index]).searchParams;
+
+  function accountChanges(): SessionAccount[] {
+    const changes: SessionAccount[] = [];
+    provider.activeAccountChanged$.subscribe(change => changes.push(change));
+    return changes;
   }
 
   describe('sign-in without an environment', () => {
-    it('signs in for the discovery service', async () => {
-      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
+    it('signs in for the discovery service and lets the user pick the account', async () => {
+      approveSignIn();
       tokenAnswers.push(tokens('1'));
 
-      expect((await provider.signIn()).success).toBe(true);
+      expect((await provider.signIn('first')).success).toBe(true);
 
-      expect(new URL(chrome.createdWindows[0]).searchParams.get('scope'))
-        .toBe('https://globaldisco.crm.dynamics.com/user_impersonation offline_access openid profile');
+      expect(windowParams().get('scope')).toBe(`${DISCOVERY_ORIGIN}/user_impersonation offline_access openid profile`);
+      expect(windowParams().get('prompt')).toBe('select_account');
+      expect(windowParams().get('login_hint')).toBeNull();
     });
 
-    it('can bring back the account that was signed in before another sign-in', async () => {
+    it('gives the discovery token of the account of the session', async () => {
       signedIn();
-      const restore = await provider.rememberSession();
-      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
       tokenAnswers.push(tokens('1'));
-      await provider.login(environment);
 
-      await restore();
-
-      expect(await provider.getActiveAccount()).toEqual({ name: 'Tester' });
-    });
-
-    it('does not bring an account back after a logout', async () => {
-      signedIn();
-      const restore = await provider.rememberSession();
-      await provider.logout();
-
-      await restore();
-
-      expect(await provider.getActiveAccount()).toBeNull();
+      expect(await provider.getToken('first', discovery)).toEqual({ success: true, accessToken: 'access-1' });
+      expect(tokenRequests[0].get('refresh_token')).toBe('refresh-oid-0');
+      expect(await provider.getToken('second', discovery)).toEqual({ success: false, loginRequired: true });
     });
   });
 
   describe('login', () => {
     it('asks for a code with PKCE and redeems it with the matching verifier', async () => {
-      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
+      approveSignIn();
       tokenAnswers.push(tokens('1'));
 
-      const result = await provider.login(environment);
+      const result = await provider.login('first', environment);
 
-      expect(result).toEqual({ success: true, account: { name: 'Zoë Tester' } });
+      expect(result).toEqual({ success: true, account: ACCOUNT });
       const authorizeUrl = new URL(chrome.createdWindows[0]);
       const authorize = authorizeUrl.searchParams;
       expect(authorizeUrl.origin + authorizeUrl.pathname)
@@ -109,7 +126,7 @@ describe('ExtensionAuthProvider', () => {
       expect(authorize.get('client_id')).toBe('51f81489-12ee-4a9e-aaae-a2591f45987d');
       expect(authorize.get('response_type')).toBe('code');
       expect(authorize.get('redirect_uri')).toBe('http://localhost:47615/');
-      expect(authorize.get('scope')).toBe('https://org.crm.dynamics.com/user_impersonation offline_access openid profile');
+      expect(authorize.get('scope')).toBe(`${environment.apiUrl}/user_impersonation offline_access openid profile`);
       expect(authorize.get('code_challenge_method')).toBe('S256');
       expect(authorize.get('state')!.length).toBeGreaterThanOrEqual(20);
 
@@ -121,64 +138,59 @@ describe('ExtensionAuthProvider', () => {
         .toBe(btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
     });
 
-    it('identifies the account by oid and tid from the ID token', async () => {
-      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
-      const idToken = `header.${base64Url(JSON.stringify({ name: 'Tester', oid: 'object-1', tid: 'tenant-1' }))}.signature`;
-      tokenAnswers.push({ ...tokens('1'), id_token: idToken });
-
-      const result = await provider.login(environment);
-
-      expect(result.account).toEqual({ name: 'Tester', homeAccountId: 'object-1.tenant-1' });
-    });
-
     it('uses the oid alone when the ID token has no tid', async () => {
-      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
-      const idToken = `header.${base64Url(JSON.stringify({ name: 'Tester', oid: 'object-1' }))}.signature`;
-      tokenAnswers.push({ ...tokens('1'), id_token: idToken });
+      approveSignIn();
+      tokenAnswers.push({ ...tokens('1'), id_token: idToken({ name: 'Tester', oid: 'object-1' }) });
 
-      const result = await provider.login(environment);
+      const result = await provider.login('first', environment);
 
-      expect(result.account).toEqual({ name: 'Tester', homeAccountId: 'object-1' });
+      expect(result.account!.homeAccountId).toBe('object-1');
     });
 
-    it('leaves homeAccountId out when the ID token has no oid', async () => {
-      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
-      tokenAnswers.push(tokens('1'));
+    it('fails with a message and keeps nothing when the ID token has no oid', async () => {
+      approveSignIn();
+      tokenAnswers.push({ ...tokens('1'), id_token: idToken({ name: 'Tester' }) });
 
-      const result = await provider.login(environment);
+      const result = await provider.login('first', environment);
 
-      expect(result.account!.homeAccountId).toBeUndefined();
+      expect(result).toEqual({
+        success: false, error: 'Microsoft did not say which account signed in. Sign in with a work or school account.'
+      });
+      expect(chrome.sessionData).toEqual({});
     });
 
-    it('keeps the refresh token and account in session storage, the access token in memory only', async () => {
-      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
+    it('keeps the refresh token under the account in session storage, the access token in memory only', async () => {
+      chrome.localData['environment:first'] = environment;
+      approveSignIn();
       tokenAnswers.push(tokens('1'));
 
-      await provider.login(environment);
+      await provider.login('first', environment);
 
-      expect(chrome.sessionData).toEqual({ auth: { refreshToken: 'refresh-1', account: { name: 'Zoë Tester' } } });
-      expect(chrome.localData).toEqual({});
-      expect(await provider.getToken(environment)).toEqual({ success: true, accessToken: 'access-1' });
+      expect(chrome.sessionData).toEqual({
+        'account:oid-1.tid': { refreshToken: 'refresh-1', account: ACCOUNT },
+        'session:first': 'oid-1.tid'
+      });
+      expect(chrome.localData).toEqual({ 'environment:first': environment, environments: [environment] });
+      expect(await provider.getToken('first', environment)).toEqual({ success: true, accessToken: 'access-1' });
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(chrome.removedTabs).toEqual([FakeChrome.SIGN_IN_TAB]);
       expect(chrome.listenerCount).toBe(0);
     });
 
-    it('announces the account', async () => {
-      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
+    it('announces the account of the session', async () => {
+      approveSignIn();
       tokenAnswers.push(tokens('1'));
-      const announced: (AccountInfo | null)[] = [];
-      provider.activeAccountChanged$.subscribe(account => announced.push(account));
+      const changes = accountChanges();
 
-      await provider.login(environment);
+      await provider.login('first', environment);
 
-      expect(announced).toEqual([{ name: 'Zoë Tester' }]);
+      expect(changes).toEqual([{ sessionId: 'first', account: ACCOUNT }]);
     });
 
     it('rejects a redirect with a foreign state without redeeming the code', async () => {
       redirectWith(() => ({ code: 'the-code', state: 'someone-else' }));
 
-      const result = await provider.login(environment);
+      const result = await provider.login('first', environment);
 
       expect(result.success).toBe(false);
       expect(fetchSpy).not.toHaveBeenCalled();
@@ -190,53 +202,54 @@ describe('ExtensionAuthProvider', () => {
         error: 'access_denied', error_description: 'AADSTS65004: declined\r\nTrace ID: 123', state: authorize.get('state')
       }));
 
-      expect(await provider.login(environment)).toEqual({ success: false, error: 'AADSTS65004: declined' });
+      expect(await provider.login('first', environment)).toEqual({ success: false, error: 'AADSTS65004: declined' });
     });
 
     it('ignores other tabs, including other localhost pages', async () => {
-      chrome.onWindowOpened = url => {
+      chrome.onWindowOpened = (url, tabId) => {
         const state = new URL(url).searchParams.get('state');
         chrome.navigate(99, `http://localhost:47615/?code=foreign&state=${state}`);
-        chrome.navigate(FakeChrome.SIGN_IN_TAB, 'http://localhost:476150/?code=other-port');
-        chrome.navigate(FakeChrome.SIGN_IN_TAB, `http://localhost:47615/?code=own&state=${state}`);
+        chrome.navigate(tabId, 'http://localhost:476150/?code=other-port');
+        chrome.navigate(tabId, `http://localhost:47615/?code=own&state=${state}`);
       };
       tokenAnswers.push(tokens('1'));
 
-      await provider.login(environment);
+      await provider.login('first', environment);
 
       expect(tokenRequests[0].get('code')).toBe('own');
     });
 
     it('fails when the user closes the sign-in window', async () => {
-      chrome.onWindowOpened = () => chrome.closeTab(FakeChrome.SIGN_IN_TAB);
+      chrome.onWindowOpened = (_url, tabId) => chrome.closeTab(tabId);
 
-      const result = await provider.login(environment);
+      const result = await provider.login('first', environment);
 
       expect(result).toEqual({ success: false, error: 'The sign-in window was closed' });
       expect(chrome.listenerCount).toBe(0);
     });
 
-    it('opens one window for repeated requests', async () => {
-      redirectWith(authorize => ({ code: 'the-code', state: authorize.get('state') }));
+    it('opens one window for repeated requests of a session', async () => {
+      approveSignIn();
       tokenAnswers.push(tokens('1'));
 
-      const results = await Promise.all([provider.login(environment), provider.login(environment)]);
+      const results = await Promise.all(
+        [provider.login('first', environment), provider.login('first', environment)]);
 
       expect(results.map(result => result.success)).toEqual([true, true]);
       expect(chrome.createdWindows.length).toBe(1);
     });
 
-    it('cancels the running sign-in when another environment is asked for', async () => {
-      chrome.onWindowOpened = url => {
+    it('cancels the sign-in of the session when it asks for another environment', async () => {
+      chrome.onWindowOpened = (url, tabId) => {
         const authorize = new URL(url).searchParams;
         if (authorize.get('scope')!.startsWith(otherEnvironment.apiUrl)) {
-          chrome.navigate(FakeChrome.SIGN_IN_TAB, `http://localhost:47615/?code=second&state=${authorize.get('state')}`);
+          chrome.navigate(tabId, `http://localhost:47615/?code=second&state=${authorize.get('state')}`);
         }
       };
       tokenAnswers.push(tokens('1'));
 
-      const first = provider.login(environment);
-      const second = provider.login(otherEnvironment);
+      const first = provider.login('first', environment);
+      const second = provider.login('first', otherEnvironment);
 
       expect(await first).toEqual({ success: false, error: 'Sign-in was cancelled' });
       expect((await second).success).toBe(true);
@@ -244,16 +257,234 @@ describe('ExtensionAuthProvider', () => {
     });
   });
 
+  describe('signing in again', () => {
+    it('fills in the account of the session', async () => {
+      signedIn();
+      approveSignIn();
+      tokenAnswers.push(tokens('1', 3600, 'oid-0', 'oid-0@example.com'));
+
+      expect((await provider.login('first', environment)).success).toBe(true);
+
+      expect(windowParams().get('login_hint')).toBe('oid-0@example.com');
+      expect(windowParams().get('prompt')).toBeNull();
+    });
+
+    it('refuses another account and does not keep it', async () => {
+      signedIn();
+      approveSignIn();
+      tokenAnswers.push(tokens('1'));
+
+      const result = await provider.login('first', environment);
+
+      expect(result).toEqual({
+        success: false, error: 'You signed in as zoe@example.com. This tab needs oid-0@example.com.'
+      });
+      expect(Object.keys(chrome.sessionData)).toEqual(['account:oid-0.tid', 'session:first']);
+      expect((await provider.getActiveAccount('first'))!.homeAccountId).toBe('oid-0.tid');
+    });
+
+    it('keeps another account that was signed in before', async () => {
+      signedIn('first', 'oid-0');
+      signedIn('second', 'oid-1', otherEnvironment);
+      approveSignIn();
+      tokenAnswers.push(tokens('1'));
+
+      expect((await provider.login('first', environment)).success).toBe(false);
+
+      expect(chrome.sessionData['account:oid-1.tid']).toBeDefined();
+      expect(chrome.sessionData['session:first']).toBe('oid-0.tid');
+    });
+
+    it('takes any account when another one is asked for', async () => {
+      signedIn();
+      approveSignIn();
+      tokenAnswers.push(tokens('1'));
+
+      expect(await provider.signInWithAnotherAccount('first')).toEqual({ success: true, account: ACCOUNT });
+
+      expect(windowParams().get('prompt')).toBe('select_account');
+      expect(windowParams().get('login_hint')).toBeNull();
+      expect(chrome.sessionData['session:first']).toBe('oid-1.tid');
+      expect((await provider.getAccounts()).map(account => account.homeAccountId)).toEqual(['oid-0.tid', 'oid-1.tid']);
+    });
+  });
+
+  describe('several sessions', () => {
+    // Answers a refresh with tokens that name the refresh token they came from
+    function answerByRefreshToken(): void {
+      fetchSpy.mockImplementation(async (_url, init) => {
+        const used = (init!.body as URLSearchParams).get('refresh_token');
+        return new Response(JSON.stringify(
+          { access_token: `access-of-${used}`, refresh_token: `${used}-next`, expires_in: 3600 }));
+      });
+    }
+
+    it('gives a signed-in account to another session', async () => {
+      signedIn();
+      const changes = accountChanges();
+
+      expect((await provider.useAccount('second', 'oid-0.tid')).success).toBe(true);
+
+      expect(await provider.getActiveAccount('second')).toEqual(accountOf('oid-0'));
+      expect(changes).toEqual([{ sessionId: 'second', account: accountOf('oid-0') }]);
+      expect(await provider.getAccounts()).toEqual([accountOf('oid-0')]);
+    });
+
+    it('gives no session an account that is not signed in', async () => {
+      expect(await provider.useAccount('second', 'oid-9.tid'))
+        .toEqual({ success: false, error: 'This account is not signed in' });
+      expect(chrome.sessionData).toEqual({});
+    });
+
+    it('gives every session the token of its own account, and keeps both rotated refresh tokens', async () => {
+      signedIn('first', 'oid-0');
+      signedIn('second', 'oid-1', otherEnvironment);
+      answerByRefreshToken();
+
+      const [first, second] = await Promise.all(
+        [provider.getToken('first', environment), provider.getToken('second', otherEnvironment)]);
+
+      expect(first.accessToken).toBe('access-of-refresh-oid-0');
+      expect(second.accessToken).toBe('access-of-refresh-oid-1');
+      expect(chrome.sessionData['account:oid-0.tid'].refreshToken).toBe('refresh-oid-0-next');
+      expect(chrome.sessionData['account:oid-1.tid'].refreshToken).toBe('refresh-oid-1-next');
+    });
+
+    it('gives a session no token for the environment of another one', async () => {
+      signedIn('first', 'oid-0');
+      signedIn('second', 'oid-1', otherEnvironment);
+
+      expect(await provider.getToken('first', otherEnvironment))
+        .toEqual({ success: false, error: 'This environment is not connected. Connect to it again.' });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('shares one refresh between two sessions of one account', async () => {
+      signedIn('first', 'oid-0');
+      signedIn('second', 'oid-0');
+      answerByRefreshToken();
+
+      const results = await Promise.all(['first', 'second'].map(id => provider.getToken(id, environment)));
+
+      expect(results.map(result => result.accessToken)).toEqual(['access-of-refresh-oid-0', 'access-of-refresh-oid-0']);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs out one session and forgets the account with its last one', async () => {
+      signedIn('first', 'oid-0');
+      signedIn('second', 'oid-0', otherEnvironment);
+      const changes = accountChanges();
+
+      await provider.logout('first');
+
+      expect(changes).toEqual([{ sessionId: 'first', account: null }]);
+      expect(await provider.getActiveAccount('first')).toBeNull();
+      expect(await provider.getActiveAccount('second')).toEqual(accountOf('oid-0'));
+      expect(chrome.localData).toEqual({ 'environment:second': otherEnvironment });
+
+      await provider.logout('second');
+
+      expect(chrome.sessionData).toEqual({});
+      expect(chrome.localData).toEqual({});
+    });
+
+    it('keeps the account signed in when a session is closed', async () => {
+      signedIn();
+
+      await provider.closeSession('first');
+
+      expect(Object.keys(chrome.sessionData)).toEqual(['account:oid-0.tid']);
+      expect(chrome.localData).toEqual({});
+    });
+
+    it('runs the sign-ins of two sessions side by side', async () => {
+      redirectWith(authorize => ({ code: authorize.get('state'), state: authorize.get('state') }));
+      fetchSpy.mockImplementation(async (_url, init) => {
+        const code = (init!.body as URLSearchParams).get('code');
+        const window = chrome.createdWindows.findIndex(url => new URL(url).searchParams.get('state') === code);
+        return new Response(JSON.stringify(tokens(`${window}`, 3600, `oid-${window}`, `user-${window}@example.com`)));
+      });
+
+      const results = await Promise.all(
+        [provider.signInWithAnotherAccount('first'), provider.signInWithAnotherAccount('second')]);
+
+      expect(results.map(result => result.success)).toEqual([true, true]);
+      expect(chrome.createdWindows.length).toBe(2);
+      expect(chrome.sessionData['session:first']).not.toBe(chrome.sessionData['session:second']);
+      expect((await provider.getAccounts()).length).toBe(2);
+    });
+
+    it('tells the other sessions of the account that it signed in', async () => {
+      signedIn('first', 'oid-0');
+      signedIn('second', 'oid-0', otherEnvironment);
+      signedIn('third', 'oid-5');
+      approveSignIn();
+      tokenAnswers.push(tokens('1', 3600, 'oid-0', 'oid-0@example.com'));
+      const told: string[] = [];
+      provider.signInCompleted$.subscribe(sessionId => told.push(sessionId));
+
+      await provider.login('first', environment);
+
+      expect(told).toEqual(['second']);
+    });
+  });
+
+  it('moves the environment of earlier versions to the first session', async () => {
+    chrome.localData['activeEnvironment'] = environment;
+
+    expect(await provider.sessions.activeEnvironment('first')).toEqual(environment);
+
+    expect(chrome.localData).toEqual({ 'environment:first': environment });
+  });
+
+  describe('the start of a page', () => {
+    it('takes the first session and closes the others', async () => {
+      signedIn('first');
+      signedIn('second', 'oid-1');
+
+      expect(await provider.startSession()).toBe('first');
+
+      expect(chrome.sessionData['session:second']).toBeUndefined();
+      expect(chrome.localData['environment:second']).toBeUndefined();
+      expect(chrome.sessionData['account:oid-1.tid']).toBeDefined();
+      expect([...heldLocks]).toContain('pe-session:first');
+    });
+
+    it('leaves alone the sessions that another page uses', async () => {
+      signedIn('first');
+      signedIn('second', 'oid-1');
+      heldLocks.add('pe-session:first').add('pe-session:second');
+
+      const sessionId = await provider.startSession();
+
+      expect(['first', 'second']).not.toContain(sessionId);
+      expect(chrome.localData['environment:first']).toBeDefined();
+      expect(chrome.localData['environment:second']).toBeDefined();
+      expect([...heldLocks]).toContain(`pe-session:${sessionId}`);
+    });
+
+    it('holds a lock for a session that gets an account later', async () => {
+      approveSignIn();
+      tokenAnswers.push(tokens('1'));
+
+      await provider.signIn('third');
+
+      expect([...heldLocks]).toContain('pe-session:third');
+    });
+  });
+
   describe('getToken', () => {
-    it('asks for sign-in when there is no refresh token', async () => {
-      expect(await provider.getToken(environment)).toEqual({ success: false, loginRequired: true });
+    it('asks for sign-in when the session has no account', async () => {
+      chrome.localData['environment:first'] = environment;
+
+      expect(await provider.getToken('first', environment)).toEqual({ success: false, loginRequired: true });
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it('gives no token to an address that is not a Dataverse environment', async () => {
       signedIn();
 
-      const result = await provider.getToken({ ...environment, apiUrl: 'https://example.com' });
+      const result = await provider.getToken('first', { ...environment, apiUrl: 'https://example.com' });
 
       expect(result.success).toBe(false);
       expect(fetchSpy).not.toHaveBeenCalled();
@@ -263,14 +494,15 @@ describe('ExtensionAuthProvider', () => {
       signedIn();
       tokenAnswers.push(tokens('1', 60), tokens('2'));
 
-      expect((await provider.getToken(environment)).accessToken).toBe('access-1');
+      expect((await provider.getToken('first', environment)).accessToken).toBe('access-1');
       expect(tokenRequests[0].get('grant_type')).toBe('refresh_token');
-      expect(tokenRequests[0].get('refresh_token')).toBe('refresh-0');
-      expect(tokenRequests[0].get('scope')).toBe('https://org.crm.dynamics.com/user_impersonation offline_access');
-      expect(chrome.sessionData['auth']).toEqual({ refreshToken: 'refresh-1', account: { name: 'Tester' } });
+      expect(tokenRequests[0].get('refresh_token')).toBe('refresh-oid-0');
+      expect(tokenRequests[0].get('scope')).toBe(`${environment.apiUrl}/user_impersonation offline_access`);
+      expect(chrome.sessionData['account:oid-0.tid'])
+        .toEqual({ refreshToken: 'refresh-1', account: accountOf('oid-0') });
 
       // 60 seconds is inside the expiry margin: the next request refreshes with the new token
-      expect((await provider.getToken(environment)).accessToken).toBe('access-2');
+      expect((await provider.getToken('first', environment)).accessToken).toBe('access-2');
       expect(tokenRequests[1].get('refresh_token')).toBe('refresh-1');
     });
 
@@ -278,33 +510,34 @@ describe('ExtensionAuthProvider', () => {
       signedIn();
       tokenAnswers.push(tokens('1'));
 
-      const results = await Promise.all([1, 2, 3].map(() => provider.getToken(environment)));
+      const results = await Promise.all([1, 2, 3].map(() => provider.getToken('first', environment)));
 
       expect(results.map(result => result.accessToken)).toEqual(['access-1', 'access-1', 'access-1']);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
 
     it('keeps access tokens of different environments apart', async () => {
-      signedIn();
+      signedIn('first', 'oid-0');
+      signedIn('second', 'oid-0', otherEnvironment);
       tokenAnswers.push(tokens('1'), tokens('2'));
 
-      expect((await provider.getToken(environment)).accessToken).toBe('access-1');
-      expect((await provider.getToken(otherEnvironment)).accessToken).toBe('access-2');
-      expect((await provider.getToken(environment)).accessToken).toBe('access-1');
+      expect((await provider.getToken('first', environment)).accessToken).toBe('access-1');
+      expect((await provider.getToken('second', otherEnvironment)).accessToken).toBe('access-2');
+      expect((await provider.getToken('first', environment)).accessToken).toBe('access-1');
     });
 
     it('asks for sign-in on invalid_grant', async () => {
       signedIn();
       tokenAnswers.push({ error: 'invalid_grant' });
 
-      expect(await provider.getToken(environment)).toEqual({ success: false, loginRequired: true });
+      expect(await provider.getToken('first', environment)).toEqual({ success: false, loginRequired: true });
     });
 
     it('reports a refusal of the account', async () => {
       signedIn();
       tokenAnswers.push({ error: 'invalid_resource' });
 
-      const result = await provider.getToken(environment);
+      const result = await provider.getToken('first', environment);
 
       expect(result.refused).toBe(true);
       expect(result.loginRequired).toBeUndefined();
@@ -314,8 +547,8 @@ describe('ExtensionAuthProvider', () => {
       signedIn();
       fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'));
 
-      const result = await provider.getToken(environment);
-      await provider.getToken(environment);
+      const result = await provider.getToken('first', environment);
+      await provider.getToken('first', environment);
 
       expect(result.success).toBe(false);
       expect(result.loginRequired).toBeUndefined();
@@ -323,7 +556,7 @@ describe('ExtensionAuthProvider', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
 
-    it('does not bring a session back when the refresh answers after logout', async () => {
+    it('does not bring an account back when the refresh answers after logout', async () => {
       signedIn();
       let answer!: (response: Response) => void;
       const requested = new Promise<void>(started => fetchSpy.mockImplementation(() => {
@@ -331,28 +564,13 @@ describe('ExtensionAuthProvider', () => {
         return new Promise<Response>(resolve => answer = resolve);
       }));
 
-      const pending = provider.getToken(environment);
+      const pending = provider.getToken('first', environment);
       await requested;
-      await provider.logout();
+      await provider.logout('first');
       answer(new Response(JSON.stringify(tokens('1'))));
 
       expect((await pending).success).toBe(false);
       expect(chrome.sessionData).toEqual({});
     });
-  });
-
-  it('forgets tokens and account on logout', async () => {
-    signedIn();
-    tokenAnswers.push(tokens('1'));
-    await provider.getToken(environment);
-    const announced: (AccountInfo | null)[] = [];
-    provider.activeAccountChanged$.subscribe(account => announced.push(account));
-
-    await provider.logout();
-
-    expect(chrome.sessionData).toEqual({});
-    expect(await provider.getActiveAccount()).toBeNull();
-    expect(await provider.getToken(environment)).toEqual({ success: false, loginRequired: true });
-    expect(announced).toEqual([null]);
   });
 });

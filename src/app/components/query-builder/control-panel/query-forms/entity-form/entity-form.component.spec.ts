@@ -4,14 +4,13 @@ import { Subject, of, throwError } from 'rxjs';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
 import { SessionStore } from 'src/app/services/session-store';
 import { AttributeData } from '../../../models/constants/attribute-data';
-import { QueryNode } from '../../../models/query-node';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { highlightedOption, resolveEntityName } from '../helpers/entity-name';
+import { TestNode, TestQuery, testQuery } from '../../../services/query-testing';
 
 const entities: EntityModel[] = [
   { logicalName: 'account', displayName: 'Account', entitySetName: 'accounts', primaryIdAttribute: 'accountid' },
@@ -58,8 +57,8 @@ describe('highlightedOption', () => {
 
 describe('Entity form (the name field)', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
   let getEntities: Mock;
 
   // The key manager of the list reads keyCode
@@ -68,7 +67,7 @@ describe('Entity form (the name field)', () => {
     target.dispatchEvent(new KeyboardEvent('keydown', { key: name, keyCode: keyCodes[name], bubbles: true, cancelable: true }));
   const element = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
   const input = () => element('#entity-name') as HTMLInputElement;
-  const name = () => entity.findAttribute('name')?.value$.value;
+  const name = () => entity.value('name');
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -78,8 +77,8 @@ describe('Entity form (the name field)', () => {
     TestBed.inject(SessionStore).setEnvironment({ url: 'https://example.test', apiUrl: 'https://example.test', friendlyName: 'Test', urlName: 'test' });
     getEntities = vi.spyOn(TestBed.inject(EntityEntityService), 'getEntities').mockReturnValue(of(entities));
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -91,7 +90,7 @@ describe('Entity form (the name field)', () => {
   }
 
   function open(): void {
-    nodeTree.selectedNode$ = entity;
+    nodeTree.selectedNode = entity;
     settle();
   }
 
@@ -173,6 +172,70 @@ describe('Entity form (the name field)', () => {
     expect(name()).toBe('contact');
     finish();
   }));
+
+  describe('Enter on a typed name that another name contains', () => {
+    const petContact: EntityModel =
+      { logicalName: 'pet_contact', displayName: 'Pet', entitySetName: 'pet_contacts', primaryIdAttribute: 'pet_contactid' };
+
+    const hover = (logicalName: string) => {
+      document.querySelector(`hlm-autocomplete-item[data-entity-option="${logicalName}"]`)!.dispatchEvent(new MouseEvent('mouseenter'));
+      settle();
+    };
+
+    beforeEach(() => getEntities.mockReturnValue(of([...entities, petContact])));
+
+    /** The field is left after Enter: it must not hold another name than the node. */
+    function expectKept(text: string): void {
+      expect(name()).toBe(text);
+      input().blur();
+      settle();
+      expect(name()).toBe(text);
+      expect(input().value).toBe(text);
+    }
+
+    it('takes the typed name, not the option under the resting pointer', fakeAsync(() => {
+      open();
+      input().focus();
+      type('contact');
+      hover('pet_contact');
+
+      key(input(), 'Enter');
+      settle();
+
+      expectKept('contact');
+      finish();
+    }));
+
+    it('takes it also while the list is still the one before the typing', fakeAsync(() => {
+      open();
+      input().focus();
+      settle();
+      hover('account');
+
+      input().value = 'contact';
+      input().dispatchEvent(new Event('input'));
+      key(input(), 'Enter');
+      settle();
+
+      expectKept('contact');
+      finish();
+    }));
+
+    it('takes the option the keys moved to', fakeAsync(() => {
+      open();
+      input().focus();
+      type('contact');
+
+      key(input(), 'ArrowDown');
+      key(input(), 'ArrowDown');
+      settle();
+      key(input(), 'Enter');
+      settle();
+
+      expectKept('pet_contact');
+      finish();
+    }));
+  });
 
   it('cuts the spaces around the name', fakeAsync(() => {
     open();
@@ -301,7 +364,7 @@ describe('Entity form (the name field)', () => {
       getEntities.mockReturnValue(throwError(() => new Error('offline')));
       show('acount');
 
-      expect(empty()).toBe('Could not load the entities. Use Reload metadata at the top of the panel to try again.');
+      expect(empty()).toBe('Could not load the entities. Use Reload metadata in the menu of the tab to try again.');
       finish();
     }));
   });
@@ -309,8 +372,8 @@ describe('Entity form (the name field)', () => {
 
 describe('Entity form (the note about columns, PER-143)', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
 
   const column = (logicalName: string) => ({ logicalName, displayName: '', attributeType: 'String' });
   const columns: { [entity: string]: ReturnType<typeof column>[] } = {
@@ -331,8 +394,8 @@ describe('Entity form (the note about columns, PER-143)', () => {
     vi.spyOn(attributeService, 'getAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
     vi.spyOn(attributeService, 'getJoinAttributes').mockImplementation((name: string) => of(columns[name] ?? []));
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -348,7 +411,7 @@ describe('Entity form (the note about columns, PER-143)', () => {
   }
 
   function open(): void {
-    nodeTree.selectedNode$ = entity;
+    nodeTree.selectedNode = entity;
     settle();
   }
 

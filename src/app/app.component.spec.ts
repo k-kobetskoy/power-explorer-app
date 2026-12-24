@@ -6,7 +6,6 @@ import { AppComponent } from './app.component';
 import { ExternalLinks } from './platform/external-links';
 import { PlatformInfo } from './platform/platform-info';
 import { UpdateInfo, Updater } from './platform/updater';
-import { SessionService } from './services/session.service';
 import { ThemeService } from './services/theme.service';
 
 describe('AppComponent', () => {
@@ -35,10 +34,6 @@ describe('AppComponent', () => {
         { provide: Updater, useValue: updater },
         { provide: ExternalLinks, useValue: { open: openLink } },
         { provide: PlatformInfo, useValue: { kind: 'desktop', supportsUpdates: true, manualUpdates, appReady: () => { } } },
-        { provide: SessionService, useValue: {
-            updateActiveAccount: vi.fn().mockName('SessionService.updateActiveAccount'),
-            updateActiveEnvironment: vi.fn().mockName('SessionService.updateActiveEnvironment')
-          } },
         { provide: ThemeService, useValue: { resolvedTheme$: of('light') } }
       ]
     });

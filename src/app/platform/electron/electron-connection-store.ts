@@ -2,22 +2,22 @@ import { Injectable, NgZone } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import type { ConnectResult } from '../../../../shared/connect-environment';
 import { EnvironmentModel } from '../../models/environment-model';
-import { ConnectionStore } from '../connection-store';
+import { ConnectionStore, SessionEnvironment } from '../connection-store';
 import { getElectronApi, requireElectronApi } from './electron-api';
 
 @Injectable()
 export class ElectronConnectionStore extends ConnectionStore {
-  private readonly activeChanged = new Subject<EnvironmentModel | null>();
-  readonly activeChanged$: Observable<EnvironmentModel | null> = this.activeChanged.asObservable();
-  private readonly signInStarted = new Subject<void>();
-  readonly signInStarted$: Observable<void> = this.signInStarted.asObservable();
+  private readonly activeChanged = new Subject<SessionEnvironment>();
+  readonly activeChanged$: Observable<SessionEnvironment> = this.activeChanged.asObservable();
+  private readonly signInStarted = new Subject<string>();
+  readonly signInStarted$: Observable<string> = this.signInStarted.asObservable();
 
   constructor(ngZone: NgZone) {
     super();
     // IPC callbacks arrive outside Angular's zone, so views would not update without run()
-    getElectronApi()?.receive('environment-changed', (environment: EnvironmentModel) =>
-      ngZone.run(() => this.activeChanged.next(environment || null)));
-    getElectronApi()?.receive('sign-in-started', () => ngZone.run(() => this.signInStarted.next()));
+    getElectronApi()?.receive('environment-changed', (sessionId: string, environment: EnvironmentModel) =>
+      ngZone.run(() => this.activeChanged.next({ sessionId, environment: environment || null })));
+    getElectronApi()?.receive('sign-in-started', (sessionId: string) => ngZone.run(() => this.signInStarted.next(sessionId)));
   }
 
   async getEnvironments(): Promise<EnvironmentModel[]> {
@@ -29,8 +29,8 @@ export class ElectronConnectionStore extends ConnectionStore {
     return result.environments ?? [];
   }
 
-  async connect(environment: EnvironmentModel): Promise<ConnectResult> {
-    return requireElectronApi().environment.setActive(environment);
+  async connect(sessionId: string, environment: EnvironmentModel): Promise<ConnectResult> {
+    return requireElectronApi().environment.setActive(sessionId, environment);
   }
 
   async remove(environment: EnvironmentModel): Promise<void> {
@@ -40,8 +40,8 @@ export class ElectronConnectionStore extends ConnectionStore {
     }
   }
 
-  async getActive(): Promise<EnvironmentModel | null> {
-    const result = await requireElectronApi().environment.getActive();
+  async getActive(sessionId: string): Promise<EnvironmentModel | null> {
+    const result = await requireElectronApi().environment.getActive(sessionId);
     return result.success && result.environment ? result.environment : null;
   }
 }

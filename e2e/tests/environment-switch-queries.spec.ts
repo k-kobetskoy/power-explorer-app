@@ -1,8 +1,9 @@
 import { Page, Route } from '@playwright/test';
 import { dismissErrorDialog, errorIcon, errorText, loadQuery, nodeRow, treeRow } from '../support/builder';
 import { completionLabels, editorText, openCompletionAt, setEditorText } from '../support/editor';
-import { connectFromRecent, connectTo, toolbarName } from '../support/environments';
+import { connectFromRecent, connectTo } from '../support/environments';
 import { expect, test } from '../support/fixtures';
+import { expectEnvironment, reloadMetadata } from '../support/tabs';
 import { ENTITY_LIST, QUERY_REQUEST, columnList, environmentOriginsOf, jsonResponse, logRequests, originOf, requestsTo } from '../support/requests';
 
 const METADATA_WAIT = 60_000;
@@ -23,7 +24,7 @@ async function release(window: Page, routes: Route[]): Promise<void> {
 }
 
 async function waitForStart(window: Page): Promise<void> {
-  await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
+  await expectEnvironment(window);
 }
 
 const SYSTEM_USERS = '<fetch top="3"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>';
@@ -113,7 +114,7 @@ test.describe('PER-30, PER-85 the lists of one environment are not mixed with th
     await waitForStart(window);
     // The app asks for the list of tables as it starts: drop that answer, so that the list below is the faked one
     const reloaded = window.waitForResponse(response => ENTITY_LIST.test(response.url()));
-    await window.getByRole('button', { name: 'Reload metadata' }).click();
+    await reloadMetadata(window);
     await reloaded;
     await loadQuery(app, window, '<fetch top="5"><entity name="account"><attribute name="name"/></entity></fetch>');
     await expect(window.locator('.tree-row .error-icon')).toHaveCount(0, { timeout: METADATA_WAIT });
@@ -159,7 +160,7 @@ test.describe('PER-183 the names the editor offers follow the environment', () =
 
     await waitForStart(window);
     const reloaded = window.waitForResponse(response => ENTITY_LIST.test(response.url()));
-    await window.getByRole('button', { name: 'Reload metadata' }).click();
+    await reloadMetadata(window);
     await reloaded;
 
     const text = '<fetch><entity name="account"><attribute name="name"/></entity></fetch>';
@@ -296,7 +297,7 @@ test.describe('PER-134, PER-100 the checks on a table name and on columns follow
 
     // The list of the first environment is slow, the second one is picked meanwhile: the late answer must not win
     holdFirst = true;
-    await window.getByRole('button', { name: 'Reload metadata' }).click();
+    await reloadMetadata(window);
     await expect.poll(() => held.length, { message: 'the list was not asked for again' }).toBeGreaterThan(0);
 
     await connectTo(window, sandbox.secondEnvironmentUrl, 'second environment');
@@ -317,7 +318,7 @@ test.describe('PER-134, PER-100 the checks on a table name and on columns follow
     await waitForStart(window);
     // The list may already be loaded when the route is set: ask for it again, and fail
     await dismissErrorDialog(window);
-    await window.getByRole('button', { name: 'Reload metadata' }).click();
+    await reloadMetadata(window);
     await dismissErrorDialog(window);
     await loadQuery(app, window, SYSTEM_USERS);
     const entity = treeRow(window, 'systemuser').first();

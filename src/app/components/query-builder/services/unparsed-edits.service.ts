@@ -3,8 +3,8 @@ import { AbstractControl } from '@angular/forms';
 import { BehaviorSubject, Observable, Subject, combineLatest } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { TabAttention } from '../../../tabs/tab-attention';
 import { EditorTextService } from './editor-text.service';
-import { NodeTreeService } from './node-tree.service';
 import { XmlParseResult } from './xml-parsing-services/xml-parse.service';
 import { RETURN_FOCUS, focusKeepingListClosed } from '../control-panel/query-forms/helpers/clear-field';
 import { UnparsedEditsDialogComponent, UnparsedEditsDialogData } from '../unparsed-edits-dialog/unparsed-edits-dialog.component';
@@ -50,16 +50,16 @@ export function inEditorForm(text: string): string {
  * Knows whether the editor holds text that is not in the query tree, and asks the user before anything would
  * replace that text. The tree is the source of truth: the text is lost only after an explicit answer.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class UnparsedEditsService {
   private readonly editorText = inject(EditorTextService);
-  private readonly nodeTree = inject(NodeTreeService);
   private readonly dialog = inject(HlmDialogService);
+  private readonly attention = inject(TabAttention);
 
   private readonly editor$ = new BehaviorSubject<EditorHandle | null>(null);
 
   /** Whether the editor text differs from the last XML of the tree. False while there is no editor to compare. */
-  readonly hasEdits$: Observable<boolean> = combineLatest([this.editorText.text$, this.nodeTree.xmlRequest$, this.editor$]).pipe(
+  readonly hasEdits$: Observable<boolean> = combineLatest([this.editorText.text$, this.editorText.treeText$, this.editor$]).pipe(
     map(() => this.hasEdits),
     distinctUntilChanged()
   );
@@ -80,13 +80,19 @@ export class UnparsedEditsService {
   private returnFocusTo: HTMLElement | null = null;
   /** The actions that run after the answer are not asked about again. */
   private running = 0;
+  private held: Event | undefined;
+
+  /** The event that was handled when the action that runs now was held back for the answer. */
+  get heldEvent(): Event | undefined {
+    return this.held;
+  }
 
   get asking(): boolean {
     return this.questionOpen;
   }
 
   get hasEdits(): boolean {
-    return !!this.editor$.value && inEditorForm(this.editorText.text) !== inEditorForm(this.nodeTree.xmlRequest$.value);
+    return !!this.editor$.value && inEditorForm(this.editorText.text) !== inEditorForm(this.editorText.treeText);
   }
 
   /** The editor registers itself once it shows the tree, and leaves when it is destroyed. */
@@ -109,7 +115,15 @@ export class UnparsedEditsService {
       return;
     }
 
-    this.waiting.push(action);
+    const event = window.event;
+    this.waiting.push(() => {
+      this.held = event;
+      try {
+        action();
+      } finally {
+        this.held = undefined;
+      }
+    });
 
     if (this.questionOpen) {
       return;
@@ -157,9 +171,9 @@ export class UnparsedEditsService {
     }
   }
 
-  // After the change is drawn, and after the dialog has given the focus back
   private restoreFocus(): void {
     const input = this.returnFocusTo;
+    // eslint-disable-next-line no-restricted-globals -- waits for the drawing and for the focus the dialog gives back
     setTimeout(() => {
       if (input?.isConnected) {
         focusKeepingListClosed(input);
@@ -172,7 +186,7 @@ export class UnparsedEditsService {
 
     if (!result.success) {
       this.showEditor$.next();
-      // The Xml tab appears after the next change detection
+      // eslint-disable-next-line no-restricted-globals -- the Xml tab appears after the next change detection
       setTimeout(() => editor.reveal(result.errorPosition ?? 0));
       return 'failed';
     }
@@ -185,18 +199,21 @@ export class UnparsedEditsService {
   }
 
   private ask(reason: UnparsedEditsReason): Promise<UnparsedEditsChoice> {
-    this.returnFocusTo = document.querySelector<HTMLElement>(`[${RETURN_FOCUS}]`);
-    this.questionOpened$.next();
+    return new Promise(resolve => this.attention.hold({ kind: 'waits', reason: 'Waiting for your answer' }, () => {
+      this.returnFocusTo = document.querySelector<HTMLElement>(`[${RETURN_FOCUS}]`);
+      this.questionOpened$.next();
 
-    const dialogRef = this.dialog.open<UnparsedEditsChoice | undefined, UnparsedEditsDialogData>(UnparsedEditsDialogComponent, {
-      context: { reason },
-      role: 'alertdialog',
-      showCloseButton: false,
-      contentClass: 'sm:max-w-[460px]',
-      autoFocus: '[data-autofocus]'
-    });
+      const dialogRef = this.dialog.open<UnparsedEditsChoice | undefined, UnparsedEditsDialogData>(UnparsedEditsDialogComponent, {
+        context: { reason },
+        role: 'alertdialog',
+        showCloseButton: false,
+        contentClass: 'sm:max-w-[460px]',
+        autoFocus: '[data-autofocus]'
+      });
 
-    return new Promise(resolve => dialogRef.closed$.subscribe(choice => resolve(choice ?? 'cancel')));
+      dialogRef.closed$.subscribe(choice => resolve(choice ?? 'cancel'));
+      return dialogRef.closed$;
+    }));
   }
 
   /**

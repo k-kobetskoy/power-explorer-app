@@ -29,7 +29,7 @@ const VIRTUAL_TYPES: Record<string, string> = {
   ImageType: AttributeType.IMAGE
 };
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class AttributeEntityService {
   private readonly loader = inject(MetadataLoader);
 

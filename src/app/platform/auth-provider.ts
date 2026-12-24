@@ -18,18 +18,41 @@ export interface LoginResult {
   error?: string;
 }
 
+/** The account of a session, null after its logout */
+export interface SessionAccount {
+  sessionId: string;
+  account: AccountInfo | null;
+}
+
 /**
- * Where access tokens and the signed-in account come from.
- * Tokens are Bearer tokens that the HTTP interceptor puts into the Authorization header.
+ * Where access tokens and the signed-in accounts come from. One provider serves every session: the calls name
+ * theirs. Tokens are Bearer tokens that the HTTP interceptor puts into the Authorization header.
  */
 export abstract class AuthProvider {
-  /** Token for requests to the given environment */
-  abstract getToken(environment: EnvironmentModel): Promise<TokenResult>;
-  abstract login(environment: EnvironmentModel): Promise<LoginResult>;
-  /** Signs in an account without an environment, enough to discover the environments it can open */
-  abstract signIn(): Promise<LoginResult>;
-  abstract logout(): Promise<void>;
-  abstract getActiveAccount(): Promise<AccountInfo | null>;
-  /** Emits when the host reports that the active account changed (null: signed out) */
-  abstract readonly activeAccountChanged$: Observable<AccountInfo | null>;
+  /** Token for requests to the environment of the session */
+  abstract getToken(sessionId: string, environment: EnvironmentModel): Promise<TokenResult>;
+  /** Signs in again for an environment. A session that has an account expects that one */
+  abstract login(sessionId: string, environment: EnvironmentModel): Promise<LoginResult>;
+  /** As `login`, without an environment: enough to discover the environments the account can open */
+  abstract signIn(sessionId: string): Promise<LoginResult>;
+  /** Signs in the account the user picks and gives it to the session */
+  abstract signInWithAnotherAccount(sessionId: string): Promise<LoginResult>;
+  /** The signed-in accounts, those no session uses included */
+  abstract getAccounts(): Promise<AccountInfo[]>;
+  /** Gives the session one of the signed-in accounts */
+  abstract useAccount(sessionId: string, accountId: string): Promise<LoginResult>;
+  /** Ends this session only. The account is forgotten when no other session uses it */
+  abstract logout(sessionId: string): Promise<void>;
+  /** Drops the session of a closed tab. Its account stays signed in */
+  abstract closeSession(sessionId: string): Promise<void>;
+  /**
+   * Picks the session of the first tab of this window and closes the other stored sessions.
+   * Returns a new id when there is none to take.
+   */
+  abstract startSession(): Promise<string>;
+  abstract getActiveAccount(sessionId: string): Promise<AccountInfo | null>;
+  /** Emits when the host reports that the account of a session changed */
+  abstract readonly activeAccountChanged$: Observable<SessionAccount>;
+  /** Emits the id of a session whose account another session has just signed in */
+  abstract readonly signInCompleted$: Observable<string>;
 }

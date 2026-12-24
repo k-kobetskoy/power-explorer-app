@@ -5,6 +5,10 @@ export interface ShortcutDefinition {
   id: string;
   /** Written as `Mod+Shift+Z`. Mod is Ctrl, or Cmd on macOS. The first key is the one the hints show. */
   keys: string[];
+  /** The default keys of the desktop app on macOS, when they differ */
+  macKeys?: string[];
+  /** The default keys of the extension, when the browser keeps the ones above */
+  extensionKeys?: string[];
   pane: ShortcutPane;
   label: string;
   /** The shortcut shows no hint, because its effect is plain to see. */
@@ -12,7 +16,7 @@ export interface ShortcutDefinition {
   /** In a text field with text the query does not have yet, the key is left to the browser (it erases that text). */
   yieldsToTypedText?: boolean;
   /** Settings lists the row, and the user can change its keys. The group is the heading it is listed under. */
-  editable?: { group: 'Query' | 'History' | 'Tree' | 'General' };
+  editable?: { group: 'Query' | 'History' | 'Tree' | 'Tabs' | 'General' };
   /** The row is the twin of another row on another pane (the editor): it has the keys of that row, whatever they are. */
   mirrors?: string;
 }
@@ -45,8 +49,28 @@ export const SHORTCUT_TABLE: readonly ShortcutDefinition[] = [
   { id: 'tree-to-form', keys: ['Enter'], pane: 'tree', label: 'Go to the form', silent: true },
   { id: 'tree-row-menu', keys: ['Shift+F10', 'ContextMenu'], pane: 'tree', label: 'Row menu', silent: true },
   { id: 'form-to-tree', keys: ['Escape'], pane: 'builder', label: 'Back to the tree', silent: true },
+  { id: 'new-tab', keys: ['Mod+T'], extensionKeys: ['Alt+T'], pane: 'any', label: 'New tab', silent: true, editable: { group: 'Tabs' } },
+  { id: 'close-tab', keys: ['Mod+W'], extensionKeys: ['Alt+W'], pane: 'any', label: 'Close tab', silent: true, editable: { group: 'Tabs' } },
+  // Cmd+Tab belongs to macOS
+  { id: 'next-tab', keys: ['Mod+Tab'], macKeys: ['Mod+Alt+ArrowRight'], extensionKeys: ['Alt+PageDown'], pane: 'any', label: 'Next tab', silent: true, editable: { group: 'Tabs' } },
+  { id: 'previous-tab', keys: ['Mod+Shift+Tab'], macKeys: ['Mod+Alt+ArrowLeft'], extensionKeys: ['Alt+PageUp'], pane: 'any', label: 'Previous tab', silent: true, editable: { group: 'Tabs' } },
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((place): ShortcutDefinition =>
+    ({ id: `tab-${place}`, keys: [`Mod+${place}`], extensionKeys: [`Alt+${place}`], pane: 'any', label: `Tab ${place}`, silent: true })),
+  { id: 'tab-last', keys: ['Mod+9'], extensionKeys: ['Alt+9'], pane: 'any', label: 'Last tab', silent: true },
   { id: 'open-settings', keys: ['Mod+,'], pane: 'any', label: 'Settings', silent: true, editable: { group: 'General' } }
 ];
+
+/** What decides the default keys of a row */
+export interface KeyHost {
+  isMac: boolean;
+  /** The extension: the app is a page of the browser */
+  inBrowser?: boolean;
+}
+
+export function defaultKeys(row: ShortcutDefinition, { isMac, inBrowser }: KeyHost): string[] {
+  if (inBrowser) return row.extensionKeys ?? row.keys;
+  return (isMac && row.macKeys) || row.keys;
+}
 
 export function shortcutById(id: string): ShortcutDefinition {
   const found = SHORTCUT_TABLE.find(shortcut => shortcut.id === id);
@@ -91,6 +115,11 @@ function sameKey(wanted: string, event: KeyEventLike): boolean {
   if (wanted.length === 1 && LATIN_LETTER.test(wanted)) {
     // A letter matches as typed when the layout is Latin, and by its place on the keyboard when it is not
     return LATIN_LETTER.test(event.key) ? event.key.toLowerCase() === wanted : event.code === `Key${wanted.toUpperCase()}`;
+  }
+  if (/^\d$/.test(wanted)) {
+    // By place too: Option+1 on macOS and the top row of some layouts type another character.
+    // Alt with the numpad types a character on Windows.
+    return event.code === `Digit${wanted}` || (event.key === wanted && !(event.altKey && event.code.startsWith('Numpad')));
   }
   return event.key.toLowerCase() === wanted.toLowerCase();
 }

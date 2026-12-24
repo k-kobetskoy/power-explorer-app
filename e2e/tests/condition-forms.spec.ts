@@ -384,6 +384,52 @@ test.describe('PER-204 two fields for the operators with two values', () => {
   });
 });
 
+test.describe('PER-271 the clear button of a field of Between is an Undo step of its own', () => {
+  const fields = [
+    ['From', 'multi-value-first', '<value>555</value><value>9</value>'],
+    ['To', 'multi-value-second', '<value>1</value><value>555</value>']
+  ];
+
+  for (const [label, id, typed] of fields) {
+    test(`one Undo brings back what was typed in ${label}, the next one what was there before`, async ({ app, window }) => {
+      const input = (page: Page) => field(page, id);
+      await openCondition(app, window, '<condition attribute="numberofemployees" operator="between"><value>1</value><value>9</value></condition>');
+      await expect(input(window)).toBeVisible({ timeout: METADATA_WAIT });
+
+      await input(window).fill('555');
+      await expect.poll(() => renderedXml(window)).toContain(typed);
+      await window.getByRole('button', { name: `Clear ${label}` }).click();
+
+      await expect(input(window)).toHaveValue('');
+      await expect(input(window)).toBeFocused();
+
+      await window.getByTestId('undo').click();
+      await expect.poll(() => renderedXml(window)).toContain(typed);
+      await window.getByTestId('undo').click();
+      await expect.poll(() => renderedXml(window)).toContain('<value>1</value><value>9</value>');
+    });
+  }
+
+  // A loaded condition shows its errors from the start, so only a new one can tell that the clear is not a leave
+  test('clearing a field of a condition built in the tree keeps the focus and shows no error', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="5"><entity name="account"><attribute name="name"/></entity></fetch>');
+    await treeRow(window, 'account').first().click();
+    await window.getByRole('button', { name: 'Add filter' }).click();
+    await nodeRow(window, 'condition').click();
+    await field(window, 'condition-attribute').fill('numberofemployees');
+    await window.getByRole('option', { name: /^numberofemployees\b/ }).first().click();
+    await chooseOption(window, 'scalar-operator', 'Between');
+    const from = field(window, 'multi-value-first');
+
+    await from.fill('555');
+    await window.getByRole('button', { name: 'Clear From' }).click();
+
+    await expect(from).toHaveValue('');
+    await expect(from).toBeFocused();
+    await expect(window.locator('app-multi-value-form .fl-invalid')).toHaveCount(0);
+  });
+});
+
 test.describe('PER-196 the values of In and Not In are picked from the options', () => {
   const chips = (window: Page) => window.locator('app-option-multi-select app-value-chips li');
   const option = (window: Page, name: string | RegExp) => window.getByRole('option', { name });

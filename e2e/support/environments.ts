@@ -1,14 +1,14 @@
 import { Locator, Page, expect, test } from '@playwright/test';
+import { openSessionMenu } from './tabs';
 
 export const CONNECT_WAIT = 60_000;
 
 /** The part of an environment address that tells it from the others: the name of the organization. */
 export const environmentLabel = (origin: string): string => new URL(origin).hostname.split('.')[0];
 
-export const toolbarName = (window: Page): Locator => window.locator('app-connections .env-name');
-
 export async function openEnvironmentDialog(window: Page): Promise<Locator> {
-  await window.locator('app-connections a.envName').click();
+  const menu = await openSessionMenu(window);
+  await menu.getByRole('menuitem', { name: /^(Change|Choose) environment/ }).click();
   return window.getByRole('dialog');
 }
 

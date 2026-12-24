@@ -12,7 +12,8 @@ import { CacheStorageService } from './data-sorage/cache-storage.service';
 import { METADATA_CACHE_STORAGE_KEY, MetadataCacheSettingsService } from './metadata-cache-settings.service';
 import { SessionService } from './session.service';
 import { AuthProvider } from '../platform/auth-provider';
-import { ConnectionStore } from '../platform/connection-store';
+import { ConnectionStore, SessionEnvironment } from '../platform/connection-store';
+import { FIRST_SESSION_ID } from '../../../shared/sessions';
 import { ErrorDialogService } from './error-dialog.service';
 import { NotificationService } from './notification.service';
 
@@ -159,12 +160,12 @@ describe('metadata cache', () => {
   });
 
   describe('environment switch', () => {
-    let activeChanged$: Subject<EnvironmentModel>;
+    let activeChanged$: Subject<SessionEnvironment>;
 
     function setUpAuth() {
-      activeChanged$ = new Subject<EnvironmentModel>();
+      activeChanged$ = new Subject<SessionEnvironment>();
       setUp([
-        { provide: AuthProvider, useValue: { activeAccountChanged$: NEVER } },
+        { provide: AuthProvider, useValue: { activeAccountChanged$: NEVER, signInCompleted$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$ } },
         { provide: NotificationService, useValue: {
             showInfo: vi.fn().mockName('NotificationService.showInfo')
@@ -178,13 +179,13 @@ describe('metadata cache', () => {
 
     it('clears the cache when another environment becomes active', () => {
       const cache = setUpAuth();
-      activeChanged$.next(environment('two'));
+      activeChanged$.next({ sessionId: FIRST_SESSION_ID, environment: environment('two') });
       expect(cache.getItem('key').value).toBeNull();
     });
 
     it('keeps the cache when the same environment is published again', () => {
       const cache = setUpAuth();
-      activeChanged$.next({ ...environment('one'), friendlyName: 'Renamed' });
+      activeChanged$.next({ sessionId: FIRST_SESSION_ID, environment: { ...environment('one'), friendlyName: 'Renamed' } });
       expect(cache.getItem('key').value).toEqual(['kept']);
     });
   });

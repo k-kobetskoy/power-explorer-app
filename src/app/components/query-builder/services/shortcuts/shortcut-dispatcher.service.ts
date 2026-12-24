@@ -1,5 +1,6 @@
 import { Injectable, OnDestroy, inject } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { TabActivity } from 'src/app/tabs/tab-activity';
 import { ActivePane, ActivePaneService } from '../active-pane.service';
 import { ShortcutHintService } from './shortcut-hint.service';
 import { ShortcutKeysService } from './shortcut-keys.service';
@@ -7,9 +8,10 @@ import { ShortcutHandler, ShortcutOutcome, ShortcutRegistryService } from './sho
 import { UnappliedTextService } from './unapplied-text.service';
 import { SHORTCUT_TABLE, ShortcutDefinition, isMacPlatform, isReservedKey, keysLabel, matchesKeys } from './shortcut-table';
 
-/** The one document-level key handler. It finds the row of SHORTCUT_TABLE for the key (as the user set it) and the focused pane, and runs it. */
-@Injectable({ providedIn: 'root' })
+/** The document-level key handler of a tab. It finds the row of SHORTCUT_TABLE for the key (as the user set it) and the focused pane, and runs it. */
+@Injectable()
 export class ShortcutDispatcherService implements OnDestroy {
+  private readonly tab = inject(TabActivity);
   private readonly registry = inject(ShortcutRegistryService);
   private readonly activePane = inject(ActivePaneService);
   private readonly hints = inject(ShortcutHintService);
@@ -17,7 +19,9 @@ export class ShortcutDispatcherService implements OnDestroy {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly unappliedText = inject(UnappliedTextService);
   private readonly isMac = isMacPlatform();
-  private readonly listener = (event: KeyboardEvent) => this.handle(event);
+  private readonly listener = (event: KeyboardEvent) => {
+    if (this.tab.active) this.handle(event);
+  };
 
   constructor() {
     document.addEventListener('keydown', this.listener);

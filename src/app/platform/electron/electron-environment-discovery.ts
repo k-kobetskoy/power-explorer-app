@@ -6,7 +6,7 @@ import { requireElectronApi } from './electron-api';
 /** The main process calls the discovery service, so no discovery token reaches the window */
 @Injectable()
 export class ElectronEnvironmentDiscovery extends EnvironmentDiscovery {
-  async discover(): Promise<DiscoveryResult> {
-    return requireElectronApi().environment.discover();
+  async discover(sessionId: string): Promise<DiscoveryResult> {
+    return requireElectronApi().environment.discover(sessionId);
   }
 }

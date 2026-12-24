@@ -20,7 +20,7 @@ Playwright starts the built Electron app (`_electron.launch`) against one Datave
 
    It follows the same rules as `environmentUrl` and must not be the same environment (its web and its API address count as one). Without it the tests that need it are skipped, and everything else runs as before. The tests only read from the second environment and create nothing there.
 
-2. Run `npm run e2e:login`. It builds the app when the build is missing or older than the sources and opens it with the test profile (`%USERPROFILE%\.power-explorer-e2e\profile`). Sign in in the browser, pick the sandbox in the environment dialog, check that the toolbar shows it, then close the window.
+2. Run `npm run e2e:login`. It builds the app when the build is missing or older than the sources and opens it with the test profile (`%USERPROFILE%\.power-explorer-e2e\profile`). Sign in in the browser, pick the sandbox in the environment dialog, check that the tab shows it, then close the window.
 
 3. Run `npm run e2e -- tests/connection.spec.ts` (name the spec files; `npm run e2e:full` runs everything). It builds what is out of date, waits for its turn, then runs the tests. The report is `playwright-report/` (open `index.html`), the artifacts are in `test-results/`; both are ignored by git and may show data of the sandbox.
 
@@ -66,6 +66,10 @@ The app runs in the e2e mode when the environment variable `POWER_EXPLORER_E2E` 
 - turns on the guard below.
 
 Without the variable the app behaves as before.
+
+## The size of the window
+
+`launchApp` (`e2e/support/fixtures.ts`) sets every test window to 1536x816, the work area of a 1920x1080 screen at 125% with the Windows taskbar. The app itself opens at 1600x1000 (`electron/main.ts`). Lists and tooltips open on the side where they have room, so the size decides what they cover: in a larger window the same scenario can find an element covered that is free in a smaller one. A run whose window got another size prints an `[e2e] The window is ...` warning. A scenario that needs another size sets it itself.
 
 ## Three layers against the wrong environment
 
@@ -113,13 +117,14 @@ The hook reads the sandbox from `%USERPROFILE%\.power-explorer-e2e\config.json` 
 
 | Spec | Needs |
 |---|---|
-| `connection.spec.ts`: the toolbar shows an environment and the picker lists the sandbox as active | the profile connected to the sandbox |
+| `connection.spec.ts`: the tab shows an environment and the dialog from the session menu lists the sandbox as active | the profile connected to the sandbox |
 | `network-guard.spec.ts`: another environment and discovery outside the list are blocked in the app; a test that provokes a block without declaring it fails | nothing from the sandbox |
 | `fetchxml-round-trip.spec.ts`: FetchXML pasted into the editor is parsed into the tree and rendered back | nothing from the sandbox data |
-| `execute-query.spec.ts`: a query on `systemuser` runs and the result table shows rows | any environment has system users |
+| `execute-query.spec.ts`: a query on `systemuser` runs and the result table shows rows; another query loaded while the answer is held does not change the columns (PER-246) | any environment has system users |
 | `attribute-validation.spec.ts`: an unknown attribute gets an error icon from the metadata validator, a known one does not | metadata of `systemuser` |
 | `disposable-profile.spec.ts` (PER-170): the copy of the profile is signed in and runs a query, only the copy of the test is on the disk, the app refuses a profile outside `profile-copies` | the profile connected to the sandbox |
 | `environment-switching.spec.ts` (PER-170): switching to the second environment and back with a `systemuser` query in each and a check of where the requests went; logout, then a restart on the same copy shows no sign-in, and the main profile is unchanged | `secondEnvironmentUrl` that the account can open; the switching test is skipped with a reason without it |
+| `session-migration.spec.ts` (PER-286): a copy of the profile rewritten to the settings of an earlier version (one active account and environment) starts connected to them, shows the user name in the session menu and runs a query without a sign-in | the profile connected to the sandbox |
 
 The scenarios for the tasks of the integration branch (PER-160) are grouped by area. The name of a `describe` block carries the number of the task:
 
@@ -127,6 +132,7 @@ The scenarios for the tasks of the integration branch (PER-160) are grouped by a
 |---|---|---|
 | `fetchxml-parsing.spec.ts`: Parse, the Fetch form, flags, rejected XML, the editor (cursor, undo, Skip validation, completion), text in an element that does not hold text (warning in the editor and after Parse), errors for a tag that is not closed or a lost quote, spaces and line breaks around the text of `<value>`, comments kept by Parse (before and after the root, on the line of an element, inside an element, sorted with their element; an XML declaration is removed with a warning; a query with comments runs) | PER-72, 73, 122, 123, 124, 125, 129, 130, 131, 132, 133 | rows of `systemuser` (one query runs) |
 | `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, the values of In as chips (from the XML, the x of a chip, a pasted list of three lines with a comma inside a line, Remove all), two fields for Between and the fiscal period and year operators (From and To written in order, To filled first, the same value twice, an empty To removed on leaving and the error under the pair, the x of a field, a paste of two and of three lines, values beyond the second as chips and Remove all), order warnings, a column picked from the list when its name is already typed (click, Enter), In and Not In on choice, status and Boolean columns picked from a list of options (two picks and an uncheck written as a difference, a code not in the list, `true` from the XML checked as `1`, a letter typed in the list finds the option by its name, Enter codes instead, Between with two fields and without the list); the open list of a choice with 33 options (account Industry) has its selected option in view, with one value and with In | PER-102, 136, 137, 138, 139, 145, 169, 196, 204, 212 (PER-205) | metadata of `account` and `contact` |
+| `condition-forms.spec.ts`: the clear button of From and of To of Between, pressed without leaving the field, is an Undo step of its own after the typing, and the field keeps the focus and no error | PER-271 | metadata of `account` |
 | `metadata-validators.spec.ts`: exact names, primary keys, alias message, Esc, form and tree, metadata that fails to load and is reloaded | PER-74, 94, 95, 100, 134, 135, 139 | metadata of `account` and `contact` |
 | `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities, the row number column pinned after a horizontal scroll (position, opaque background, edge only after a scroll, selected cell keeps the edge), the Raw JSON panel is read-only: typing, paste and undo change nothing, Ctrl+F opens the search, Tab leaves the panel (PER-185) | PER-75, 77, 110, 112, 185 | metadata of `account`, rows of `systemuser` |
 | `result-alias-with-dot.spec.ts`: a link-entity with the alias `a.b` and an earlier one with the alias `a`, both with `<all-attributes/>`, keep their own columns in the result table (the `a.b.*` columns come after all `a.*` ones), and a named attribute of a link with the alias `a.b` shows its value under `a.b.name` | PER-221 | rows of `systemuser`, joined to `businessunit` and to `systemuser` by `createdby` |
@@ -146,6 +152,7 @@ The scenarios for the tasks of the integration branch (PER-165):
 | Spec | Tasks | Needs |
 |---|---|---|
 | `condition-validation.spec.ts`: a new filter, `eq` without a value, `in` without values, `between` with one, two and three values, `between` with two filled values and an empty one, a value on `null`, Skip validation, `not-on` from the XML is an error under Operator (PER-208), a hierarchy operator on a lookup, on an id that is not the key and on the key of a table without a hierarchy is an error and on the key of `account` is not | PER-64, 168, 208 | metadata of `account` |
+| `condition-validation.spec.ts`: a condition with a `value` and no operator is an error under Operator and Execute is off until an operator is picked; with an empty operator and no value the error names the operator only; a `valueof` of another type on `null` is not an error and Dataverse runs the query | PER-276 (PER-258, PER-259) | metadata of `account` |
 | `alias-collisions.spec.ts`: the same alias on two link-entities or two attributes, an alias equal to another column name, the same attribute twice with one alias: an error icon on every node and Execute off, Skip validation turns it on, a new alias or a deleted node clears the other node; no mark for what Dataverse accepts (an attribute alias equal to a link-entity alias, the entity alias equal to a link-entity alias, the same attribute twice without an alias, aggregate aliases) | PER-69, PER-167 | metadata of `account` |
 | `xml-placement.spec.ts`: `condition` under `entity` and a second `entity` cancel Parse, a nested `filter` and a `link-entity` inside a `filter` pass and survive the round trip | PER-71 | nothing from the sandbox data |
 | `error-icon-tooltip.spec.ts`: while the list of tables is held back, a node with an unknown table has no error icon and Execute is off; when the list comes, the icon appears with its text and one hover shows it. The marks of the other scenarios are read with `expectError`, `expectWarning` and `errorText` of `support/builder.ts`, which hover once | PER-187 | the list of tables |
@@ -167,6 +174,7 @@ The scenarios for PER-148:
 | Spec | Task | Needs |
 |---|---|---|
 | `link-entity-commit.spec.ts`: a search text typed in the Entity field of a link-entity that matches no entity changes nothing when the field is left, and the field shows the entity again; after the entity is cleared and entered again, Restore brings From and To of the relationship back | PER-148 | metadata of `account` and `contact` |
+| `link-entity-commit.spec.ts`: All entities pressed (mouse, keyboard) while it is already on and before the relationships arrive stays chosen | PER-270 | metadata of `account` and `contact` |
 
 The scenarios for PER-149:
 
@@ -197,6 +205,7 @@ The scenarios for PER-177 and PER-186:
 | Spec | Tasks | Needs |
 |---|---|---|
 | `builder-actions.spec.ts`: a turned-off filter changes the result, shows as an `off:` comment and can be turned on again; Dataverse accepts a filter whose conditions are all turned off; Ctrl+/ turns the selected node off and on and refuses the entity; Undo and Redo after a delete (strip and keyboard); Ctrl+Z in the editor goes to the builder history when the editor has no text history; Reset and its Undo; Move up changes the order in the XML and the order of the result columns; Move at the end of the list; the row menu from Shift+F10; Ctrl+D; the tree roles, arrows, Home, End, collapse, expand and Delete; Enter and Esc between the tree and the form; Expand all and Collapse all; the focus goes to the first empty field of the form after Add link and Add another (row and form), to the tree after Duplicate (keys and row menu), and stays on the tree after a click on a row; Ctrl+Z in a field erases text that is not applied yet and keeps the node and the focus, an applied value is a builder step and the focus returns to the field with the same id, and goes to the tree when the field is gone; the ⋯ button opens the row menu and the row buttons take no room at rest; a comment in the editor has the muted color and the hint is at least a line of code high; the hint shows the pressed keys (Ctrl+Shift+Z); Ctrl+Z in the editor keeps the redo of typed text; the dot follows the focus; a hint with a repeat count; the Shortcut hints setting; Ctrl+, from the tree and from the editor; Copy XML | PER-177, PER-186 | rows and metadata of `systemuser` |
+| `builder-actions.spec.ts`: the Fetch row keeps the label `Fetch` after Distinct and Total record count are unchecked with an empty Top; its row menu does not offer Add another | PER-275 (PER-267, PER-268) | nothing from the sandbox data |
 
 The scenarios for PER-150:
 
@@ -221,7 +230,7 @@ The scenarios for PER-151:
 | Spec | Tasks | Needs |
 |---|---|---|
 | `form-errors.spec.ts`: a new attribute is not red and shows its error after the empty field is left; a query from XML with a wrong column shows the error at the field at once; a disabled Execute lists the errors on hover, Tab and click and sends no request; a valid name typed in Entity runs with the new name on the first click of Execute, an invalid one runs nothing and opens the reason | PER-144 | metadata of `account` and `systemuser`, rows of `team` |
-| `selection-rules.spec.ts`: after a delete the selection goes to the previous sibling or the parent, Parse keeps the selected condition (and the form that opens does not change the query), collapsing a link-entity selects it only when the selected node was inside | PER-151 | nothing from the sandbox data |
+| `selection-rules.spec.ts`: after a delete the selection goes to the previous sibling or the parent, Parse keeps the selected condition (and the form that opens does not change the query), collapsing a link-entity selects it only when the selected node was inside; selecting every node with a click and with the keys changes neither the XML nor the Undo history | PER-151, PER-247 | nothing from the sandbox data |
 
 The scenarios for PER-178:
 
@@ -240,6 +249,7 @@ The scenarios for PER-121:
 | Spec | Task | Needs |
 |---|---|---|
 | `unparsed-edits.spec.ts`: the mark "Unparsed edits" at Parse shows while the editor text differs from the tree and goes with Undo and with Parse; Execute over such text asks first (Cancel, Esc, Discard and execute, Parse and execute, a text that does not parse says "Query not run." and shows the Xml tab); a disabled Execute shows the reason with the unparsed edits first and asks nothing; a character typed in a form field, in the Entity field (its list closes), a delete and an add of a node ask first, and Cancel, Discard edits and Parse edits do what the dialog says; the clear button of a field asks first (Cancel keeps the value and the focus on the button, Discard edits clears it and focuses the field with its list closed); a click, Tab and selecting a node ask nothing | PER-121 | rows of `systemuser`; metadata of `systemuser` |
+| `unparsed-edits.spec.ts`: a shortcut that asks first shows no hint while the question is open and none after Cancel (Delete); after Discard edits the hint says what was done (Ctrl+/ says "Turn off") | PER-275 (PER-261) | metadata of `systemuser` |
 
 The scenarios for PER-68:
 
@@ -290,6 +300,68 @@ Still manual, because a test cannot do it: an interactive sign-in and a sign-in 
 
 A scenario that needs a failing request fakes it with `window.route(...)` (cancel or fulfil). The request never reaches the sandbox, so the rule of the guard that nothing leaves for another host still holds. The scenarios only read: none of them creates or changes a record.
 
+The scenarios for PER-240 guard the move to the new query model (epic PER-7). Each form has its own spec file, so it can be run alone. They check only what the user sees: the text, the cursor, the focus and the element of a field, the XML, the tree and the request of Execute.
+
+| Spec | Task | Needs |
+|---|---|---|
+| `form-state-fetch.spec.ts`, `form-state-entity.spec.ts`, `form-state-attribute.spec.ts`, `form-state-order.spec.ts`, `form-state-condition.spec.ts`, `form-state-value.spec.ts`, `form-state-link-entity.spec.ts`: typing key by key, also in the middle of the text, keeps the field (a new element with the same id fails); a value typed right before Execute, Parse (mouse) or another node is not lost; Undo and Redo change what the open form shows; a collapsed node stays collapsed and the editor marks the same node after an edit and Undo; a new order and a new link-entity have no red field while Execute is off | PER-240 | metadata of `account` and `contact` |
+| `form-state-filter.spec.ts`: the form has no text field: a switch of the type or a checkbox keeps the focus and the element; Undo and Redo; the collapsed filter and the marked node | PER-240 | metadata of `account` |
+
+The number of Undo steps of an action is not fixed: a test presses Undo until the field shows the old value.
+
+The scenarios for PER-248:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `form-parse-key.spec.ts`: Ctrl+Shift+Enter right after typing keeps a name in the Entity field of the entity and of a link-entity, and a value in the list of the In operator, which the fields apply on Enter or when they are left | PER-248 | metadata of `account` and `contact`, the test table `pet_category` (`scripts/test-schema/`) |
+| `form-parse-key.spec.ts`: Ctrl+Shift+Enter, Ctrl+Enter and Enter take the typed table `task` of a link-entity and of the entity, not a similar one, also with the pointer resting on another option; a typed column of an attribute too; Enter takes the option the arrows moved to | PER-266, PER-262 | metadata of `account` and `contact`, the list of tables |
+
+The scenarios for PER-245:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `validation-states.spec.ts`: while the columns of `account` are held back, a disabled Execute already lists a `top` that is out of range, and the column has no error icon; after the column list failed, an edit of one alias asks for it again and takes "Could not check" off the attribute, the condition and the order | PER-245 | metadata of `account` |
+
+The scenarios for PER-249:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `aggregate-forms.spec.ts`: a column with Group by, Date grouping Month and UTC is changed to Sum in the form: one click on Undo brings all three fields back, and Redo gives Sum again | PER-249 | metadata of `systemuser` |
+
+The scenarios for PER-250:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `form-state-condition.spec.ts`: another column is picked from the list over an In condition with two values: one click on Undo brings back the column, the operator and both values, and Redo drops them again | PER-250 | metadata of `account` |
+
+The scenarios for PER-251:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `many-to-many.spec.ts`: a link to `team` with a column becomes the N:N pair through the relationship list: one click on Undo brings back the query as it was | PER-251 | metadata of `systemuser` and `team` |
+
+The scenarios for PER-252:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `form-state-condition.spec.ts`: another column is typed key by key over a Not Equal condition with a value and taken with Enter: one click on Undo brings back the column, the operator and the value, and Redo takes the new column again | PER-252 | metadata of `account` |
+
+### Spec files per step of the epic
+
+Run the files of the step on the branch of its task. A form that moves to another step takes its `form-state-*` file with it. Names are without `.spec.ts`.
+
+| Step | Task | Spec files |
+|---|---|---|
+| 2.1 validation and Execute | PER-245 | `attribute-validation`, `condition-validation`, `condition-unknown-column`, `condition-value-format`, `alias-collisions`, `metadata-validators`, `order-condition-columns`, `entity-columns-note`, `link-entity-messages`, `form-errors`, `error-icon-tooltip`, `fetch-top-paging`, `aggregate-forms`, `execute-editor-text`, `execute-parse-shortcuts`, `form-state-order`, `form-state-link-entity`, `validation-states` |
+| 2.2 editor, render, warnings, result columns | PER-246 | `fetchxml-parsing`, `fetchxml-round-trip`, `xml-placement`, `editor-completion`, `editor-keyboard`, `node-highlight`, `unparsed-edits`, `execute-query`, `execute-editor-text`, `result-and-dialogs`, `result-alias-with-dot`, `total-count-advanced`, `sort-hints`, `link-entity-types`, `selection-rules`, all `form-state-*` |
+| 2.3 tree panel, selection, action buttons | PER-247 | `builder-actions`, `selection-rules`, `node-highlight`, `quick-actions`, `nested-filter`, `link-in-filter`, `error-icon-tooltip`, `metadata-validators`, `unparsed-edits`, `execute-parse-shortcuts`, all `form-state-*` |
+| 3.1 fetch, entity, filter, value, all-attributes forms and the shared form parts | PER-248 | `form-state-fetch`, `form-state-entity`, `form-state-filter`, `form-state-value`, `form-parse-key`, `fetch-top-paging`, `total-count-advanced`, `filter-form`, `form-errors`, `metadata-validators`, `suggestion-order`, `builder-actions`, `quick-actions`, `execute-parse-shortcuts`, `unparsed-edits`, `aggregate-forms`, `entity-columns-note`, `link-in-filter`, `entityname-field` |
+| 3.2 attribute form and aggregates | PER-249 | `form-state-attribute`, `aggregate-forms`, `attribute-validation`, `alias-collisions`, `form-errors`, `metadata-validators`, `suggestion-order`, `multi-select-and-virtual-columns`, `execute-parse-shortcuts` |
+| 3.3 condition and order forms | PER-250 | `form-state-condition`, `form-state-order`, `condition-forms`, `condition-column-compare`, `condition-unknown-column`, `condition-validation`, `condition-value-format`, `date-only-operators`, `lookup-operators`, `hierarchy-operators`, `entityname-field`, `multi-select-and-virtual-columns`, `suggestion-order`, `nested-filter`, `sort-hints`, `order-condition-columns` |
+| 3.4 link-entity form | PER-251 | `form-state-link-entity`, `link-entity-commit`, `link-entity-messages`, `link-entity-types`, `link-in-filter`, `many-to-many`, `entity-columns-note`, `alias-collisions`, `metadata-validators` |
+| 4.1 the new store is the source | PER-252 | the full suite: `npm run e2e:full` |
+| 4.2 the old model is removed | PER-253 | all `form-state-*`, `builder-actions`, `unparsed-edits`, `fetchxml-parsing`, `fetchxml-round-trip`, `xml-placement`, `condition-validation`, `alias-collisions`, `execute-query` |
+
 ## Writing a test
 
 Import `test` and `expect` from `e2e/support/fixtures.ts`. The fixtures `app` (the Electron application), `window` (its page), `sandbox` (the validated config) and the automatic `network` check are available. `e2e/support/editor.ts` pastes FetchXML into the editor; typing would make the editor close quotes and brackets. A test that has to restart the app calls `network.closeApp()` and starts the next one with `launchApp()` (see `execute-editor-text.spec.ts`).
@@ -315,6 +387,7 @@ The scenarios for PER-66:
 | Spec | Task | Needs |
 |---|---|---|
 | `aggregate-forms.spec.ts`: a query built only in the forms (Aggregate on the Fetch node, Group by with Date grouping Month, Count rows, an order by the alias) shows the XML and runs with rows; Aggregate on an ordinary query shows the card "1 attribute and 1 order do not fit", Show first opens the order, and fixing the attribute and the order turns Execute on; XML with `groupby` and `aggregate` on one attribute shows "Group by + Count rows (count)" and the error, the XML stays as it was, and choosing Group by keeps one; an order with a column in an aggregate query is an error under Alias and choosing the alias clears it; `dategrouping` without Group by is a warning under the field (no `aria-invalid`, a warning mark in the tree, Execute on); Sum on a text column is an error under Use as and Count rows clears it | PER-66 | metadata of `systemuser`, rows of `systemuser` |
+| `aggregate-forms.spec.ts`: `aggregate="false"` in an ordinary query has no error and no function in the tree and the query runs; in an aggregate query `groupby="false"` next to a function and `aggregate="false"` next to Group by keep one role in the form and the query runs | PER-276 (PER-259) | metadata and rows of `systemuser` |
 
 The scenarios for PER-175:
 
@@ -339,3 +412,9 @@ The scenarios for PER-173:
 | Spec | Task | Needs |
 |---|---|---|
 | `condition-column-compare.spec.ts`: the Value and Column switch (offered for Equal, not for Like, Null and In), Column leaves only `valueof` in the XML and Value only `value`, a condition from the XML with `valueof` opens in the Column mode, the list offers the other columns of the same type and `alias.column` of a link-entity (`pc.` narrows it to the link), the errors under Column (empty, no such column, no such alias, another type), typed text is written to the node only on a pick, Enter or leaving the field, the answer to a text without a match comes before the note about a link-entity without an alias, Like with a `valueof` from the XML is an error and the clear button leaves the Column mode and gives the focus to Value, choosing Like drops the column, a query that compares two columns runs | PER-173 | metadata of `account` and `contact` |
+
+The scenarios for PER-287 (tabs). All of them run on a copy of the profile. The other specs reach the environment, Reload metadata and sign-out through the session menu of the tab (`support/tabs.ts`):
+
+| Spec | Task | Needs |
+|---|---|---|
+| `tabs.spec.ts`: two tabs keep their own queries, a result arrives in a hidden tab while its spinner is on the strip, Execute and Undo act on the tab on screen only; the keys open, switch and close tabs and closing the last one leaves a new tab; signing one tab out leaves the other tab of the account signed in; a start screen left in a hidden tab drops an account signed out meanwhile; two tabs on two environments send their requests each to its own | PER-287 | the profile connected to the sandbox, rows of `systemuser` and `businessunit`; the last test needs `secondEnvironmentUrl` |

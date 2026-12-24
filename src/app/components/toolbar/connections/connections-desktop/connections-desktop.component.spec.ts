@@ -11,6 +11,7 @@ import type { DiscoveryResult } from '../../../../../../shared/discovery';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { EnvironmentDiscovery } from 'src/app/platform/environment-discovery';
 import { SessionService } from 'src/app/services/session.service';
+import { FIRST_SESSION_ID } from '../../../../../../shared/sessions';
 import { NotificationService } from 'src/app/services/notification.service';
 import { ConnectionsDesktopComponent } from './connections-desktop.component';
 
@@ -45,6 +46,7 @@ describe('ConnectionsDesktopComponent', () => {
       setActiveEnvironment: vi.fn().mockName('SessionService.setActiveEnvironment'),
       removeEnvironment: vi.fn().mockName('SessionService.removeEnvironment'),
       signIn: vi.fn().mockName('SessionService.signIn'),
+      signInWithAnotherAccount: vi.fn().mockName('SessionService.signInWithAnotherAccount'),
       connectSignInStarted$: NEVER
     } as unknown as MockedObject<SessionService>;
     authService.getEnvironments.mockReturnValue(of([environment('current'), environment('other')]));
@@ -151,6 +153,27 @@ describe('ConnectionsDesktopComponent', () => {
     fixture.detectChanges();
     expect(element().textContent).toContain('No environments match the search');
   });
+
+  it('asks for the list with the account of the session', async () => {
+    await open();
+
+    expect(discovery.discover).toHaveBeenCalledExactlyOnceWith(FIRST_SESSION_ID);
+  });
+
+  for (const [answer, method] of [
+    [{ success: false, loginRequired: true }, 'signIn'],
+    [{ success: false, signInMayHelp: true, error: 'refused' }, 'signInWithAnotherAccount']
+  ] as const) {
+    it(`signs in with ${method} when the list answers ${JSON.stringify(answer)}`, async () => {
+      discovery.discover.mockResolvedValue(answer);
+      authService[method].mockReturnValue(of({ success: false }));
+      await open();
+
+      button('Sign in')!.click();
+
+      expect(authService[method]).toHaveBeenCalledTimes(1);
+    });
+  }
 
   it('asks for the list on every opening', async () => {
     await open();

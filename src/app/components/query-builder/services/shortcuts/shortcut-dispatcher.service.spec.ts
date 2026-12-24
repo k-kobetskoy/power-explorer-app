@@ -1,9 +1,7 @@
 import type { MockedObject } from 'vitest';
 import { TestBed, fakeAsync, flush, flushMicrotasks, tick } from '@angular/core/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { NodeTreeService } from '../node-tree.service';
-import { QueryRenderService } from '../query-render.service';
-import { QueryHistoryService, HISTORY_SETTLE_MS } from '../query-history.service';
+import { QueryStore } from '../../store/query-store';
 import { provideQueryBuilderTesting } from '../query-builder-test-providers';
 import { QueryNodeData } from '../../models/constants/query-node-data';
 import { ShortcutHintsService } from 'src/app/services/shortcut-hints.service';
@@ -16,17 +14,23 @@ import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from './shortcut-keys.
 import { UnparsedEditsService } from '../unparsed-edits.service';
 import { BuilderUiEventsService } from '../builder-ui-events.service';
 import { AttributeAttriubuteData } from '../../models/constants/attribute-data';
+import { TestQuery, testQuery } from '../query-testing';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { EditorTextService } from '../editor-text.service';
+import { queryText } from '../query-model-testing';
+import { FakeDialogService, registerFakeEditor } from '../unparsed-edits-testing';
 
 describe('ShortcutDispatcherService', () => {
   let dispatcher: ShortcutDispatcherService;
-  let tree: NodeTreeService;
+  let dialog: FakeDialogService;
+  let tree: TestQuery;
   let hint: ShortcutHint | null;
   let builder: HTMLElement;
   let editor: HTMLElement;
   let outside: HTMLElement;
   let announcer: MockedObject<LiveAnnouncer>;
 
-  const entity = () => tree.getNodeTree().value.root.next;
+  const entity = () => tree.root.next;
 
   function press(init: KeyboardEventInit & { key: string }): KeyboardEvent {
     const event = new KeyboardEvent('keydown', { cancelable: true, bubbles: true, ...init });
@@ -51,12 +55,12 @@ describe('ShortcutDispatcherService', () => {
     announcer = {
       announce: vi.fn().mockName('LiveAnnouncer.announce')
     } as unknown as MockedObject<LiveAnnouncer>;
+    dialog = new FakeDialogService();
     TestBed.configureTestingModule({
-      providers: [...provideQueryBuilderTesting(), { provide: HISTORY_SETTLE_MS, useValue: 0 }, { provide: LiveAnnouncer, useValue: announcer }]
+      providers: [...provideQueryBuilderTesting(), { provide: LiveAnnouncer, useValue: announcer }, { provide: HlmDialogService, useValue: dialog }]
     });
-    tree = TestBed.inject(NodeTreeService);
-    TestBed.inject(QueryRenderService);
-    TestBed.inject(QueryHistoryService);
+    tree = testQuery();
+    TestBed.inject(QueryStore);
     dispatcher = TestBed.inject(ShortcutDispatcherService);
     TestBed.inject(ShortcutHintService).hint$.subscribe(value => hint = value);
     hint = null;
@@ -250,7 +254,7 @@ describe('ShortcutDispatcherService', () => {
 
   it('turns the selected node off and on with Ctrl+/', fakeAsync(() => {
     const attribute = tree.addNode(QueryNodeData.Attribute.NodeName, entity());
-    tree.selectedNode$ = attribute;
+    tree.selectedNode = attribute;
     builder.focus();
 
     ctrl('/');
@@ -264,7 +268,7 @@ describe('ShortcutDispatcherService', () => {
   }));
 
   it('does not turn off the entity and says why', () => {
-    tree.selectedNode$ = entity()!;
+    tree.selectedNode = entity()!;
     builder.focus();
 
     ctrl('/');
@@ -495,6 +499,100 @@ describe('ShortcutDispatcherService', () => {
     });
   });
 
+  describe('keys that ask about unparsed edits first (PER-261)', () => {
+    let treeElement: HTMLElement;
+
+    beforeEach(() => {
+      const host = document.createElement('div');
+      host.dataset['pane'] = 'builder';
+      treeElement = document.createElement('div');
+      treeElement.tabIndex = 0;
+      treeElement.setAttribute('data-tree', '');
+      host.appendChild(treeElement);
+      document.body.appendChild(host);
+    });
+
+    afterEach(() => treeElement.parentElement!.remove());
+
+    /** Two attributes, the second one selected, with an Undo step and a Redo step to take. */
+    function prepare(): void {
+      ['a', 'b', 'c'].forEach(name => tree.addNode(QueryNodeData.Attribute.NodeName, entity()).setAttribute(AttributeAttriubuteData.Name, name));
+      tree.selectedNode = entity()!.children[1];
+      treeElement.focus();
+      ctrl('z');
+      tree.selectedNode = entity()!.children[1];
+      TestBed.inject(ShortcutHintService).clear();
+      announcer.announce.mockClear();
+    }
+
+    function typeInEditor(): void {
+      const editorText = TestBed.inject(EditorTextService);
+      editorText.giveTreeText(queryText(tree.root));
+      editorText.publish(queryText(tree.root));
+      registerFakeEditor(TestBed.inject(UnparsedEditsService), editorText);
+      editorText.publish('<fetch />');
+    }
+
+    const keys: [string, () => void, string][] = [
+      ['Ctrl+/', () => ctrl('/'), 'Turn off'],
+      ['Ctrl+D', () => ctrl('d'), 'Duplicate'],
+      ['Alt+Up', () => press({ key: 'ArrowUp', altKey: true }), 'Move up'],
+      ['Delete', () => press({ key: 'Delete' }), 'Delete'],
+      ['Ctrl+Z', () => ctrl('z'), 'Undo'],
+      ['Ctrl+Y', () => ctrl('y'), 'Redo']
+    ];
+
+    for (const [name, pressKey, text] of keys) {
+      it(`says nothing on ${name} while the question is open, and "${text}" after Discard edits`, fakeAsync(() => {
+        prepare();
+        typeInEditor();
+        const before = queryText(tree.root);
+
+        pressKey();
+
+        expect(dialog.questions.length).toBe(1);
+        expect(hint).toBeNull();
+        expect(announcer.announce).not.toHaveBeenCalled();
+
+        dialog.answer('discard');
+        flushMicrotasks();
+
+        expect(queryText(tree.root)).not.toBe(before);
+        expect(hint?.text).toBe(text);
+        expect(announcer.announce).toHaveBeenCalledExactlyOnceWith(text);
+        flush();
+      }));
+
+      for (const answer of ['cancel', 'parse'] as const) {
+        it(`says nothing on ${name} after ${answer}`, fakeAsync(() => {
+          prepare();
+          typeInEditor();
+          const before = queryText(tree.root);
+
+          pressKey();
+          dialog.answer(answer);
+          flush();
+
+          expect(queryText(tree.root)).toBe(before);
+          expect(hint).toBeNull();
+          expect(announcer.announce).not.toHaveBeenCalled();
+        }));
+      }
+    }
+
+    it('shows a refusal at once, with no question', fakeAsync(() => {
+      prepare();
+      tree.selectedNode = entity()!.children[0];
+      typeInEditor();
+
+      press({ key: 'ArrowUp', altKey: true });
+
+      expect(dialog.questions.length).toBe(0);
+      expect(hint?.text).toBe('Already first');
+      flush();
+    }));
+  });
+
   describe('tree keys', () => {
     let treeElement: HTMLElement;
 
@@ -518,7 +616,7 @@ describe('ShortcutDispatcherService', () => {
 
     it('act only when the tree itself has the focus', () => {
       const a = attribute('a');
-      tree.selectedNode$ = entity()!;
+      tree.selectedNode = entity()!;
 
       builder.focus();
       expect(press({ key: 'ArrowDown' }).defaultPrevented).toBe(false);
@@ -531,7 +629,7 @@ describe('ShortcutDispatcherService', () => {
 
     it('delete the selected node with Delete, and say so', fakeAsync(() => {
       const a = attribute('a');
-      tree.selectedNode$ = a;
+      tree.selectedNode = a;
       treeElement.focus();
 
       press({ key: 'Delete' });
@@ -542,7 +640,7 @@ describe('ShortcutDispatcherService', () => {
     }));
 
     it('refuse to delete the fetch', () => {
-      tree.selectedNode$ = tree.getNodeTree().value.root;
+      tree.selectedNode = tree.root;
       treeElement.focus();
 
       press({ key: 'Delete' });
@@ -554,14 +652,14 @@ describe('ShortcutDispatcherService', () => {
     it('duplicate with Ctrl+D and move with Alt+Up', fakeAsync(() => {
       attribute('a');
       const b = attribute('b');
-      tree.selectedNode$ = b;
+      tree.selectedNode = b;
       treeElement.focus();
 
       ctrl('d');
       expect(tree.selectedNode).not.toBe(b);
       expect(hint?.text).toBe('Duplicate');
 
-      tree.selectedNode$ = b;
+      tree.selectedNode = b;
       press({ key: 'ArrowUp', altKey: true });
       expect(entity()!.next).toBe(b);
       expect(hint?.text).toBe('Move up');
