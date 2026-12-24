@@ -1,14 +1,16 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Inject, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Observable, from, of } from 'rxjs';
-import { map, catchError, tap, finalize, switchMap } from 'rxjs/operators';
+import { map, catchError, tap, filter, finalize, switchMap } from 'rxjs/operators';
+import { AccountInfo } from '../models/account-info';
 import { EnvironmentModel } from '../models/environment-model';
 import { NotificationService } from './notification.service';
 import { AuthProvider, LoginResult, TokenResult } from '../platform/auth-provider';
 import { ConnectionStore } from '../platform/connection-store';
 import { ErrorDialogService } from './error-dialog.service';
 import { SessionStore } from './session-store';
+import { SESSION_ID } from './session-id';
 import { ConnectResult, connectFailure } from '../../../shared/connect-environment';
 
 @Injectable()
@@ -23,21 +25,34 @@ export class SessionService {
     private authProvider: AuthProvider,
     private connectionStore: ConnectionStore,
     private notificationService: NotificationService,
-    private errorDialogService: ErrorDialogService
+    private errorDialogService: ErrorDialogService,
+    @Inject(SESSION_ID) readonly sessionId: string
   ) {
     this.initializeListeners();
   }
 
   private initializeListeners(): void {
     // Active environment changes announced by the platform
-    this.connectionStore.activeChanged$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(environment => {
+    this.connectionStore.activeChanged$.pipe(
+      filter(change => change.sessionId === this.sessionId),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(({ environment }) => {
       this.publishEnvironment(environment || null);
     });
 
     // Active account changes announced by the platform
-    this.authProvider.activeAccountChanged$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(account => {
+    this.authProvider.activeAccountChanged$.pipe(
+      filter(change => change.sessionId === this.sessionId),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(({ account }) => {
       this.store.setAccount(account || null);
     });
+
+    // Another session signed this account in: the requests that wait for a sign-in can go again
+    this.authProvider.signInCompleted$.pipe(
+      filter(sessionId => sessionId === this.sessionId),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => this.store.announceSignInCompleted());
   }
 
   // The platform announces a change and the call that caused it returns the same model:
@@ -58,7 +73,7 @@ export class SessionService {
     // Connecting may sign in by itself: no prompt on top of it
     this.signInsInProgress++;
 
-    return from(this.connectionStore.connect(environmentModel)).pipe(
+    return from(this.connectionStore.connect(this.sessionId, environmentModel)).pipe(
       finalize(() => this.signInsInProgress--),
       tap(result => {
         if (result.success) {
@@ -76,14 +91,40 @@ export class SessionService {
 
   /** Emits when connecting goes on to an interactive sign-in */
   get connectSignInStarted$(): Observable<void> {
-    return this.connectionStore.signInStarted$;
+    return this.connectionStore.signInStarted$.pipe(
+      filter(sessionId => sessionId === this.sessionId),
+      map((): void => undefined)
+    );
   }
 
-  /** Signs in an account without choosing an environment */
+  /** Signs in without choosing an environment. A session with an account expects that one */
   signIn(): Observable<LoginResult> {
+    return this.signInWith(() => this.authProvider.signIn(this.sessionId));
+  }
+
+  /** The user picks the account, and the session changes to it */
+  signInWithAnotherAccount(): Observable<LoginResult> {
+    return this.signInWith(() => this.authProvider.signInWithAnotherAccount(this.sessionId));
+  }
+
+  /** Gives the session an account that is signed in already */
+  useAccount(accountId: string): Observable<LoginResult> {
+    return this.signInWith(() => this.authProvider.useAccount(this.sessionId, accountId));
+  }
+
+  getAccounts(): Observable<AccountInfo[]> {
+    return from(this.authProvider.getAccounts());
+  }
+
+  /** For a closed tab. Not a logout: the account stays signed in */
+  closeSession(): Observable<void> {
+    return from(this.authProvider.closeSession(this.sessionId));
+  }
+
+  private signInWith(signIn: () => Promise<LoginResult>): Observable<LoginResult> {
     this.signInsInProgress++;
 
-    return from(this.authProvider.signIn()).pipe(
+    return from(signIn()).pipe(
       finalize(() => this.signInsInProgress--),
       tap(result => {
         if (result.success) {
@@ -105,7 +146,7 @@ export class SessionService {
   }
 
   updateActiveAccount(): void {
-    from(this.authProvider.getActiveAccount())
+    from(this.authProvider.getActiveAccount(this.sessionId))
       .pipe(
         catchError(error => {
           console.error('[DESKTOP-AUTH] Error getting the active account:', error?.message);
@@ -118,7 +159,7 @@ export class SessionService {
   }
 
   updateActiveEnvironment(): void {
-    from(this.connectionStore.getActive()).subscribe(environment => {
+    from(this.connectionStore.getActive(this.sessionId)).subscribe(environment => {
       if (environment) {
         this.publishEnvironment(environment);
       }
@@ -132,7 +173,7 @@ export class SessionService {
     this.signInsInProgress++;
 
     // A failed or abandoned sign-in leaves the active environment and account as they are
-    return from(this.authProvider.login(environmentModel)).pipe(
+    return from(this.authProvider.login(this.sessionId, environmentModel)).pipe(
       finalize(() => this.signInsInProgress--),
       tap(result => {
         if (result.success) {
@@ -179,7 +220,7 @@ export class SessionService {
   getToken(environmentModel: EnvironmentModel): Observable<TokenResult> {
     const unavailable: TokenResult = { success: false, error: 'Could not get an access token' };
 
-    return from(this.authProvider.getToken(environmentModel)).pipe(
+    return from(this.authProvider.getToken(this.sessionId, environmentModel)).pipe(
       catchError(() => of(unavailable))
     );
   }
@@ -188,7 +229,7 @@ export class SessionService {
    * Log the user out
    */
   logout(): Observable<boolean> {
-    return from(this.authProvider.logout()).pipe(
+    return from(this.authProvider.logout(this.sessionId)).pipe(
       tap(() => this.endSession()),
       map(() => true),
       catchError(error => {

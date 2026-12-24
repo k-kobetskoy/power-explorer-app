@@ -33,6 +33,7 @@ import { LinterProviderService } from '../components/query-builder/services/xml-
 import { XmlParseService } from '../components/query-builder/services/xml-parsing-services/xml-parse.service';
 import { QueryStore } from '../components/query-builder/store/query-store';
 import { authHttpInterceptor } from '../services/auth-http-interceptor.service';
+import { SESSION_ID } from '../services/session-id';
 import { CacheStorageService } from '../services/data-sorage/cache-storage.service';
 import { ErrorDialogService } from '../services/error-dialog.service';
 import { SessionStore } from '../services/session-store';
@@ -105,8 +106,9 @@ export const QUERY_TAB_SERVICES: Provider[] = [
  * The providers of the injector of a tab. `HttpClient` is `providedIn: 'root'` in Angular: without its own here a tab
  * would send requests through a client that adds no token.
  */
-export function provideQueryTab(): (Provider | EnvironmentProviders)[] {
+export function provideQueryTab(sessionId: string): (Provider | EnvironmentProviders)[] {
   return [
+    { provide: SESSION_ID, useValue: sessionId },
     provideHttpClient(withXhr(), withInterceptors([authHttpInterceptor])),
     ...QUERY_TAB_SERVICES
   ];

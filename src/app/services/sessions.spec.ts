@@ -1,0 +1,352 @@
+import { DISCOVERY_ORIGIN } from '../../../shared/discovery';
+import {
+  SessionManager, SessionPlatform, SessionRecord, SignInOptions, SignedInAccount,
+  isSessionId, migratedSessions, toSessionRecords
+} from '../../../shared/sessions';
+import type { EnvironmentModel } from '../../../shared/types';
+
+interface PendingSignIn {
+  resource: string;
+  options: SignInOptions;
+  signal: AbortSignal;
+  finish: (account: SignedInAccount) => void;
+}
+
+/** The desktop side of the platform: every account is kept, sign-ins wait until the test finishes them */
+class FakePlatform implements SessionPlatform {
+  accounts: SignedInAccount[] = [];
+  records: SessionRecord[] = [];
+  recent: EnvironmentModel[] = [];
+  readonly signIns: PendingSignIn[] = [];
+  readonly tokenRequests: string[] = [];
+  readonly events: string[] = [];
+  whoAmIStatus = 200;
+
+  signedInAccounts = async () => [...this.accounts];
+  silentToken = async (accountId: string, resource: string) => {
+    this.tokenRequests.push(`${accountId} ${resource}`);
+    return { success: true, accessToken: `${accountId} ${resource}` };
+  };
+  interactiveSignIn = (resource: string, options: SignInOptions, signal: AbortSignal) =>
+    new Promise<SignedInAccount>((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason));
+      this.signIns.push({
+        resource, options, signal,
+        finish: account => {
+          this.accounts = [...this.accounts.filter(other => other.homeAccountId !== account.homeAccountId), account];
+          resolve(account);
+        }
+      });
+    });
+  forgetAccount = async (accountId: string) => {
+    this.accounts = this.accounts.filter(account => account.homeAccountId !== accountId);
+  };
+  sessionRecords = async () => this.records.map(record => ({ ...record }));
+  saveSession = async (record: SessionRecord) => {
+    this.records = [...this.records.filter(other => other.id !== record.id), record];
+  };
+  removeSession = async (sessionId: string) => {
+    this.records = this.records.filter(record => record.id !== sessionId);
+  };
+  recentEnvironments = async () => this.recent;
+  saveRecentEnvironments = async (environments: EnvironmentModel[]) => { this.recent = environments; };
+  onAccountChanged = (sessionId: string, account: SignedInAccount | null) =>
+    this.events.push(`account ${sessionId} ${account?.homeAccountId ?? null}`);
+  onEnvironmentChanged = (sessionId: string, environment: EnvironmentModel | null) =>
+    this.events.push(`environment ${sessionId} ${environment?.friendlyName ?? null}`);
+  onSignInStarted = (sessionId: string) => this.events.push(`sign-in started ${sessionId}`);
+  onSignInCompleted = (sessionId: string) => this.events.push(`sign-in completed ${sessionId}`);
+  fetch = async () => new Response('{}', { status: this.whoAmIStatus });
+}
+
+const account = (name: string): SignedInAccount => ({ name, username: `${name}@example.com`, homeAccountId: name });
+
+const environment = (name: string): EnvironmentModel => ({
+  url: `https://${name}.crm.dynamics.com`,
+  apiUrl: `https://${name}.crm.dynamics.com`,
+  friendlyName: name,
+  urlName: name
+});
+
+describe('session rules', () => {
+  let platform: FakePlatform;
+  let sessions: SessionManager;
+
+  beforeEach(() => {
+    platform = new FakePlatform();
+    sessions = new SessionManager(platform);
+  });
+
+  function session(id: string, accountName: string, environmentName: string): void {
+    if (!platform.accounts.some(other => other.homeAccountId === accountName)) {
+      platform.accounts.push(account(accountName));
+    }
+    platform.records.push({ id, accountId: accountName, environment: environment(environmentName) });
+  }
+
+  const recordOf = (id: string) => platform.records.find(record => record.id === id);
+
+  const accountNames = () => platform.accounts.map(other => other.name);
+
+  /** The sign-in number `index`, once it has been asked for */
+  const signInNumber = (index: number) => vi.waitFor(() => {
+    expect(platform.signIns[index]).toBeDefined();
+    return platform.signIns[index];
+  });
+
+  describe('session ids', () => {
+    it('accepts short names of letters, digits and dashes only', () => {
+      expect(['first', 'a1-B2', 'x'.repeat(64)].every(isSessionId)).toBe(true);
+      expect(['', 'x'.repeat(65), 'a b', 'a/b', '__proto__', 5, null, undefined].some(isSessionId)).toBe(false);
+    });
+
+    it('drops stored records that have no valid id', () => {
+      expect(toSessionRecords([{ id: 'first' }, { id: 'a b' }, null, {}])).toEqual([{ id: 'first' }]);
+      expect(toSessionRecords({ first: {} })).toEqual([]);
+      expect(toSessionRecords(undefined)).toEqual([]);
+    });
+
+    it('changes nothing for an id that is not valid', async () => {
+      session('first', 'ann', 'one');
+
+      expect(await sessions.useAccount('a b', 'ann')).toEqual({ success: false, error: 'Unknown session' });
+      expect((await sessions.signIn('a b')).success).toBe(false);
+      expect((await sessions.connect('a b', environment('one'))).success).toBe(false);
+      await sessions.logout('a b');
+      await sessions.close('a b');
+
+      expect(platform.records.length).toBe(1);
+      expect(platform.signIns).toEqual([]);
+      expect(platform.events).toEqual([]);
+    });
+  });
+
+  describe('settings of an earlier version', () => {
+    it('become the first session', () => {
+      expect(migratedSessions('ann', environment('one')))
+        .toEqual([{ id: 'first', accountId: 'ann', environment: environment('one') }]);
+      expect(migratedSessions('ann', undefined)).toEqual([{ id: 'first', accountId: 'ann' }]);
+      expect(migratedSessions(undefined, environment('one')))
+        .toEqual([{ id: 'first', environment: environment('one') }]);
+    });
+
+    it('give no session when there was neither an account nor an environment', () => {
+      expect(migratedSessions(undefined, undefined)).toEqual([]);
+      expect(migratedSessions('', 'broken')).toEqual([]);
+    });
+  });
+
+  describe('tokens', () => {
+    it('are of the account and the environment of the session', async () => {
+      session('first', 'ann', 'one');
+      session('second', 'bob', 'two');
+
+      expect((await sessions.getToken('first', environment('one'))).accessToken)
+        .toBe(`ann ${environment('one').apiUrl}`);
+      expect((await sessions.getToken('second', environment('two'))).accessToken)
+        .toBe(`bob ${environment('two').apiUrl}`);
+    });
+
+    it('are not given for the environment of another session, a recent one or an unknown session', async () => {
+      session('first', 'ann', 'one');
+      session('second', 'bob', 'two');
+      platform.recent = [environment('three')];
+
+      for (const [id, name] of [['first', 'two'], ['first', 'three'], ['third', 'one']]) {
+        expect((await sessions.getToken(id, environment(name))).success).toBe(false);
+      }
+      expect(platform.tokenRequests).toEqual([]);
+    });
+
+    it('need the account to be signed in still', async () => {
+      session('first', 'ann', 'one');
+      platform.accounts = [];
+
+      expect(await sessions.getToken('first', environment('one'))).toEqual({ success: false, loginRequired: true });
+    });
+
+    it('for discovery are of the account of the session', async () => {
+      session('first', 'ann', 'one');
+
+      expect((await sessions.discoveryToken('first')).accessToken).toBe(`ann ${DISCOVERY_ORIGIN}`);
+      expect((await sessions.discoveryToken('second')).loginRequired).toBe(true);
+    });
+  });
+
+  describe('logout', () => {
+    it('of one of two accounts leaves the other session as it was', async () => {
+      session('first', 'ann', 'one');
+      session('second', 'bob', 'two');
+
+      await sessions.logout('first');
+
+      expect(recordOf('first')).toBeUndefined();
+      expect(recordOf('second')).toBeDefined();
+      expect(accountNames()).toEqual(['bob']);
+      expect(platform.events).toEqual(['account first null', 'environment first null']);
+    });
+
+    it('keeps an account that another session uses, and forgets it with the last one', async () => {
+      session('first', 'ann', 'one');
+      session('second', 'ann', 'two');
+
+      await sessions.logout('first');
+      expect(accountNames()).toEqual(['ann']);
+
+      await sessions.logout('second');
+      expect(accountNames()).toEqual([]);
+    });
+
+    it('is not what closing a session does', async () => {
+      session('first', 'ann', 'one');
+
+      await sessions.close('first');
+
+      expect(platform.records).toEqual([]);
+      expect(accountNames()).toEqual(['ann']);
+    });
+
+    it('keeps the account that another session is connecting with', async () => {
+      session('first', 'ann', 'one');
+
+      const connecting = sessions.connect('second', environment('two'));
+      // the session has no account yet, so it signs in
+      (await signInNumber(0)).finish(account('ann'));
+      await sessions.logout('first');
+
+      expect((await connecting).success).toBe(true);
+      expect(accountNames()).toEqual(['ann']);
+      expect(recordOf('second')!.accountId).toBe('ann');
+    });
+
+    it('cancels the sign-in of its session, and the session stays signed out', async () => {
+      const signingIn = sessions.signIn('first');
+      const signIn = await signInNumber(0);
+
+      await sessions.logout('first');
+
+      expect(signIn.signal.aborted).toBe(true);
+      expect(await signingIn).toEqual({ success: false, error: 'Sign-in was cancelled' });
+      expect(platform.records).toEqual([]);
+    });
+  });
+
+  describe('sign-in', () => {
+    it('of one session does not stop the sign-in of another one', async () => {
+      const first = sessions.signInWithAnotherAccount('first');
+      const second = sessions.signInWithAnotherAccount('second');
+      const earlier = await signInNumber(0);
+      const later = await signInNumber(1);
+
+      later.finish(account('bob'));
+      earlier.finish(account('ann'));
+
+      expect((await first).success).toBe(true);
+      expect((await second).success).toBe(true);
+      expect(earlier.signal.aborted).toBe(false);
+      expect(accountNames().sort()).toEqual(['ann', 'bob']);
+      expect([recordOf('first')!.accountId, recordOf('second')!.accountId].sort()).toEqual(['ann', 'bob']);
+    });
+
+    it('is replaced by another sign-in of the same session', async () => {
+      const first = sessions.signIn('first');
+      const earlier = await signInNumber(0);
+      const second = sessions.signInWithAnotherAccount('first');
+      (await signInNumber(1)).finish(account('ann'));
+
+      expect((await first).success).toBe(false);
+      expect((await second).success).toBe(true);
+      expect(earlier.signal.aborted).toBe(true);
+    });
+
+    it('is joined by a repeated request of the session', async () => {
+      const results = [sessions.signIn('first'), sessions.signIn('first')];
+      (await signInNumber(0)).finish(account('ann'));
+
+      expect((await Promise.all(results)).map(result => result.success)).toEqual([true, true]);
+      expect(platform.signIns.length).toBe(1);
+    });
+
+    it('of a session with an account fills that account in and refuses another one', async () => {
+      session('first', 'ann', 'one');
+
+      const signingIn = sessions.signIn('first');
+      const signIn = await signInNumber(0);
+      signIn.finish(account('bob'));
+
+      expect(signIn.options).toEqual({ loginHint: 'ann@example.com', selectAccount: false });
+      expect(await signingIn).toEqual({
+        success: false, error: 'You signed in as bob@example.com. This tab needs ann@example.com.'
+      });
+      expect(accountNames()).toEqual(['ann']);
+      expect(recordOf('first')!.accountId).toBe('ann');
+    });
+
+    it('keeps a refused account that was signed in before', async () => {
+      session('first', 'ann', 'one');
+      platform.accounts.push(account('bob'));
+
+      const signingIn = sessions.signIn('first');
+      (await signInNumber(0)).finish(account('bob'));
+
+      expect((await signingIn).success).toBe(false);
+      expect(accountNames().sort()).toEqual(['ann', 'bob']);
+    });
+
+    it('with another account lets the user pick and keeps the previous one signed in', async () => {
+      session('first', 'ann', 'one');
+
+      const signingIn = sessions.signInWithAnotherAccount('first');
+      const signIn = await signInNumber(0);
+      signIn.finish(account('bob'));
+
+      expect((await signingIn).success).toBe(true);
+      expect(signIn.options.selectAccount).toBe(true);
+      expect(signIn.options.loginHint).toBeUndefined();
+      expect(recordOf('first')).toEqual({ id: 'first', accountId: 'bob', environment: environment('one') });
+      expect(accountNames().sort()).toEqual(['ann', 'bob']);
+    });
+
+    it('is told to the other sessions of the account', async () => {
+      session('first', 'ann', 'one');
+      session('second', 'ann', 'two');
+      session('third', 'bob', 'two');
+
+      const signingIn = sessions.signIn('first');
+      (await signInNumber(0)).finish(account('ann'));
+      await signingIn;
+
+      expect(platform.events.filter(event => event.startsWith('sign-in completed')))
+        .toEqual(['sign-in completed second']);
+    });
+
+    it('for an environment adds it to the recent ones, and only a Dataverse one is accepted', async () => {
+      const signingIn = sessions.login('first', environment('one'));
+      (await signInNumber(0)).finish(account('ann'));
+
+      expect((await signingIn).success).toBe(true);
+      expect(platform.recent).toEqual([environment('one')]);
+      expect((await sessions.login('first', { ...environment('two'), url: 'https://example.com', apiUrl: 'https://example.com' })).success)
+        .toBe(false);
+      expect(platform.signIns.length).toBe(1);
+    });
+  });
+
+  describe('using a signed-in account', () => {
+    it('gives it to the session without a sign-in', async () => {
+      platform.accounts = [account('ann')];
+
+      expect(await sessions.useAccount('second', 'ann')).toEqual({ success: true, account: account('ann') });
+
+      expect(await sessions.activeAccount('second')).toEqual(account('ann'));
+      expect(platform.events).toEqual(['account second ann']);
+      expect(platform.signIns).toEqual([]);
+    });
+
+    it('fails for an account that is not signed in', async () => {
+      expect(await sessions.useAccount('second', 'bob'))
+        .toEqual({ success: false, error: 'This account is not signed in' });
+      expect(platform.records).toEqual([]);
+    });
+  });
+});

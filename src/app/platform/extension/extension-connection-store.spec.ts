@@ -1,10 +1,10 @@
-import type { Mock, MockedObject } from 'vitest';
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
-import { AccountInfo } from '../../models/account-info';
 import { EnvironmentModel } from '../../models/environment-model';
 import { AuthProvider } from '../auth-provider';
+import { SessionEnvironment } from '../connection-store';
 import { CHROME_API } from './chrome-api';
+import { ExtensionAuthProvider } from './extension-auth-provider';
 import { ExtensionConnectionStore } from './extension-connection-store';
 import { FakeChrome } from './fake-chrome';
 
@@ -17,156 +17,260 @@ describe('ExtensionConnectionStore', () => {
   });
 
   let chrome: FakeChrome;
-  let auth: MockedObject<Pick<AuthProvider, 'getToken' | 'login'>>;
-  let accountChanged: Subject<AccountInfo | null>;
-  let announced: (EnvironmentModel | null)[];
+  let provider: ExtensionAuthProvider;
   let store: ExtensionConnectionStore;
-  let whoAmI: Mock;
-  let restoreSession: Mock;
+  let announced: SessionEnvironment[];
+  let fetchSpy: Mock;
+  /** The account the sign-in window answers with */
+  let signInAs: string;
+  /** Errors of the next refreshes, in order */
+  let refreshErrors: string[];
+  let whoAmIStatus: number;
+  /** Holds back the answer to the WhoAmI that carries a token */
+  let holdWhoAmI: () => Promise<void>;
 
   function createStore(): ExtensionConnectionStore {
     TestBed.resetTestingModule().configureTestingModule({
       providers: [
+        ExtensionAuthProvider,
+        { provide: AuthProvider, useExisting: ExtensionAuthProvider },
         ExtensionConnectionStore,
-        { provide: CHROME_API, useValue: chrome },
-        { provide: AuthProvider, useValue: { ...auth, rememberSession: async () => restoreSession, activeAccountChanged$: accountChanged } }
+        { provide: CHROME_API, useValue: chrome }
       ]
     });
+    provider = TestBed.inject(ExtensionAuthProvider);
     const created = TestBed.inject(ExtensionConnectionStore);
-    created.activeChanged$.subscribe(active => announced.push(active));
+    created.activeChanged$.subscribe(change => announced.push(change));
     return created;
+  }
+
+  function idToken(oid: string): string {
+    const claims = { name: oid, preferred_username: `${oid}@example.com`, oid, tid: 'tid' };
+    return `header.${btoa(JSON.stringify(claims))}.signature`;
+  }
+
+  async function answerToken(params: URLSearchParams): Promise<Response> {
+    const isRefresh = params.get('grant_type') === 'refresh_token';
+    const error = isRefresh ? refreshErrors.shift() : undefined;
+    return new Response(JSON.stringify(error ? { error } : {
+      access_token: 'access',
+      refresh_token: 'refresh',
+      expires_in: 3600,
+      id_token: isRefresh ? undefined : idToken(signInAs)
+    }));
   }
 
   beforeEach(() => {
     chrome = new FakeChrome();
-    auth = {
-      getToken: vi.fn().mockName('AuthProvider.getToken'),
-      login: vi.fn().mockName('AuthProvider.login')
-    };
-    auth.getToken.mockResolvedValue({ success: true, accessToken: 'token' });
-    accountChanged = new Subject();
+    chrome.onWindowOpened = (url, tabId) => chrome.navigate(tabId,
+      `http://localhost:47615/?code=code&state=${new URL(url).searchParams.get('state')}`);
     announced = [];
-    whoAmI = vi.spyOn(window, 'fetch').mockImplementation(async () => new Response('{}'));
-    restoreSession = vi.fn().mockName('restoreSession').mockResolvedValue(undefined);
+    signInAs = 'oid-1';
+    refreshErrors = [];
+    whoAmIStatus = 200;
+    holdWhoAmI = async () => { };
+    fetchSpy = vi.spyOn(window, 'fetch').mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/token')) {
+        return answerToken(init!.body as URLSearchParams);
+      }
+      if ((init!.headers as Record<string, string>)['Authorization']) {
+        await holdWhoAmI();
+      }
+      return new Response('{}', { status: whoAmIStatus });
+    });
     store = createStore();
   });
 
+  function signedIn(sessionId = 'first', oid = 'oid-0'): void {
+    const account = { name: oid, username: `${oid}@example.com`, homeAccountId: `${oid}.tid` };
+    chrome.sessionData[`account:${oid}.tid`] = { refreshToken: `refresh-${oid}`, account };
+    chrome.sessionData[`session:${sessionId}`] = account.homeAccountId;
+  }
+
+  const accountOf = async (sessionId: string) => (await provider.getActiveAccount(sessionId))?.homeAccountId;
+
+  const recentNames = async () => (await store.getEnvironments()).map(saved => saved.friendlyName);
+
+  const windowParams = () => new URL(chrome.createdWindows[0]).searchParams;
+
   it('starts empty', async () => {
     expect(await store.getEnvironments()).toEqual([]);
-    expect(await store.getActive()).toBeNull();
+    expect(await store.getActive('first')).toBeNull();
   });
 
-  it('saves the environment, makes it active and announces it on connect', async () => {
-    expect(await store.connect(environment('one'))).toEqual({ success: true });
+  it('saves the environment, gives it to the session and announces it on connect', async () => {
+    signedIn();
 
-    expect(vi.mocked(whoAmI).mock.lastCall![0]).toBe('https://one.crm.dynamics.com/api/data/v9.2/WhoAmI');
-    expect(await store.getActive()).toEqual(environment('one'));
+    expect(await store.connect('first', environment('one'))).toEqual({ success: true });
+
+    expect(fetchSpy.mock.lastCall![0]).toBe(`${environment('one').apiUrl}/api/data/v9.2/WhoAmI`);
+    expect(await store.getActive('first')).toEqual(environment('one'));
     expect(await store.getEnvironments()).toEqual([environment('one')]);
-    expect(announced).toEqual([environment('one')]);
-    expect(auth.login).not.toHaveBeenCalled();
-    expect(chrome.sessionData).toEqual({});
+    expect(announced).toEqual([{ sessionId: 'first', environment: environment('one') }]);
+    expect(chrome.createdWindows).toEqual([]);
   });
 
-  it('restores the active environment after a restart', async () => {
-    await store.connect(environment('one'));
+  it('restores the environment of the session after a restart', async () => {
+    signedIn();
+    await store.connect('first', environment('one'));
 
-    expect(await createStore().getActive()).toEqual(environment('one'));
+    expect(await createStore().getActive('first')).toEqual(environment('one'));
+  });
+
+  it('keeps an environment for every session and one list of recent ones', async () => {
+    signedIn('first', 'oid-0');
+    signedIn('second', 'oid-2');
+
+    await store.connect('first', environment('one'));
+    await store.connect('second', environment('two'));
+
+    expect(await store.getActive('first')).toEqual(environment('one'));
+    expect(await store.getActive('second')).toEqual(environment('two'));
+    expect(await recentNames()).toEqual(['two', 'one']);
   });
 
   it('lists the most recent first, without duplicates, six at most', async () => {
+    signedIn();
+
     for (const name of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'c']) {
-      await store.connect(environment(name));
+      await store.connect('first', environment(name));
     }
 
-    expect((await store.getEnvironments()).map(saved => saved.friendlyName)).toEqual(['c', 'g', 'f', 'e', 'd', 'b']);
+    expect(await recentNames()).toEqual(['c', 'g', 'f', 'e', 'd', 'b']);
   });
 
-  for (const answer of [{ success: false, loginRequired: true }, { success: false, refused: true }]) {
-    it(`signs in first when the token answer is ${JSON.stringify(answer)}`, async () => {
-      auth.getToken.mockReturnValueOnce(Promise.resolve(answer)).mockReturnValueOnce(Promise.resolve({ success: true, accessToken: 'token' }));
-      auth.login.mockResolvedValue({ success: true });
+  it('signs in when the session has no account and gives it the account', async () => {
+    expect((await store.connect('first', environment('one'))).success).toBe(true);
 
-      expect((await store.connect(environment('one'))).success).toBe(true);
-      expect(auth.login).toHaveBeenCalledExactlyOnceWith(environment('one'));
-    });
-  }
+    expect(windowParams().get('prompt')).toBe('select_account');
+    expect(await accountOf('first')).toBe('oid-1.tid');
+  });
+
+  it('fills in the account of the session when its sign-in has expired', async () => {
+    signedIn();
+    refreshErrors = ['invalid_grant'];
+    signInAs = 'oid-0';
+
+    expect((await store.connect('first', environment('one'))).success).toBe(true);
+
+    expect(windowParams().get('login_hint')).toBe('oid-0@example.com');
+  });
+
+  it('lets the user pick another account after a refusal of the token', async () => {
+    signedIn();
+    refreshErrors = ['invalid_resource'];
+
+    expect((await store.connect('first', environment('one'))).success).toBe(true);
+
+    expect(windowParams().get('prompt')).toBe('select_account');
+    expect(await accountOf('first')).toBe('oid-1.tid');
+  });
 
   it('stays where it was when the sign-in fails', async () => {
-    await store.connect(environment('one'));
-    auth.getToken.mockResolvedValue({ success: false, loginRequired: true });
-    auth.login.mockResolvedValue({ success: false, error: 'closed' });
+    signedIn();
+    await store.connect('first', environment('one'));
+    refreshErrors = ['invalid_grant'];
+    chrome.onWindowOpened = (_url, tabId) => chrome.closeTab(tabId);
 
-    expect((await store.connect(environment('two'))).reason).toBe('sign-in');
+    expect((await store.connect('first', environment('two'))).reason).toBe('sign-in');
 
-    expect(await store.getActive()).toEqual(environment('one'));
-    expect(await store.getEnvironments()).toEqual([environment('one')]);
-    expect(announced).toEqual([environment('one')]);
+    expect(await store.getActive('first')).toEqual(environment('one'));
+    expect(await recentNames()).toEqual(['one']);
+    expect(announced.length).toBe(1);
   });
 
   it('does not connect on another token error', async () => {
-    auth.getToken.mockResolvedValue({ success: false, error: 'offline' });
+    signedIn();
+    refreshErrors = ['temporarily_unavailable'];
 
-    expect(await store.connect(environment('one'))).toEqual({ success: false, reason: 'token', error: 'offline' });
-    expect(auth.login).not.toHaveBeenCalled();
-    expect(await store.getActive()).toBeNull();
+    expect(await store.connect('first', environment('one'))).toEqual(
+      { success: false, reason: 'token', error: 'Could not get an access token (temporarily_unavailable).' });
+    expect(chrome.createdWindows).toEqual([]);
+    expect(await store.getActive('first')).toBeNull();
   });
 
   it('accepts Dataverse addresses only', async () => {
     const foreign = { ...environment('one'), url: 'https://example.com', apiUrl: 'https://example.com' };
 
-    expect((await store.connect(foreign)).reason).toBe('invalid-url');
-    expect(auth.getToken).not.toHaveBeenCalled();
+    expect((await store.connect('first', foreign)).reason).toBe('invalid-url');
+    expect(fetchSpy).not.toHaveBeenCalled();
     expect(chrome.localData).toEqual({});
   });
 
-  it('changes nothing and brings the account back when the environment refuses it', async () => {
-    await store.connect(environment('one'));
-    whoAmI.mockImplementation(async () => new Response('{}', { status: 403 }));
+  it('keeps the environment and the account of the session when another environment refuses it', async () => {
+    signedIn();
+    await store.connect('first', environment('one'));
+    refreshErrors = ['invalid_resource'];
+    whoAmIStatus = 403;
 
-    expect((await store.connect(environment('two'))).reason).toBe('access-denied');
+    expect((await store.connect('first', environment('two'))).reason).toBe('access-denied');
 
-    expect(restoreSession).toHaveBeenCalledTimes(1);
-    expect(await store.getActive()).toEqual(environment('one'));
-    expect(await store.getEnvironments()).toEqual([environment('one')]);
-    expect(announced).toEqual([environment('one')]);
+    expect(await store.getActive('first')).toEqual(environment('one'));
+    expect(await accountOf('first')).toBe('oid-0.tid');
+    expect(await recentNames()).toEqual(['one']);
   });
 
-  it('lets only the latest of two connects change the environment', async () => {
-    const first = store.connect(environment('one'));
-    const second = store.connect(environment('two'));
+  it('leaves a session that had no account signed in when the environment refuses it', async () => {
+    whoAmIStatus = 403;
+
+    expect((await store.connect('first', environment('one'))).reason).toBe('access-denied');
+
+    expect(await accountOf('first')).toBe('oid-1.tid');
+    expect(await store.getActive('first')).toBeNull();
+  });
+
+  it('lets only the latest of two connects of a session change it', async () => {
+    signedIn();
+
+    const first = store.connect('first', environment('one'));
+    const second = store.connect('first', environment('two'));
 
     expect((await first).reason).toBe('superseded');
     expect((await second).success).toBe(true);
-    expect(await store.getEnvironments()).toEqual([environment('two')]);
+    expect(await recentNames()).toEqual(['two']);
   });
 
-  it('removes a saved environment and keeps the others and the active one', async () => {
-    await store.connect(environment('one'));
-    await store.connect(environment('two'));
+  it('keeps an account that a connecting session is about to take when its other session logs out', async () => {
+    signedIn('first', 'oid-0');
+    signInAs = 'oid-0';
+    let release!: () => void;
+    const reached = new Promise<void>(arrived => holdWhoAmI = () => {
+      arrived();
+      return new Promise<void>(resolve => release = resolve);
+    });
+
+    const connecting = store.connect('second', environment('two'));
+    await reached;
+    await provider.logout('first');
+    release();
+
+    expect((await connecting).success).toBe(true);
+    expect(await accountOf('second')).toBe('oid-0.tid');
+  });
+
+  it('keeps the sessions connected when a recent environment is removed', async () => {
+    signedIn('first', 'oid-0');
+    signedIn('second', 'oid-0');
+    await store.connect('first', environment('one'));
+    await store.connect('second', environment('two'));
 
     await store.remove(environment('one'));
 
-    expect(await store.getEnvironments()).toEqual([environment('two')]);
-    expect(await store.getActive()).toEqual(environment('two'));
+    expect(await recentNames()).toEqual(['two']);
+    expect(await store.getActive('first')).toEqual(environment('one'));
   });
 
-  it('disconnects on logout and keeps the saved environments', async () => {
-    await store.connect(environment('one'));
+  it('disconnects the session on logout and keeps the recent environments', async () => {
+    signedIn();
+    await store.connect('first', environment('one'));
 
-    accountChanged.next(null);
-    await new Promise(resolve => setTimeout(resolve));
+    await provider.logout('first');
 
-    expect(await store.getActive()).toBeNull();
-    expect(await store.getEnvironments()).toEqual([environment('one')]);
-    expect(announced).toEqual([environment('one'), null]);
-  });
-
-  it('stays connected when an account signs in', async () => {
-    await store.connect(environment('one'));
-
-    accountChanged.next({ name: 'Tester' });
-    await new Promise(resolve => setTimeout(resolve));
-
-    expect(await store.getActive()).toEqual(environment('one'));
+    expect(await store.getActive('first')).toBeNull();
+    expect(await recentNames()).toEqual(['one']);
+    expect(announced).toEqual([
+      { sessionId: 'first', environment: environment('one') },
+      { sessionId: 'first', environment: null }
+    ]);
   });
 });

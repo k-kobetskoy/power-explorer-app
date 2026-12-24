@@ -23,8 +23,8 @@ import { XmlExecutorService } from '../components/query-builder/services/xml-exe
 import { QueryStore } from '../components/query-builder/store/query-store';
 import { AccountInfo } from '../models/account-info';
 import { EnvironmentModel } from '../models/environment-model';
-import { AuthProvider } from '../platform/auth-provider';
-import { ConnectionStore } from '../platform/connection-store';
+import { AuthProvider, SessionAccount } from '../platform/auth-provider';
+import { ConnectionStore, SessionEnvironment } from '../platform/connection-store';
 import { DefaultTopService } from '../services/default-top.service';
 import { DuplicateAttributesService } from '../services/duplicate-attributes.service';
 import { ErrorDialogService } from '../services/error-dialog.service';
@@ -32,6 +32,7 @@ import { MetadataCacheSettingsService } from '../services/metadata-cache-setting
 import { ResultHeaderTypeService } from '../services/result-header-type.service';
 import { ResultValueFormatService } from '../services/result-value-format.service';
 import { SessionStore } from '../services/session-store';
+import { SessionService } from '../services/session.service';
 import { ShortcutHintsService } from '../services/shortcut-hints.service';
 import { SkipValidationExecuteSourceService } from '../services/skip-validation-execute-source.service';
 import { ThemeService } from '../services/theme.service';
@@ -59,8 +60,8 @@ function fakeSession(name: string) {
   const url = `https://${name}.example.com`;
   const environment: EnvironmentModel = { url, apiUrl: url, friendlyName: `Environment ${name}`, urlName: name };
   const account: AccountInfo = { name: `User ${name}`, username: `${name}@example.com`, homeAccountId: name };
-  const environmentChanged$ = new Subject<EnvironmentModel | null>();
-  const accountChanged$ = new Subject<AccountInfo | null>();
+  const environmentChanged$ = new Subject<SessionEnvironment>();
+  const accountChanged$ = new Subject<SessionAccount>();
 
   return {
     name,
@@ -74,7 +75,8 @@ function fakeSession(name: string) {
         useValue: {
           getActiveAccount: async () => account,
           getToken: async () => ({ success: true, accessToken: `token-${name}` }),
-          activeAccountChanged$: accountChanged$
+          activeAccountChanged$: accountChanged$,
+          signInCompleted$: NEVER
         }
       },
       {
@@ -141,7 +143,7 @@ describe('QueryTabs', () => {
 
   async function openTab(name: string): Promise<OpenTab> {
     const session = fakeSession(name);
-    const tab = tabs.open(session.providers);
+    const tab = tabs.open(name, session.providers);
     const opened: OpenTab = {
       tab,
       session,
@@ -261,14 +263,59 @@ describe('QueryTabs', () => {
       expect(service(tab, SessionStore).account).toEqual(tab.session.account);
     }
 
-    a.session.accountChanged$.next(null);
-    a.session.environmentChanged$.next(null);
+    a.session.accountChanged$.next({ sessionId: 'a', account: null });
+    a.session.environmentChanged$.next({ sessionId: 'a', environment: null });
     await settle();
 
     expect(service(a, SessionStore).environment).toBeNull();
     expect(service(a, SessionStore).account).toBeNull();
     expect(service(b, SessionStore).environment).toEqual(b.session.environment);
     expect(service(b, SessionStore).account).toEqual(b.session.account);
+  });
+
+  it('gives every session of one shared platform its own events and tokens', async () => {
+    const shared = fakeSession('shared');
+    const asked: string[] = [];
+    const signInCompleted$ = new Subject<string>();
+    const providers = [
+      {
+        provide: AuthProvider,
+        useValue: {
+          getActiveAccount: async () => shared.account,
+          getToken: async (sessionId: string) => {
+            asked.push(sessionId);
+            return { success: true, accessToken: `token-${sessionId}` };
+          },
+          activeAccountChanged$: shared.accountChanged$,
+          signInCompleted$
+        }
+      },
+      shared.providers[1],
+      provideHttpClientTesting()
+    ];
+    const [a, b] = ['one', 'two'].map(id => tabs.open(id, providers));
+    await settle();
+    const completed: string[] = [];
+    for (const tab of [a, b]) {
+      const id = tab === a ? 'one' : 'two';
+      tab.injector.get(SessionStore).signInCompleted$.subscribe(() => completed.push(id));
+    }
+
+    shared.accountChanged$.next({ sessionId: 'one', account: null });
+    shared.environmentChanged$.next({ sessionId: 'two', environment: null });
+    signInCompleted$.next('two');
+    // the completed sign-in makes the second tab load its metadata again
+    asked.length = 0;
+    for (const tab of [a, b]) {
+      tab.injector.get(SessionService).getToken(shared.environment).subscribe();
+    }
+
+    expect(a.injector.get(SessionStore).account).toBeNull();
+    expect(a.injector.get(SessionStore).environment).toEqual(shared.environment);
+    expect(b.injector.get(SessionStore).account).toEqual(shared.account);
+    expect(b.injector.get(SessionStore).environment).toBeNull();
+    expect(completed).toEqual(['two']);
+    expect(asked).toEqual(['one', 'two']);
   });
 
   it('loads metadata from the environment of the tab that needs it, into the tab', async () => {

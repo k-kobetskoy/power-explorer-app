@@ -5,6 +5,7 @@ import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angul
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, NEVER } from 'rxjs';
+import { FIRST_SESSION_ID } from '../../../shared/sessions';
 import { EnvironmentModel } from '../models/environment-model';
 import { AuthProvider, TokenResult } from '../platform/auth-provider';
 import { ConnectionStore } from '../platform/connection-store';
@@ -22,7 +23,7 @@ describe('AuthHttpInterceptor with a fake AuthProvider', () => {
   };
   const API_URL = `${environment.url}/api/data/v9.2/accounts`;
 
-  let getToken: Mock<(environment: EnvironmentModel) => Promise<TokenResult>>;
+  let getToken: Mock<(sessionId: string, environment: EnvironmentModel) => Promise<TokenResult>>;
   let client: HttpClient;
   let http: HttpTestingController;
 
@@ -34,7 +35,7 @@ describe('AuthHttpInterceptor with a fake AuthProvider', () => {
         provideHttpClient(withXhr(), withInterceptors([authHttpInterceptor])),
         provideHttpClientTesting(),
         { provide: SessionStore, useValue: sessionOf(environment) },
-        { provide: AuthProvider, useValue: { getToken, activeAccountChanged$: NEVER } },
+        { provide: AuthProvider, useValue: { getToken, activeAccountChanged$: NEVER, signInCompleted$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: {
             showError: vi.fn().mockName('ErrorDialogService.showError')
@@ -59,7 +60,7 @@ describe('AuthHttpInterceptor with a fake AuthProvider', () => {
 
     const request = http.expectOne(API_URL).request;
 
-    expect(getToken).toHaveBeenCalledExactlyOnceWith(environment);
+    expect(getToken).toHaveBeenCalledExactlyOnceWith(FIRST_SESSION_ID, environment);
     expect(request.headers.get('Authorization')).toBe('Bearer fake-token');
   });
 

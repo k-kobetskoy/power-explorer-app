@@ -11,6 +11,7 @@ import { ErrorDialogService } from './error-dialog.service';
 import { NotificationService } from './notification.service';
 import { AccountInfo } from '../models/account-info';
 import { CacheStorageService } from './data-sorage/cache-storage.service';
+import { FIRST_SESSION_ID } from '../../../shared/sessions';
 
 describe('SessionService sign-in prompt', () => {
   const environment = { url: 'https://org.crm.dynamics.com', friendlyName: 'Test' } as EnvironmentModel;
@@ -36,7 +37,7 @@ describe('SessionService sign-in prompt', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: SessionStore, useValue: session },
-        { provide: AuthProvider, useValue: { login, activeAccountChanged$: NEVER } },
+        { provide: AuthProvider, useValue: { login, activeAccountChanged$: NEVER, signInCompleted$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: dialog },
         { provide: NotificationService, useValue: {
@@ -75,7 +76,7 @@ describe('SessionService sign-in prompt', () => {
     answer(true);
     service.offerSignIn(environment);
 
-    expect(login).toHaveBeenCalledExactlyOnceWith(environment);
+    expect(login).toHaveBeenCalledExactlyOnceWith(FIRST_SESSION_ID, environment);
     expect(dialog.showError).toHaveBeenCalledTimes(1);
 
     finishLogin({ success: false });
@@ -100,7 +101,7 @@ describe('SessionService logout', () => {
       TestBed.configureTestingModule({
         providers: [
           { provide: SessionStore, useValue: session },
-          { provide: AuthProvider, useValue: { logout, activeAccountChanged$: NEVER } },
+          { provide: AuthProvider, useValue: { logout, activeAccountChanged$: NEVER, signInCompleted$: NEVER } },
           { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
           { provide: ErrorDialogService, useValue: {} },
           { provide: NotificationService, useValue: {
@@ -129,7 +130,7 @@ describe('SessionService signIn', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: SessionStore, useValue: session },
-        { provide: AuthProvider, useValue: { signIn: () => Promise.resolve({ success: true, account: signedIn }), activeAccountChanged$: NEVER } },
+        { provide: AuthProvider, useValue: { signIn: () => Promise.resolve({ success: true, account: signedIn }), activeAccountChanged$: NEVER, signInCompleted$: NEVER } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: {} },
         { provide: NotificationService, useValue: {
