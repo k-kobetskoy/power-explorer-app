@@ -1,0 +1,89 @@
+import { Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, Subject, filter, merge } from 'rxjs';
+import { parse } from '../components/query-builder/core/parse';
+import { render } from '../components/query-builder/core/render';
+import { BuilderCommandsService } from '../components/query-builder/services/builder-commands.service';
+import { EditorTextService } from '../components/query-builder/services/editor-text.service';
+import { UnparsedEditsService } from '../components/query-builder/services/unparsed-edits.service';
+import { newNodeId } from '../components/query-builder/store/node-id';
+import { QueryStore } from '../components/query-builder/store/query-store';
+import { SessionStore } from '../services/session-store';
+import { TabActivity } from './tab-activity';
+import { TabScreen } from './tab-screen';
+import { SavedTab } from './tab-storage';
+
+/** What one tab keeps for the next start, and how it comes back */
+@Injectable()
+export class TabMemory {
+  private readonly activity = inject(TabActivity);
+  private readonly screen = inject(TabScreen);
+  private readonly session = inject(SessionStore);
+  private readonly store = inject(QueryStore);
+  private readonly editorText = inject(EditorTextService);
+  private readonly unparsedEdits = inject(UnparsedEditsService);
+  private readonly commands = inject(BuilderCommandsService);
+
+  private shownAt = 0;
+  /** Until the session is read, the tab does not know what it has: the stored entry stays as it is */
+  private ready = false;
+  private readonly ready$ = new Subject<void>();
+
+  /** Emits when what `entry` returns may have changed */
+  readonly changes$: Observable<unknown>;
+
+  constructor() {
+    this.activity.active$.pipe(filter(Boolean), takeUntilDestroyed()).subscribe(() => this.shownAt = Date.now());
+    this.changes$ = merge(
+      this.ready$, this.activity.active$, this.screen.name$, this.session.environment$, this.session.account$,
+      this.store.tree$, this.editorText.text$);
+  }
+
+  /** Puts back the query of a saved tab. A query that cannot be read goes to the editor as it is */
+  restore({ shownAt, xml, unparsed }: SavedTab): void {
+    this.shownAt = shownAt;
+    let text = unparsed;
+    if (xml) {
+      const result = parse(xml, { unknownAttributes: 'warning', newId: newNodeId });
+      if ('errors' in result) {
+        text ??= xml;
+      } else {
+        this.store.restore(result.tree);
+      }
+    }
+    if (text !== undefined) {
+      this.editorText.restore(text);
+    }
+    if (xml || text !== undefined) {
+      this.screen.keepBuilder();
+    }
+  }
+
+  /** The session of the tab has been read */
+  loaded(): void {
+    this.ready = true;
+    this.ready$.next();
+  }
+
+  /** What to keep of the tab. Null when there is nothing to come back to, undefined while that is not known yet */
+  entry(position: number): SavedTab | null | undefined {
+    const { name } = this.screen;
+    if (!this.ready || name === 'loading') {
+      return undefined;
+    }
+    const xml = this.store.isUntouched ? '' : render(this.store.state.tree).text;
+    // A tab that was not shown has no editor: its text is still the one that was restored
+    const unparsed = this.unparsedEdits.hasEdits ? this.editorText.text : this.editorText.restored;
+    if (!this.session.account && !this.session.environment && !xml && unparsed === null) {
+      return null;
+    }
+    return { position, shownAt: this.shownAt, screen: name, xml, ...(unparsed !== null && { unparsed }) };
+  }
+
+  /** A field of a form applies its text as the focus leaves, which a closing page does not wait for */
+  applyTypedText(): void {
+    if (this.activity.active && !this.unparsedEdits.hasEdits) {
+      this.commands.leaveFormField();
+    }
+  }
+}

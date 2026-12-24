@@ -84,7 +84,8 @@ describe('ExtensionConnectionStore', () => {
   function signedIn(sessionId = 'first', oid = 'oid-0'): void {
     const account = { name: oid, username: `${oid}@example.com`, homeAccountId: `${oid}.tid` };
     chrome.sessionData[`account:${oid}.tid`] = { refreshToken: `refresh-${oid}`, account };
-    chrome.sessionData[`session:${sessionId}`] = account.homeAccountId;
+    chrome.localData[`session:${sessionId}`] =
+      { accountId: account.homeAccountId, accountName: account.name, username: account.username };
   }
 
   const accountOf = async (sessionId: string) => (await provider.getActiveAccount(sessionId))?.homeAccountId;

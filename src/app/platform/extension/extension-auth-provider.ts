@@ -33,6 +33,9 @@ const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
 // The same split as the desktop app makes (electron/auth-handler.ts)
 const LOGIN_REQUIRED_ERROR_CODES = ['invalid_grant', 'interaction_required', 'consent_required', 'login_required'];
 
+/** The account of a session, in `chrome.storage.local`: it names the account after the browser was closed */
+type SessionAccountEntry = Required<Pick<SessionRecord, 'accountId'>> & Pick<SessionRecord, 'accountName' | 'username'>;
+
 /** A signed-in account. `chrome.storage.session` never reaches the disk */
 interface AccountEntry {
   refreshToken: string;
@@ -51,7 +54,7 @@ interface TokenResponseBody {
 /**
  * Sign-in with authorization code + PKCE in a browser window, tokens straight from the token endpoint.
  * Refresh tokens are in `chrome.storage.session`, one entry per account; what a session is connected to is its
- * account there and its environment in `chrome.storage.local`. Access tokens stay in the memory of this page.
+ * account and its environment in `chrome.storage.local`. Access tokens stay in the memory of this page.
  * Tokens are never logged. The session rules are in shared/sessions.ts.
  */
 @Injectable()
@@ -122,17 +125,17 @@ export class ExtensionAuthProvider extends AuthProvider implements SessionPlatfo
     return this.sessions.close(sessionId);
   }
 
-  /** A second page (a duplicated browser tab) must not close the sessions of the first one */
-  startSession(): Promise<string> {
-    // Only one page at a time looks for a session to take
+  /** A second page (a duplicated browser tab) must not take the sessions of the first one */
+  startSession(tabIds: string[]): Promise<string[]> {
+    // Only one page at a time looks for sessions to take
     return this.locks.request(START_LOCK, async () => {
       const { held = [] } = await this.locks.query();
       const inUse = held.map(lock => lock.name!)
         .filter(name => name.startsWith(SESSION_LOCK_PREFIX))
         .map(name => name.slice(SESSION_LOCK_PREFIX.length));
-      const sessionId = await this.sessions.start(new Set(inUse));
-      await this.lockSession(sessionId);
-      return sessionId;
+      const sessionIds = await this.sessions.start(tabIds, new Set(inUse));
+      await Promise.all(sessionIds.map(sessionId => this.claimSession(sessionId)));
+      return sessionIds;
     });
   }
 
@@ -229,28 +232,28 @@ export class ExtensionAuthProvider extends AuthProvider implements SessionPlatfo
 
   async sessionRecords(): Promise<SessionRecord[]> {
     await this.migrate();
-    const [accounts, environments] = await Promise.all(
-      [this.chrome.storage.session.get(null), this.chrome.storage.local.get(null)]);
+    const stored = await this.chrome.storage.local.get(null);
     const records = new Map<string, SessionRecord>();
     const record = (id: string): SessionRecord => records.get(id) ?? records.set(id, { id }).get(id)!;
 
-    for (const key of Object.keys(accounts).filter(key => key.startsWith(SESSION_PREFIX))) {
-      record(key.slice(SESSION_PREFIX.length)).accountId = accounts[key];
+    for (const key of Object.keys(stored).filter(key => key.startsWith(SESSION_PREFIX))) {
+      Object.assign(record(key.slice(SESSION_PREFIX.length)), stored[key] as SessionAccountEntry);
     }
-    for (const key of Object.keys(environments).filter(key => key.startsWith(ENVIRONMENT_PREFIX))) {
-      record(key.slice(ENVIRONMENT_PREFIX.length)).environment = environments[key];
+    for (const key of Object.keys(stored).filter(key => key.startsWith(ENVIRONMENT_PREFIX))) {
+      record(key.slice(ENVIRONMENT_PREFIX.length)).environment = stored[key];
     }
     return [...records.values()];
   }
 
-  async saveSession({ id, accountId, environment }: SessionRecord): Promise<void> {
+  async saveSession({ id, accountId, accountName, username, environment }: SessionRecord): Promise<void> {
     await this.migrate();
     if (accountId || environment) {
-      await this.lockSession(id);
+      await this.claimSession(id);
     }
+    const account: SessionAccountEntry = { accountId: accountId!, accountName, username };
     await (accountId
-      ? this.chrome.storage.session.set({ [SESSION_PREFIX + id]: accountId })
-      : this.chrome.storage.session.remove(SESSION_PREFIX + id));
+      ? this.chrome.storage.local.set({ [SESSION_PREFIX + id]: account })
+      : this.chrome.storage.local.remove(SESSION_PREFIX + id));
     await (environment
       ? this.chrome.storage.local.set({ [ENVIRONMENT_PREFIX + id]: environment })
       : this.chrome.storage.local.remove(ENVIRONMENT_PREFIX + id));
@@ -286,7 +289,7 @@ export class ExtensionAuthProvider extends AuthProvider implements SessionPlatfo
   }
 
   /** Resolves once the lock is held. It stays held until the page is closed */
-  private lockSession(sessionId: string): Promise<void> {
+  claimSession(sessionId: string): Promise<void> {
     if (this.lockedSessions.has(sessionId)) {
       return Promise.resolve();
     }

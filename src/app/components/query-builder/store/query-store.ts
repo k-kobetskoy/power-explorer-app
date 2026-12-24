@@ -9,7 +9,7 @@ import { indexOf } from '../core/tree-index';
 import { AttributeNames } from '../models/constants/attribute-names';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { newNodeId } from './node-id';
-import { ChangeOrigin, QueryHistory } from './query-history';
+import { ChangeOrigin, QueryHistory, sameQuery } from './query-history';
 
 export interface DispatchOptions {
   /** The epoch the form of the command was built in. The command is dropped when the query was replaced since. */
@@ -33,6 +33,7 @@ export class QueryStore implements OnDestroy {
   private readonly defaultTop = inject(DefaultTopService);
 
   private current = this.initialState();
+  private readonly startTree = this.current.tree;
   /** Nodes made by "add" whose form was not closed yet: the form does not show their missing values. */
   private readonly newNodes = new Set([this.current.selectedId]);
   private readonly history = new QueryHistory(this.current);
@@ -129,6 +130,20 @@ export class QueryStore implements OnDestroy {
   replaceTree(tree: ModelNode): void {
     this.assertIdle();
     this.publish(this.history.replace(this.current, tree));
+  }
+
+  /** Puts back the query of an earlier run. This one starts with it: there is nothing to undo. */
+  restore(tree: ModelNode): void {
+    this.assertIdle();
+    const next = this.history.replace(this.current, tree);
+    this.history.clear();
+    this.publish(next);
+  }
+
+  /** Whether the query is the one a new tab starts with. */
+  get isUntouched(): boolean {
+    // Also the start with another default top, which may have been set since
+    return sameQuery(this.current.tree, this.startTree) || sameQuery(this.current.tree, this.initialState().tree);
   }
 
   undo(): void {

@@ -316,7 +316,9 @@ describe('session rules', () => {
       expect((await signingIn).success).toBe(true);
       expect(signIn.options.selectAccount).toBe(true);
       expect(signIn.options.loginHint).toBeUndefined();
-      expect(recordOf('first')).toEqual({ id: 'first', accountId: 'bob', environment: environment('one') });
+      expect(recordOf('first')).toEqual({
+        id: 'first', accountId: 'bob', accountName: 'bob', username: 'bob@example.com', environment: environment('one')
+      });
       expect(accountNames().sort()).toEqual(['ann', 'bob']);
     });
 
@@ -380,48 +382,94 @@ describe('session rules', () => {
   });
 
   describe('the start of the app', () => {
+    const recordIds = () => platform.records.map(record => record.id).sort();
+
     it('opens the first session when there is none', async () => {
-      expect(await sessions.start()).toBe(FIRST_SESSION_ID);
+      expect(await sessions.start([])).toEqual([FIRST_SESSION_ID]);
     });
 
-    it('keeps the first session and drops the others, without signing their accounts out', async () => {
+    it('opens the sessions of the saved tabs in their order, then the others, and drops none', async () => {
       session('b', 'bob', 'two');
       session(FIRST_SESSION_ID, 'ann', 'one');
 
-      expect(await sessions.start()).toBe(FIRST_SESSION_ID);
+      // 'blank' is a tab without a connection: it has no record
+      expect(await sessions.start(['blank', FIRST_SESSION_ID])).toEqual(['blank', FIRST_SESSION_ID, 'b']);
 
-      expect(platform.records.map(record => record.id)).toEqual([FIRST_SESSION_ID]);
-      expect(accountNames().sort()).toEqual(['ann', 'bob']);
+      expect(recordIds()).toEqual(['b', FIRST_SESSION_ID]);
     });
 
-    it('keeps another session when the first one was closed, one with an environment before others', async () => {
-      platform.records.push({ id: 'b', accountId: 'bob' });
-      session('c', 'ann', 'one');
-
-      expect(await sessions.start()).toBe('c');
-
-      expect(platform.records.map(record => record.id)).toEqual(['c']);
+    it('takes no id that is not valid and none twice', async () => {
+      expect(await sessions.start(['a b', 5, 'c', 'c'])).toEqual(['c']);
+      expect(await sessions.start('c')).toEqual([FIRST_SESSION_ID]);
     });
 
     it('leaves the sessions of another page alone and takes none of them', async () => {
       session(FIRST_SESSION_ID, 'ann', 'one');
       session('b', 'ann', 'two');
 
-      const opened = await sessions.start(new Set([FIRST_SESSION_ID]));
+      const opened = await sessions.start([FIRST_SESSION_ID, 'blank'], new Set([FIRST_SESSION_ID, 'blank']));
 
-      expect(opened).toBe('b');
-      expect(platform.records.map(record => record.id).sort()).toEqual(['b', FIRST_SESSION_ID]);
+      expect(opened).toEqual(['b']);
+      expect(recordIds()).toEqual(['b', FIRST_SESSION_ID]);
     });
 
     it('gives a new session id when another page holds every session', async () => {
       session(FIRST_SESSION_ID, 'ann', 'one');
 
-      const opened = await sessions.start(new Set([FIRST_SESSION_ID]));
+      const [opened] = await sessions.start([], new Set([FIRST_SESSION_ID]));
 
       expect(opened).not.toBe(FIRST_SESSION_ID);
       expect(isSessionId(opened)).toBe(true);
-      expect(platform.records.map(record => record.id)).toEqual([FIRST_SESSION_ID]);
+      expect(recordIds()).toEqual([FIRST_SESSION_ID]);
     });
+
+    it('names the accounts of the records of an earlier version', async () => {
+      session('first', 'ann', 'one');
+
+      await sessions.start([]);
+
+      expect(recordOf('first'))
+        .toEqual({ id: 'first', accountId: 'ann', accountName: 'ann', username: 'ann@example.com', environment: environment('one') });
+    });
+  });
+
+  describe('an account that is not signed in any more', () => {
+    beforeEach(() => {
+      platform.records.push({
+        id: 'first', accountId: 'ann', accountName: 'Ann', username: 'ann@example.com', environment: environment('one')
+      });
+    });
+
+    it('is still named, and a token needs a sign-in', async () => {
+      expect(await sessions.activeAccount('first')).toEqual({ homeAccountId: 'ann', name: 'Ann', username: 'ann@example.com' });
+      expect(await sessions.getToken('first', environment('one'))).toEqual({ success: false, loginRequired: true });
+    });
+
+    it('is the one a sign-in of the session expects', async () => {
+      const signingIn = sessions.login('first', environment('one'));
+      const signIn = await signInNumber(0);
+      signIn.finish(account('bob'));
+
+      expect((await signingIn).error).toBe('You signed in as bob@example.com. This tab needs ann@example.com.');
+      expect(signIn.options.loginHint).toBe('ann@example.com');
+      expect(accountNames()).toEqual([]);
+    });
+
+    it('is expected by a connect to another environment too', async () => {
+      const connecting = sessions.connect('first', environment('two'));
+      const signIn = await signInNumber(0);
+      signIn.finish(account('bob'));
+
+      expect((await connecting).success).toBe(false);
+      expect(signIn.options.loginHint).toBe('ann@example.com');
+      expect(recordOf('first')!.accountId).toBe('ann');
+    });
+  });
+
+  it('gives no environment that is not a Dataverse one', async () => {
+    platform.records.push({ id: 'first', environment: { ...environment('one'), url: 'https://example.com' } });
+
+    expect(await sessions.activeEnvironment('first')).toBeNull();
   });
 
   describe('using a signed-in account', () => {

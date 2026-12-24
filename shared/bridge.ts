@@ -77,7 +77,7 @@ export interface ElectronAuthAPI {
     getToken: (sessionId: string, environmentModel: EnvironmentModel) => Promise<TokenResponse>;
     logout: (sessionId: string) => Promise<GenericResponse>;
     closeSession: (sessionId: string) => Promise<GenericResponse>;
-    startSession: () => Promise<string>;
+    startSession: (tabIds: string[]) => Promise<string[]>;
     getActiveAccount: (sessionId: string) => Promise<AccountInfo | null>;
 }
 

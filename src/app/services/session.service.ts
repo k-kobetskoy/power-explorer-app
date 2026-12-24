@@ -2,7 +2,8 @@ import { DestroyRef, Inject, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { BehaviorSubject, Observable, from, of } from 'rxjs';
-import { map, catchError, tap, filter, finalize, switchMap, distinctUntilChanged, take } from 'rxjs/operators';
+import { map, catchError, tap, filter, finalize, switchMap, distinctUntilChanged, take, takeUntil } from 'rxjs/operators';
+import { SignInState } from '../tabs/sign-in-state';
 import { AccountInfo } from '../models/account-info';
 import { EnvironmentModel } from '../models/environment-model';
 import { NotificationService } from './notification.service';
@@ -23,6 +24,9 @@ export class SessionService {
   private readonly signInsInProgress = new BehaviorSubject(0);
   private readonly destroyRef = inject(DestroyRef);
   private readonly attention = inject(TabAttention);
+  private readonly signInState = inject(SignInState);
+  /** The stored connection is being checked: the result is told by a bar, not by a dialog */
+  private checkingSignIn = false;
 
   /** Whether a connect or a sign-in of this session is running */
   readonly connecting$: Observable<boolean> = this.signInsInProgress.pipe(map(count => count > 0), distinctUntilChanged());
@@ -60,6 +64,15 @@ export class SessionService {
       filter(sessionId => sessionId === this.sessionId),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(() => this.store.announceSignInCompleted());
+
+    this.store.signInCompleted$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.signInState.set(false));
+
+    this.signInState.asked$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.store.environment) {
+        this.offerSignIn(this.store.environment, true);
+      }
+    });
   }
 
   // The platform announces a change and the call that caused it returns the same model:
@@ -71,6 +84,7 @@ export class SessionService {
       && current?.friendlyName === environment?.friendlyName;
 
     if (!unchanged) {
+      this.signInState.set(false);
       this.store.setEnvironment(environment);
     }
   }
@@ -85,6 +99,8 @@ export class SessionService {
       tap(result => {
         if (result.success) {
           this.publishEnvironment(environmentModel);
+          // Also for the environment the tab had already
+          this.signInState.set(false);
           this.notificationService.showSuccess(`Connected to ${environmentModel.friendlyName}`);
         } else if (result.reason !== 'superseded') {
           this.attention.hold(CONNECTION_FAILED);
@@ -161,16 +177,38 @@ export class SessionService {
   }
 
   updateActiveAccount(): void {
-    from(this.authProvider.getActiveAccount(this.sessionId))
-      .pipe(
-        catchError(error => {
-          console.error('[DESKTOP-AUTH] Error getting the active account:', error?.message);
-          return of(null);
-        })
-      )
-      .subscribe(account => {
-        this.store.setAccount(account);
-      });
+    this.loadActiveAccount().subscribe();
+  }
+
+  /** Publishes the account of the session and returns it */
+  loadActiveAccount(): Observable<AccountInfo | null> {
+    return from(this.authProvider.getActiveAccount(this.sessionId)).pipe(
+      catchError(error => {
+        console.error('[DESKTOP-AUTH] Error getting the active account:', error?.message);
+        return of(null);
+      }),
+      tap(account => this.store.setAccount(account))
+    );
+  }
+
+  /**
+   * Publishes the stored environment and asks for a token, without any sign-in page, to tell whether the tab needs
+   * a sign-in. A network failure does not say that it does.
+   */
+  restoreConnection(): Observable<EnvironmentModel | null> {
+    // Before the environment is published: the requests that follow it must not open a dialog
+    this.checkingSignIn = true;
+    return this.updateActiveEnvironment().pipe(
+      tap(environment => environment ? this.checkSignIn(environment) : this.checkingSignIn = false));
+  }
+
+  private checkSignIn(environment: EnvironmentModel): void {
+    this.getToken(environment).pipe(
+      takeUntil(this.store.signInCompleted$),
+      finalize(() => this.checkingSignIn = false),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(result =>
+      this.signInState.set(!!result.loginRequired && this.store.environment?.apiUrl === environment.apiUrl));
   }
 
   /** Publishes the stored environment of the session and returns it */
@@ -191,17 +229,9 @@ export class SessionService {
    * Initiate the login process
    */
   login(environmentModel: EnvironmentModel): Observable<boolean> {
-    this.countSignIns(1);
-
-    // A failed or abandoned sign-in leaves the active environment and account as they are
-    return from(this.authProvider.login(this.sessionId, environmentModel)).pipe(
-      finalize(() => this.countSignIns(-1)),
+    return this.signInTo(environmentModel).pipe(
       tap(result => {
         if (result.success) {
-          this.store.setAccount(result.account ?? null);
-          // The requests that were waiting for this sign-in send themselves again. If the user moved
-          // to another environment or logged out meanwhile, they follow that instead
-          this.store.announceSignInCompleted();
           this.notificationService.showSuccess(`Successfully logged in to ${environmentModel.friendlyName}`);
         } else {
           this.notificationService.showError(`Login failed: ${result.error || 'Unknown error'}`);
@@ -215,11 +245,33 @@ export class SessionService {
     );
   }
 
+  /** `login` without the toasts: the caller shows the outcome */
+  signInTo(environmentModel: EnvironmentModel): Observable<LoginResult> {
+    this.countSignIns(1);
+
+    // A failed or abandoned sign-in leaves the active environment and account as they are
+    return from(this.authProvider.login(this.sessionId, environmentModel)).pipe(
+      finalize(() => this.countSignIns(-1)),
+      tap(result => {
+        if (result.success) {
+          this.store.setAccount(result.account ?? null);
+          // The requests that were waiting for this sign-in send themselves again. If the user moved
+          // to another environment or logged out meanwhile, they follow that instead
+          this.store.announceSignInCompleted();
+        }
+      })
+    );
+  }
+
   /**
    * Ask the user to sign in again. Does nothing while a prompt is open or a sign-in is running,
-   * so any number of failed requests produce one prompt.
+   * so any number of failed requests produce one prompt. A tab that says it in a bar asks only
+   * for what the user did (`asked`).
    */
-  offerSignIn(environmentModel: EnvironmentModel): void {
+  offerSignIn(environmentModel: EnvironmentModel, asked = false): void {
+    if (!asked && (this.checkingSignIn || this.signInState.isNeeded)) {
+      return;
+    }
     if (this.signInPromptOpen || this.signInsInProgress.value > 0) {
       return;
     }

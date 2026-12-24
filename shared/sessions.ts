@@ -12,7 +12,7 @@ import { dataverseOrigin, toEnvironmentModel } from './dataverse-hosts';
 import { DISCOVERY_ORIGIN } from './discovery';
 import type { AccountInfo, AuthResponse, EnvironmentModel, TokenResponse } from './types';
 
-/** The session the app opens at start. The id is kept, so a reload or a restart goes on with the same session */
+/** The session of the first tab when nothing is stored, and of the one that earlier versions kept */
 export const FIRST_SESSION_ID = 'first';
 
 export const UNKNOWN_SESSION_ERROR = 'Unknown session';
@@ -23,8 +23,18 @@ export type SignedInAccount = AccountInfo & { homeAccountId: string };
 export interface SessionRecord {
     id: string;
     accountId?: string;
+    /** The two name the account also while it is not signed in */
+    accountName?: string;
+    username?: string;
     environment?: EnvironmentModel;
 }
+
+const accountFields = ({ homeAccountId, name, username }: SignedInAccount) =>
+    ({ accountId: homeAccountId, accountName: name, username });
+
+/** The account as its record remembers it, for one that is not signed in */
+const rememberedAccount = ({ accountId, accountName, username }: SessionRecord): SignedInAccount | undefined =>
+    accountId ? { homeAccountId: accountId, name: accountName, username } : undefined;
 
 export interface SignInOptions {
     /** The user name the sign-in page fills in */
@@ -104,30 +114,30 @@ export class SessionManager {
     constructor(private readonly platform: SessionPlatform) { }
 
     /**
-     * The session the app opens at start. The others of the earlier run are dropped as closed tabs.
-     * `inUse` names the sessions of other running pages of the app: they are neither taken nor dropped.
+     * The sessions this page of the app can open as tabs, in order: those of the saved tabs (`tabIds`), then the
+     * stored ones without a saved tab. Nothing is dropped. `inUse` names the sessions of other running pages of the
+     * app: they are left alone. Never empty.
      */
-    async start(inUse: ReadonlySet<string> = new Set()): Promise<string> {
-        const free = (await this.platform.sessionRecords()).filter(record => !inUse.has(record.id));
-        const kept = free.find(record => record.id === FIRST_SESSION_ID)
-            ?? free.find(record => record.environment)
-            ?? free[0];
+    async start(tabIds: unknown, inUse: ReadonlySet<string> = new Set()): Promise<string[]> {
+        const records = await this.platform.sessionRecords();
+        const saved = Array.isArray(tabIds) ? tabIds.filter(isSessionId) : [];
+        const ids = [...new Set([...saved, ...records.map(record => record.id)])].filter(id => !inUse.has(id));
 
-        for (const record of free) {
-            if (record !== kept) {
-                await this.close(record.id);
-            }
+        await this.nameAccounts(records.filter(record => ids.includes(record.id)));
+        if (ids.length) {
+            return ids;
         }
-        return kept?.id ?? (inUse.has(FIRST_SESSION_ID) ? crypto.randomUUID() : FIRST_SESSION_ID);
+        return [inUse.has(FIRST_SESSION_ID) ? crypto.randomUUID() : FIRST_SESSION_ID];
     }
 
+    /** The account of the session. While it is not signed in, as its record remembers it */
     async activeAccount(sessionId: string): Promise<SignedInAccount | null> {
-        const accountId = (await this.record(sessionId))?.accountId;
-        return accountId ? await this.signedIn(accountId) : null;
+        const record = await this.record(sessionId);
+        return record ? await this.accountOf(record) ?? null : null;
     }
 
     async activeEnvironment(sessionId: string): Promise<EnvironmentModel | null> {
-        return (await this.record(sessionId))?.environment ?? null;
+        return toEnvironmentModel((await this.record(sessionId))?.environment);
     }
 
     /** A token for the environment of the session, and for no other one. Silent only */
@@ -205,7 +215,8 @@ export class SessionManager {
         const attempt = this.nextAttempt(sessionId);
         const claim = this.claim(sessionId);
         try {
-            const previousId = (await this.record(sessionId))?.accountId;
+            const previous = await this.record(sessionId);
+            const previousId = previous?.accountId;
             claim.accountId = previousId;
             let account: SignedInAccount | null = null;
             /** The account that this attempt signed in for the first time */
@@ -220,7 +231,7 @@ export class SessionManager {
                 },
                 signIn: async () => {
                     // After a refusal another account may be the one that is needed
-                    const expected = refused || !claim.accountId ? undefined : await this.signedIn(claim.accountId);
+                    const expected = refused || !previous ? undefined : await this.accountOf(previous);
                     const known = await this.platform.signedInAccounts();
                     account = await this.signInExpecting(claim, environment.apiUrl, expected, refused);
                     if (!known.some(other => other.homeAccountId === claim.accountId)) {
@@ -247,7 +258,10 @@ export class SessionManager {
                 return result;
             }
 
-            await this.platform.saveSession({ ...record, id: sessionId, accountId: claim.accountId, environment });
+            const connected = claim.accountId ? await this.signedIn(claim.accountId) : null;
+            await this.platform.saveSession({
+                ...record, id: sessionId, accountId: claim.accountId, ...(connected && accountFields(connected)), environment
+            });
             await this.addRecentEnvironment(environment);
             if (account) {
                 this.platform.onAccountChanged(sessionId, account);
@@ -289,6 +303,25 @@ export class SessionManager {
         return (await this.platform.signedInAccounts()).find(account => account.homeAccountId === accountId) ?? null;
     }
 
+    private async accountOf(record: SessionRecord): Promise<SignedInAccount | undefined> {
+        return record.accountId ? await this.signedIn(record.accountId) ?? rememberedAccount(record) : undefined;
+    }
+
+    // Records of an earlier version hold the account id only
+    private async nameAccounts(records: SessionRecord[]): Promise<void> {
+        const unnamed = records.filter(record => record.accountId && !record.username);
+        if (!unnamed.length) return;
+
+        // Without the list the tabs still open: they are named at the next start
+        const accounts = await this.platform.signedInAccounts().catch((): SignedInAccount[] => []);
+        for (const record of unnamed) {
+            const account = accounts.find(other => other.homeAccountId === record.accountId);
+            if (account) {
+                await this.platform.saveSession({ ...record, ...accountFields(account) });
+            }
+        }
+    }
+
     private async tokenFor(accountId: string | undefined, resource: string): Promise<TokenResponse> {
         if (!accountId || !await this.signedIn(accountId)) {
             return { success: false, loginRequired: true };
@@ -303,8 +336,8 @@ export class SessionManager {
 
         const claim = this.claim(sessionId);
         try {
-            const accountId = another ? undefined : (await this.record(sessionId))?.accountId;
-            const expected = accountId ? await this.signedIn(accountId) : undefined;
+            const record = another ? undefined : await this.record(sessionId);
+            const expected = record ? await this.accountOf(record) : undefined;
             const account = await this.signInExpecting(claim, resource, expected, another);
             await this.assignAccount(sessionId, account);
             return { success: true, account };
@@ -366,7 +399,7 @@ export class SessionManager {
 
     private async assignAccount(sessionId: string, account: SignedInAccount): Promise<void> {
         const record = await this.record(sessionId);
-        await this.platform.saveSession({ ...record, id: sessionId, accountId: account.homeAccountId });
+        await this.platform.saveSession({ ...record, id: sessionId, ...accountFields(account) });
         this.platform.onAccountChanged(sessionId, account);
     }
 

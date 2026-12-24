@@ -188,7 +188,7 @@ class AuthHandler implements SessionPlatform {
             }));
 
         // The window asks on every load, a reload included, before it opens its first tab
-        handleTrusted(IpcChannels.SESSION_START, (): Promise<string> => this.sessions.start());
+        handleTrusted(IpcChannels.SESSION_START, (event, tabIds: unknown): Promise<string[]> => this.sessions.start(tabIds));
 
         // Handle get active account request
         handleTrusted(IpcChannels.AUTH_GET_ACTIVE_ACCOUNT, async (event, sessionId: string): Promise<AccountInfo | null> => {

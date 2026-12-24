@@ -1,5 +1,7 @@
 import { ComponentRef, EnvironmentInjector, EnvironmentProviders, Provider, ViewContainerRef, createEnvironmentInjector } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, forkJoin } from 'rxjs';
+import { TabMemory } from './tab-memory';
+import { SavedTab } from './tab-storage';
 import { QueryTabPageComponent } from './query-tab-page.component';
 import { ScreenName, TabScreen } from './tab-screen';
 import { focusKeepingListClosed } from '../components/query-builder/control-panel/query-forms/helpers/clear-field';
@@ -57,25 +59,40 @@ export class QueryTabs {
   }
 
   /**
-   * Creates a tab of a session and shows it. `overrides` replace providers of the tab. With `stored` the screen is
-   * chosen once the session is read: the builder when it has an environment, the start screen when it has none.
+   * Creates a tab of a session and shows it, unless it is opened `hidden`. `overrides` replace providers of the tab.
+   * With `stored` the screen is chosen once the session is read: the builder when it has an environment, the start
+   * screen when it has none. A `saved` tab comes back with its query, on the screen it had.
    */
-  open(sessionId: string, overrides: (Provider | EnvironmentProviders)[] = [], screen: ScreenName | 'stored' = 'builder'): QueryTab {
-    if (this.shown) this.hide(this.shown);
+  open(sessionId: string, overrides: (Provider | EnvironmentProviders)[] = [], screen: ScreenName | 'stored' = 'builder',
+    { saved, hidden = false }: { saved?: SavedTab, hidden?: boolean } = {}): QueryTab {
+    if (!hidden && this.shown) this.hide(this.shown);
 
     const injector = createEnvironmentInjector([provideQueryTab(sessionId), overrides], this.parent);
+    // Before the services that act on the tab on screen are made
+    if (hidden) injector.get(TabActivity).setActive(false);
     const tabScreen = injector.get(TabScreen);
-    tabScreen.show(screen === 'stored' ? 'loading' : screen);
+    tabScreen.show(screen === 'stored' || saved ? 'loading' : screen);
+    const memory = injector.get(TabMemory);
+    if (saved) memory.restore(saved);
     const session = injector.get(SessionService);
-    session.updateActiveAccount();
-    session.updateActiveEnvironment().subscribe(environment => {
-      if (tabScreen.name === 'loading') tabScreen.show(environment ? 'builder' : 'start');
+    forkJoin([session.loadActiveAccount(), session.restoreConnection()]).subscribe(([, environment]) => {
+      if (tabScreen.name === 'loading') {
+        // Without an environment only the start screen or the builder the user chose to work in
+        const wanted = saved ? saved.screen : 'start';
+        tabScreen.show(environment ? 'builder' : wanted);
+      }
+      memory.loaded();
     });
 
     const page = this.outlet.createComponent(QueryTabPageComponent, { environmentInjector: injector });
     const tab = new QueryTab(sessionId, injector, page);
     this.tabs.add(tab);
-    this.shown = tab;
+    if (hidden) {
+      // Before the first change detection: nothing of the page is made, and nothing asks for data, until it is shown
+      this.outlet.detach(this.outlet.indexOf(page.hostView));
+    } else {
+      this.shown = tab;
+    }
     this.publish();
     return tab;
   }

@@ -19,6 +19,9 @@ import { ConnectionsDesktopComponent } from '../components/toolbar/connections/c
 import { BuilderCommandsService } from '../components/query-builder/services/builder-commands.service';
 import { MetadataSnapshotService } from '../components/query-builder/services/metadata-snapshot.service';
 import { QueryActionsService } from '../components/query-builder/services/shortcuts/query-actions.service';
+import { UnparsedEditsService } from '../components/query-builder/services/unparsed-edits.service';
+import { SAVED_TAB_PREFIX } from './tab-storage';
+import { SignInState } from './sign-in-state';
 import { ShortcutHint, ShortcutHintService } from '../components/query-builder/services/shortcuts/shortcut-hint.service';
 import { ShortcutKeysService } from '../components/query-builder/services/shortcuts/shortcut-keys.service';
 import { XmlExecutorService } from '../components/query-builder/services/xml-executor.service';
@@ -78,7 +81,8 @@ function fakeSession(name: string) {
       {
         provide: AuthProvider,
         useValue: {
-          startSession: async () => name,
+          startSession: async () => [name],
+          claimSession: async () => {},
           getActiveAccount: async () => account,
           getToken: async () => ({ success: true, accessToken: `token-${name}` }),
           activeAccountChanged$: accountChanged$,
@@ -890,6 +894,28 @@ describe('QueryTabs', () => {
       expect(startButton(session.account.username!)).toBeDefined();
     });
 
+    it('signs in any account after "Change account" when none is signed in', async () => {
+      const expectedAccount = vi.fn(async () => ({ success: false }));
+      const anyAccount = vi.fn(async () => ({ success: true, account: session.account }));
+      await addTab();
+      const row = startButton(session.account.username!);
+      // As after a restart: the tab has its account, and nobody is signed in
+      accounts = [];
+      row.click();
+      await rest();
+      Object.assign(auth, { signIn: expectedAccount, signInWithAnotherAccount: anyAccount });
+
+      startButton('Change account').click();
+      await rest();
+      expect(startScreen().textContent).not.toContain('Sign in with another account');
+      startButton('Sign in').click();
+      await rest();
+
+      expect(anyAccount).toHaveBeenCalled();
+      expect(expectedAccount).not.toHaveBeenCalled();
+      expect(startScreen().querySelector('h1')!.textContent).toBe('Pick an environment');
+    });
+
     it('reads the accounts again when the start screen comes back on screen', async () => {
       await addTab();
       strip()[0].click();
@@ -969,5 +995,302 @@ describe('QueryTabs', () => {
       expect(Array.from(menu.querySelectorAll('[role="menuitem"]'), item => item.textContent!.trim()))
         .toEqual(['Change environment…', 'Reload metadata', 'Sign out of this tab']);
     });
+  });
+
+  describe('after a restart', () => {
+    let page: ApplicationRef;
+    let element: HTMLElement;
+    let component: ComponentRef<QueryTabHostComponent>;
+    let session: FakeSession;
+    /** The sessions that have the account, and those that have the environment */
+    let withAccount: Set<string>;
+    let withEnvironment: Set<string>;
+    let expired: boolean;
+    let signInCompleted$: Subject<string>;
+
+    beforeEach(() => {
+      session = fakeSession('route');
+      withAccount = new Set(['route']);
+      withEnvironment = new Set(['route']);
+      expired = false;
+      signInCompleted$ = new Subject<string>();
+      const [auth, connections] = session.providers.slice(0, 2).map(provider => (provider as { useValue: object }).useValue);
+      Object.assign(auth, {
+        startSession: async (ids: string[]) => ids.length ? ids : ['route'],
+        closeSession: async () => { },
+        getActiveAccount: async (id: string) => withAccount.has(id) ? session.account : null,
+        getAccounts: async () => [session.account],
+        getToken: async () => expired
+          ? { success: false, loginRequired: true }
+          : { success: true, accessToken: 'token' },
+        login: async (id: string) => {
+          expired = false;
+          withAccount.forEach(other => other !== id && signInCompleted$.next(other));
+          return { success: true, account: session.account };
+        },
+        signInCompleted$
+      });
+      Object.assign(connections, { getActive: async (id: string) => withEnvironment.has(id) ? session.environment : null });
+    });
+
+    afterEach(() => stop());
+
+    async function rest(): Promise<void> {
+      await wait(60);
+      await page.whenStable();
+    }
+
+    async function start(): Promise<void> {
+      element = document.body.appendChild(document.createElement('app-query-tab-host'));
+      element.style.cssText = 'display: block; height: 800px';
+      page = await createApplication({ providers: [appConfig.providers, session.providers] });
+      component = page.bootstrap(QueryTabHostComponent, element);
+      await rest();
+    }
+
+    function stop(): void {
+      if (element.isConnected) {
+        // As a closing window does it
+        window.dispatchEvent(new Event('pagehide'));
+        page.destroy();
+        element.remove();
+      }
+    }
+
+    async function restart(): Promise<void> {
+      stop();
+      await start();
+    }
+
+    const openTabs = () => component.instance['tabs'].list.tabs;
+    const inTab = <T>(index: number, type: Type<T>) => openTabs()[index].injector.get(type);
+    const strip = () => element.querySelectorAll<HTMLButtonElement>('app-tab-strip [role="tab"]');
+    const selected = () => Array.from(strip(), tab => tab.getAttribute('aria-selected') === 'true');
+    const dots = () => Array.from(strip(), tab => tab.querySelector('.tab-dot')?.getAttribute('data-kind') ?? null);
+    const bar = () => element.querySelector('app-sign-in-bar');
+    const entityOf = (index: number) => queryText({ store: inTab(index, QueryStore) } as OpenTab);
+    const editorIn = (index: number) =>
+      EditorView.findFromDOM(openTabs()[index].element.querySelector<HTMLElement>('.cm-editor')!)!;
+    const signInDialog = () => Array.from(document.querySelectorAll('[role="dialog"]'))
+      .find(dialog => dialog.textContent!.includes('Sign in required'));
+
+    async function select(index: number): Promise<void> {
+      strip()[index].click();
+      await rest();
+    }
+
+    function name(index: number, entity: string): void {
+      const store = inTab(index, QueryStore);
+      store.dispatch(setAttribute(store.state.tree.children[0].id, 'name', entity));
+    }
+
+    async function addBuilderTab(): Promise<void> {
+      element.querySelector<HTMLButtonElement>('.strip-button')!.click();
+      await rest();
+      Array.from(element.querySelectorAll<HTMLButtonElement>('app-start-screen button'))
+        .find(button => button.textContent!.includes('Continue without an environment'))!.click();
+      await rest();
+    }
+
+    async function openTwoQueries(): Promise<void> {
+      await start();
+      name(0, 'account');
+      await addBuilderTab();
+      name(1, 'contact');
+      await rest();
+    }
+
+    it('brings the tabs back with their queries, the one that was on screen shown', async () => {
+      await openTwoQueries();
+      await select(0);
+
+      await restart();
+
+      expect(selected()).toEqual([true, false]);
+      expect(entityOf(0)).toContain('name="account"');
+      expect(entityOf(1)).toContain('name="contact"');
+      expect(inTab(0, QueryStore).canUndo).toBe(false);
+      expect(inTab(1, QueryStore).canUndo).toBe(false);
+      // The hidden tab has no page yet
+      expect(document.querySelectorAll('app-query-builder').length).toBe(1);
+    });
+
+    it('keeps a tab that was not opened through another restart', async () => {
+      await openTwoQueries();
+      await select(0);
+
+      await restart();
+      await restart();
+      await select(1);
+
+      expect(entityOf(1)).toContain('name="contact"');
+      expect(openTabs()[1].element.querySelector('app-query-builder')).not.toBeNull();
+    });
+
+    it('does not bring back a closed tab', async () => {
+      await openTwoQueries();
+
+      element.querySelectorAll<HTMLButtonElement>('.tab-close')[1].click();
+      await wait(400);
+      await restart();
+
+      expect(strip().length).toBe(1);
+      expect(entityOf(0)).toContain('name="account"');
+    });
+
+    it('keeps the text of the editor that was not parsed, also in a tab that was not opened again', async () => {
+      await openTwoQueries();
+      await select(0);
+      const editor = editorIn(0);
+      editor.dispatch({ changes: { from: editor.state.doc.length, insert: '\n<!-- not parsed' }, userEvent: 'input.type' });
+      await select(1);
+
+      await restart();
+      await restart();
+      await select(0);
+
+      expect(editorIn(0).state.doc.toString()).toContain('<!-- not parsed');
+      expect(entityOf(0)).toContain('name="account"');
+      expect(inTab(0, UnparsedEditsService).hasEdits).toBe(true);
+    });
+
+    it('keeps a tab without an environment on the screen it had', async () => {
+      await openTwoQueries();
+
+      await restart();
+
+      expect(selected()).toEqual([false, true]);
+      expect(element.querySelector('app-start-screen')).toBeNull();
+      expect(entityOf(1)).toContain('name="contact"');
+      expect(bar()).toBeNull();
+    });
+
+    it('starts with the other tabs when a saved one cannot be read', async () => {
+      await openTwoQueries();
+      stop();
+      const [first] = Object.keys(localStorage).filter(key => key.startsWith(SAVED_TAB_PREFIX))
+        .filter(key => key.endsWith('route'));
+      localStorage.setItem(first, '{"xml":');
+
+      await start();
+
+      expect(strip().length).toBe(1);
+      expect(entityOf(0)).toContain('name="contact"');
+    });
+
+    it('says in a bar that the sign-in expired and asks only when the user runs the query', async () => {
+      await start();
+      name(0, 'account');
+      await rest();
+      expired = true;
+
+      await restart();
+
+      expect(bar()!.textContent).toContain('Sign in to continue with Environment route');
+      expect(bar()!.textContent).toContain('route@example.com');
+      expect(signInDialog()).toBeUndefined();
+
+      inTab(0, QueryActionsService).get('execute')!.run();
+      await rest();
+
+      expect(signInDialog()).toBeDefined();
+    });
+
+    it('marks the hidden tabs that need the sign-in, and one sign-in clears all of them', async () => {
+      await openTwoQueries();
+      const second = openTabs()[1].id;
+      withAccount.add(second);
+      withEnvironment.add(second);
+      await select(0);
+      expired = true;
+
+      await restart();
+
+      expect(dots()).toEqual([null, 'waits']);
+      await select(1);
+      await select(0);
+      expect(dots()).toEqual([null, 'waits']);
+
+      bar()!.querySelector('button')!.click();
+      await rest();
+
+      expect(bar()).toBeNull();
+      // A dot of another kind may be there: the metadata of this page gets no answer
+      expect(dots()).not.toContain('waits');
+      expect(inTab(1, SignInState).isNeeded).toBe(false);
+    });
+
+    /** Presses the button of the bar with the keys in mind, and holds the sign-in until the test answers it */
+    async function pressSignIn(): Promise<{ button: HTMLButtonElement, answer: (success: boolean) => Promise<void> }> {
+      let resolve: (result: object) => void;
+      const auth = (session.providers[0] as { useValue: object }).useValue;
+      Object.assign(auth, { login: () => new Promise(done => resolve = done) });
+      await start();
+      name(0, 'account');
+      await rest();
+      expired = true;
+      await restart();
+
+      const button = bar()!.querySelector('button')!;
+      button.focus();
+      button.click();
+      await rest();
+
+      return {
+        button,
+        answer: async success => {
+          expired = !success;
+          resolve(success ? { success, account: session.account } : { success, error: 'Refused' });
+          await rest();
+          if (success) {
+            await closeMetadataError();
+          }
+        }
+      };
+    }
+
+    const tree = () => openTabs()[0].element.querySelector<HTMLElement>('[data-tree]');
+
+    /** The metadata of this page gets no answer: the dialog that says so holds the focus until it is closed */
+    async function closeMetadataError(): Promise<void> {
+      const close = await vi.waitFor(() => {
+        const button = document.querySelector<HTMLButtonElement>('app-error-dialog button');
+        expect(button).not.toBeNull();
+        return button!;
+      }, { timeout: 4000 });
+      close.click();
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+      await rest();
+    }
+
+    it('gives the focus back to the button of the bar after a sign-in that failed', async () => {
+      const { button, answer } = await pressSignIn();
+
+      await answer(false);
+
+      expect(bar()!.textContent).toContain('Refused');
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('moves the focus to the query tree after a sign-in from the bar', async () => {
+      const { answer } = await pressSignIn();
+
+      await answer(true);
+
+      expect(bar()).toBeNull();
+      expect(document.activeElement).toBe(tree());
+    });
+
+    for (const success of [true, false]) {
+      it(`leaves the focus where the user moved it while a sign-in that ${success ? 'succeeds' : 'fails'} was running`, async () => {
+        const { answer } = await pressSignIn();
+        const elsewhere = element.querySelector<HTMLElement>('.strip-button')!;
+        elsewhere.focus();
+
+        await answer(success);
+
+        expect(document.activeElement).toBe(elsewhere);
+      });
+    }
   });
 });

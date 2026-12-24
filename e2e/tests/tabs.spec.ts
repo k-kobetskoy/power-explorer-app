@@ -1,7 +1,7 @@
 import { Page, Route } from '@playwright/test';
 import { loadQuery, runSystemUserQuery, treeRow } from '../support/builder';
 import { editorText } from '../support/editor';
-import { CONNECT_WAIT, availableEnvironments, environmentLabel } from '../support/environments';
+import { CONNECT_WAIT, newTabOn } from '../support/environments';
 import { expect, refusedExternalLinks, test } from '../support/fixtures';
 import { QUERY_REQUEST, logRequests } from '../support/requests';
 import { activeTab, environmentName, expectEnvironment, openSessionMenu, signOut, tabs } from '../support/tabs';
@@ -13,22 +13,6 @@ const newTabButton = (window: Page) => window.getByRole('button', { name: 'New t
 const startScreen = (window: Page) => window.locator('app-start-screen');
 const resultRows = (window: Page) => window.locator('tr.result-row');
 const openView = (window: Page, name: 'Xml' | 'Result') => window.locator('button.view-tab', { hasText: name }).click();
-
-/** Opens a tab for the account that is signed in and connects it to the environment */
-async function newTabOn(window: Page, origin: string, name: string): Promise<void> {
-  await newTabButton(window).click();
-  await startScreen(window).getByRole('list', { name: 'Signed in' }).getByRole('button').first().click();
-
-  const section = await availableEnvironments(startScreen(window));
-  const entry = section.getByRole('listitem').filter({ hasText: environmentLabel(origin) }).first();
-  if (await entry.count() === 0 || /\(disabled\)/.test(await entry.innerText())) {
-    test.skip(true, `The ${name} is not offered to the signed-in account.`);
-  }
-  await entry.getByRole('button', { name: environmentLabel(origin) }).click();
-
-  await expect(startScreen(window)).toHaveCount(0, { timeout: CONNECT_WAIT });
-  await expectEnvironment(window);
-}
 
 test.describe('PER-287 several tabs', () => {
   test.use({ disposableProfile: true });

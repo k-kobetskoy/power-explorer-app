@@ -6,6 +6,7 @@ import { CacheStorageService } from '../services/data-sorage/cache-storage.servi
 import { SessionStore } from '../services/session-store';
 import { SessionService } from '../services/session.service';
 import { QueryTab } from './query-tabs';
+import { SignInState } from './sign-in-state';
 import { TabActivity } from './tab-activity';
 import { TabAttention, TabMark } from './tab-attention';
 import { ScreenName, TabScreen } from './tab-screen';
@@ -18,7 +19,10 @@ export interface TabState {
   busy: boolean;
   reloading: boolean;
   mark: TabMark | null;
+  signInNeeded: boolean;
 }
+
+const SIGN_IN_REQUIRED: TabMark = { kind: 'waits', reason: 'Sign in required' };
 
 export function tabState$(tab: QueryTab): Observable<TabState> {
   const store = tab.injector.get(SessionStore);
@@ -34,14 +38,17 @@ export function tabState$(tab: QueryTab): Observable<TabState> {
     running: running$,
     active: tab.injector.get(TabActivity).active$,
     pending: tab.injector.get(CacheStorageService).pending$,
-    mark: tab.injector.get(TabAttention).mark$
-  }).pipe(map(({ screen, environment, account, connecting, running, active, pending, mark }) => ({
+    mark: tab.injector.get(TabAttention).mark$,
+    signInNeeded: tab.injector.get(SignInState).needed$
+  }).pipe(map(({ screen, environment, account, connecting, running, active, pending, mark, signInNeeded }) => ({
     screen,
     environment,
     account,
     // The tab on screen shows its query on the page
     busy: connecting || (running && !active),
     reloading: pending > 0,
-    mark
+    // The tab on screen says it in its bar; a failure wins
+    mark: mark ?? (signInNeeded && !active ? SIGN_IN_REQUIRED : null),
+    signInNeeded
   })));
 }
