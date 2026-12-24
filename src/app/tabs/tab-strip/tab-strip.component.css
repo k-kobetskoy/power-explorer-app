@@ -157,7 +157,9 @@
 
 /* The slot of the close button. A squeezed resting tab gives it to the name */
 .tab-room {
-  flex: 0 1000 20px;
+  /* A width, so a tab with space counts the slot. The huge factor keeps the name from losing even a fraction of a pixel */
+  flex: 0 100000 auto;
+  width: 20px;
   min-width: 0;
 }
 

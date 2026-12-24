@@ -62,27 +62,28 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
   focusedId: string | null = null;
   private revealActive = false;
 
-  // Written to the elements themselves: nothing in the template depends on the sizes
-  private readonly sizes = new ResizeObserver(entries => {
-    for (const { target, borderBoxSize } of entries) {
-      if (target !== this.list.nativeElement) {
-        target.toggleAttribute('data-narrow', borderBoxSize[0].inlineSize < 160);
-      }
-    }
-    this.updateFades();
-  });
+  private unfitted = false;
+
+  private readonly sizes = new ResizeObserver(() => this.fit());
 
   ngOnChanges(changes: SimpleChanges): void {
+    this.unfitted = true;
     this.revealActive ||= !!changes['activeId'] || changes['tabs']?.previousValue?.length !== this.tabs.length;
   }
 
   ngAfterViewInit(): void {
+    // The host follows the window, which the list and the tabs do not always do
+    this.sizes.observe(this.element.nativeElement);
     this.sizes.observe(this.list.nativeElement);
     this.items.forEach(item => this.sizes.observe(item.nativeElement));
     this.items.changes.subscribe(() => this.items.forEach(item => this.sizes.observe(item.nativeElement)));
   }
 
   ngAfterViewChecked(): void {
+    if (this.unfitted) {
+      this.unfitted = false;
+      this.fit();
+    }
     if (this.revealActive) {
       this.revealActive = false;
       this.button(this.activeId)?.parentElement!.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -186,6 +187,15 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
     const list = this.list.nativeElement;
     list.toggleAttribute('data-fade-left', list.scrollLeft > 0);
     list.toggleAttribute('data-fade-right', list.scrollLeft + list.clientWidth < list.scrollWidth - 1);
+  }
+
+  /** A tab below 160 px drops its suffix. It is measured with the suffix in place, so it can take it back */
+  private fit(): void {
+    const tabs = this.items.map(item => item.nativeElement);
+    tabs.forEach(tab => tab.removeAttribute('data-narrow'));
+    const narrow = tabs.filter(tab => tab.offsetWidth < 160);
+    narrow.forEach(tab => tab.setAttribute('data-narrow', ''));
+    this.updateFades();
   }
 
   private button(id: string): HTMLElement | null {

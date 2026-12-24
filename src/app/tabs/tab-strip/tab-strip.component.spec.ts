@@ -87,6 +87,20 @@ describe('TabStripComponent', () => {
     expect(asked).toEqual(['close b']);
   });
 
+  it('drops the suffix of a squeezed tab and takes it back when there is room again', async () => {
+    const host: HTMLElement = fixture.nativeElement;
+    const shown = () => host.querySelector<HTMLElement>('.tab-suffix')!.offsetWidth > 0;
+    host.style.width = '900px';
+    render([tab('a'), tab('b', { name: 'Dev', suffix: ' · Anna Lee-Somerville' })]);
+    expect(shown()).toBe(true);
+
+    host.style.width = '300px';
+    await vi.waitFor(() => expect(shown()).toBe(false));
+    host.style.width = '900px';
+
+    await vi.waitFor(() => expect(shown()).toBe(true));
+  });
+
   it('closes by the close button and by a middle click', () => {
     render([tab('a'), tab('b')]);
 
