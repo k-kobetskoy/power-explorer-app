@@ -69,9 +69,13 @@ describe('ExtensionAuthProvider', () => {
   function signedIn(sessionId = 'first', oid = 'oid-0', connected = environment): void {
     const account = accountOf(oid);
     chrome.sessionData[`account:${account.homeAccountId}`] = { refreshToken: `refresh-${oid}`, account };
-    chrome.sessionData[`session:${sessionId}`] = account.homeAccountId;
+    chrome.localData[`session:${sessionId}`] = sessionAccount(oid);
     chrome.localData[`environment:${sessionId}`] = connected;
   }
+
+  /** What a session keeps of its account */
+  const sessionAccount = (oid: string) => ({ accountId: `${oid}.tid`, accountName: oid, username: `${oid}@example.com` });
+  const accountIdOf = (sessionId: string) => chrome.localData[`session:${sessionId}`]?.accountId;
 
   function redirectWith(params: (authorize: URLSearchParams) => Record<string, string | null>): void {
     chrome.onWindowOpened = (url, tabId) => chrome.navigate(tabId,
@@ -166,11 +170,12 @@ describe('ExtensionAuthProvider', () => {
 
       await provider.login('first', environment);
 
-      expect(chrome.sessionData).toEqual({
-        'account:oid-1.tid': { refreshToken: 'refresh-1', account: ACCOUNT },
-        'session:first': 'oid-1.tid'
+      expect(chrome.sessionData).toEqual({ 'account:oid-1.tid': { refreshToken: 'refresh-1', account: ACCOUNT } });
+      // What outlives the browser names the account and holds no token
+      expect(chrome.localData).toEqual({
+        'session:first': { accountId: 'oid-1.tid', accountName: ACCOUNT.name, username: ACCOUNT.username },
+        'environment:first': environment, environments: [environment]
       });
-      expect(chrome.localData).toEqual({ 'environment:first': environment, environments: [environment] });
       expect(await provider.getToken('first', environment)).toEqual({ success: true, accessToken: 'access-1' });
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(chrome.removedTabs).toEqual([FakeChrome.SIGN_IN_TAB]);
@@ -279,7 +284,7 @@ describe('ExtensionAuthProvider', () => {
       expect(result).toEqual({
         success: false, error: 'You signed in as zoe@example.com. This tab needs oid-0@example.com.'
       });
-      expect(Object.keys(chrome.sessionData)).toEqual(['account:oid-0.tid', 'session:first']);
+      expect(Object.keys(chrome.sessionData)).toEqual(['account:oid-0.tid']);
       expect((await provider.getActiveAccount('first'))!.homeAccountId).toBe('oid-0.tid');
     });
 
@@ -292,7 +297,7 @@ describe('ExtensionAuthProvider', () => {
       expect((await provider.login('first', environment)).success).toBe(false);
 
       expect(chrome.sessionData['account:oid-1.tid']).toBeDefined();
-      expect(chrome.sessionData['session:first']).toBe('oid-0.tid');
+      expect(accountIdOf('first')).toBe('oid-0.tid');
     });
 
     it('takes any account when another one is asked for', async () => {
@@ -304,7 +309,7 @@ describe('ExtensionAuthProvider', () => {
 
       expect(windowParams().get('prompt')).toBe('select_account');
       expect(windowParams().get('login_hint')).toBeNull();
-      expect(chrome.sessionData['session:first']).toBe('oid-1.tid');
+      expect(accountIdOf('first')).toBe('oid-1.tid');
       expect((await provider.getAccounts()).map(account => account.homeAccountId)).toEqual(['oid-0.tid', 'oid-1.tid']);
     });
   });
@@ -380,7 +385,7 @@ describe('ExtensionAuthProvider', () => {
       expect(changes).toEqual([{ sessionId: 'first', account: null }]);
       expect(await provider.getActiveAccount('first')).toBeNull();
       expect(await provider.getActiveAccount('second')).toEqual(accountOf('oid-0'));
-      expect(chrome.localData).toEqual({ 'environment:second': otherEnvironment });
+      expect(chrome.localData).toEqual({ 'session:second': sessionAccount('oid-0'), 'environment:second': otherEnvironment });
 
       await provider.logout('second');
 
@@ -410,7 +415,7 @@ describe('ExtensionAuthProvider', () => {
 
       expect(results.map(result => result.success)).toEqual([true, true]);
       expect(chrome.createdWindows.length).toBe(2);
-      expect(chrome.sessionData['session:first']).not.toBe(chrome.sessionData['session:second']);
+      expect(accountIdOf('first')).not.toBe(accountIdOf('second'));
       expect((await provider.getAccounts()).length).toBe(2);
     });
 
@@ -437,30 +442,56 @@ describe('ExtensionAuthProvider', () => {
     expect(chrome.localData).toEqual({ 'environment:first': environment });
   });
 
+  describe('after the browser was closed', () => {
+    beforeEach(() => {
+      signedIn('first');
+      // The session storage does not outlive the browser
+      delete chrome.sessionData['account:oid-0.tid'];
+    });
+
+    it('still names the account of a session, and asks for a sign-in', async () => {
+      expect(await provider.getActiveAccount('first')).toEqual(accountOf('oid-0'));
+      expect(await provider.getToken('first', environment)).toEqual({ success: false, loginRequired: true });
+    });
+
+    it('refuses a sign-in with another account', async () => {
+      approveSignIn();
+      tokenAnswers.push(tokens('1'));
+
+      const result = await provider.login('first', environment);
+
+      expect(result.error).toBe('You signed in as zoe@example.com. This tab needs oid-0@example.com.');
+      expect(windowParams().get('login_hint')).toBe('oid-0@example.com');
+      expect(accountIdOf('first')).toBe('oid-0.tid');
+      expect(chrome.sessionData).toEqual({});
+    });
+  });
+
   describe('the start of a page', () => {
-    it('takes the first session and closes the others', async () => {
+    it('takes the sessions of the saved tabs in their order, then the others, and drops none', async () => {
       signedIn('first');
       signedIn('second', 'oid-1');
 
-      expect(await provider.startSession()).toBe('first');
+      expect(await provider.startSession(['blank', 'second'])).toEqual(['blank', 'second', 'first']);
 
-      expect(chrome.sessionData['session:second']).toBeUndefined();
-      expect(chrome.localData['environment:second']).toBeUndefined();
-      expect(chrome.sessionData['account:oid-1.tid']).toBeDefined();
-      expect([...heldLocks]).toContain('pe-session:first');
+      expect(accountIdOf('first')).toBe('oid-0.tid');
+      expect(accountIdOf('second')).toBe('oid-1.tid');
+      // A tab without a connection is taken as well
+      expect([...heldLocks]).toEqual(expect.arrayContaining(['pe-session:blank', 'pe-session:second', 'pe-session:first']));
     });
 
     it('leaves alone the sessions that another page uses', async () => {
       signedIn('first');
       signedIn('second', 'oid-1');
-      heldLocks.add('pe-session:first').add('pe-session:second');
+      heldLocks.add('pe-session:first').add('pe-session:second').add('pe-session:blank');
 
-      const sessionId = await provider.startSession();
+      const sessionIds = await provider.startSession(['first', 'blank']);
 
-      expect(['first', 'second']).not.toContain(sessionId);
+      expect(sessionIds.length).toBe(1);
+      expect(['first', 'second', 'blank']).not.toContain(sessionIds[0]);
       expect(chrome.localData['environment:first']).toBeDefined();
       expect(chrome.localData['environment:second']).toBeDefined();
-      expect([...heldLocks]).toContain(`pe-session:${sessionId}`);
+      expect([...heldLocks]).toContain(`pe-session:${sessionIds[0]}`);
     });
 
     it('holds a lock for a session that gets an account later', async () => {

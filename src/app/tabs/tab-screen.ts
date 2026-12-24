@@ -29,6 +29,11 @@ export class TabScreen {
       });
   }
 
+  /** The tab has a query of an earlier run: the builder is made to hold it, also behind the start screen */
+  keepBuilder(): void {
+    this.builderShown = true;
+  }
+
   show(name: ScreenName): void {
     this.builderShown ||= name === 'builder';
     this.current.next(name);

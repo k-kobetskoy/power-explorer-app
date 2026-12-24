@@ -1,0 +1,17 @@
+@let account = account$ | async;
+@let signingIn = (signingIn$ | async) === true;
+<ng-icon name="lucideLogIn" size="16" aria-hidden="true" />
+<span class="title">Sign in to continue with {{ (environment$ | async)?.friendlyName }}</span>
+@if (error) {
+  <span class="error" [title]="error">{{ error }}</span>
+} @else if (account) {
+  <span class="who">{{ account.name }}{{ account.name && account.username ? ' · ' : '' }}{{ account.username }}</span>
+}
+<button hlmBtn type="button" class="action" [disabled]="signingIn" [attr.aria-label]="signingIn ? 'Signing in' : null"
+  (click)="signIn()">
+  @if (signingIn) {
+    <hlm-spinner />
+  } @else {
+    Sign in
+  }
+</button>

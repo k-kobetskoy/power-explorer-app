@@ -50,7 +50,7 @@ const electronAPI: ElectronAPI = {
         getToken: (sessionId: string, environmentModel: EnvironmentModel) => ipcRenderer.invoke(IpcChannels.AUTH_GET_TOKEN, sessionId, environmentModel),
         logout: (sessionId: string) => ipcRenderer.invoke(IpcChannels.AUTH_LOGOUT, sessionId),
         closeSession: (sessionId: string) => ipcRenderer.invoke(IpcChannels.SESSION_CLOSE, sessionId),
-        startSession: () => ipcRenderer.invoke(IpcChannels.SESSION_START),
+        startSession: (tabIds: string[]) => ipcRenderer.invoke(IpcChannels.SESSION_START, tabIds),
         getActiveAccount: (sessionId: string) => ipcRenderer.invoke(IpcChannels.AUTH_GET_ACTIVE_ACCOUNT, sessionId)
     },
     environment: {

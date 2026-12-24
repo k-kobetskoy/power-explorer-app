@@ -73,6 +73,12 @@ export class QueryHistory {
     }
   }
 
+  /** Forgets the steps: the query as it is now is the first one. */
+  clear(): void {
+    this.undoSteps = [];
+    this.redoSteps = [];
+  }
+
   /** The focus left the field: what is typed there next is a new step. */
   leave(field: EventTarget | null): void {
     if (this.session?.field === field) this.session = null;
