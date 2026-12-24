@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
 /** Lets the shortcut table open Settings without knowing the menu that owns the window. */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class SettingsLauncherService {
   private opener: (() => void) | undefined;
 

@@ -7,7 +7,7 @@ import {
   LinkEntityRawResponse, LinkEntityResponseModel, ManyToManyModel, ManyToManyResponse, RelationshipModel, RelationshipResponse, RelationshipType
 } from 'src/app/models/incoming/link/link-entity-response-model';
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class LinkEntityService {
   private readonly loader = inject(MetadataLoader);
 

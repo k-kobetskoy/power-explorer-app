@@ -4,6 +4,8 @@ import { CONDITION_OPERATORS, OperatorColumn, OperatorDefinition, findOperator, 
 const toOptions = (definitions: OperatorDefinition[]): UiInputProperty[] =>
     definitions.map(definition => ({ name: definition.label, value: definition.value }));
 
+export const FILTER_TYPES = ['and', 'or'];
+
 const namesOf = (matches: (definition: OperatorDefinition) => boolean): readonly string[] =>
     CONDITION_OPERATORS.filter(matches).map(definition => definition.value);
 

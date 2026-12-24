@@ -2,7 +2,6 @@ import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input } from '@angular/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { QueryNode } from '../../../models/query-node';
 import { FormErrors, FormErrorsFactory } from '../shared/form-errors';
 import { UnplacedErrorsComponent } from '../shared/unplaced-errors.component';
 
@@ -24,13 +23,13 @@ export class AllAttributesFormComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private formErrors = inject(FormErrorsFactory);
 
-  readonly selectedNode = input.required<QueryNode>();
+  readonly nodeId = input.required<string>();
 
   errors: FormErrors;
   hasErrors$: Observable<boolean>;
 
   ngOnInit() {
-    this.errors = this.formErrors.create(this.selectedNode(), {}, this.destroyRef);
+    this.errors = this.formErrors.create(this.nodeId(), {}, this.destroyRef);
     this.hasErrors$ = this.errors.unplaced$.pipe(map(messages => messages.length > 0));
   }
 }

@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Observable, from, of } from 'rxjs';
 import { map, catchError, tap, finalize, switchMap } from 'rxjs/operators';
@@ -10,11 +11,12 @@ import { ErrorDialogService } from './error-dialog.service';
 import { SessionStore } from './session-store';
 import { ConnectResult, connectFailure } from '../../../shared/connect-environment';
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 
 export class SessionService {
   private signInPromptOpen = false;
   private signInsInProgress = 0;
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor(
     private store: SessionStore,
@@ -28,12 +30,12 @@ export class SessionService {
 
   private initializeListeners(): void {
     // Active environment changes announced by the platform
-    this.connectionStore.activeChanged$.subscribe(environment => {
+    this.connectionStore.activeChanged$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(environment => {
       this.publishEnvironment(environment || null);
     });
 
     // Active account changes announced by the platform
-    this.authProvider.activeAccountChanged$.subscribe(account => {
+    this.authProvider.activeAccountChanged$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(account => {
       this.store.setAccount(account || null);
     });
   }

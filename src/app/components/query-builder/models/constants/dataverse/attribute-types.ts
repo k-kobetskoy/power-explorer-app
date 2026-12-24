@@ -25,11 +25,3 @@ export const AttributeType = {
     VIRTUAL: 'Virtual'
 } as const;
 export type AttributeType = (typeof AttributeType)[keyof typeof AttributeType];
-
-
-export function toAttributeType(value: string): AttributeType | null {
-    const values = Object.values(AttributeType) as string[];
-    return values.includes(value) 
-        ? value as AttributeType 
-        : null;
-}

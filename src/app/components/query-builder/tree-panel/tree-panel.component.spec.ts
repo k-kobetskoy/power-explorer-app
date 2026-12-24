@@ -2,11 +2,12 @@ import { Subject } from 'rxjs';
 import { TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { AttributeData } from '../models/constants/attribute-data';
 import { QueryNodeData } from '../models/constants/query-node-data';
-import { NodeTreeService } from '../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
-import { ValidationResult } from '../models/validation-result';
+import { QueryChecks, QueryChecksService } from '../services/query-checks.service';
 import { TreePanelComponent } from './tree-panel.component';
 import { SHORTCUT_KEYS_STORAGE_KEY, ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
+import { TestNode, testQuery } from '../services/query-testing';
+import { treeRowsOf } from './tree-rows';
 
 describe('Tree panel: the keys of the row menu and of Delete (PER-126)', () => {
   beforeEach(() => localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY));
@@ -41,6 +42,16 @@ describe('Tree panel: the keys of the row menu and of Delete (PER-126)', () => {
   });
 });
 
+describe('Tree panel: Add another on the fetch (PER-267)', () => {
+  it('is offered neither by the row of the fetch nor by that of the entity', () => {
+    TestBed.configureTestingModule({ providers: [...provideQueryBuilderTesting()] });
+
+    const rows = treeRowsOf(testQuery().state);
+
+    expect(rows.map(row => [row.node.tag, row.canAddAnother])).toEqual([['fetch', false], ['entity', false]]);
+  });
+});
+
 describe('Tree panel: Add another on a value node', () => {
   function addAnotherButtons(root: HTMLElement): number {
     return root.querySelectorAll('.add-sibling-button[aria-label="Add another value"]').length;
@@ -48,8 +59,8 @@ describe('Tree panel: Add another on a value node', () => {
 
   it('is offered under a multi-value operator only', fakeAsync(() => {
     TestBed.configureTestingModule({ imports: [TreePanelComponent], providers: [...provideQueryBuilderTesting()] });
-    const nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next;
+    const nodeTree = testQuery();
+    const entity = nodeTree.root.next;
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     const condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
     condition.setAttribute(AttributeData.Condition.Attribute, 'name');
@@ -78,21 +89,25 @@ describe('Tree panel: the marks of a node', () => {
 
   function setup() {
     TestBed.configureTestingModule({ imports: [TreePanelComponent], providers: [...provideQueryBuilderTesting()] });
-    const nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next;
-    const checks = new Subject<ValidationResult>();
-    entity!.validationResult$ = checks;
+    const nodeTree = testQuery();
+    const entity = nodeTree.root.next;
+    const results$ = new Subject<QueryChecks>();
+    Object.defineProperty(TestBed.inject(QueryChecksService), 'checks$', { value: results$ });
     const fixture = TestBed.createComponent(TreePanelComponent);
     const render = () => { fixture.detectChanges(); tick(100); fixture.detectChanges(); };
-    return { nodeTree, entity, checks, fixture, render };
+    /** The same answer for each of the nodes. */
+    const answer = (nodes: TestNode[], errors: string[], waiting = false) => results$.next({
+      byNode: new Map(nodes.map(node => [node.id, { problems: [], errors, checkingFields: new Set(waiting ? ['name'] : []) }]))
+    } as unknown as QueryChecks);
+    return { nodeTree, entity: entity!, answer, fixture, render };
   }
 
   it('shows no error icon until the checks answer', fakeAsync(() => {
-    const { fixture, render, checks } = setup();
+    const { entity, answer, fixture, render } = setup();
     render();
     expect(rowMarks(fixture.nativeElement, '.error-icon')).toBe(0);
 
-    checks.next({ isValid: false, errors: ['Entity is not valid'] });
+    answer([entity], ['Entity is not valid']);
     render();
     expect(rowMarks(fixture.nativeElement, '.error-icon')).toBe(1);
 
@@ -102,19 +117,19 @@ describe('Tree panel: the marks of a node', () => {
   }));
 
   it('shows no error icon for an answer without a text, and shows it when the text comes', fakeAsync(() => {
-    const { fixture, render, checks } = setup();
+    const { entity, answer, fixture, render } = setup();
     render();
 
-    checks.next({ isValid: false, errors: [] });
+    answer([entity], [], true);
     render();
     expect(rowMarks(fixture.nativeElement, '.error-icon')).toBe(0);
     expect(rowMarks(fixture.nativeElement, '.warning-icon')).toBe(0);
 
-    checks.next({ isValid: false, errors: ["Entity 'x' not found."] });
+    answer([entity], ["Entity 'x' not found."]);
     render();
     expect(rowMarks(fixture.nativeElement, '.error-icon')).toBe(1);
 
-    checks.next({ isValid: true, errors: [] });
+    answer([entity], []);
     render();
     expect(rowMarks(fixture.nativeElement, '.error-icon')).toBe(0);
 
@@ -124,20 +139,20 @@ describe('Tree panel: the marks of a node', () => {
   }));
 
   it('shows a warning icon only after the checks answered that the node is valid', fakeAsync(() => {
-    const { nodeTree, entity, checks, fixture, render } = setup();
-    for (let i = 0; i < 2; i++) {
+    const { nodeTree, entity, answer, fixture, render } = setup();
+    const attributes = [0, 1].map(() => {
       const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, entity);
       attribute.setAttribute(AttributeData.Attribute.Name, 'name');
-      attribute.validationResult$ = checks;
-    }
+      return attribute;
+    });
     render();
     expect(rowMarks(fixture.nativeElement, '.warning-icon')).toBe(0);
 
-    checks.next({ isValid: true, errors: [] });
+    answer(attributes, []);
     render();
     expect(rowMarks(fixture.nativeElement, '.warning-icon')).toBe(2);
 
-    checks.next({ isValid: false, errors: [] });
+    answer(attributes, [], true);
     render();
     expect(rowMarks(fixture.nativeElement, '.warning-icon')).toBe(0);
 

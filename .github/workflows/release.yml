@@ -1,0 +1,142 @@
+name: Release
+
+# Builds Windows, macOS and the extension from one commit and creates a draft release.
+# The owner checks the files and publishes the draft: see "Releasing" in README.md.
+# The landing page uses the file names, so keep them stable.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Stop early when the version is already used
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check-version-is-free.sh "${{ steps.version.outputs.version }}"
+
+  windows:
+    name: Windows
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build and package
+        run: npm run package
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: power-explorer-windows
+          if-no-files-found: error
+          path: |
+            release/*.exe
+            release/*.exe.blockmap
+            release/latest.yml
+
+  macos:
+    name: macOS
+    needs: check
+    uses: ./.github/workflows/macos-build.yml
+
+  extension:
+    name: Extension
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The Electron binary is not needed to build the extension
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build the extension
+        run: npm run build:extension
+
+      - name: Zip the extension
+        # From inside the folder, so manifest.json is at the root of the archive
+        working-directory: dist-extension
+        run: zip -r "../Power-Explorer-${{ needs.check.outputs.version }}-extension.zip" .
+
+      - name: Upload the zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: power-explorer-extension
+          if-no-files-found: error
+          path: Power-Explorer-*-extension.zip
+
+  draft:
+    name: Create the draft release
+    needs: [check, windows, macos, extension]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: power-explorer-*
+          merge-multiple: true
+          path: assets
+
+      # Again, because only this job can see draft releases
+      - name: Stop when the version is already used
+        run: bash scripts/check-version-is-free.sh "$VERSION"
+
+      # A missing file fails the command. The tag is created at --target when the draft is published
+      - name: Create the draft release
+        working-directory: assets
+        run: >
+          gh release create "$VERSION"
+          --repo "$GITHUB_REPOSITORY"
+          --draft
+          --target "$GITHUB_SHA"
+          --title "$VERSION"
+          --notes ""
+          "Power-Explorer-Setup-$VERSION.exe"
+          "Power-Explorer-Setup-$VERSION.exe.blockmap"
+          latest.yml
+          "Power-Explorer-$VERSION-mac-arm64.dmg"
+          "Power-Explorer-$VERSION-mac-arm64.zip"
+          "Power-Explorer-$VERSION-mac-x64.dmg"
+          "Power-Explorer-$VERSION-mac-x64.zip"
+          latest-mac.yml
+          "Power-Explorer-$VERSION-extension.zip"

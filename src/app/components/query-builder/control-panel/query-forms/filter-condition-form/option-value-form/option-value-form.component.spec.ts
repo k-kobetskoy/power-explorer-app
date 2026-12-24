@@ -9,10 +9,10 @@ import { QueryNodeData } from '../../../../models/constants/query-node-data';
 import { AttributeEntityService } from '../../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../../services/entity-services/entity-entity.service';
 import { PicklistEntityService } from '../../../../services/entity-services/picklist-entity.service';
-import { NodeTreeService } from '../../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../../services/query-builder-test-providers';
 import { ControlPanelComponent } from '../../../control-panel.component';
 import { OptionValueFormComponent } from './option-value-form.component';
+import { testQuery } from '../../../../services/query-testing';
 
 describe('Option value form: empty and failed lists', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
@@ -36,8 +36,8 @@ describe('Option value form: empty and failed lists', () => {
     vi.spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').mockReturnValue(of([priority]));
     getOptions = vi.spyOn(TestBed.inject(PicklistEntityService), 'getOptions').mockReturnValue(options);
 
-    const nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next;
+    const nodeTree = testQuery();
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     const condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
@@ -47,7 +47,7 @@ describe('Option value form: empty and failed lists', () => {
       nodeTree.addValueNodes(condition, values);
     }
     fixture = TestBed.createComponent(ControlPanelComponent);
-    nodeTree.selectedNode$ = condition;
+    nodeTree.selectedNode = condition;
     fixture.detectChanges();
     tick(100);
     fixture.detectChanges();
@@ -116,7 +116,7 @@ describe('Option value form: empty and failed lists', () => {
 
   it('asks for a valid entity when the parent entity name is emptied', fakeAsync(() => {
     setUp(of([]));
-    TestBed.inject(NodeTreeService).getNodeTree().value.root.next!.setAttribute(AttributeData.Entity.Name, '');
+    testQuery().root.next!.setAttribute(AttributeData.Entity.Name, '');
     fixture.detectChanges();
     tick(100);
 
@@ -129,7 +129,7 @@ describe('Option value form: empty and failed lists', () => {
     const form = setUp(throwError(() => new Error('boom')));
     expect(form.loadFailed$.value).toBe(true);
 
-    TestBed.inject(NodeTreeService).getNodeTree().value.root.next!.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
+    testQuery().root.next!.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
     fixture.detectChanges();
     tick(100);
 
@@ -141,15 +141,15 @@ describe('Option value form: empty and failed lists', () => {
     // A link-entity with an invalid name has no columns, so the form of the column is not shown: only this case is reachable
     it('does not blame the entity when the link-entity of entityname is valid, though the parent entity is not', fakeAsync(() => {
       const form = setUp(of([]));
-      const nodeTree = TestBed.inject(NodeTreeService);
-      const condition = form.selectedNode();
-      const entity = nodeTree.getNodeTree().value.root.next;
+      const nodeTree = testQuery();
+      const condition = nodeTree.nodes().find(node => node.id === form.nodeId())!;
+      const entity = nodeTree.root.next;
       const link = nodeTree.addNode(QueryNodeData.Link.NodeName, entity);
       link.setAttribute(AttributeData.Link.Entity, 'pet_task');
       link.setAttribute(AttributeData.Link.Alias, 'l');
       condition.setAttribute(AttributeData.Condition.Entity, 'l');
       entity!.setAttribute(AttributeData.Entity.Name, 'no_such_entity');
-      nodeTree.selectedNode$ = condition;
+      nodeTree.selectedNode = condition;
       fixture.detectChanges();
       tick(100);
       fixture.detectChanges();
@@ -257,7 +257,7 @@ describe('Option value form: empty and failed lists', () => {
 
     it('types the codes with the reason when the entity is not valid', fakeAsync(() => {
       setUp(of(high), true, 'in');
-      TestBed.inject(NodeTreeService).getNodeTree().value.root.next!.setAttribute(AttributeData.Entity.Name, '');
+      testQuery().root.next!.setAttribute(AttributeData.Entity.Name, '');
       settle();
 
       expect(codes()).toBeTruthy();

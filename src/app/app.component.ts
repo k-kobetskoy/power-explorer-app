@@ -2,7 +2,6 @@ import { AsyncPipe } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { HlmToasterImports } from '@spartan-ng/helm/sonner';
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
-import { SessionService } from './services/session.service';
 import { ExternalLinks } from './platform/external-links';
 import { PlatformInfo } from './platform/platform-info';
 import { Updater } from './platform/updater';
@@ -29,7 +28,6 @@ export class AppComponent implements OnInit, OnDestroy {
   private updateErrorUnsubscribe?: () => void;
 
   constructor(
-    private electronAuthService: SessionService,
     private platformInfo: PlatformInfo,
     private updater: Updater,
     private externalLinks: ExternalLinks,
@@ -42,9 +40,6 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.electronAuthService.updateActiveAccount();
-    this.electronAuthService.updateActiveEnvironment();
-
     if (this.platformInfo.supportsUpdates) {
       // Check for updates
       this.setupAutoUpdateListeners();
