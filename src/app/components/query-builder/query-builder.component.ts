@@ -66,7 +66,7 @@ export class QueryBuilderComponent {
     private cdr: ChangeDetectorRef,
     private valueFormatService: ResultValueFormatService
   ) {
-    // Starts the one key handler of the page
+    // Starts the one key handler of the tab
     inject(ShortcutDispatcherService);
     // The text a failed Parse points to is on the Xml tab
     inject(UnparsedEditsService).showEditor$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => this.switchToTab(0));

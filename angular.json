@@ -126,6 +126,7 @@
               "zone.js/plugins/vitest-patch"
             ],
             "tsConfig": "tsconfig.spec.json",
+            "providersFile": "src/test-providers.ts",
             "setupFiles": [
               "src/test-setup.ts"
             ]

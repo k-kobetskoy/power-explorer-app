@@ -22,7 +22,7 @@ function sameInputs(before: ModelNode | undefined, now: ModelNode): boolean {
 }
 
 /** The validation of a stream of trees, with the metadata it needs loaded on the way. */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class TreeValidationService {
   private readonly metadata = inject(MetadataSnapshotService);
 

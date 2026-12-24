@@ -23,7 +23,7 @@ export interface ShortcutHandler {
 }
 
 /** Binds the ids of SHORTCUT_TABLE to the commands. A new shortcut is a row in the table plus a handler here. */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class ShortcutRegistryService {
   private readonly commands = inject(BuilderCommandsService);
   private readonly store = inject(QueryStore);

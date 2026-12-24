@@ -7,7 +7,7 @@ import { CacheKeys } from 'src/app/config/cache-keys';
 import { MetadataLoader } from './abstract/metadata-loader';
 import { userLabel } from './abstract/label';
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class BooleanEntityService {
   private readonly loader = inject(MetadataLoader);
 

@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subject, distinctUntilChanged, map } from 'rxjs';
 import { EntityDefinitionsResponseModel } from 'src/app/models/incoming/environment/entity-definitions-response-model';
@@ -10,7 +11,7 @@ import { ErrorDialogService } from 'src/app/services/error-dialog.service';
 import { SessionStore } from 'src/app/services/session-store';
 import { userLabel } from './abstract/label';
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class EntityEntityService {
   private readonly loader = inject(MetadataLoader);
 
@@ -24,7 +25,8 @@ export class EntityEntityService {
   constructor() {
     inject(SessionStore).environment$.pipe(
       map(environment => environment?.url),
-      distinctUntilChanged()
+      distinctUntilChanged(),
+      takeUntilDestroyed()
     ).subscribe(() => this.reportedEnvUrl = null);
   }
 
