@@ -7,7 +7,12 @@
 <ng-template #settingsMenu>
   <div hlmDropdownMenu class="w-56">
     @if (this.activeAccount | async; as account) {
-      <div hlmDropdownMenuLabel>{{ account.name }}</div>
+      <div hlmDropdownMenuLabel>
+        <div class="truncate">{{ account.name }}</div>
+        @if (account.username) {
+          <div class="text-muted-foreground truncate text-xs font-normal">{{ account.username }}</div>
+        }
+      </div>
       <div hlmDropdownMenuSeparator></div>
     }
 

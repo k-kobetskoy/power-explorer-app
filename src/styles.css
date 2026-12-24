@@ -299,7 +299,9 @@ router-outlet {
   display: none !important;
 }
 
-router-outlet+* {
+/* The page of a tab is created inside the route component and fills it the same way */
+router-outlet+*,
+app-query-tab-host > * {
   display: flex !important;
   flex-direction: column !important;
   flex: 1 1 auto !important;

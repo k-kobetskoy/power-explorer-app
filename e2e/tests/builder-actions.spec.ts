@@ -45,6 +45,33 @@ async function columns(window: Page): Promise<string[]> {
   return window.locator('th.result-header-cell').allInnerTexts();
 }
 
+test.describe('PER-275 the row of the Fetch node', () => {
+  const flaggedQuery = '<fetch distinct="true" returntotalrecordcount="true"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>';
+  const fetchRow = (window: Page): Locator => window.getByRole('treeitem').first();
+
+  test('keeps the label Fetch after its two flags are unchecked and Top is empty', async ({ app, window }) => {
+    await start(app, window, flaggedQuery);
+    await fetchRow(window).click();
+    await expect(field(window, 'root-top')).toHaveValue('');
+    await expect(fetchRow(window)).toHaveText('Trc Dst');
+
+    await window.locator('#distinct-checkbox').click();
+    await window.locator('#total-records-count-checkbox').click();
+
+    await expect.poll(() => xml(window)).not.toContain('="true"');
+    await expect(fetchRow(window)).toHaveText('Fetch');
+  });
+
+  test('its menu does not offer Add another', async ({ app, window }) => {
+    await start(app, window);
+
+    await fetchRow(window).click({ button: 'right' });
+
+    await expect(window.getByTestId('row-menu')).toBeVisible();
+    await expect(window.getByTestId('menu-add-another')).toBeDisabled();
+  });
+});
+
 test.describe('PER-177 turn a node off', () => {
   test('a turned-off filter changes the result, shows as an off: comment, and can be turned on again', async ({ app, window }) => {
     await start(app, window, filteredQuery);
@@ -346,12 +373,13 @@ test.describe('PER-177 Ctrl+Z in a field of the form', () => {
     await attribute.fill('domainname');
     await expect(window.locator('hlm-autocomplete-item').first()).toBeVisible({ timeout: WAIT });
     await attribute.press('Enter');
-    // The pick clears the value of the old column: that is the last step
+    // The pick clears the value of the old column
     await expect.poll(() => xml(window)).toContain('attribute="domainname"operator="eq"/>');
 
     await window.keyboard.press('Control+Z');
 
-    await expect.poll(() => xml(window)).toContain('attribute="domainname"operator="eq"value="no-such-user-for-per-177"');
+    // The typed column and what the pick clears are one step
+    await expect.poll(() => xml(window)).toContain('attribute="fullname"operator="eq"value="no-such-user-for-per-177"');
     await expect.poll(() => focusedId(window)).toBe('condition-attribute');
     await expect(window.getByTestId('shortcut-hint')).toHaveText(/Undo/);
   });

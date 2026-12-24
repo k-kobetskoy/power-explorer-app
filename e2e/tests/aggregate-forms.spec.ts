@@ -134,3 +134,55 @@ test.describe('PER-66 aggregate queries in the forms', () => {
     await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
   });
 });
+
+test.describe('PER-259 a false aggregate or groupby is no attribute', () => {
+  test('aggregate="false" in an ordinary query is not an error and not a function, and the query runs', async ({ app, window }) => {
+    await loadQuery(app, window, aggregateQuery('<attribute name="fullname" aggregate="false"/>', ''));
+
+    await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
+    await expect(window.locator('.tree-row .error-icon')).toHaveCount(0);
+    await expect(attributeRows(window).nth(0).locator('p')).toHaveText('fullname');
+    await expectRows(window);
+  });
+
+  test('groupby="false" next to a function and aggregate="false" next to Group by keep one role, and the query runs', async ({ app, window }) => {
+    await loadQuery(app, window, aggregateQuery(
+      '<attribute name="systemuserid" alias="total" aggregate="count" groupby="false"/>'
+      + '<attribute name="isdisabled" alias="disabled" groupby="true" aggregate="false"/>'));
+
+    await expect(execute(window)).toBeEnabled({ timeout: METADATA_WAIT });
+    await expect(window.locator('.tree-row .error-icon')).toHaveCount(0);
+    await attributeRows(window).nth(0).click();
+    await expect(window.locator('#attribute-use-as')).toContainText('Count rows (count)');
+    await expect(window.locator('#attribute-use-as')).not.toContainText('Group by');
+    await attributeRows(window).nth(1).click();
+    await expect(window.locator('#attribute-use-as')).toContainText('Group by');
+    await expect(window.locator('#attribute-use-as')).not.toContainText('false');
+    await expectRows(window);
+  });
+});
+
+test.describe('PER-249 the role of an attribute is one change', () => {
+  test('one Undo brings back Group by, the date grouping and the time zone, and Redo gives the function again', async ({ app, window }) => {
+    const grouped = '<attributename="createdon"alias="d"groupby="true"usertimezone="false"dategrouping="month"/>';
+    const summed = '<attributename="createdon"alias="d"aggregate="sum"/>';
+    await loadQuery(app, window,
+      aggregateQuery('<attribute name="createdon" alias="d" groupby="true" dategrouping="month" usertimezone="false"/>'));
+    await attributeRows(window).nth(0).click();
+    await expect(window.locator('#attribute-time-zone')).toContainText('UTC');
+
+    await chooseOption(window, 'attribute-use-as', /^Sum/);
+    await expect.poll(() => renderedXml(window)).toContain(summed);
+
+    await window.getByTestId('undo').click();
+    await expect.poll(() => renderedXml(window)).toContain(grouped);
+    await expect(window.locator('#attribute-use-as')).toContainText('Group by');
+    await expect(window.locator('#attribute-date-grouping')).toContainText('Month');
+    await expect(window.locator('#attribute-time-zone')).toContainText('UTC');
+
+    await window.getByTestId('redo').click();
+    await expect.poll(() => renderedXml(window)).toContain(summed);
+    await expect(window.locator('#attribute-use-as')).toContainText('Sum (sum)');
+    await expect(window.locator('#attribute-date-grouping')).toHaveCount(0);
+  });
+});

@@ -1,5 +1,7 @@
-import { Injectable, OnDestroy } from '@angular/core';
+import { Injectable, OnDestroy, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, distinctUntilChanged } from 'rxjs';
+import { TabActivity } from 'src/app/tabs/tab-activity';
 
 export type ActivePane = 'builder' | 'editor' | null;
 
@@ -7,16 +9,19 @@ export type ActivePane = 'builder' | 'editor' | null;
  * Which pane has the keyboard focus. A pane marks its element with `data-pane`. The tree and the form under it are
  * one pane, because a key such as Undo means the same in both.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class ActivePaneService implements OnDestroy {
+  private readonly tab = inject(TabActivity);
   private readonly paneSubject = new BehaviorSubject<ActivePane>(null);
-  private readonly onFocusChange = () => this.paneSubject.next(this.paneOf(document.activeElement));
+  // A hidden tab has no focused pane: the focus is in the tab on screen
+  private readonly onFocusChange = () => this.paneSubject.next(this.tab.active ? this.paneOf(document.activeElement) : null);
+  // eslint-disable-next-line no-restricted-globals -- waits for the focus to reach its next element
   private readonly onFocusOut = () => setTimeout(this.onFocusChange);
 
   readonly pane$: Observable<ActivePane> = this.paneSubject.pipe(distinctUntilChanged());
 
   constructor() {
-    this.paneSubject.next(this.paneOf(document.activeElement));
+    this.tab.active$.pipe(takeUntilDestroyed()).subscribe(this.onFocusChange);
     document.addEventListener('focusin', this.onFocusChange, true);
     // activeElement is read after the event: it is <body> only when the focus really left
     document.addEventListener('focusout', this.onFocusOut, true);

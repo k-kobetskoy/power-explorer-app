@@ -16,9 +16,7 @@ export interface ErrorDialogRef {
   afterClosed(): Observable<boolean | undefined>;
 }
 
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable()
 export class ErrorDialogService {
   constructor(private dialog: HlmDialogService) {}
 

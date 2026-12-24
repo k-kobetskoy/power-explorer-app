@@ -4,21 +4,20 @@ import { of } from 'rxjs';
 import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-model';
 import { AttributeData } from '../../models/constants/attribute-data';
 import { QueryNodeData } from '../../models/constants/query-node-data';
-import { QueryNode } from '../../models/query-node';
 import { AttributeEntityService } from '../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../services/entity-services/entity-entity.service';
 import { LinkEntityService } from '../../services/entity-services/link-entity.service';
-import { NodeTreeService } from '../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../services/query-builder-test-providers';
 import { ControlPanelComponent } from '../control-panel.component';
 import { FilterConditionFormComponent } from './filter-condition-form/filter-condition-form.component';
 import { StringFormComponent } from './filter-condition-form/string-form/string-form.component';
+import { TestNode, TestQuery, testQuery } from '../../services/query-testing';
 
 // PER-169: a column picked from the list is taken even when its name is already typed in full
 describe('Condition form: picking a column whose name is already typed', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let nodeTree: NodeTreeService;
-  let entity: QueryNode;
+  let nodeTree: TestQuery;
+  let entity: TestNode;
 
   const column = (logicalName: string): AttributeModel => ({ logicalName, displayName: '', attributeType: 'String' });
   // "name" is also the start of "name2": the typed text passes through a match on the way to another column
@@ -38,8 +37,8 @@ describe('Condition form: picking a column whose name is already typed', () => {
       .mockReturnValue(of({ OneToManyRelationships: [], ManyToOneRelationships: [] }));
     vi.spyOn(TestBed.inject(AttributeEntityService), 'getAttributes').mockReturnValue(of(columns));
 
-    nodeTree = TestBed.inject(NodeTreeService);
-    entity = nodeTree.getNodeTree().value.root.next!;
+    nodeTree = testQuery();
+    entity = nodeTree.root.next!;
     entity.setAttribute(AttributeData.Entity.Name, 'account');
     fixture = TestBed.createComponent(ControlPanelComponent);
   });
@@ -56,11 +55,11 @@ describe('Condition form: picking a column whose name is already typed', () => {
     discardPeriodicTasks();
   }
 
-  const value = (node: QueryNode, name: string) => node.findAttribute(name)?.value$.value;
+  const value = (node: TestNode, name: string) => node.value(name);
   const form = () => fixture.debugElement.query(By.directive(FilterConditionFormComponent)).componentInstance as FilterConditionFormComponent;
   const operatorAndValueShown = () => !!fixture.debugElement.query(By.directive(StringFormComponent));
 
-  function addCondition(attribute?: string, operator?: string, text?: string): QueryNode {
+  function addCondition(attribute?: string, operator?: string, text?: string): TestNode {
     const condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, entity);
     if (attribute) {
       condition.setAttribute(AttributeData.Condition.Attribute, attribute);
@@ -70,8 +69,8 @@ describe('Condition form: picking a column whose name is already typed', () => {
     return condition;
   }
 
-  function select(node: QueryNode): HTMLInputElement {
-    nodeTree.selectedNode$ = node;
+  function select(node: TestNode): HTMLInputElement {
+    nodeTree.selectedNode = node;
     settle();
     return fixture.nativeElement.querySelector('app-filter-condition-form hlm-autocomplete-input input');
   }

@@ -2,10 +2,11 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
 import { distinctUntilChanged, map, shareReplay } from 'rxjs/operators';
-import { NO_FIELD_NOTE, NodeError, describeError, errorsOf } from '../../../models/node-errors';
-import { QueryNode } from '../../../models/query-node';
-import { NodeTreeService } from '../../../services/node-tree.service';
-import { NodeWarning } from '../../../services/query-warnings';
+import { NO_FIELD_NOTE, NodeError, describeError } from '../../../models/node-errors';
+import { QueryStore } from '../../../store/query-store';
+import { indexOf } from '../../../core/tree-index';
+import { QueryChecksService } from '../../../services/query-checks.service';
+import { NodeWarning } from '../../../core/warnings';
 
 /**
  * When the error of a field shows. 'immediately': as soon as there is one. 'afterLeave': once the user has left the
@@ -82,30 +83,30 @@ export class FormErrors {
   private readonly held$ = new BehaviorSubject<ReadonlySet<string>>(new Set());
   private readonly states = new Map<string, FieldErrorState>();
   private readonly all$: Observable<NodeError[]>;
-  private readonly warnings$: Observable<NodeWarning[]>;
+  private readonly warnings$: Observable<readonly NodeWarning[]>;
 
   /** The errors that have no input in the form, each with the note that says where to fix it. */
   readonly unplaced$: Observable<string[]>;
 
   constructor(
-    private readonly node: QueryNode,
+    nodeId: string,
     private readonly layout: FormLayout,
-    nodeTree: NodeTreeService,
+    store: QueryStore,
+    checks: QueryChecksService,
     private readonly destroyRef: DestroyRef
   ) {
     const fields = Object.keys(layout);
-    this.revealed$ = new BehaviorSubject<ReadonlySet<string>>(new Set(nodeTree.isNewNode(node) ? [] : fields));
+    this.revealed$ = new BehaviorSubject<ReadonlySet<string>>(new Set(store.isNewNode(nodeId) ? [] : fields));
     this.placed$ = new BehaviorSubject<ReadonlySet<string>>(new Set(fields));
-    destroyRef.onDestroy(() => nodeTree.releaseNewNode(node));
+    destroyRef.onDestroy(() => store.releaseNewNode(nodeId));
 
-    this.all$ = node.validationResult$.pipe(
-      map(errorsOf),
+    this.all$ = checks.nodeErrors$(nodeId).pipe(
       takeUntilDestroyed(destroyRef),
       shareReplay({ bufferSize: 1, refCount: true })
     );
 
-    this.warnings$ = nodeTree.fieldWarnings$.pipe(
-      map(warnings => warnings.get(node) ?? []),
+    this.warnings$ = checks.fieldWarnings$.pipe(
+      map(warnings => warnings.get(nodeId) ?? []),
       takeUntilDestroyed(destroyRef),
       shareReplay({ bufferSize: 1, refCount: true })
     );
@@ -113,7 +114,7 @@ export class FormErrors {
     this.unplaced$ = combineLatest([this.all$, this.placed$, this.held$]).pipe(
       map(([errors, placed, held]) => errors
         .filter(error => (!error.field || !placed.has(error.field)) && !held.has(error.field))
-        .map(error => `${describeError(node, error)} ${error.remedy ?? NO_FIELD_NOTE}`)),
+        .map(error => `${describeError(indexOf(store.state.tree).byId.get(nodeId), error)} ${error.remedy ?? NO_FIELD_NOTE}`)),
       distinctUntilChanged((a, b) => a.length === b.length && a.every((message, index) => message === b[index]))
     );
   }
@@ -185,11 +186,12 @@ export class FormErrors {
   }
 }
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class FormErrorsFactory {
-  private readonly nodeTree = inject(NodeTreeService);
+  private readonly store = inject(QueryStore);
+  private readonly checks = inject(QueryChecksService);
 
-  create(node: QueryNode, layout: FormLayout, destroyRef: DestroyRef): FormErrors {
-    return new FormErrors(node, layout, this.nodeTree, destroyRef);
+  create(nodeId: string, layout: FormLayout, destroyRef: DestroyRef): FormErrors {
+    return new FormErrors(nodeId, layout, this.store, this.checks, destroyRef);
   }
 }

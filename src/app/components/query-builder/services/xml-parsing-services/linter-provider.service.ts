@@ -32,7 +32,7 @@ export function lintFetchXml(state: EditorState, skipValidation: boolean): Diagn
 /** Sent to the editor when the Skip validation switch changes, so the linter runs again on the same text. */
 export const skipValidationChanged = StateEffect.define<boolean>();
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 
 export class LinterProviderService {
 

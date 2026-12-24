@@ -6,6 +6,9 @@ import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
 import { KEEP_LIST_CLOSED } from './clear-field';
 import { listOpened, setTyping } from './suggestions';
 
+/** The keys the list moves its highlight with. */
+const HIGHLIGHT_KEYS = ['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'];
+
 /**
  * Makes a Spartan autocomplete field behave as the Material one did.
  *
@@ -19,11 +22,14 @@ import { listOpened, setTyping } from './suggestions';
  *   the next key or click does.
  * - The suggestion list is filtered from the first typed character until the list closes, and full otherwise
  *   (see `setTyping`). A pick, Escape and a click outside all close the list. The lists also learn when it opens.
+ * - Enter takes a typed name of an option, not the option the resting pointer highlighted. It takes the
+ *   highlighted option when the keys moved the highlight there.
  * - `appAutocompleteDescribedBy` is the `aria-describedby` of the inner input (the helm component has no input for it).
  *   The error id that FieldErrorsDirective adds (`error-...`) stays.
  */
 @Directive({
-  selector: 'hlm-autocomplete-search[appAutocompleteField]'
+  selector: 'hlm-autocomplete-search[appAutocompleteField]',
+  exportAs: 'appAutocompleteField'
 })
 export class AutocompleteFieldDirective implements OnChanges, DoCheck {
   /** Ids of the messages that belong to the field, empty for none; null leaves the input alone. */
@@ -33,11 +39,16 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
   private readonly autocomplete = inject(BrnAutocompleteSearch, { self: true });
   private readonly ngControl = inject(NgControl, { self: true, optional: true });
   private readonly unparsedEdits = inject(UnparsedEditsService);
+  private highlightMovedByKeys = false;
 
   constructor() {
     // Capture phase: runs before the keydown handler of the inner input, which resets the value on Escape
+    // and selects the highlighted option on Enter
     const element = this.host.nativeElement;
-    const onKeydown = (event: KeyboardEvent) => this.keepValueOnEscape(event);
+    const onKeydown = (event: KeyboardEvent) => {
+      this.keepValueOnEscape(event);
+      this.followHighlight(event);
+    };
     element.addEventListener('keydown', onKeydown, true);
     // Capture phase too: the value of the typed text is reported by the inner input, after this
     const onInput = (event: Event) => this.startTyping(event);
@@ -83,6 +94,7 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
 
     // The field takes the value of the control back after this (see the effect above), which can open the list again
     this.autocomplete.close();
+    // eslint-disable-next-line no-restricted-globals -- closes the list again after the field took its value back
     setTimeout(() => this.autocomplete.close());
     input.setAttribute(KEEP_LIST_CLOSED, '');
     const release = () => {
@@ -94,7 +106,48 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
     input.addEventListener('keydown', release, true);
   }
 
+  /**
+   * For a form that reads Enter before the autocomplete does. `isName` says that the typed text is a name the
+   * form knows. True when that text wins over the highlighted option; the autocomplete then selects nothing.
+   */
+  keepTypedName(isName: boolean): boolean {
+    if (!isName || this.highlightMovedByKeys) {
+      return false;
+    }
+
+    this.autocomplete.keyManager.setActiveItem(-1);
+    return true;
+  }
+
+  private followHighlight(event: KeyboardEvent): void {
+    if (event.key === 'Enter') {
+      this.highlightTypedName(event.target);
+    } else if (HIGHLIGHT_KEYS.includes(event.key)) {
+      // With a modifier the list does not move; with the list closed the arrows only open it
+      const moves = this.autocomplete.isExpanded() && !(event.shiftKey || event.ctrlKey || event.altKey || event.metaKey);
+      this.highlightMovedByKeys ||= moves;
+    }
+  }
+
+  // The pointer may rest where the list opens, and the option under it gets the highlight that Enter takes
+  private highlightTypedName(input: EventTarget | null): void {
+    const { keyManager } = this.autocomplete;
+    if (this.highlightMovedByKeys || !(input instanceof HTMLInputElement) || !keyManager.activeItem) {
+      return;
+    }
+
+    const typed = input.value.trim().toLowerCase();
+    const named = this.autocomplete.items().find(item => {
+      const value: unknown = item.value();
+      return typeof value === 'string' && value.toLowerCase() === typed;
+    });
+    if (named) {
+      keyManager.setActiveItem(named);
+    }
+  }
+
   private startTyping(event: Event): void {
+    this.highlightMovedByKeys = false;
     if (event.target instanceof HTMLInputElement && this.ngControl?.control) {
       setTyping(this.ngControl.control, true);
     }
@@ -107,6 +160,7 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
   }
 
   private stopTyping(): void {
+    this.highlightMovedByKeys = false;
     if (this.ngControl?.control) {
       setTyping(this.ngControl.control, false);
     }

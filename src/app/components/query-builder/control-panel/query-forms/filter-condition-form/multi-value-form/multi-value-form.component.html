@@ -37,13 +37,13 @@
     <div class="grid grid-cols-2 gap-2">
       <app-float-field [label]="labels.first" [for]="firstId" [appFieldErrors]="errors().field('values')" [appFieldLeaves]="false" [appFieldInvalid]="isInvalid(firstControl, message, extras.length)">
         <hlm-input-group>
-          <input hlmInputGroupInput [id]="firstId" type="text" [formControl]="firstControl" (input)="pasteRefused = false" (paste)="onPairPaste($event)" />
+          <input hlmInputGroupInput [id]="firstId" type="text" [formControl]="firstControl" (input)="pasteRefused = false; emptiedByClearButton = false" (paste)="onPairPaste($event)" />
           <ng-container *ngTemplateOutlet="pairClear; context: { control: firstControl, id: firstId, label: labels.first }" />
         </hlm-input-group>
       </app-float-field>
       <app-float-field [label]="labels.second" [for]="secondId" [appFieldErrors]="errors().field('values')" [appFieldLeaves]="false" [appFieldInvalid]="isInvalid(secondControl, message, extras.length)">
         <hlm-input-group>
-          <input hlmInputGroupInput [id]="secondId" type="text" [formControl]="secondControl" (input)="pasteRefused = false" (paste)="onPairPaste($event)" />
+          <input hlmInputGroupInput [id]="secondId" type="text" [formControl]="secondControl" (input)="pasteRefused = false; emptiedByClearButton = false" (paste)="onPairPaste($event)" />
           <ng-container *ngTemplateOutlet="pairClear; context: { control: secondControl, id: secondId, label: labels.second }" />
         </hlm-input-group>
       </app-float-field>
@@ -79,7 +79,7 @@
 <ng-template #pairClear let-control="control" let-id="id" let-label="label">
   @if (control.value) {
     <hlm-input-group-addon align="inline-end">
-      <button hlmInputGroupButton type="button" size="icon-xs" [attr.aria-label]="'Clear ' + label" (mousedown)="$event.preventDefault()" (click)="clearAndFocus(control, id)">
+      <button hlmInputGroupButton type="button" size="icon-xs" [attr.aria-label]="'Clear ' + label" (click)="emptiedByClearButton = true; clearAndFocus(control, id)">
         <ng-icon name="lucideX" />
       </button>
     </hlm-input-group-addon>

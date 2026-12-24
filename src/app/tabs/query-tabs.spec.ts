@@ -1,0 +1,630 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, ChangeDetectionStrategy, Component, Type, ViewChild, ViewContainerRef } from '@angular/core';
+import { createApplication } from '@angular/platform-browser';
+import { undoDepth } from '@codemirror/commands';
+import { EditorView } from '@codemirror/view';
+import { BrnDialogService } from '@spartan-ng/brain/dialog';
+import { BrnOverlayService } from '@spartan-ng/brain/overlay';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { NEVER, Subject } from 'rxjs';
+import { appConfig } from '../app.config';
+import { setAttribute } from '../components/query-builder/core/field-commands';
+import { render } from '../components/query-builder/core/render';
+import { addNode } from '../components/query-builder/core/structure-commands';
+import { select } from '../components/query-builder/core/view-commands';
+import { PageSizePreference } from '../components/query-builder/result-table/page-size';
+import { BuilderCommandsService } from '../components/query-builder/services/builder-commands.service';
+import { MetadataSnapshotService } from '../components/query-builder/services/metadata-snapshot.service';
+import { QueryActionsService } from '../components/query-builder/services/shortcuts/query-actions.service';
+import { ShortcutHint, ShortcutHintService } from '../components/query-builder/services/shortcuts/shortcut-hint.service';
+import { ShortcutKeysService } from '../components/query-builder/services/shortcuts/shortcut-keys.service';
+import { XmlExecutorService } from '../components/query-builder/services/xml-executor.service';
+import { QueryStore } from '../components/query-builder/store/query-store';
+import { AccountInfo } from '../models/account-info';
+import { EnvironmentModel } from '../models/environment-model';
+import { AuthProvider, SessionAccount } from '../platform/auth-provider';
+import { ConnectionStore, SessionEnvironment } from '../platform/connection-store';
+import { DefaultTopService } from '../services/default-top.service';
+import { DuplicateAttributesService } from '../services/duplicate-attributes.service';
+import { ErrorDialogService } from '../services/error-dialog.service';
+import { MetadataCacheSettingsService } from '../services/metadata-cache-settings.service';
+import { ResultHeaderTypeService } from '../services/result-header-type.service';
+import { ResultValueFormatService } from '../services/result-value-format.service';
+import { SessionStore } from '../services/session-store';
+import { SessionService } from '../services/session.service';
+import { ShortcutHintsService } from '../services/shortcut-hints.service';
+import { SkipValidationExecuteSourceService } from '../services/skip-validation-execute-source.service';
+import { ThemeService } from '../services/theme.service';
+import { QueryTabHostComponent } from './query-tab-host.component';
+import { QUERY_TAB_SERVICES } from './query-tab-providers';
+import { QueryTab, QueryTabs } from './query-tabs';
+
+@Component({ selector: 'app-tabs-spec', template: '<ng-container #outlet />', changeDetection: ChangeDetectionStrategy.Eager })
+class SpecHostComponent {
+  @ViewChild('outlet', { read: ViewContainerRef, static: true }) outlet: ViewContainerRef;
+}
+
+// The specs load no global styles: the panes that have to scroll get a height here
+const SPEC_STYLES = `
+  app-tabs-spec .cm-editor { height: 200px !important; }
+  app-tabs-spec .tree { height: 120px !important; overflow: auto !important; }
+  app-tabs-spec .table-scroll-container { height: 400px !important; overflow: auto !important; }
+`;
+
+const COLUMNS = Array.from({ length: 30 }, (_, index) => `column${index}`);
+const ROWS = Array.from({ length: 200 }, (_, index) => ({ accountid: `${index}`, column0: `value ${index}` }));
+
+/** What one tab is connected to: its own account, environment and token. */
+function fakeSession(name: string) {
+  const url = `https://${name}.example.com`;
+  const environment: EnvironmentModel = { url, apiUrl: url, friendlyName: `Environment ${name}`, urlName: name };
+  const account: AccountInfo = { name: `User ${name}`, username: `${name}@example.com`, homeAccountId: name };
+  const environmentChanged$ = new Subject<SessionEnvironment>();
+  const accountChanged$ = new Subject<SessionAccount>();
+
+  return {
+    name,
+    environment,
+    account,
+    environmentChanged$,
+    accountChanged$,
+    providers: [
+      {
+        provide: AuthProvider,
+        useValue: {
+          getActiveAccount: async () => account,
+          getToken: async () => ({ success: true, accessToken: `token-${name}` }),
+          activeAccountChanged$: accountChanged$,
+          signInCompleted$: NEVER
+        }
+      },
+      {
+        provide: ConnectionStore,
+        useValue: {
+          getActive: async () => environment,
+          getEnvironments: async () => [environment],
+          activeChanged$: environmentChanged$,
+          signInStarted$: NEVER
+        }
+      },
+      provideHttpClientTesting()
+    ]
+  };
+}
+
+type FakeSession = ReturnType<typeof fakeSession>;
+
+interface OpenTab {
+  tab: QueryTab;
+  session: FakeSession;
+  store: QueryStore;
+  http: HttpTestingController;
+  element: HTMLElement;
+  /** Every request the tab sent, answered or not. */
+  requests: TestRequest[];
+}
+
+describe('QueryTabs', () => {
+  let app: ApplicationRef;
+  let tabs: QueryTabs;
+  let host: HTMLElement;
+  let styles: HTMLStyleElement;
+  let open: OpenTab[];
+
+  const service = <T>(tab: OpenTab, type: Type<T>) => tab.tab.injector.get(type);
+  const wait = (milliseconds = 30) => new Promise(resolve => setTimeout(resolve, milliseconds));
+
+  function respond(tab: OpenTab): void {
+    for (const request of tab.http.match(() => true)) {
+      tab.requests.push(request);
+      if (request.cancelled) continue;
+      const url = decodeURIComponent(request.request.url);
+      if (url.includes('fetchXml=')) {
+        request.flush({ value: ROWS });
+      } else if (url.includes('/Attributes?')) {
+        request.flush({ value: COLUMNS.map(name => ({ LogicalName: name, AttributeType: 'String', IsValidForForm: true, IsValidForRead: true })) });
+      } else if (url.includes('EntityDefinitions?')) {
+        request.flush({ value: [{ LogicalName: 'account', EntitySetName: 'accounts', PrimaryIdAttribute: 'accountid' }] });
+      } else {
+        request.flush({ value: [] });
+      }
+    }
+  }
+
+  /** Lets timers, answers and change detection run until nothing is left to do. */
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 4; round++) {
+      await wait();
+      open.forEach(respond);
+    }
+    await app.whenStable();
+  }
+
+  async function openTab(name: string): Promise<OpenTab> {
+    const session = fakeSession(name);
+    const tab = tabs.open(name, session.providers);
+    const opened: OpenTab = {
+      tab,
+      session,
+      store: tab.injector.get(QueryStore),
+      http: tab.injector.get(HttpTestingController),
+      element: tab.element,
+      requests: []
+    };
+    open.push(opened);
+    await settle();
+    return opened;
+  }
+
+  async function show(tab: OpenTab): Promise<void> {
+    tabs.show(tab.tab);
+    await settle();
+  }
+
+  async function close(tab: OpenTab): Promise<void> {
+    open.splice(open.indexOf(tab), 1);
+    tabs.close(tab.tab);
+    await settle();
+  }
+
+  const entityId = (tab: OpenTab) => tab.store.state.tree.children[0].id;
+
+  /** A query of the account table with the given number of attributes. */
+  async function buildQuery(tab: OpenTab, attributes: number): Promise<void> {
+    tab.store.dispatch(setAttribute(entityId(tab), 'name', 'account'));
+    for (const column of COLUMNS.slice(0, attributes)) {
+      tab.store.dispatch(addNode(entityId(tab), 'attribute'));
+      tab.store.dispatch(setAttribute(tab.store.state.selectedId, 'name', column));
+    }
+    await settle();
+  }
+
+  const queryText = (tab: OpenTab) => render(tab.store.state.tree).text;
+  const editorOf = (tab: OpenTab) => EditorView.findFromDOM(tab.element.querySelector<HTMLElement>('.cm-editor')!)!;
+  const treeOf = (tab: OpenTab) => tab.element.querySelector<HTMLElement>('.tree')!;
+  const resultRows = (tab: OpenTab) => tab.element.querySelectorAll('tr.result-row').length;
+
+  function execute(tab: OpenTab): void {
+    service(tab, QueryActionsService).get('execute')!.run();
+  }
+
+  function press(key: string, modifiers: KeyboardEventInit = { ctrlKey: true }): void {
+    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers }));
+  }
+
+  beforeEach(async () => {
+    localStorage.clear();
+    styles = document.head.appendChild(document.createElement('style'));
+    styles.textContent = SPEC_STYLES;
+    // A clean root with the providers of the app: a shared service that needs a tab service fails here
+    app = await createApplication(appConfig);
+    host = document.body.appendChild(document.createElement('app-tabs-spec'));
+    tabs = new QueryTabs(app.bootstrap(SpecHostComponent, host).instance.outlet, app.injector);
+    open = [];
+  });
+
+  afterEach(() => {
+    tabs.closeAll();
+    app.destroy();
+    host.remove();
+    styles.remove();
+  });
+
+  it('gives each tab its own instance of every tab service, and the root has none of them', async () => {
+    const a = await openTab('a');
+    const b = await openTab('b');
+    const inRootAsWell: unknown[] = [Dialog, BrnDialogService, HlmDialogService, BrnOverlayService];
+    const services = QUERY_TAB_SERVICES.filter((provider): provider is Type<unknown> => typeof provider === 'function');
+
+    expect(services.length).toBeGreaterThan(30);
+    for (const type of services) {
+      expect(service(a, type), type.name).not.toBe(service(b, type));
+      if (!inRootAsWell.includes(type)) expect(app.injector.get(type, null), type.name).toBeNull();
+    }
+    for (const token of inRootAsWell as Type<unknown>[]) {
+      expect(service(a, token), token.name).not.toBe(service(b, token));
+      expect(service(a, token), token.name).not.toBe(app.injector.get(token));
+    }
+  });
+
+  it('keeps the query, the history, the selection and the result of a tab to itself', async () => {
+    const a = await openTab('a');
+    const b = await openTab('b');
+    const untouched = queryText(a);
+    const selectionOfA = a.store.state.selectedId;
+
+    await buildQuery(b, 2);
+
+    expect(queryText(a)).toBe(untouched);
+    expect(a.store.state.selectedId).toBe(selectionOfA);
+    expect(a.store.canUndo).toBe(false);
+    expect(b.store.canUndo).toBe(true);
+
+    b.store.dispatch(select(b.store.state.tree.id));
+    expect(a.store.state.selectedId).toBe(selectionOfA);
+
+    execute(b);
+    await settle();
+
+    expect(resultRows(b)).toBeGreaterThan(0);
+    await show(a);
+    expect(resultRows(a)).toBe(0);
+    expect(service(a, XmlExecutorService).getRawDataverseRawResult().value).toBeNull();
+    expect(a.element.textContent).not.toContain('column1');
+  });
+
+  it('keeps the account and the environment of a tab to itself', async () => {
+    const a = await openTab('a');
+    const b = await openTab('b');
+
+    for (const tab of [a, b]) {
+      expect(service(tab, SessionStore).environment).toEqual(tab.session.environment);
+      expect(service(tab, SessionStore).account).toEqual(tab.session.account);
+    }
+
+    a.session.accountChanged$.next({ sessionId: 'a', account: null });
+    a.session.environmentChanged$.next({ sessionId: 'a', environment: null });
+    await settle();
+
+    expect(service(a, SessionStore).environment).toBeNull();
+    expect(service(a, SessionStore).account).toBeNull();
+    expect(service(b, SessionStore).environment).toEqual(b.session.environment);
+    expect(service(b, SessionStore).account).toEqual(b.session.account);
+  });
+
+  it('gives every session of one shared platform its own events and tokens', async () => {
+    const shared = fakeSession('shared');
+    const asked: string[] = [];
+    const signInCompleted$ = new Subject<string>();
+    const providers = [
+      {
+        provide: AuthProvider,
+        useValue: {
+          getActiveAccount: async () => shared.account,
+          getToken: async (sessionId: string) => {
+            asked.push(sessionId);
+            return { success: true, accessToken: `token-${sessionId}` };
+          },
+          activeAccountChanged$: shared.accountChanged$,
+          signInCompleted$
+        }
+      },
+      shared.providers[1],
+      provideHttpClientTesting()
+    ];
+    const [a, b] = ['one', 'two'].map(id => tabs.open(id, providers));
+    await settle();
+    const completed: string[] = [];
+    for (const tab of [a, b]) {
+      const id = tab === a ? 'one' : 'two';
+      tab.injector.get(SessionStore).signInCompleted$.subscribe(() => completed.push(id));
+    }
+
+    shared.accountChanged$.next({ sessionId: 'one', account: null });
+    shared.environmentChanged$.next({ sessionId: 'two', environment: null });
+    signInCompleted$.next('two');
+    // the completed sign-in makes the second tab load its metadata again
+    asked.length = 0;
+    for (const tab of [a, b]) {
+      tab.injector.get(SessionService).getToken(shared.environment).subscribe();
+    }
+
+    expect(a.injector.get(SessionStore).account).toBeNull();
+    expect(a.injector.get(SessionStore).environment).toEqual(shared.environment);
+    expect(b.injector.get(SessionStore).account).toEqual(shared.account);
+    expect(b.injector.get(SessionStore).environment).toBeNull();
+    expect(completed).toEqual(['two']);
+    expect(asked).toEqual(['one', 'two']);
+  });
+
+  it('loads metadata from the environment of the tab that needs it, into the tab', async () => {
+    const a = await openTab('a');
+    const b = await openTab('b');
+
+    await buildQuery(b, 1);
+
+    const entities = (tab: OpenTab) => service(tab, MetadataSnapshotService).current.entities().state;
+    expect(entities(b)).toBe('loaded');
+    expect(b.requests.some(request => request.request.url.includes('/Attributes?'))).toBe(true);
+    expect(a.requests.some(request => request.request.url.includes('/Attributes?'))).toBe(false);
+    for (const tab of [a, b]) {
+      expect(tab.requests.every(request => request.request.url.startsWith(tab.session.environment.url))).toBe(true);
+    }
+  });
+
+  it('sends each request with the token of its own tab, also from a hidden one', async () => {
+    const a = await openTab('a');
+    const b = await openTab('b');
+
+    for (const tab of [a, b]) {
+      service(tab, XmlExecutorService).executeText('<fetch><entity name="account" /></fetch>');
+    }
+    await settle();
+
+    for (const tab of [a, b]) {
+      const sent = tab.requests.filter(request => request.request.url.includes('fetchXml='));
+      expect(sent.length).toBe(1);
+      expect(tab.requests.map(request => request.request.headers.get('Authorization'))).toEqual(tab.requests.map(() => `Bearer token-${tab.session.name}`));
+    }
+  });
+
+  it('runs a key only in the tab on screen', async () => {
+    const a = await openTab('a');
+    await buildQuery(a, 1);
+    const b = await openTab('b');
+    await buildQuery(b, 1);
+    const [textOfA, textOfB] = [queryText(a), queryText(b)];
+
+    treeOf(b).focus();
+    press('z');
+    await settle();
+
+    expect(queryText(b)).not.toBe(textOfB);
+    expect(queryText(a)).toBe(textOfA);
+
+    await show(a);
+    treeOf(a).focus();
+    const afterUndo = queryText(b);
+    press('z');
+    await settle();
+
+    expect(queryText(a)).not.toBe(textOfA);
+    expect(queryText(b)).toBe(afterUndo);
+  });
+
+  it('opens a dialog with the services of its tab and closes it with the tab', async () => {
+    const a = await openTab('a');
+    const b = await openTab('b');
+    await show(a);
+
+    (a.element.querySelector('app-connections a') as HTMLElement).click();
+    await settle();
+
+    const dialog = document.querySelector('app-connections-desktop')!;
+    expect(dialog.textContent).toContain('Environment a');
+    expect(dialog.textContent).not.toContain('Environment b');
+
+    let answer: boolean | undefined | 'open' = 'open';
+    service(b, ErrorDialogService).showError({ title: 'Failed', message: 'In the hidden tab' }).afterClosed().subscribe(result => answer = result);
+    await settle();
+    await close(a);
+
+    expect(document.querySelector('app-connections-desktop')).toBeNull();
+    expect(document.querySelector('app-error-dialog')).not.toBeNull();
+    expect(answer).toBe('open');
+
+    await close(b);
+
+    expect(document.querySelector('app-error-dialog')).toBeNull();
+    expect(answer).toBeUndefined();
+  });
+
+  it('brings a tab back with the text, history and scroll of the editor, the panel sizes, the form and the focus', async () => {
+    const a = await openTab('a');
+    await buildQuery(a, 20);
+    const editor = editorOf(a);
+    editor.focus();
+    editor.dispatch({ changes: { from: editor.state.doc.length, insert: '\n<!-- not parsed -->' }, userEvent: 'input.type' });
+    editor.dispatch({ selection: { anchor: 40 } });
+    await settle();
+    editor.scrollDOM.scrollTop = 150;
+    treeOf(a).scrollTop = 90;
+
+    const panelSizes = () => Array.from(a.element.querySelectorAll('as-split-area'), area => {
+      const { width, height } = area.getBoundingClientRect();
+      return `${Math.round(width)}x${Math.round(height)}`;
+    });
+    const sizesBeforeDrag = panelSizes();
+    // The first gutter of the page is between the two upper panes, one above the other
+    const gutter = a.element.querySelector<HTMLElement>('.as-split-gutter')!;
+    const { x, y } = gutter.getBoundingClientRect();
+    gutter.dispatchEvent(new MouseEvent('mousedown', { button: 0, clientX: x, clientY: y, bubbles: true }));
+    // The first move starts the drag, the next one resizes
+    for (const distance of [20, 100]) {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: x + distance, clientY: y + distance, bubbles: true }));
+    }
+    document.dispatchEvent(new MouseEvent('mouseup', { clientX: x + 100, clientY: y + 100, bubbles: true }));
+    // The panes slide to their new size
+    await wait(500);
+    await settle();
+
+    const snapshot = () => ({
+      text: editorOf(a).state.doc.toString(),
+      history: undoDepth(editorOf(a).state),
+      cursor: editorOf(a).state.selection.main.head,
+      editorScroll: editorOf(a).scrollDOM.scrollTop,
+      treeScroll: treeOf(a).scrollTop,
+      panels: panelSizes(),
+      form: a.element.querySelector('app-control-panel')!.textContent,
+      fields: Array.from(a.element.querySelectorAll<HTMLInputElement>('app-control-panel input'), field => field.value),
+      focus: document.activeElement
+    });
+    const before = snapshot();
+    expect(before.editorScroll).toBeGreaterThan(0);
+    expect(before.treeScroll).toBeGreaterThan(0);
+    expect(before.panels).not.toEqual(sizesBeforeDrag);
+    expect(before.history).toBeGreaterThan(0);
+
+    const b = await openTab('b');
+    expect(a.element.isConnected).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+    await show(a);
+
+    expect(b.element.isConnected).toBe(false);
+    expect(snapshot()).toEqual(before);
+  });
+
+  it('puts the focus back on a field of the form', async () => {
+    const a = await openTab('a');
+    await buildQuery(a, 1);
+    const alias = a.element.querySelector<HTMLInputElement>('#attribute-alias')!;
+    alias.focus();
+
+    await openTab('b');
+    await show(a);
+
+    expect(document.activeElement).toBe(alias);
+    // The focus came back without opening the list of a field
+    expect(document.querySelector('.cdk-overlay-container [role="listbox"]')).toBeNull();
+  });
+
+  it('closes the list of a field when its tab is hidden', async () => {
+    const a = await openTab('a');
+    await buildQuery(a, 1);
+    const column = a.element.querySelector<HTMLInputElement>('app-control-panel input[role="combobox"]')!;
+    column.focus();
+    column.click();
+    column.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await settle();
+    expect(document.querySelector('.cdk-overlay-container [role="listbox"]')).not.toBeNull();
+
+    await openTab('b');
+
+    expect(document.querySelector('.cdk-overlay-container [role="listbox"]')).toBeNull();
+  });
+
+  it('closes an open select when its tab is hidden and comes back to it', async () => {
+    const a = await openTab('a');
+    await buildQuery(a, 0);
+    a.store.dispatch(addNode(entityId(a), 'link-entity'));
+    await settle();
+    const trigger = a.element.querySelector<HTMLButtonElement>('app-control-panel hlm-select-trigger button')!;
+    trigger.focus();
+    trigger.click();
+    await wait();
+    await settle();
+    expect(document.querySelector('.cdk-overlay-container [role="listbox"]')).not.toBeNull();
+
+    await openTab('b');
+    expect(document.querySelector('.cdk-overlay-container [role="listbox"]')).toBeNull();
+
+    await show(a);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('fits the page size to the table when a result that arrived in a hidden tab is shown', async () => {
+    const a = await openTab('a');
+    await buildQuery(a, 1);
+    execute(a);
+    const b = await openTab('b');
+    await settle();
+
+    expect(service(a, XmlExecutorService).getRawDataverseRawResult().value?.value?.length).toBe(ROWS.length);
+    expect(resultRows(b)).toBe(0);
+
+    await show(a);
+
+    const container = a.element.querySelector<HTMLElement>('.table-scroll-container')!;
+    const height = (selector: string) => container.querySelector(selector)!.getBoundingClientRect().height;
+    const fitted = Math.max(10, Math.floor((container.clientHeight - height('tr.result-header-row')) / height('tr.result-row')));
+    expect(fitted).not.toBe(25);
+    expect(resultRows(a)).toBe(fitted);
+    expect(app.injector.get(PageSizePreference).userPageSize).toBeNull();
+  });
+
+  it('does not move the focus of the tab on screen from a late call of a hidden one', async () => {
+    const a = await openTab('a');
+    await buildQuery(a, 1);
+    const b = await openTab('b');
+    await buildQuery(b, 1);
+    await show(a);
+    for (const tab of [a, b]) {
+      tab.store.dispatch(select(tab.store.state.tree.id));
+    }
+    await settle();
+    const aggregate = () => Array.from(a.element.querySelectorAll<HTMLInputElement>('app-control-panel [role="checkbox"], app-control-panel input[type="checkbox"]'));
+    expect(aggregate().length).toBeGreaterThan(0);
+    a.store.dispatch(setAttribute(a.store.state.tree.id, 'aggregate', 'true'));
+    await settle();
+    const showFirst = Array.from(a.element.querySelectorAll('button')).find(button => button.textContent!.includes('Show first'))!;
+
+    showFirst.click();
+    tabs.show(b.tab);
+    b.store.dispatch(select(b.store.state.tree.children[0].children[0].id));
+    treeOf(b).focus();
+    await wait(300);
+    await settle();
+
+    expect(document.activeElement).toBe(treeOf(b));
+  });
+
+  it('leaves no listeners, subscriptions, requests or timers after a tab is closed', async () => {
+    const listeners = new Map<string, Set<unknown>>();
+    for (const target of [document, window]) {
+      const add = target.addEventListener.bind(target);
+      const remove = target.removeEventListener.bind(target);
+      const key = (type: string, options: unknown) => `${target === document ? 'document' : 'window'}:${type}:${typeof options === 'boolean' ? options : !!(options as AddEventListenerOptions)?.capture}`;
+      vi.spyOn(target, 'addEventListener').mockImplementation((type: string, listener: any, options?: any) => {
+        if (!listeners.has(key(type, options))) listeners.set(key(type, options), new Set());
+        listeners.get(key(type, options))!.add(listener);
+        add(type, listener, options);
+      });
+      vi.spyOn(target, 'removeEventListener').mockImplementation((type: string, listener: any, options?: any) => {
+        listeners.get(key(type, options))?.delete(listener);
+        remove(type, listener, options);
+      });
+    }
+    const listening = () => Object.fromEntries([...listeners].filter(([, set]) => set.size).map(([name, set]) => [name, set.size]));
+
+    const shared: Type<unknown>[] = [
+      ThemeService, ResultValueFormatService, ResultHeaderTypeService, DuplicateAttributesService, DefaultTopService,
+      SkipValidationExecuteSourceService, MetadataCacheSettingsService, ShortcutHintsService, ShortcutKeysService
+    ];
+    const observers = () => Object.fromEntries(shared.flatMap(type => Object.entries(app.injector.get(type) as object)
+      .filter(([, value]) => value instanceof Subject)
+      .map(([name, subject]) => [`${type.name}.${name}`, (subject as Subject<unknown>).observers.length])));
+
+    // The first tab makes the shared services and what they listen to, the CDK ones on the first overlay
+    const a = await openTab('a');
+    (a.element.querySelector('app-connections a') as HTMLElement).click();
+    await settle();
+    const before = { listening: listening(), observers: observers() };
+
+    const b = await openTab('b');
+    await buildQuery(b, 2);
+    execute(b);
+    await settle();
+    (b.element.querySelector('app-connections a') as HTMLElement).click();
+    await settle();
+    // A request that is not answered, a metadata request among them, and a hint on screen
+    service(b, XmlExecutorService).executeText('<fetch><entity name="account" /></fetch>');
+    service(b, BuilderCommandsService).addNode('Link Entity');
+    b.store.dispatch(setAttribute(b.store.state.selectedId, 'name', 'contact'));
+    await wait();
+    const unanswered = b.http.match(() => true);
+    const hints: (ShortcutHint | null)[] = [];
+    service(b, ShortcutHintService).hint$.subscribe(hint => hints.push(hint));
+    service(b, ShortcutHintService).show({ id: 'undo', keys: 'Ctrl+Z', text: 'Undo', muted: false, pane: null });
+
+    await close(b);
+    await wait(1600);
+
+    expect(unanswered.length).toBeGreaterThan(0);
+    expect(unanswered.every(request => request.cancelled)).toBe(true);
+    expect(hints.length).toBe(2);
+    expect(b.session.environmentChanged$.observed).toBe(false);
+    expect(b.session.accountChanged$.observed).toBe(false);
+    expect(observers()).toEqual(before.observers);
+    expect(listening()).toEqual(before.listening);
+  });
+
+  it('opens one tab on the route of the query builder and closes it with the page', async () => {
+    const session = fakeSession('route');
+    const element = document.body.appendChild(document.createElement('app-query-tab-host'));
+    const page = await createApplication({ providers: [appConfig.providers, session.providers] });
+    const component = page.bootstrap(QueryTabHostComponent, element);
+    await wait();
+    await page.whenStable();
+
+    expect(element.querySelectorAll('app-query-builder').length).toBe(1);
+    expect(element.textContent).toContain('Environment route');
+
+    component.destroy();
+
+    expect(element.querySelector('app-query-builder')).toBeNull();
+    expect(session.environmentChanged$.observed).toBe(false);
+    page.destroy();
+    element.remove();
+  });
+});

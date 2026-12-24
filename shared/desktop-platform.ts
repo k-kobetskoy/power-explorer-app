@@ -10,7 +10,7 @@ export type ZoomCommand = 'in' | 'out' | 'reset';
 export type ApplicationMenuRole = 'appMenu' | 'editMenu';
 
 /** The page a user opens to download a new version by hand */
-export const RELEASES_PAGE_URL = 'https://github.com/k-kobetskoy/power-explorer-releases/releases/latest';
+export const RELEASES_PAGE_URL = 'https://github.com/k-kobetskoy/power-explorer-app/releases/latest';
 
 export function isMacOs(platform: string): boolean {
     return platform === 'darwin';

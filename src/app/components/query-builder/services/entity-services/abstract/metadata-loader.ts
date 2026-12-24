@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   BehaviorSubject, EMPTY, Observable, Subject, catchError, combineLatest, defer, distinctUntilChanged, filter, finalize,
   map, merge, shareReplay, skip, startWith, switchMap, tap, throwError, of
@@ -36,11 +37,12 @@ export interface MetadataRequest<R, T> {
  * asks again after the sign-in. Any other error reaches the caller, which decides what it means
  * (a form shows an empty list, a validator says it could not check).
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class MetadataLoader {
   private readonly httpClient = inject(HttpClient);
   private readonly cache = inject(CacheStorageService);
   private readonly session = inject(SessionStore);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly inFlightByEntry = new WeakMap<BehaviorSubject<unknown>, Observable<unknown>>();
 
@@ -91,7 +93,9 @@ export class MetadataLoader {
       tap({
         next: data => entry.next(data),
         error: error => request.onError?.(error, environmentUrl)
-      })
+      }),
+      // Shared requests run on without subscribers: a closed tab ends them here
+      takeUntilDestroyed(this.destroyRef)
     )).pipe(
       tap(() => loading?.next(false)),
       catchError(error => {

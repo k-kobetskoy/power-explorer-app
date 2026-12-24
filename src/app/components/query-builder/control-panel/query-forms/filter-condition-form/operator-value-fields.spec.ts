@@ -5,15 +5,14 @@ import { AttributeModel } from 'src/app/models/incoming/attrubute/attribute-mode
 import { AttributeData } from '../../../models/constants/attribute-data';
 import { QueryNodeData } from '../../../models/constants/query-node-data';
 import { FilterStaticData } from '../../../models/constants/ui/filter-static-data';
-import { QueryNode } from '../../../models/query-node';
 import { AttributeEntityService } from '../../../services/entity-services/attribute-entity.service';
 import { EntityEntityService } from '../../../services/entity-services/entity-entity.service';
 import { PicklistEntityService } from '../../../services/entity-services/picklist-entity.service';
-import { NodeTreeService } from '../../../services/node-tree.service';
 import { provideQueryBuilderTesting } from '../../../services/query-builder-test-providers';
 import { ControlPanelComponent } from '../../control-panel.component';
 import { OptionValueFormComponent } from './option-value-form/option-value-form.component';
 import { ScalarValueFormComponent } from './scalar-value-form/scalar-value-form.component';
+import { TestNode, testQuery } from '../../../services/query-testing';
 
 describe('FilterStaticData operator sets', () => {
   it('treats the fiscal period-and-year operators and contain-values as multi-value', () => {
@@ -49,7 +48,7 @@ describe('FilterStaticData operator sets', () => {
 
 describe('Condition value fields follow the operator', () => {
   let fixture: ComponentFixture<ControlPanelComponent>;
-  let condition: QueryNode;
+  let condition: TestNode;
 
   const created: AttributeModel = { logicalName: 'createdon', displayName: 'Created', attributeType: 'DateTime' };
   const state: AttributeModel = { logicalName: 'statecode', displayName: 'Status', attributeType: 'Picklist' };
@@ -70,8 +69,8 @@ describe('Condition value fields follow the operator', () => {
       { value: 0, label: 'Active' }, { value: 1, label: 'Inactive' }
     ]));
 
-    const nodeTree = TestBed.inject(NodeTreeService);
-    const entity = nodeTree.getNodeTree().value.root.next;
+    const nodeTree = testQuery();
+    const entity = nodeTree.root.next;
     entity!.setAttribute(AttributeData.Entity.Name, 'pet_task');
     const filter = nodeTree.addNode(QueryNodeData.Filter.NodeName, entity);
     condition = nodeTree.addNode(QueryNodeData.Condition.NodeName, filter);
@@ -79,7 +78,7 @@ describe('Condition value fields follow the operator', () => {
     condition.setAttribute(AttributeData.Condition.Operator, operator);
     if (value !== undefined) condition.setAttribute(AttributeData.Condition.Value, value);
     fixture = TestBed.createComponent(ControlPanelComponent);
-    nodeTree.selectedNode$ = condition;
+    nodeTree.selectedNode = condition;
     settle();
   }
 
@@ -137,7 +136,7 @@ describe('Condition value fields follow the operator', () => {
     select('null');
 
     expect(fixture.nativeElement.querySelector('#scalar-value')).toBeNull();
-    expect(condition.findAttribute('value')).toBeUndefined();
+    expect(condition.value('value')).toBeUndefined();
     finish();
   }));
 
@@ -189,8 +188,8 @@ describe('Condition value fields follow the operator', () => {
 
     expect(form.operators.map(operator => operator.value)).not.toContain('not-on');
     expect(form.operatorFormControl.value).toBe('not-on');
-    expect(condition.findAttribute('operator')!.value$.value).toBe('not-on');
-    expect(condition.findAttribute('value')!.value$.value).toBe('2026-01-05');
+    expect(condition.value('operator')).toBe('not-on');
+    expect(condition.value('value')).toBe('2026-01-05');
     finish();
   }));
 
@@ -201,10 +200,10 @@ describe('Condition value fields follow the operator', () => {
 
     form.valueFormControl.setValue('1');
     form.valueFormControl.setValue('0');
-    expect(condition.findAttribute('value')!.value$.value).toBe('0');
+    expect(condition.value('value')).toBe('0');
 
     select('null');
-    expect(condition.findAttribute('value')).toBeUndefined();
+    expect(condition.value('value')).toBeUndefined();
     expect(fixture.debugElement.query(By.directive(OptionValueFormComponent)).componentInstance.showValueInput$.value).toBe(false);
     finish();
   }));

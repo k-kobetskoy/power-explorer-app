@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { Page } from '@playwright/test';
+import { FIRST_SESSION_ID } from '../../shared/sessions';
 import {
   connectByUrl, connectFromRecent, connectTo, environmentLabel, openEnvironmentDialog, recentEntry, toolbarName
 } from '../support/environments';
@@ -20,13 +21,16 @@ function environmentModel(origins: string[], friendlyName: string) {
 
 /** Starts the connects through the bridge of the window, one right after the other, without waiting for an answer. */
 function connectInARow(window: Page, models: object[]): Promise<ConnectResult[]> {
-  return window.evaluate(models => {
-    const bridge = (window as unknown as { electron: { environment: { setActive(model: object): Promise<ConnectResult> } } }).electron;
-    return Promise.all(models.map(model => bridge.environment.setActive(model)));
-  }, models);
+  return window.evaluate(({ sessionId, models }) => {
+    type Bridge = { environment: { setActive(sessionId: string, model: object): Promise<ConnectResult> } };
+    const bridge = (window as unknown as { electron: Bridge }).electron;
+    return Promise.all(models.map(model => bridge.environment.setActive(sessionId, model)));
+  }, { sessionId: FIRST_SESSION_ID, models });
 }
 
-const savedSettings = (profileDir: string) => JSON.parse(fs.readFileSync(path.join(profileDir, 'power-explorer-settings.json'), 'utf-8'));
+const savedEnvironmentUrl = (profileDir: string): string =>
+  JSON.parse(fs.readFileSync(path.join(profileDir, 'power-explorer-settings.json'), 'utf-8'))
+    .sessions.find((record: { id: string }) => record.id === FIRST_SESSION_ID).environment.url;
 
 test.describe('PER-16, PER-17, PER-26 connecting to an environment', () => {
   test.use({ disposableProfile: true });
@@ -66,7 +70,7 @@ test.describe('PER-16, PER-17, PER-26 connecting to an environment', () => {
       await restarted.close();
     }
 
-    expect(environmentLabel(savedSettings(profileDir).activeEnvironment.url)).toBe(environmentLabel(sandbox.secondEnvironmentUrl));
+    expect(environmentLabel(savedEnvironmentUrl(profileDir))).toBe(environmentLabel(sandbox.secondEnvironmentUrl));
   });
 });
 
@@ -85,12 +89,12 @@ test.describe('PER-114 two connects in a row', () => {
     expect(replaced.reason, 'the first connect was not replaced').toBe('superseded');
     expect(kept.success).toBe(true);
     await expect(toolbarName(window)).toHaveText(firstName);
-    expect(environmentLabel(savedSettings(profileDir).activeEnvironment.url)).toBe(environmentLabel(sandbox.environmentUrl));
+    expect(environmentLabel(savedEnvironmentUrl(profileDir))).toBe(environmentLabel(sandbox.environmentUrl));
 
     const [replacedAgain, keptAgain] = await connectInARow(window, [first, second]);
     expect(replacedAgain.reason).toBe('superseded');
     expect(keptAgain.success).toBe(true);
     await expect(toolbarName(window)).toHaveText('Second in a row');
-    expect(environmentLabel(savedSettings(profileDir).activeEnvironment.url)).toBe(environmentLabel(sandbox.secondEnvironmentUrl));
+    expect(environmentLabel(savedEnvironmentUrl(profileDir))).toBe(environmentLabel(sandbox.secondEnvironmentUrl));
   });
 });
