@@ -156,6 +156,19 @@ describe('ExtensionConnectionStore', () => {
     expect(windowParams().get('login_hint')).toBe('oid-0@example.com');
   });
 
+  it('refuses another account when the sign-in of the session has expired', async () => {
+    signedIn();
+    refreshErrors = ['invalid_grant'];
+
+    const result = await store.connect('first', environment('one'));
+
+    expect(result.reason).toBe('sign-in');
+    expect(result.error).toContain('You signed in as oid-1@example.com. This tab needs oid-0@example.com.');
+    expect(await accountOf('first')).toBe('oid-0.tid');
+    expect((await provider.getAccounts()).length).toBe(1);
+    expect(await store.getActive('first')).toBeNull();
+  });
+
   it('lets the user pick another account after a refusal of the token', async () => {
     signedIn();
     refreshErrors = ['invalid_resource'];

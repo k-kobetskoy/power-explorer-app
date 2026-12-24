@@ -282,6 +282,19 @@ describe('session rules', () => {
       expect(recordOf('first')!.accountId).toBe('ann');
     });
 
+    it('of a connect with an expired sign-in refuses another account and changes nothing', async () => {
+      session('first', 'ann', 'one');
+      platform.silentToken = async () => ({ success: false, loginRequired: true, accessToken: '' });
+
+      const connecting = sessions.connect('first', environment('two'));
+      (await signInNumber(0)).finish(account('bob'));
+
+      expect((await connecting).error)
+        .toBe('Sign-in was not completed. You signed in as bob@example.com. This tab needs ann@example.com.');
+      expect(recordOf('first')).toEqual({ id: 'first', accountId: 'ann', environment: environment('one') });
+      expect(accountNames()).toEqual(['ann']);
+    });
+
     it('keeps a refused account that was signed in before', async () => {
       session('first', 'ann', 'one');
       platform.accounts.push(account('bob'));

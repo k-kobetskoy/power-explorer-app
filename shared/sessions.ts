@@ -200,9 +200,8 @@ export class SessionManager {
                 },
                 signIn: async () => {
                     // After a refusal another account may be the one that is needed
-                    const hint = refused || !claim.accountId ? undefined : (await this.signedIn(claim.accountId))?.username;
-                    account = await this.interactive(claim, environment.apiUrl, { loginHint: hint, selectAccount: refused });
-                    claim.accountId = account.homeAccountId;
+                    const expected = refused || !claim.accountId ? undefined : await this.signedIn(claim.accountId);
+                    account = await this.signInExpecting(claim, environment.apiUrl, expected, refused);
                     return { success: true };
                 },
                 onSignIn: () => this.platform.onSignInStarted(sessionId),
@@ -278,20 +277,9 @@ export class SessionManager {
 
         const claim = this.claim(sessionId);
         try {
-            const known = await this.platform.signedInAccounts();
             const accountId = another ? undefined : (await this.record(sessionId))?.accountId;
-            const expected = known.find(account => account.homeAccountId === accountId);
-            const account = await this.interactive(claim, resource, { loginHint: expected?.username, selectAccount: another });
-            // A request that joined a running sign-in has its own claim
-            claim.accountId = account.homeAccountId;
-
-            if (expected && account.homeAccountId !== expected.homeAccountId) {
-                if (!known.some(other => other.homeAccountId === account.homeAccountId)) {
-                    await this.forgetIfUnused(account.homeAccountId, sessionId);
-                }
-                return { success: false, error: `You signed in as ${nameOf(account)}. This tab needs ${nameOf(expected)}.` };
-            }
-
+            const expected = accountId ? await this.signedIn(accountId) : undefined;
+            const account = await this.signInExpecting(claim, resource, expected, another);
             await this.assignAccount(sessionId, account);
             return { success: true, account };
         } catch (error) {
@@ -299,6 +287,24 @@ export class SessionManager {
         } finally {
             this.claims.delete(claim);
         }
+    }
+
+    // With an expected account any other one is refused, and not kept when it is new
+    private async signInExpecting(
+        claim: Claim, resource: string, expected: SignedInAccount | null | undefined, selectAccount: boolean
+    ): Promise<SignedInAccount> {
+        const known = await this.platform.signedInAccounts();
+        const account = await this.interactive(claim, resource, { loginHint: expected?.username, selectAccount });
+        // A request that joined a running sign-in has its own claim
+        claim.accountId = account.homeAccountId;
+
+        if (expected && account.homeAccountId !== expected.homeAccountId) {
+            if (!known.some(other => other.homeAccountId === account.homeAccountId)) {
+                await this.forgetIfUnused(account.homeAccountId, claim.sessionId);
+            }
+            throw new Error(`You signed in as ${nameOf(account)}. This tab needs ${nameOf(expected)}.`);
+        }
+        return account;
     }
 
     // A repeated request of a session joins its running sign-in, a different one cancels it first
