@@ -15,6 +15,8 @@ export interface DispatchOptions {
   epoch?: number;
   /** Runs after the command changed something, also after "Discard edits". Not after Cancel or Parse. */
   after?: () => void;
+  /** Written by a form when it is left: part of the step before it, never a step of its own. */
+  onLeave?: boolean;
 }
 
 interface Step {
@@ -93,10 +95,10 @@ export class QueryStore implements OnDestroy {
    * One command is one change and one undo step. A command that changes the query asks first when the XML editor
    * holds text that was not parsed; after "Discard edits" it is computed again from the state of that moment.
    */
-  dispatch(command: Command, { epoch, after }: DispatchOptions = {}): void {
+  dispatch(command: Command, { epoch, after, onLeave }: DispatchOptions = {}): void {
     this.assertIdle();
     const fromForm = epoch !== undefined;
-    const origin: ChangeOrigin = { event: this.unparsedEdits.heldEvent ?? window.event, fromForm };
+    const origin: ChangeOrigin = { event: this.unparsedEdits.heldEvent ?? window.event, fromForm, onLeave };
     const step = this.compute(command, epoch);
     if (!step) return;
 

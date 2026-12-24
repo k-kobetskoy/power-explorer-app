@@ -131,6 +131,7 @@ The scenarios for the tasks of the integration branch (PER-160) are grouped by a
 |---|---|---|
 | `fetchxml-parsing.spec.ts`: Parse, the Fetch form, flags, rejected XML, the editor (cursor, undo, Skip validation, completion), text in an element that does not hold text (warning in the editor and after Parse), errors for a tag that is not closed or a lost quote, spaces and line breaks around the text of `<value>`, comments kept by Parse (before and after the root, on the line of an element, inside an element, sorted with their element; an XML declaration is removed with a warning; a query with comments runs) | PER-72, 73, 122, 123, 124, 125, 129, 130, 131, 132, 133 | rows of `systemuser` (one query runs) |
 | `condition-forms.spec.ts`: value field per operator, dates, `entityname`, several values, the values of In as chips (from the XML, the x of a chip, a pasted list of three lines with a comma inside a line, Remove all), two fields for Between and the fiscal period and year operators (From and To written in order, To filled first, the same value twice, an empty To removed on leaving and the error under the pair, the x of a field, a paste of two and of three lines, values beyond the second as chips and Remove all), order warnings, a column picked from the list when its name is already typed (click, Enter), In and Not In on choice, status and Boolean columns picked from a list of options (two picks and an uncheck written as a difference, a code not in the list, `true` from the XML checked as `1`, a letter typed in the list finds the option by its name, Enter codes instead, Between with two fields and without the list); the open list of a choice with 33 options (account Industry) has its selected option in view, with one value and with In | PER-102, 136, 137, 138, 139, 145, 169, 196, 204, 212 (PER-205) | metadata of `account` and `contact` |
+| `condition-forms.spec.ts`: the clear button of From and of To of Between, pressed without leaving the field, is an Undo step of its own after the typing, and the field keeps the focus and no error | PER-271 | metadata of `account` |
 | `metadata-validators.spec.ts`: exact names, primary keys, alias message, Esc, form and tree, metadata that fails to load and is reloaded | PER-74, 94, 95, 100, 134, 135, 139 | metadata of `account` and `contact` |
 | `result-and-dialogs.spec.ts`: Raw JSON panel width, the Request Failed dialog (the response is faked), the message in the Value list (the request is cancelled), a round trip with aggregate and nested link-entities, the row number column pinned after a horizontal scroll (position, opaque background, edge only after a scroll, selected cell keeps the edge), the Raw JSON panel is read-only: typing, paste and undo change nothing, Ctrl+F opens the search, Tab leaves the panel (PER-185) | PER-75, 77, 110, 112, 185 | metadata of `account`, rows of `systemuser` |
 | `result-alias-with-dot.spec.ts`: a link-entity with the alias `a.b` and an earlier one with the alias `a`, both with `<all-attributes/>`, keep their own columns in the result table (the `a.b.*` columns come after all `a.*` ones), and a named attribute of a link with the alias `a.b` shows its value under `a.b.name` | PER-221 | rows of `systemuser`, joined to `businessunit` and to `systemuser` by `createdby` |
@@ -172,6 +173,7 @@ The scenarios for PER-148:
 | Spec | Task | Needs |
 |---|---|---|
 | `link-entity-commit.spec.ts`: a search text typed in the Entity field of a link-entity that matches no entity changes nothing when the field is left, and the field shows the entity again; after the entity is cleared and entered again, Restore brings From and To of the relationship back | PER-148 | metadata of `account` and `contact` |
+| `link-entity-commit.spec.ts`: All entities pressed (mouse, keyboard) while it is already on and before the relationships arrive stays chosen | PER-270 | metadata of `account` and `contact` |
 
 The scenarios for PER-149:
 
@@ -311,6 +313,7 @@ The scenarios for PER-248:
 | Spec | Task | Needs |
 |---|---|---|
 | `form-parse-key.spec.ts`: Ctrl+Shift+Enter right after typing keeps a name in the Entity field of the entity and of a link-entity, and a value in the list of the In operator, which the fields apply on Enter or when they are left | PER-248 | metadata of `account` and `contact`, the test table `pet_category` (`scripts/test-schema/`) |
+| `form-parse-key.spec.ts`: Ctrl+Shift+Enter, Ctrl+Enter and Enter take the typed table `task` of a link-entity and of the entity, not a similar one, also with the pointer resting on another option; a typed column of an attribute too; Enter takes the option the arrows moved to | PER-266, PER-262 | metadata of `account` and `contact`, the list of tables |
 
 The scenarios for PER-245:
 

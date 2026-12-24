@@ -173,6 +173,70 @@ describe('Entity form (the name field)', () => {
     finish();
   }));
 
+  describe('Enter on a typed name that another name contains', () => {
+    const petContact: EntityModel =
+      { logicalName: 'pet_contact', displayName: 'Pet', entitySetName: 'pet_contacts', primaryIdAttribute: 'pet_contactid' };
+
+    const hover = (logicalName: string) => {
+      document.querySelector(`hlm-autocomplete-item[data-entity-option="${logicalName}"]`)!.dispatchEvent(new MouseEvent('mouseenter'));
+      settle();
+    };
+
+    beforeEach(() => getEntities.mockReturnValue(of([...entities, petContact])));
+
+    /** The field is left after Enter: it must not hold another name than the node. */
+    function expectKept(text: string): void {
+      expect(name()).toBe(text);
+      input().blur();
+      settle();
+      expect(name()).toBe(text);
+      expect(input().value).toBe(text);
+    }
+
+    it('takes the typed name, not the option under the resting pointer', fakeAsync(() => {
+      open();
+      input().focus();
+      type('contact');
+      hover('pet_contact');
+
+      key(input(), 'Enter');
+      settle();
+
+      expectKept('contact');
+      finish();
+    }));
+
+    it('takes it also while the list is still the one before the typing', fakeAsync(() => {
+      open();
+      input().focus();
+      settle();
+      hover('account');
+
+      input().value = 'contact';
+      input().dispatchEvent(new Event('input'));
+      key(input(), 'Enter');
+      settle();
+
+      expectKept('contact');
+      finish();
+    }));
+
+    it('takes the option the keys moved to', fakeAsync(() => {
+      open();
+      input().focus();
+      type('contact');
+
+      key(input(), 'ArrowDown');
+      key(input(), 'ArrowDown');
+      settle();
+      key(input(), 'Enter');
+      settle();
+
+      expectKept('pet_contact');
+      finish();
+    }));
+  });
+
   it('cuts the spaces around the name', fakeAsync(() => {
     open();
 

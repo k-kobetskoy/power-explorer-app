@@ -12,6 +12,12 @@ export function resolveEntityName(text: string | null, entities: EntityModel[]):
     ?? typed;
 }
 
+/** The text is the name of one of the entities, as `resolveEntityName` reads it. */
+export function namesEntity(text: string | null, entities: EntityModel[]): boolean {
+  const name = resolveEntityName(text, entities);
+  return entities.some(entity => entity.logicalName === name);
+}
+
 /**
  * The option an autocomplete is about to select on Enter, as the `attribute` of its element says. Read in the
  * capture phase: the autocomplete selects the highlighted option, then closes and forgets it.

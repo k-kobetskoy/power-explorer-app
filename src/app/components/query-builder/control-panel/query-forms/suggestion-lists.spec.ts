@@ -175,6 +175,42 @@ describe('Suggestion lists of the forms', () => {
       settle();
     };
 
+    /** The pointer comes to rest on an option: the list highlights it. */
+    const hover = (key: string) => {
+      document.querySelector(`hlm-autocomplete-item[data-value="${key}"]`)!.dispatchEvent(new MouseEvent('mouseenter'));
+      settle();
+    };
+
+    const columnForms: [string, string, string, [IAttributeData, string][]][] = [
+      ['Attribute', QueryNodeData.Attribute.NodeName, 'attribute-name', [[AttributeData.Attribute.Name, 'name2']]],
+      ['Order', QueryNodeData.Order.NodeName, 'order-attribute', [[AttributeData.Order.Attribute, 'name2']]],
+      ['Condition', QueryNodeData.Condition.NodeName, 'condition-attribute',
+        [[AttributeData.Condition.Attribute, 'name2'], [AttributeData.Condition.Operator, 'eq'], [AttributeData.Condition.Value, 'x']]]
+    ];
+    for (const [form, tag, id, values] of columnForms) {
+      const attribute = values[0][0].EditorName;
+
+      it(`${form} form: Enter takes the typed column, not the one under the resting pointer`, fakeAsync(() => {
+        const node = child(tag, values);
+        nodeTree.selectedNode = node;
+        settle();
+        const field = input(id);
+
+        open(field);
+        hover('city');
+        enter(field);
+        expect(value(node, attribute)).toBe('name2');
+
+        open(field);
+        type(field, 'name');
+        hover('name2');
+        enter(field);
+        expect(value(node, attribute)).toBe('name');
+        expect(field.value).toBe('name');
+        finish();
+      }));
+    }
+
     it('Entity form: Enter with nothing highlighted keeps the entity, a click on another option takes it', fakeAsync(() => {
       nodeTree.selectedNode = entity;
       settle();

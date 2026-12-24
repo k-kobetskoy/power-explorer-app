@@ -45,6 +45,34 @@ describe('condition form on the query store', () => {
     }));
   }
 
+  // PER-271: the clear button of a field of Between
+  for (const [id, label, typed, cleared] of [
+    ['multi-value-first', 'From', ['555', '9'], ['', '9']],
+    ['multi-value-second', 'To', ['1', '555'], ['1', '']]
+  ] as const) {
+    it(`makes the clear button of ${label} an Undo step of its own, after the typing`, fakeAsync(() => {
+      // The field keeps the node of an emptied value, which renders with a closing tag
+      const between = (values: readonly string[]) =>
+        where('attribute="name" operator="between"', ...values).replace('<value />', '<value></value>');
+      const driver = start(between(['1', '9']));
+      const field = input(id)!;
+
+      driver['type'](field, '555');
+      expect(driver.state().xml).toBe(between(typed));
+
+      // A press as the mouse makes it: the button takes the focus, unless its mousedown is cancelled
+      driver['press'](document.querySelector<HTMLElement>(`button[aria-label="Clear ${label}"]`)!);
+      expect(driver.state().xml).toBe(between(cleared));
+      expect(document.activeElement).toBe(field);
+
+      driver.undo();
+      expect(driver.state().xml).toBe(between(typed));
+      driver.undo();
+      expect(driver.state().xml).toBe(between(['1', '9']));
+      driver.destroy();
+    }));
+  }
+
   it('resets the operator and the value when the column is erased with the keyboard', fakeAsync(() => {
     const driver = start(IN);
 

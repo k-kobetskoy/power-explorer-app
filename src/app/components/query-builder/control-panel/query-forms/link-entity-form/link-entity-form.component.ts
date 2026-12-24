@@ -1,6 +1,6 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
 import { isFetchXmlTrue } from 'src/app/components/query-builder/models/fetch-xml-boolean';
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, OnDestroy, ChangeDetectionStrategy, ViewEncapsulation, inject, input } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, OnDestroy, ChangeDetectionStrategy, ViewEncapsulation, inject, input, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Observable, combineLatest, BehaviorSubject, merge, of } from 'rxjs';
@@ -40,7 +40,7 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmAccordionImports } from '@spartan-ng/helm/accordion';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { AutocompleteFieldDirective } from '../helpers/autocomplete-field.directive';
-import { resolveEntityName, highlightedOption } from '../helpers/entity-name';
+import { resolveEntityName, highlightedOption, namesEntity } from '../helpers/entity-name';
 import { FieldErrorComponent } from '../shared/field-error.component';
 import { EntityColumnsNoteComponent } from '../shared/entity-columns-note.component';
 import { EmptyEntitiesComponent } from '../shared/empty-entities.component';
@@ -219,6 +219,8 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   private hostElement: HTMLElement;
 
+  private readonly entityList = viewChild.required<AutocompleteFieldDirective>('entityList');
+
   ngOnInit() {
     // First: the lists below start from the text the fields hold
     this.node = new NodeBinding(this.store, this.nodeId(), this.destroyRef);
@@ -239,16 +241,14 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
 
   // ---- Mode ----
 
-  onModeChange(value: EntityListMode | EntityListMode[]) {
-    // A single-choice group: the value is one mode
-    const mode = Array.isArray(value) ? value[0] : value;
-    if (mode && mode !== this.mode$.value) {
-      this.modeChosen = true;
+  onModeChange(mode: EntityListMode) {
+    this.modeChosen = true;
+    if (mode !== this.mode$.value) {
       this.mode$.next(mode);
     }
   }
 
-  /** Until the user switches the mode, it follows the parent and the relationships as they arrive. */
+  /** Until the user chooses a mode, it follows the parent and the relationships as they arrive. */
   private followDefaultMode() {
     combineLatest([this.parentIsValid$, this.latestOptions$]).pipe(
       takeUntilDestroyed(this.destroyRef)
@@ -782,11 +782,12 @@ export class LinkEntityFormComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const key = highlightedOption(input, 'data-link-option');
+    const text = this.entityNameFormControl.value;
+    const typedWins = this.mode$.value === 'all' && this.entityList().keepTypedName(namesEntity(text, this.knownEntities));
+    const key = typedWins ? null : highlightedOption(input, 'data-link-option');
     this.errors.field(AttributeData.Link.Entity.EditorName).enter();
 
     if (!key) {
-      const text = this.entityNameFormControl.value;
       this.unparsedEdits.run(() => this.commitEntityName(text, true));
     } else if (key.startsWith('entity:')) {
       const name = key.substring('entity:'.length);

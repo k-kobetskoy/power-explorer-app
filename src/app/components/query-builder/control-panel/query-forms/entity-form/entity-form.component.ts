@@ -1,5 +1,5 @@
 import { FloatFieldComponent } from '../../../../shared/float-field/float-field.component';
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, ElementRef, inject, input } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, ElementRef, inject, input, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { EntityModel } from 'src/app/models/incoming/environment/entity-model';
@@ -17,7 +17,7 @@ import { QueryStore } from '../../../store/query-store';
 import { NodeBinding } from '../helpers/node-binding';
 import { suggestions$, warm$ } from '../helpers/suggestions';
 import { clearAndFocus } from '../helpers/clear-field';
-import { resolveEntityName, highlightedOption } from '../helpers/entity-name';
+import { resolveEntityName, highlightedOption, namesEntity } from '../helpers/entity-name';
 import { listOrEmpty$ } from '../helpers/entity-metadata';
 import { EmptyListReason, emptyListReason$ } from '../helpers/empty-list-reason';
 import { EntityColumnsNote, columnListSourceOf, entityColumnsNote$ } from '../helpers/entity-columns-note';
@@ -89,6 +89,8 @@ export class EntityFormComponent implements OnInit, OnDestroy {
 
     /** The latest list of entities of the environment: a snapshot for matching typed names. */
     private knownEntities: EntityModel[] = [];
+
+    private readonly nameList = viewChild.required<AutocompleteFieldDirective>('nameList');
 
     constructor() {
         // Capture phase: the autocomplete selects the highlighted option on Enter, then closes and forgets it
@@ -180,8 +182,10 @@ export class EntityFormComponent implements OnInit, OnDestroy {
             return;
         }
         this.errors.field(this.nameInputName).enter();
-        const name = highlightedOption(input, 'data-entity-option') ?? this.nameControl.value;
-        this.unparsedEdits.run(() => this.commitName(name));
+        const text = this.nameControl.value;
+        const typedWins = this.nameList().keepTypedName(namesEntity(text, this.knownEntities));
+        const highlighted = typedWins ? null : highlightedOption(input, 'data-entity-option');
+        this.unparsedEdits.run(() => this.commitName(highlighted ?? text));
     };
 
     private setupEmptyReason() {

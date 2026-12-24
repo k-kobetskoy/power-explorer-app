@@ -8,6 +8,10 @@ export const ENTITY_LIST = /\/EntityDefinitions\?\$select=LogicalName,DisplayNam
 /** The column list of a table, for the form and for the join (both start the same way). */
 export const columnList = (entity: string): RegExp => new RegExp(`/EntityDefinitions\\(LogicalName='${entity}'\\)/Attributes\\?`);
 
+/** The relationships of a table, as the link-entity form asks for them. */
+export const relationshipsOf = (entity: string): RegExp =>
+  new RegExp(`/EntityDefinitions\\(LogicalName='${entity}'\\)\\?\\$select=LogicalName&\\$expand=`);
+
 /** A query that is sent to Dataverse as FetchXML. */
 export const QUERY_REQUEST = /\/api\/data\/v9\.2\/[a-z0-9_]+\?fetchXml=/;
 

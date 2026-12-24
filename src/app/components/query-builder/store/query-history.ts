@@ -18,6 +18,8 @@ export interface ChangeOrigin {
   event?: Event;
   /** Sent by the form of a node, not by a button or a key that changes the structure. */
   fromForm: boolean;
+  /** Written by a form when it is left. It joins the step before it. */
+  onLeave?: boolean;
 }
 
 interface TypingSession {
@@ -46,7 +48,7 @@ export class QueryHistory {
   }
 
   /** Call for each command that was carried out, also one that changed nothing. */
-  record(before: BuilderState, after: BuilderState, { event: current, fromForm }: ChangeOrigin): void {
+  record(before: BuilderState, after: BuilderState, { event: current, fromForm, onLeave }: ChangeOrigin): void {
     // A test runner runs code inside a message of its window: that is not an action of the user
     const event = current?.target instanceof Node ? current : undefined;
     const typedIn = typedField(event);
@@ -54,7 +56,8 @@ export class QueryHistory {
 
     if (changed) {
       if (!sameQuery(before.tree, after.tree)) {
-        if (!this.joins(typedIn, event, fromForm)) this.push();
+        const joined = onLeave ? this.canUndo : this.joins(typedIn, event, fromForm);
+        if (!joined) this.push();
         this.redoSteps = [];
         this.lastEvent = event;
       }

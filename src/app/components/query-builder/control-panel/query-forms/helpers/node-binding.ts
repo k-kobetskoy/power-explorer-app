@@ -4,7 +4,7 @@ import { AbstractControl } from '@angular/forms';
 import { Command, nodeOf } from '../../../core/command';
 import { setAttribute } from '../../../core/field-commands';
 import { attributeValue } from '../../../core/model-node';
-import { QueryStore } from '../../../store/query-store';
+import { DispatchOptions, QueryStore } from '../../../store/query-store';
 
 export interface FollowOptions<T> {
   /** Attribute value to control value. Receives undefined when the node has no such attribute. */
@@ -35,8 +35,8 @@ export class NodeBinding {
     return node && attributeValue(node, name);
   }
 
-  dispatch(command: Command): void {
-    this.store.dispatch(command, { epoch: this.epoch });
+  dispatch(command: Command, { onLeave }: Pick<DispatchOptions, 'onLeave'> = {}): void {
+    this.store.dispatch(command, { epoch: this.epoch, onLeave });
   }
 
   /** The control shows the attribute until the form is destroyed. It does not emit, so it never writes back. */
