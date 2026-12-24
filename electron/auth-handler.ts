@@ -1,5 +1,5 @@
 import { BrowserWindow, net } from 'electron';
-import { PublicClientApplication, InteractionRequiredAuthError, ServerError, LogLevel, AuthenticationResult, Configuration, AccountInfo } from '@azure/msal-node';
+import { PublicClientApplication, InteractionRequiredAuthError, ServerError, LogLevel, Configuration, AccountInfo } from '@azure/msal-node';
 import Store from 'electron-store';
 import IpcChannels from '../shared/ipc-channels';
 import { openExternalLink } from './external-links';
