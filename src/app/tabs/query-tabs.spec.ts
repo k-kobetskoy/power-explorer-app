@@ -798,13 +798,24 @@ describe('QueryTabs', () => {
       await rest();
     }
 
-    /** The metadata requests of this page get no answer, so it says so in a dialog, and the tab keys wait for it */
+    /**
+     * The metadata requests of this page get no answer, so it says so in a dialog, and the tab keys wait for it.
+     * The request goes to the network after the page starts, so the dialog can be late.
+     */
+    const errorDialogButton = () => vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>('app-error-dialog button');
+      expect(button).not.toBeNull();
+      return button!;
+    }, { timeout: 4000 });
+
     async function closeErrorDialog(): Promise<void> {
-      document.querySelector<HTMLButtonElement>('app-error-dialog button')!.click();
+      (await errorDialogButton()).click();
       await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
     }
 
     it('leaves the tab keys alone while a dialog is open', async () => {
+      await errorDialogButton();
+
       await pressKeys('t');
 
       expect(strip().length).toBe(1);
