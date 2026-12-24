@@ -64,7 +64,8 @@ export class AppMenuComponent implements OnDestroy {
 
   onAboutClick() {
     this.dialog.open(AboutDialogComponent, {
-      contentClass: 'h-[610px] max-h-[calc(100vh-2rem)] overflow-hidden p-0 sm:max-w-[980px]',
+      // The one row may shrink below its content, so a low window scrolls the text instead of cutting it off
+      contentClass: 'max-h-[calc(100vh-2rem)] grid-rows-[minmax(0,1fr)] overflow-hidden p-0 sm:max-w-[980px]',
       showCloseButton: false
     });
   }

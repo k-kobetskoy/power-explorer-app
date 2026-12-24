@@ -347,6 +347,12 @@ The scenarios for PER-252:
 |---|---|---|
 | `form-state-condition.spec.ts`: another column is typed key by key over a Not Equal condition with a value and taken with Enter: one click on Undo brings back the column, the operator and the value, and Redo takes the new column again | PER-252 | metadata of `account` |
 
+The scenario for PER-264:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `about-dialog.spec.ts`: About opens from the application menu with the heading "Power Explorer" and "Made by", and without the old text | PER-264 | nothing from the sandbox data |
+
 ### Spec files per step of the epic
 
 Run the files of the step on the branch of its task. A form that moves to another step takes its `form-state-*` file with it. Names are without `.spec.ts`.
