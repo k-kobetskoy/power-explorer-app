@@ -6,13 +6,14 @@ import { E2E_ENV_FLAG, E2E_PROFILE_ENV } from '../../shared/e2e-guard';
 import { runSystemUserQuery } from '../support/builder';
 import { PROFILE_COPIES_DIR, PROFILE_DIR, REPO_ROOT } from '../support/e2e-home';
 import { expect, refusedExternalLinks, test } from '../support/fixtures';
+import { expectEnvironment } from '../support/tabs';
 
 test.describe('PER-170 the app on a throwaway copy of the test profile', () => {
   test.use({ disposableProfile: true });
 
   // The token cache is encrypted by the operating system: the copy works only when it decrypts for the same user
   test('the copy is signed in and connected like the test profile, and runs a query', async ({ app, window, network, sandbox }) => {
-    await expect(window.locator('app-connections .env-name')).not.toHaveText('Select Environment', { timeout: 30_000 });
+    await expectEnvironment(window);
     await runSystemUserQuery(app, window);
 
     const origins = network.requestedOrigins();

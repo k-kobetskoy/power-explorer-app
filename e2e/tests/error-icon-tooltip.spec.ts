@@ -2,6 +2,7 @@ import { Route } from '@playwright/test';
 import { errorIcon, errorText, loadQuery, treeRow } from '../support/builder';
 import { expect, test } from '../support/fixtures';
 import { ENTITY_LIST } from '../support/requests';
+import { expectEnvironment, openSessionMenu } from '../support/tabs';
 
 test.describe('PER-187 the error icon of the tree appears together with its text', () => {
   test('while the list of tables is on its way there is no icon, and one hover shows the text when the list has come', async ({ app, window }) => {
@@ -15,8 +16,10 @@ test.describe('PER-187 the error icon of the tree appears together with its text
       }
     });
 
-    // The button is off while the list of the start is loading
-    const reload = window.getByRole('button', { name: 'Reload metadata' });
+    // The item is off without an environment and while the list of the start is loading
+    await expectEnvironment(window);
+    const menu = await openSessionMenu(window);
+    const reload = menu.getByRole('menuitem', { name: 'Reload metadata' });
     await expect(reload).toBeEnabled({ timeout: 30_000 });
     hold = true;
     await reload.click();

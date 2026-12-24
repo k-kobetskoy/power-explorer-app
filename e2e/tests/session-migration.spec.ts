@@ -2,8 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { FIRST_SESSION_ID, SessionRecord } from '../../shared/sessions';
 import { runSystemUserQuery } from '../support/builder';
-import { toolbarName } from '../support/environments';
 import { blockedRequests, expect, launchApp, refusedExternalLinks, test } from '../support/fixtures';
+import { environmentName, expectEnvironment, openSessionMenu } from '../support/tabs';
 
 test.describe('PER-286 settings of an earlier version', () => {
   test.use({ disposableProfile: true });
@@ -14,8 +14,8 @@ test.describe('PER-286 settings of an earlier version', () => {
     const firstSession = (): SessionRecord =>
       readSettings().sessions.find((record: SessionRecord) => record.id === FIRST_SESSION_ID);
 
-    await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
-    const name = await toolbarName(window).innerText();
+    await expectEnvironment(window);
+    const name = await environmentName(window).innerText();
     await network.closeApp();
 
     // Rewrites the copy the way an earlier version saved it
@@ -28,10 +28,10 @@ test.describe('PER-286 settings of an earlier version', () => {
     try {
       const restartedWindow = await restarted.firstWindow();
       await restartedWindow.waitForLoadState('domcontentloaded');
-      await expect(toolbarName(restartedWindow)).toHaveText(name, { timeout: 30_000 });
+      await expect(environmentName(restartedWindow)).toHaveText(name, { timeout: 30_000 });
       await runSystemUserQuery(restarted, restartedWindow);
 
-      await restartedWindow.getByRole('button', { name: 'Account menu' }).click();
+      await openSessionMenu(restartedWindow);
       await expect(restartedWindow.getByRole('menu')).toContainText('@');
 
       expect(await refusedExternalLinks(restarted), 'The app asked for an interactive sign-in').toBe(0);
