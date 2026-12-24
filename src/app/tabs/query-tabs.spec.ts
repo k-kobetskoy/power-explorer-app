@@ -48,6 +48,8 @@ class SpecHostComponent {
 
 // The specs load no global styles: the panes that have to scroll get a height here
 const SPEC_STYLES = `
+  app-tabs-spec app-query-builder { display: flex; height: 800px; }
+  app-tabs-spec .query-builder { flex: 1; min-height: 0; }
   app-tabs-spec .cm-editor { height: 200px !important; }
   app-tabs-spec .tree { height: 120px !important; overflow: auto !important; }
   app-tabs-spec .table-scroll-container { height: 400px !important; overflow: auto !important; }
@@ -650,8 +652,20 @@ describe('QueryTabs', () => {
     beforeEach(async () => {
       session = fakeSession('route');
       closed = [];
-      const auth = (session.providers[0] as { useValue: object }).useValue;
-      Object.assign(auth, { closeSession: async (id: string) => { closed.push(id); } });
+      const [auth, connections] = session.providers.slice(0, 2).map(provider => (provider as { useValue: object }).useValue);
+      // Only the stored session has an account and an environment, a new one has nothing
+      const signedIn = new Set(['route']);
+      Object.assign(auth, {
+        closeSession: async (id: string) => { closed.push(id); },
+        getActiveAccount: async (id: string) => signedIn.has(id) ? session.account : null,
+        getAccounts: async () => [session.account],
+        useAccount: async (id: string) => {
+          signedIn.add(id);
+          return { success: true, account: session.account };
+        },
+        logout: async (id: string) => { signedIn.delete(id); }
+      });
+      Object.assign(connections, { getActive: async (id: string) => id === 'route' ? session.environment : null });
       element = document.body.appendChild(document.createElement('app-query-tab-host'));
       page = await createApplication({ providers: [appConfig.providers, session.providers] });
       component = page.bootstrap(QueryTabHostComponent, element);
@@ -671,10 +685,9 @@ describe('QueryTabs', () => {
     const strip = () => element.querySelectorAll<HTMLButtonElement>('app-tab-strip [role="tab"]');
     const labels = () => Array.from(strip(), tab => tab.querySelector('.tab-label')!.textContent!.trim());
     const selected = () => Array.from(strip(), tab => tab.getAttribute('aria-selected') === 'true');
-    const button = (name: string) => element.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
 
     async function addTab(): Promise<void> {
-      button('New tab').click();
+      element.querySelector<HTMLButtonElement>('.strip-button')!.click();
       await rest();
     }
 
@@ -692,14 +705,17 @@ describe('QueryTabs', () => {
     it('adds a tab at the end and switches between the tabs by click', async () => {
       await addTab();
 
-      expect(labels()).toEqual(['Environment route', 'Environment route (2)']);
+      expect(labels()).toEqual(['Environment route', 'New tab']);
       expect(selected()).toEqual([false, true]);
+      expect(element.querySelector('app-query-builder')).toBeNull();
+      expect(document.title).toBe('Power Explorer');
 
       strip()[0].click();
       await rest();
 
       expect(selected()).toEqual([true, false]);
       expect(element.querySelectorAll('app-query-builder').length).toBe(1);
+      expect(element.querySelector('app-start-screen')).toBeNull();
       expect(element.querySelector('.tab-page')!.getAttribute('aria-labelledby')).toBe(strip()[0].id);
     });
 
@@ -729,6 +745,63 @@ describe('QueryTabs', () => {
       expect(closed).toEqual([first.slice('tab-'.length)]);
       expect(strip().length).toBe(1);
       expect(strip()[0].id).not.toBe(first);
+      expect(element.querySelector('.tab-close')).toBeNull();
+    });
+
+    const startScreen = () => element.querySelector('app-start-screen')!;
+    const startButton = (text: string) => Array.from(startScreen().querySelectorAll('button'))
+      .find(candidate => candidate.textContent!.includes(text))!;
+
+    it('starts a new tab with the signed-in accounts and focuses the first one', async () => {
+      await addTab();
+
+      const row = startButton(session.account.username!);
+      expect(row.textContent).toContain('1 tab');
+      expect(document.activeElement).toBe(row);
+    });
+
+    it('asks for the environment after the account', async () => {
+      await addTab();
+
+      startButton(session.account.username!).click();
+      await rest();
+
+      expect(startScreen().querySelector('h1')!.textContent).toBe('Pick an environment');
+      expect(startScreen().querySelector('app-connections-desktop')).not.toBeNull();
+      expect(labels()).toEqual(['Environment route', 'No environment']);
+    });
+
+    it('opens the query builder without an environment', async () => {
+      await addTab();
+
+      startButton('Continue without an environment').click();
+      await rest();
+
+      expect(element.querySelector('app-start-screen')).toBeNull();
+      expect(element.querySelector('app-query-builder')).not.toBeNull();
+      expect(labels()).toEqual(['Environment route', 'No environment']);
+    });
+
+    it('keeps the query of a tab that signs out and comes back', async () => {
+      const builder = element.querySelector('app-query-builder')!;
+      strip()[0].click();
+      await rest();
+
+      Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+        .find(item => item.textContent!.includes('Sign out of this tab'))!.click();
+      await rest();
+
+      expect(startScreen()).not.toBeNull();
+      expect(builder.isConnected).toBe(true);
+      expect((builder as HTMLElement).hidden).toBe(true);
+      expect(labels()).toEqual(['New tab']);
+      expect(element.querySelector('.tab-close')).not.toBeNull();
+
+      startButton('Continue without an environment').click();
+      await rest();
+
+      expect(element.querySelector('app-query-builder')).toBe(builder);
+      expect((builder as HTMLElement).hidden).toBe(false);
     });
 
     it('opens the menu of the session on the active tab', async () => {

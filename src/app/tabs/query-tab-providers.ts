@@ -40,6 +40,7 @@ import { SessionService } from '../services/session.service';
 import { TabActivity } from './tab-activity';
 import { TabDialog } from './tab-dialog';
 import { TabOverlayService } from './tab-overlays';
+import { TabScreen } from './tab-screen';
 
 /**
  * Everything a tab has of its own: the query, the session, the metadata and what works with them. The classes of the
@@ -47,6 +48,7 @@ import { TabOverlayService } from './tab-overlays';
  */
 export const QUERY_TAB_SERVICES: Provider[] = [
   TabActivity,
+  TabScreen,
 
   // The session of the tab
   SessionStore,

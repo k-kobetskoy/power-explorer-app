@@ -311,6 +311,18 @@ router-outlet {
   min-height: 0;
 }
 
+/* What a tab shows: the start screen, or the query builder, hidden while the start screen is on */
+app-query-tab-page > * {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+app-query-tab-page > [hidden] {
+  display: none;
+}
+
 /* The page of a tab is created under the tab strip and fills the rest the same way */
 router-outlet+*,
 .tab-page > * {

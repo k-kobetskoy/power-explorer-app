@@ -7,9 +7,11 @@ import { SessionStore } from '../services/session-store';
 import { SessionService } from '../services/session.service';
 import { QueryTab } from './query-tabs';
 import { TabActivity } from './tab-activity';
+import { ScreenName, TabScreen } from './tab-screen';
 
 /** What the strip shows of one tab */
 export interface TabState {
+  screen: ScreenName;
   environment: EnvironmentModel | null;
   account: AccountInfo | null;
   busy: boolean;
@@ -23,13 +25,15 @@ export function tabState$(tab: QueryTab): Observable<TabState> {
     distinctUntilChanged());
 
   return combineLatest({
+    screen: tab.injector.get(TabScreen).name$,
     environment: store.environment$,
     account: store.account$,
     connecting: tab.injector.get(SessionService).connecting$,
     running: running$,
     active: tab.injector.get(TabActivity).active$,
     pending: tab.injector.get(CacheStorageService).pending$
-  }).pipe(map(({ environment, account, connecting, running, active, pending }) => ({
+  }).pipe(map(({ screen, environment, account, connecting, running, active, pending }) => ({
+    screen,
     environment,
     account,
     // The tab on screen shows its query on the page

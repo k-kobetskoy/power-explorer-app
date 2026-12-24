@@ -1,6 +1,7 @@
 import { ComponentRef, EnvironmentInjector, EnvironmentProviders, Provider, ViewContainerRef, createEnvironmentInjector } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { QueryBuilderComponent } from '../components/query-builder/query-builder.component';
+import { QueryTabPageComponent } from './query-tab-page.component';
+import { ScreenName, TabScreen } from './tab-screen';
 import { focusKeepingListClosed } from '../components/query-builder/control-panel/query-forms/helpers/clear-field';
 import { SessionService } from '../services/session.service';
 import { provideQueryTab } from './query-tab-providers';
@@ -14,7 +15,7 @@ interface ScrollPosition {
   left: number;
 }
 
-/** One query builder page with its own injector. Only `QueryTabs` creates and changes it. */
+/** One tab page with its own injector. Only `QueryTabs` creates and changes it. */
 export class QueryTab {
   /** What the document forgets when the view leaves it, kept while the tab is hidden. */
   focused: HTMLElement | null = null;
@@ -22,7 +23,7 @@ export class QueryTab {
   /** A click on the tab strip takes the focus away before the tab is hidden */
   lastFocused: HTMLElement | null = null;
 
-  constructor(readonly id: string, readonly injector: EnvironmentInjector, readonly page: ComponentRef<QueryBuilderComponent>) {
+  constructor(readonly id: string, readonly injector: EnvironmentInjector, readonly page: ComponentRef<QueryTabPageComponent>) {
     this.element.addEventListener('focusin', event => this.lastFocused = event.target as HTMLElement);
   }
 
@@ -54,16 +55,23 @@ export class QueryTabs {
     this.changes.next({ tabs: [...this.tabs], shown: this.shown });
   }
 
-  /** Creates a tab of a session and shows it. `overrides` replace providers of the tab. */
-  open(sessionId: string, overrides: (Provider | EnvironmentProviders)[] = []): QueryTab {
+  /**
+   * Creates a tab of a session and shows it. `overrides` replace providers of the tab. With `stored` the screen is
+   * chosen once the session is read: the builder when it has an environment, the start screen when it has none.
+   */
+  open(sessionId: string, overrides: (Provider | EnvironmentProviders)[] = [], screen: ScreenName | 'stored' = 'builder'): QueryTab {
     if (this.shown) this.hide(this.shown);
 
     const injector = createEnvironmentInjector([provideQueryTab(sessionId), overrides], this.parent);
+    const tabScreen = injector.get(TabScreen);
+    tabScreen.show(screen === 'stored' ? 'loading' : screen);
     const session = injector.get(SessionService);
     session.updateActiveAccount();
-    session.updateActiveEnvironment();
+    session.updateActiveEnvironment().subscribe(environment => {
+      if (tabScreen.name === 'loading') tabScreen.show(environment ? 'builder' : 'start');
+    });
 
-    const page = this.outlet.createComponent(QueryBuilderComponent, { environmentInjector: injector });
+    const page = this.outlet.createComponent(QueryTabPageComponent, { environmentInjector: injector });
     const tab = new QueryTab(sessionId, injector, page);
     this.tabs.add(tab);
     this.shown = tab;
@@ -82,7 +90,9 @@ export class QueryTabs {
     // The view was not checked while it was away: bring it up to date before anything is measured or focused
     tab.page.changeDetectorRef.detectChanges();
 
-    const focus = tab.focused?.isConnected ? tab.focused : tab.element.querySelector<HTMLElement>('[data-tree]');
+    const focus = tab.focused?.isConnected
+      ? tab.focused
+      : tab.element.querySelector<HTMLElement>('[data-autofocus]') ?? tab.element.querySelector<HTMLElement>('[data-tree]');
     if (focus) focusKeepingListClosed(focus);
     for (const { element, top, left } of tab.scrolled) {
       element.scrollTop = top;

@@ -12,7 +12,9 @@ import { CacheStorageService } from '../services/data-sorage/cache-storage.servi
 import { SessionStore } from '../services/session-store';
 import { SessionService } from '../services/session.service';
 import { QueryTab, QueryTabs, TabList } from './query-tabs';
+import { TabAccounts } from './tab-accounts';
 import { TabLabels } from './tab-labels';
+import { TabScreen } from './tab-screen';
 import { TabState, tabState$ } from './tab-state';
 import { StripTab, TabStripComponent } from './tab-strip/tab-strip.component';
 
@@ -28,7 +30,7 @@ interface StripView {
   template: `
     @if (view$ | async; as view) {
       <app-tab-strip [tabs]="view.tabs" [activeId]="view.activeId" (activate)="activate($event)" (closeTab)="close($event)"
-        (newTab)="open()" (changeEnvironment)="changeEnvironment()" (reloadMetadata)="reloadMetadata()" (signOut)="signOut()" />
+        (newTab)="openNew()" (changeEnvironment)="changeEnvironment()" (reloadMetadata)="reloadMetadata()" (signOut)="signOut()" />
     }
     <div class="tab-page" id="tab-page" role="tabpanel" [attr.aria-labelledby]="activeTabId">
       <ng-container #outlet />
@@ -44,6 +46,7 @@ export class QueryTabHostComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly authProvider = inject(AuthProvider);
+  private readonly tabAccounts = inject(TabAccounts);
   private readonly labels = new TabLabels();
   private tabs: QueryTabs;
 
@@ -69,12 +72,12 @@ export class QueryTabHostComponent implements OnInit {
       return FIRST_SESSION_ID;
     });
     if (!destroyed) {
-      this.open(sessionId);
+      this.tabs.open(sessionId, [], 'stored');
     }
   }
 
-  open(sessionId: string = crypto.randomUUID()): void {
-    this.tabs.open(sessionId);
+  openNew(): void {
+    this.tabs.open(crypto.randomUUID(), [], 'start');
   }
 
   activate(id: string): void {
@@ -96,7 +99,7 @@ export class QueryTabHostComponent implements OnInit {
       if (neighbor) {
         this.tabs.show(neighbor);
       } else {
-        this.open();
+        this.openNew();
       }
     }
     // The call goes out before the tab and its services are destroyed
@@ -129,8 +132,10 @@ export class QueryTabHostComponent implements OnInit {
     }
   }
 
+  /** The tab goes back to the start screen and keeps its query */
   signOut(): void {
-    this.tabs.list.shown!.injector.get(SessionService).logout().subscribe();
+    const { injector } = this.tabs.list.shown!;
+    injector.get(SessionService).logout().subscribe(() => injector.get(TabScreen).show('start'));
   }
 
   private tab(id: string): QueryTab | undefined {
@@ -139,18 +144,18 @@ export class QueryTabHostComponent implements OnInit {
 
   private view({ tabs, shown }: TabList, states: TabState[]): StripView {
     const list = states.map((state, index) => ({
+      ...state,
       id: tabs[index].id,
-      isNew: !state.environment && !state.account,
-      ...state
+      isNew: state.screen === 'start' && !state.environment && !state.account
     }));
     const labels = this.labels.of(list);
     return {
       activeId: shown!.id,
-      tabs: list.map(tab => ({
+      tabs: list.map((tab, index) => ({
         ...tab,
         ...labels.get(tab.id)!,
         // The only tab, still empty, has nothing to close
-        canClose: list.length > 1 || !tab.isNew,
+        canClose: list.length > 1 || tabs[index].injector.get(TabScreen).builderShown,
         mark: null
       }))
     };
@@ -160,6 +165,7 @@ export class QueryTabHostComponent implements OnInit {
     this.activeTabId = `tab-${activeId}`;
     const active = tabs.find(tab => tab.id === activeId)!;
     document.title = active.environment ? `${active.name}${active.suffix} - Power Explorer` : 'Power Explorer';
+    this.tabAccounts.list$.next(tabs.map(tab => ({ sessionId: tab.id, accountId: tab.account?.homeAccountId ?? tab.account?.username })));
     this.changeDetector.markForCheck();
   }
 }

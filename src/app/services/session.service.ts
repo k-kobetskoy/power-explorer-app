@@ -165,12 +165,18 @@ export class SessionService {
       });
   }
 
-  updateActiveEnvironment(): void {
-    from(this.connectionStore.getActive(this.sessionId)).subscribe(environment => {
-      if (environment) {
-        this.publishEnvironment(environment);
-      }
-    });
+  /** Publishes the stored environment of the session and returns it */
+  updateActiveEnvironment(): Observable<EnvironmentModel | null> {
+    return from(this.connectionStore.getActive(this.sessionId)).pipe(
+      catchError(error => {
+        console.error('Error getting the active environment:', error?.message);
+        return of(null);
+      }),
+      tap(environment => {
+        if (environment) {
+          this.publishEnvironment(environment);
+        }
+      }));
   }
 
   /**
