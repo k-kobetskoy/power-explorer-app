@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subject, of, defer, switchMap, catchError, BehaviorSubject, map, startWith, take, takeUntil, tap, throwIfEmpty, filter, merge, forkJoin } from 'rxjs';
 import { API_ENDPOINTS } from 'src/app/config/api-endpoints';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
@@ -129,7 +130,7 @@ function readTotalRecordCount(response: DataverseExecuteXmlResponse, sentXml: st
   return { count: limitExceeded ? null : count, limitExceeded };
 }
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class XmlExecutorService {
   private readonly httpClient = inject(HttpClient);
   private readonly entityEntityService = inject(EntityEntityService);
@@ -151,7 +152,9 @@ export class XmlExecutorService {
     this.executionRequests$
       .pipe(switchMap(request => request.kind === 'execute'
         ? this.runExecution(request.xml, request.source)
-        : this.runLoadMore(request.rows)))
+        : this.runLoadMore(request.rows)),
+        // A closed tab drops the request that is still in flight
+        takeUntilDestroyed())
       .subscribe(state => this.executionState.next(state));
   }
 

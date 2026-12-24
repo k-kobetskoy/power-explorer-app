@@ -49,7 +49,7 @@ export function inEditorForm(text: string): string {
  * Knows whether the editor holds text that is not in the query tree, and asks the user before anything would
  * replace that text. The tree is the source of truth: the text is lost only after an explicit answer.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class UnparsedEditsService {
   private readonly editorText = inject(EditorTextService);
   private readonly dialog = inject(HlmDialogService);

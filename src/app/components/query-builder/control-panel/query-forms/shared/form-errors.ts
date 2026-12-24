@@ -186,7 +186,7 @@ export class FormErrors {
   }
 }
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class FormErrorsFactory {
   private readonly store = inject(QueryStore);
   private readonly checks = inject(QueryChecksService);

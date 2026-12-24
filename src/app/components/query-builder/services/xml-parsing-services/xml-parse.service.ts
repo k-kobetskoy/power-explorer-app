@@ -23,7 +23,7 @@ export interface XmlParseOptions {
   queryNotRun?: boolean;
 }
 
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class XmlParseService {
   private readonly store = inject(QueryStore);
 

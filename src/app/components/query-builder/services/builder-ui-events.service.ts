@@ -5,7 +5,7 @@ import { Subject } from 'rxjs';
 export type FormFocusTarget = 'first' | 'first-empty' | { id: string };
 
 /** Requests from a command to a pane: the commands do not know the components that act on them. */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class BuilderUiEventsService {
   private readonly formFocus = new Subject<FormFocusTarget>();
   private readonly rowMenu = new Subject<void>();

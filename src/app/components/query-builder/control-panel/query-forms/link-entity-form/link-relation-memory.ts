@@ -7,7 +7,7 @@ import { RelationOption } from './link-join';
  * so it follows the node when another one is selected and when Undo builds the node again, and a query read
  * again from XML (new ids) starts empty.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class LinkRelationMemory {
   private readonly relations = new Map<string, RelationOption>();
 

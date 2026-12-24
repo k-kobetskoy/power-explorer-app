@@ -8,6 +8,7 @@ import { distinctUntilChanged, map } from 'rxjs/operators';
 import { findAggregateMismatches, firstMismatch, mismatchText } from '../../../services/aggregate-aliases';
 import { BuilderCommandsService } from '../../../services/builder-commands.service';
 import { QueryStore } from '../../../store/query-store';
+import { TabActivity } from '../../../../../tabs/tab-activity';
 
 const FOCUS_TRIES = 20;
 
@@ -40,6 +41,7 @@ interface Target {
 export class AggregateMismatchCardComponent implements OnInit {
   private readonly store = inject(QueryStore);
   private readonly commands = inject(BuilderCommandsService);
+  private readonly tab = inject(TabActivity);
 
   state$: Observable<{ text: string; target: Target | null }>;
 
@@ -64,6 +66,8 @@ export class AggregateMismatchCardComponent implements OnInit {
 
     let tries = 0;
     const focus = () => {
+      // The ids are the same in every tab: a tab that was hidden meanwhile would reach the field of another one
+      if (!this.tab.active) return;
       const field = document.getElementById(target.focusId);
       if (field) {
         field.focus();

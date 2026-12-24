@@ -8,6 +8,7 @@ import { SkipValidationService } from '../services/skip-validation.service';
 import { XmlExecutorService } from '../services/xml-executor.service';
 import { render } from '../core/render';
 import { QueryStore } from '../store/query-store';
+import { TabActivity } from '../../../tabs/tab-activity';
 import { EditorTextService } from '../services/editor-text.service';
 import { SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -85,6 +86,7 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
   private readonly checks = inject(QueryChecksService);
   private readonly store = inject(QueryStore);
   private readonly commands = inject(BuilderCommandsService);
+  private readonly tab = inject(TabActivity);
   private unregisterExecute: (() => void) | undefined;
 
   /** The tooltip of an open button: its name, and the key as the user has it now. */
@@ -247,7 +249,8 @@ export class QueryTreeButtonBlockComponent implements OnInit, OnDestroy {
 
   // The tooltip has no method to open it: hover and focus open it through delay(), and so does a click
   showHint() {
-    this.executeTooltip()?.['delay'](true, 0);
+    // The tooltip of a hidden tab would open over the tab on screen
+    if (this.tab.active) this.executeTooltip()?.['delay'](true, 0);
   }
 
   /** Two tooltips side by side would be too much: the hint makes room for the one of Skip validation. */

@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, inject } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { distinctUntilChanged, filter, map } from 'rxjs/operators';
 import { DefaultTopService } from 'src/app/services/default-top.service';
+import { TabActivity } from 'src/app/tabs/tab-activity';
 import { BuilderState, Command, CommandResult } from '../core/command';
 import { ModelNode, attributeValue, createNode } from '../core/model-node';
 import { indexOf } from '../core/tree-index';
@@ -25,8 +26,9 @@ interface Step {
 }
 
 /** The query: the one place to read and change it. */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class QueryStore implements OnDestroy {
+  private readonly tab = inject(TabActivity);
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly defaultTop = inject(DefaultTopService);
 
@@ -45,7 +47,9 @@ export class QueryStore implements OnDestroy {
   readonly canUndo$: Observable<boolean> = this.availability$.pipe(map(state => state.canUndo), distinctUntilChanged());
   readonly canRedo$: Observable<boolean> = this.availability$.pipe(map(state => state.canRedo), distinctUntilChanged());
 
-  private readonly leaveField = (event: Event) => this.history.leave(event.target);
+  private readonly leaveField = (event: Event) => {
+    if (this.tab.active) this.history.leave(event.target);
+  };
 
   constructor() {
     // Bubble phase: the handlers of the field run first, and what they write is still part of its typing

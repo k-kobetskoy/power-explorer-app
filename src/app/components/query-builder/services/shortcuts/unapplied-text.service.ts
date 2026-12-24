@@ -1,5 +1,6 @@
 import { Injectable, OnDestroy, inject } from '@angular/core';
 import { Subscription } from 'rxjs';
+import { TabActivity } from 'src/app/tabs/tab-activity';
 import { QueryStore } from '../../store/query-store';
 
 function isTextField(target: EventTarget | null): target is HTMLInputElement | HTMLTextAreaElement {
@@ -10,8 +11,9 @@ function isTextField(target: EventTarget | null): target is HTMLInputElement | H
  * Tells whether the focused text field holds text that the query does not have yet. Some fields apply their text on
  * Enter or when the focus leaves; until then Undo belongs to the browser, which erases what was typed.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class UnappliedTextService implements OnDestroy {
+  private readonly tab = inject(TabActivity);
   private readonly store = inject(QueryStore);
   private readonly subscription = new Subscription();
   private field: HTMLInputElement | HTMLTextAreaElement | null = null;
@@ -36,7 +38,8 @@ export class UnappliedTextService implements OnDestroy {
   }
 
   private watch(target: EventTarget | null): void {
-    this.field = isTextField(target) ? target : null;
+    // The focus of a hidden tab is in another tab
+    this.field = this.tab.active && isTextField(target) ? target : null;
     this.appliedText = this.field?.value ?? '';
   }
 }

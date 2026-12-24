@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 
 /** The text of the code editor, published by it for the code that runs the text without the query tree. */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class EditorTextService {
   private readonly textSubject = new BehaviorSubject<string>('');
   private readonly treeTextSubject = new BehaviorSubject<string>('');

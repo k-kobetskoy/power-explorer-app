@@ -12,7 +12,7 @@ import { BuilderUiEventsService } from './builder-ui-events.service';
  * What the user can do to the query as a whole, with nodes named by id. Each is a command of the store, which asks
  * first when a change would wipe text that was not parsed. The buttons and the shortcut table call these and nothing else.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class BuilderCommandsService {
   private readonly store = inject(QueryStore);
   private readonly unparsedEdits = inject(UnparsedEditsService);

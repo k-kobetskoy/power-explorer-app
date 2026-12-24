@@ -48,7 +48,7 @@ export interface QueryChecks {
 }
 
 /** The validation and the warnings of the query. */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class QueryChecksService implements OnDestroy {
   private readonly store = inject(QueryStore);
   private readonly metadata = inject(MetadataSnapshotService);

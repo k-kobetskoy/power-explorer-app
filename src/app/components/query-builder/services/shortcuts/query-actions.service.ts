@@ -14,7 +14,7 @@ export interface QueryAction {
  * Lets the shortcut table run Execute and Parse without knowing the components that own the buttons. Each button
  * registers the code it already runs on a click, so a key and a click go the same way.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class QueryActionsService {
   private readonly actions = new Map<string, QueryAction>();
 
