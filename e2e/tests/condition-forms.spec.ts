@@ -1,5 +1,5 @@
 import { Locator, Page } from '@playwright/test';
-import { chooseOption, field, loadQuery, nodeRow, selectRow, toast, treeRow } from '../support/builder';
+import { chooseOption, field, loadQuery, nodeRow, pressHistory, selectRow, toast, treeRow } from '../support/builder';
 import { editorText, withoutWhitespace } from '../support/editor';
 import { expect, test } from '../support/fixtures';
 
@@ -403,9 +403,9 @@ test.describe('PER-271 the clear button of a field of Between is an Undo step of
       await expect(input(window)).toHaveValue('');
       await expect(input(window)).toBeFocused();
 
-      await window.getByTestId('undo').click();
+      await pressHistory(window, 'undo');
       await expect.poll(() => renderedXml(window)).toContain(typed);
-      await window.getByTestId('undo').click();
+      await pressHistory(window, 'undo');
       await expect.poll(() => renderedXml(window)).toContain('<value>1</value><value>9</value>');
     });
   }

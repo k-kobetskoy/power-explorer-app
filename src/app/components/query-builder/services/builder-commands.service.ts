@@ -18,9 +18,6 @@ export class BuilderCommandsService {
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private readonly uiEvents = inject(BuilderUiEventsService);
 
-  readonly canUndo$ = this.store.canUndo$;
-  readonly canRedo$ = this.store.canRedo$;
-
   get canUndo(): boolean {
     return this.store.canUndo;
   }
