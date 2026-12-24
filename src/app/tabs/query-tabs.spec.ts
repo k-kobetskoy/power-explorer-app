@@ -682,6 +682,7 @@ describe('QueryTabs', () => {
     let session: FakeSession;
     let component: ComponentRef<QueryTabHostComponent>;
     let closed: string[];
+    let accounts: AccountInfo[];
 
     beforeEach(async () => {
       session = fakeSession('route');
@@ -689,10 +690,16 @@ describe('QueryTabs', () => {
       const [auth, connections] = session.providers.slice(0, 2).map(provider => (provider as { useValue: object }).useValue);
       // Only the stored session has an account and an environment, a new one has nothing
       const signedIn = new Set(['route']);
+      accounts = [session.account];
       Object.assign(auth, {
         closeSession: async (id: string) => { closed.push(id); },
         getActiveAccount: async (id: string) => signedIn.has(id) ? session.account : null,
-        getAccounts: async () => [session.account],
+        getAccounts: async () => accounts,
+        signIn: async (id: string) => {
+          signedIn.add(id);
+          accounts = [session.account];
+          return { success: true, account: session.account };
+        },
         useAccount: async (id: string) => {
           signedIn.add(id);
           return { success: true, account: session.account };
@@ -856,6 +863,31 @@ describe('QueryTabs', () => {
       expect(startScreen().querySelector('h1')!.textContent).toBe('Pick an environment');
       expect(startScreen().querySelector('app-connections-desktop')).not.toBeNull();
       expect(labels()).toEqual(['Environment route', 'No environment']);
+    });
+
+    it('lists the account after the first sign-in of the start screen', async () => {
+      accounts = [];
+      await addTab();
+
+      startButton('Sign in').click();
+      await rest();
+      startButton('Change account').click();
+      await rest();
+
+      expect(startButton(session.account.username!)).toBeDefined();
+    });
+
+    it('reads the accounts again when the start screen comes back on screen', async () => {
+      await addTab();
+      strip()[0].click();
+      await rest();
+
+      accounts = [];
+      strip()[1].click();
+      await rest();
+
+      expect(startButton(session.account.username!)).toBeUndefined();
+      expect(startButton('Sign in')).toBeDefined();
     });
 
     it('opens the query builder without an environment', async () => {

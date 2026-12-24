@@ -127,6 +127,20 @@ test.describe('PER-287 several tabs', () => {
     expect(await refusedExternalLinks(app), 'The app asked for an interactive sign-in').toBe(0);
   });
 
+  test('a start screen left in a hidden tab drops an account that was signed out meanwhile', async ({ window }) => {
+    await expectEnvironment(window);
+    await newTabButton(window).click();
+    const accounts = startScreen(window).getByRole('list', { name: 'Signed in' }).getByRole('button');
+    await expect(accounts.first()).toBeVisible();
+    const before = await accounts.count();
+
+    await tabs(window).first().click();
+    await signOut(window);
+    await tabs(window).nth(1).click();
+
+    await expect(accounts).toHaveCount(before - 1);
+  });
+
   test('two tabs on two environments send their requests each to its own', async ({ app, window, network, sandbox }) => {
     test.skip(!sandbox.secondEnvironmentUrl, 'The e2e config has no "secondEnvironmentUrl".');
     const wentOnlyTo = async (origins: string[]) => {

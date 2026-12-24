@@ -7,7 +7,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideUserPlus } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
-import { Observable, combineLatest, map } from 'rxjs';
+import { Observable, Subject, combineLatest, filter, map, merge, switchMap } from 'rxjs';
 import { accountName, avatarColor, initials } from '../../components/shared/avatar';
 import { ConnectionsDesktopComponent } from '../../components/toolbar/connections/connections-desktop/connections-desktop.component';
 import { AccountInfo } from '../../models/account-info';
@@ -52,6 +52,7 @@ export class StartScreenComponent implements OnInit {
   readonly account$ = inject(SessionStore).account$;
   private readonly tabAccounts$ = inject(TabAccounts).list$;
   rows$: Observable<AccountRow[]>;
+  private readonly signedIn$ = new Subject<void>();
 
   /** The button whose sign-in is running; the others wait for it */
   pending: string | null = null;
@@ -59,7 +60,10 @@ export class StartScreenComponent implements OnInit {
   choosingAccount = false;
 
   ngOnInit(): void {
-    this.rows$ = combineLatest([this.session.getAccounts(), this.tabAccounts$]).pipe(
+    // Another tab may have signed an account in or out while this one was hidden
+    const accounts$ = merge(this.tab.active$.pipe(filter(Boolean)), this.signedIn$).pipe(
+      switchMap(() => this.session.getAccounts()));
+    this.rows$ = combineLatest([accounts$, this.tabAccounts$]).pipe(
       map(([accounts, tabs]) => accounts.map(account => {
         const id = account.homeAccountId ?? account.username ?? '';
         return { id, account, otherTabs: tabs.filter(tab => tab.accountId === id && tab.sessionId !== this.sessionId).length };
@@ -110,6 +114,7 @@ export class StartScreenComponent implements OnInit {
       this.pending = null;
       if (result.success) {
         this.choosingAccount = false;
+        this.signedIn$.next();
       } else {
         this.error = { key, message: `Sign-in was not completed. ${(result.error ?? '').split('\n')[0]}` };
       }
