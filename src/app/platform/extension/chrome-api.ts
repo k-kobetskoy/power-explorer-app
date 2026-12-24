@@ -21,7 +21,8 @@ export interface ChromeApi {
 }
 
 export interface ChromeStorageArea {
-  get(key: string): Promise<{ [key: string]: any }>;
+  /** With null: everything in the area */
+  get(key: string | null): Promise<{ [key: string]: any }>;
   set(items: { [key: string]: unknown }): Promise<void>;
   remove(key: string): Promise<void>;
 }

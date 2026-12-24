@@ -11,8 +11,8 @@ export class ExtensionEnvironmentDiscovery extends EnvironmentDiscovery {
     super();
   }
 
-  async discover(): Promise<DiscoveryResult> {
-    const token = await this.authProvider.getToken({ apiUrl: DISCOVERY_ORIGIN } as EnvironmentModel);
+  async discover(sessionId: string): Promise<DiscoveryResult> {
+    const token = await this.authProvider.getToken(sessionId, { apiUrl: DISCOVERY_ORIGIN } as EnvironmentModel);
     return discoverEnvironments(token, (url, init) => fetch(url, init));
   }
 }

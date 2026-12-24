@@ -8,6 +8,10 @@ import { log, describeError } from './log';
  * MSAL cache plugin. The cache holds refresh tokens, so it reaches the disk only encrypted with
  * safeStorage. Where encryption is not available nothing is written and the sign-in lasts until
  * the app is closed. Create it after the app is ready.
+ *
+ * One operation at a time has the cache, from `beforeCacheAccess` to `afterCacheAccess`: without that,
+ * one that reads the file before another has written it brings the old content back and saves it,
+ * and the account the other one added is gone. MSAL calls both with the same context object.
  */
 export class EncryptedCachePlugin implements ICachePlugin {
     private readonly cachePath: string;
@@ -17,7 +21,8 @@ export class EncryptedCachePlugin implements ICachePlugin {
     // Content of the unencrypted file when it cannot be re-written encrypted
     private carriedOver: string | null = null;
     private migration: Promise<void> | null = null;
-    private writes: Promise<void> = Promise.resolve();
+    private lastTurn: Promise<void> = Promise.resolve();
+    private readonly turns = new WeakMap<TokenCacheContext, () => void>();
 
     constructor() {
         const userData = app.getPath('userData');
@@ -36,8 +41,36 @@ export class EncryptedCachePlugin implements ICachePlugin {
     }
 
     async beforeCacheAccess(cacheContext: TokenCacheContext): Promise<void> {
+        await this.takeTurn(cacheContext);
+        try {
+            await this.load(cacheContext);
+        } catch (error) {
+            this.endTurn(cacheContext);
+            throw error;
+        }
+    }
+
+    async afterCacheAccess(cacheContext: TokenCacheContext): Promise<void> {
+        try {
+            await this.save(cacheContext);
+        } finally {
+            this.endTurn(cacheContext);
+        }
+    }
+
+    private takeTurn(cacheContext: TokenCacheContext): Promise<void> {
+        const previous = this.lastTurn;
+        const ended = new Promise<void>(end => this.turns.set(cacheContext, end));
+        this.lastTurn = previous.then(() => ended);
+        return previous;
+    }
+
+    private endTurn(cacheContext: TokenCacheContext): void {
+        this.turns.get(cacheContext)?.();
+    }
+
+    private async load(cacheContext: TokenCacheContext): Promise<void> {
         await this.migrate();
-        await this.writes;
 
         if (!await this.encrypted) {
             // MSAL keeps it in memory from here on
@@ -67,15 +100,14 @@ export class EncryptedCachePlugin implements ICachePlugin {
         }
     }
 
-    async afterCacheAccess(cacheContext: TokenCacheContext): Promise<void> {
+    private async save(cacheContext: TokenCacheContext): Promise<void> {
         if (!cacheContext.cacheHasChanged || !await this.encrypted) return;
 
-        const data = cacheContext.tokenCache.serialize();
-        // One write at a time: they share the temporary file
-        this.writes = this.writes.then(() => this.write(data)).catch(error => {
+        try {
+            await this.write(cacheContext.tokenCache.serialize());
+        } catch (error) {
             log.error('TOKEN-CACHE', 'Could not write the cache', describeError(error));
-        });
-        await this.writes;
+        }
     }
 
     private migrate(): Promise<void> {

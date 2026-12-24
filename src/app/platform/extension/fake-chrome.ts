@@ -8,8 +8,8 @@ export class FakeChrome implements ChromeApi {
   readonly localData: { [key: string]: any } = {};
   readonly createdWindows: string[] = [];
   readonly removedTabs: number[] = [];
-  /** Called with the address of every window the code opens */
-  onWindowOpened: (url: string) => void = () => { };
+  /** Called with the address of every window the code opens, and the id of its tab */
+  onWindowOpened: (url: string, tabId: number) => void = () => { };
 
   private readonly updatedListeners = new Set<(tabId: number, changeInfo: { url?: string }, tab: ChromeTab) => void>();
   private readonly removedListeners = new Set<(tabId: number) => void>();
@@ -18,15 +18,16 @@ export class FakeChrome implements ChromeApi {
 
   readonly windows = {
     create: async ({ url }: { url: string }) => {
-      this.createdWindows.push(url);
+      // The first window has SIGN_IN_TAB, the ones after it the ids after that
+      const tabId = FakeChrome.SIGN_IN_TAB + this.createdWindows.push(url) - 1;
       // after the code had the chance to start listening, as a real page load would
-      setTimeout(() => this.onWindowOpened(url));
-      return { id: 1, tabs: [{ id: FakeChrome.SIGN_IN_TAB }] };
+      setTimeout(() => this.onWindowOpened(url, tabId));
+      return { id: 1, tabs: [{ id: tabId }] };
     }
   };
 
   readonly tabs = {
-    create: async () => ({ id: 8, windowId: 2 }),
+    create: async () => ({ id: 100, windowId: 2 }),
     get: async (tabId: number) => ({ id: tabId }),
     remove: async (tabId: number) => { this.removedTabs.push(tabId); },
     onUpdated: {
@@ -56,7 +57,7 @@ export class FakeChrome implements ChromeApi {
 function area(data: { [key: string]: any }): ChromeStorageArea {
   const copy = value => JSON.parse(JSON.stringify(value));
   return {
-    get: async key => key in data ? { [key]: copy(data[key]) } : {},
+    get: async key => key === null ? copy(data) : key in data ? { [key]: copy(data[key]) } : {},
     set: async items => { Object.assign(data, copy(items)); },
     remove: async key => { delete data[key]; }
   };

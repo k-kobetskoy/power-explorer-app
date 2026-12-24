@@ -68,6 +68,7 @@ test.describe('PER-170 logout', () => {
     }
 
     const settings = JSON.parse(fs.readFileSync(path.join(profileDir, 'power-explorer-settings.json'), 'utf-8'));
+    expect(settings.sessions).toEqual([]);
     expect(settings.activeAccountId).toBeFalsy();
     expect(settings.activeEnvironment).toBeFalsy();
   });

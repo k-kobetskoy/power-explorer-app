@@ -33,11 +33,11 @@ export class QueryTabs {
 
   constructor(private readonly outlet: ViewContainerRef, private readonly parent: EnvironmentInjector) {}
 
-  /** Creates a tab and shows it. `overrides` replace providers of the tab. */
-  open(overrides: (Provider | EnvironmentProviders)[] = []): QueryTab {
+  /** Creates a tab of a session and shows it. `overrides` replace providers of the tab. */
+  open(sessionId: string, overrides: (Provider | EnvironmentProviders)[] = []): QueryTab {
     if (this.shown) this.hide(this.shown);
 
-    const injector = createEnvironmentInjector([provideQueryTab(), overrides], this.parent);
+    const injector = createEnvironmentInjector([provideQueryTab(sessionId), overrides], this.parent);
     const session = injector.get(SessionService);
     session.updateActiveAccount();
     session.updateActiveEnvironment();

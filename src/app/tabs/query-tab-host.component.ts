@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, EnvironmentInjector, OnInit, ViewChild, ViewContainerRef, inject } from '@angular/core';
+import { FIRST_SESSION_ID } from '../../../shared/sessions';
 import { QueryTabs } from './query-tabs';
 
 /** The route of the query builder. It opens one tab: there is no way to open a second one yet. */
@@ -16,6 +17,6 @@ export class QueryTabHostComponent implements OnInit {
   ngOnInit(): void {
     const tabs = new QueryTabs(this.outlet, this.injector);
     this.destroyRef.onDestroy(() => tabs.closeAll());
-    tabs.open();
+    tabs.open(FIRST_SESSION_ID);
   }
 }

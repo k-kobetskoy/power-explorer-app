@@ -124,6 +124,7 @@ The hook reads the sandbox from `%USERPROFILE%\.power-explorer-e2e\config.json` 
 | `attribute-validation.spec.ts`: an unknown attribute gets an error icon from the metadata validator, a known one does not | metadata of `systemuser` |
 | `disposable-profile.spec.ts` (PER-170): the copy of the profile is signed in and runs a query, only the copy of the test is on the disk, the app refuses a profile outside `profile-copies` | the profile connected to the sandbox |
 | `environment-switching.spec.ts` (PER-170): switching to the second environment and back with a `systemuser` query in each and a check of where the requests went; logout, then a restart on the same copy shows no sign-in, and the main profile is unchanged | `secondEnvironmentUrl` that the account can open; the switching test is skipped with a reason without it |
+| `session-migration.spec.ts` (PER-286): a copy of the profile rewritten to the settings of an earlier version (one active account and environment) starts connected to them, shows the user name in the account menu and runs a query without a sign-in | the profile connected to the sandbox |
 
 The scenarios for the tasks of the integration branch (PER-160) are grouped by area. The name of a `describe` block carries the number of the task:
 

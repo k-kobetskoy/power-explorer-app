@@ -1,5 +1,5 @@
 import { BrowserWindow, net } from 'electron';
-import { PublicClientApplication, InteractionRequiredAuthError, ServerError, LogLevel, AuthenticationResult, Configuration, AccountInfo } from '@azure/msal-node';
+import { PublicClientApplication, InteractionRequiredAuthError, ServerError, LogLevel, Configuration, AccountInfo } from '@azure/msal-node';
 import Store from 'electron-store';
 import IpcChannels from '../shared/ipc-channels';
 import { openExternalLink } from './external-links';
@@ -7,14 +7,16 @@ import { EnvironmentModel, AuthResponse, TokenResponse, EnvironmentsResponse, En
 import * as http from 'http';
 import { EncryptedCachePlugin } from './token-cache';
 import { handleTrusted } from './trusted-ipc';
-import { dataverseOrigin, toEnvironmentModel } from '../shared/dataverse-hosts';
-import { ConnectResult, FetchFunction, connectFailure, establishConnection, invalidUrlFailure, supersededFailure } from '../shared/connect-environment';
-import { DISCOVERY_ORIGIN, DiscoveryResult, discoverEnvironments } from '../shared/discovery';
+import { ConnectResult, FetchFunction, connectFailure } from '../shared/connect-environment';
+import { DiscoveryResult, discoverEnvironments } from '../shared/discovery';
+import {
+    SessionManager, SessionPlatform, SessionRecord, SignInOptions, SignedInAccount, migratedSessions, toSessionRecords
+} from '../shared/sessions';
 import { app } from 'electron';
 import type { RendererEvent } from '../shared/bridge';
 import { AUTH_SUCCESS_PAGE, AUTH_ERROR_PAGE } from './auth-pages';
 import { e2eTokenRefusal, guardFetch } from './e2e-mode';
-import { CLIENT_ID, INVALID_ENVIRONMENT_ERROR, REFUSAL_ERROR_CODES, MAX_RECENT_ENVIRONMENTS, withRecentEnvironment } from '../shared/auth-policy';
+import { CLIENT_ID, REFUSAL_ERROR_CODES } from '../shared/auth-policy';
 import { log, describeError } from './log';
 
 // MSAL error codes for a request that got no usable answer from Microsoft
@@ -26,6 +28,8 @@ interface InteractiveRequest {
     successTemplate?: string;
     errorTemplate?: string;
     authority?: string;
+    loginHint?: string;
+    prompt?: string;
 }
 
 // Runs an IPC handler body; an error comes back as `{ success: false, error }`.
@@ -39,7 +43,7 @@ async function withErrorResponse<T>(fallback: string, run: () => Promise<T>): Pr
 }
 
 // The account as the window may see it: no tokens or claims from MSAL
-function toRendererAccount(account: AccountInfo): AccountInfo {
+function toRendererAccount(account: AccountInfo): SignedInAccount & AccountInfo {
     return {
         homeAccountId: account.homeAccountId,
         environment: account.environment,
@@ -51,29 +55,23 @@ function toRendererAccount(account: AccountInfo): AccountInfo {
 }
 
 // This module handles Microsoft authentication in Electron
-class AuthHandler {
+class AuthHandler implements SessionPlatform {
     private mainWindow: BrowserWindow;
     private pca: PublicClientApplication | null;
     private store: Store;
     private authority: string = 'https://login.microsoftonline.com/common';
     private clientId: string = CLIENT_ID;
     private loginTimeoutMs = 5 * 60 * 1000;
-    // The only interactive sign-in that may be running at a time
-    private activeLogin: {
-        resource: string;
-        result: Promise<AuthenticationResult>;
-        abort: (reason: Error) => void;
-    } | null = null;
-    // Counts connects and logouts: only the latest connect may change the active environment
-    private connectAttempt = 0;
+    private sessions = new SessionManager(this);
     // Chromium's network stack, so the system proxy settings apply
-    private fetch: FetchFunction = guardFetch((url, init) => net.fetch(url, init));
+    readonly fetch: FetchFunction = guardFetch((url, init) => net.fetch(url, init));
 
     constructor(mainWindow: BrowserWindow) {
         this.mainWindow = mainWindow;
         this.pca = null;
         this.store = new Store({ name: 'power-explorer-settings' });
 
+        this.migrateSettings();
         this.initializeMsal();
 
         this.registerIpcHandlers();
@@ -128,54 +126,71 @@ class AuthHandler {
         return this.pca;
     }
 
+    // Versions before the sessions kept one active account and environment. The old keys stay until that account
+    // is forgotten: an earlier version, such as a build of another branch on the same profile, still reads them
+    private migrateSettings(): void {
+        try {
+            if (this.store.has('sessions')) return;
+
+            const records = migratedSessions(this.store.get('activeAccountId'), this.store.get('activeEnvironment'));
+            if (records.length) {
+                this.store.set('sessions', records);
+            }
+        } catch (error) {
+            log.error('AUTH-HANDLER', 'Error migrating the settings', describeError(error));
+        }
+    }
+
     registerIpcHandlers() {
         // Handle authentication requests from the renderer process
-        handleTrusted(IpcChannels.AUTH_LOGIN, (event, requested: unknown): Promise<AuthResponse> =>
-            withErrorResponse('Unknown error during login', async () => {
-                const environmentModel = toEnvironmentModel(requested);
-                if (!environmentModel) {
-                    return { success: false, error: INVALID_ENVIRONMENT_ERROR };
-                }
-
-                const result = await this.login(environmentModel.apiUrl);
-
-                // Save the environment model with auth config
-                this.updateStoredEnvironments(environmentModel);
-
-                // Make sure to save the account immediately
-                this.storeActiveAccount(result.account);
-
-                return { success: true, account: result.account ? toRendererAccount(result.account) : null };
-            }));
+        handleTrusted(IpcChannels.AUTH_LOGIN, (event, sessionId: string, environmentModel: unknown): Promise<AuthResponse> =>
+            withErrorResponse('Unknown error during login', () => this.sessions.login(sessionId, environmentModel)));
 
         // Signing in an account without an environment, to list the environments it can open
-        handleTrusted(IpcChannels.AUTH_SIGN_IN, (): Promise<AuthResponse> =>
-            withErrorResponse('Unknown error during login', async () => {
-                const result = await this.login(DISCOVERY_ORIGIN);
-                return { success: true, account: result.account ? toRendererAccount(result.account) : null };
-            }));
+        handleTrusted(IpcChannels.AUTH_SIGN_IN, (event, sessionId: string): Promise<AuthResponse> =>
+            withErrorResponse('Unknown error during login', () => this.sessions.signIn(sessionId)));
+
+        handleTrusted(IpcChannels.AUTH_SIGN_IN_ANOTHER, (event, sessionId: string): Promise<AuthResponse> =>
+            withErrorResponse('Unknown error during login', () => this.sessions.signInWithAnotherAccount(sessionId)));
+
+        handleTrusted(IpcChannels.AUTH_GET_ACCOUNTS, async (): Promise<SignedInAccount[]> => {
+            try {
+                return await this.signedInAccounts();
+            } catch (error) {
+                log.error('AUTH-HANDLER', 'Error getting the accounts', describeError(error));
+                return [];
+            }
+        });
+
+        handleTrusted(IpcChannels.AUTH_USE_ACCOUNT, (event, sessionId: string, accountId: string): Promise<AuthResponse> =>
+            withErrorResponse('Unknown error selecting the account', () => this.sessions.useAccount(sessionId, accountId)));
 
         // The discovery token is requested and used here only: the window gets the list, never the token
-        handleTrusted(IpcChannels.ENV_DISCOVER, (): Promise<DiscoveryResult> =>
+        handleTrusted(IpcChannels.ENV_DISCOVER, (event, sessionId: string): Promise<DiscoveryResult> =>
             withErrorResponse('Unknown error loading environments', async () =>
-                discoverEnvironments(await this.acquireTokenSilently(DISCOVERY_ORIGIN), this.fetch)));
+                discoverEnvironments(await this.sessions.discoveryToken(sessionId), this.fetch)));
 
         // Handle token acquisition. Silent only: signing in is always the user's decision
-        handleTrusted(IpcChannels.AUTH_GET_TOKEN, (event, environmentModel: EnvironmentModel): Promise<TokenResponse> =>
-            withErrorResponse('Unknown error getting token', () => this.getToken(environmentModel)));
+        handleTrusted(IpcChannels.AUTH_GET_TOKEN, (event, sessionId: string, environmentModel: EnvironmentModel): Promise<TokenResponse> =>
+            withErrorResponse('Unknown error getting token', () => this.sessions.getToken(sessionId, environmentModel)));
 
         // Handle log out requests
-        handleTrusted(IpcChannels.AUTH_LOGOUT, (): Promise<GenericResponse> =>
+        handleTrusted(IpcChannels.AUTH_LOGOUT, (event, sessionId: string): Promise<GenericResponse> =>
             withErrorResponse('Unknown error during logout', async () => {
-                await this.logout();
+                await this.sessions.logout(sessionId);
+                return { success: true };
+            }));
+
+        handleTrusted(IpcChannels.SESSION_CLOSE, (event, sessionId: string): Promise<GenericResponse> =>
+            withErrorResponse('Unknown error closing the session', async () => {
+                await this.sessions.close(sessionId);
                 return { success: true };
             }));
 
         // Handle get active account request
-        handleTrusted(IpcChannels.AUTH_GET_ACTIVE_ACCOUNT, async (): Promise<AccountInfo | null> => {
+        handleTrusted(IpcChannels.AUTH_GET_ACTIVE_ACCOUNT, async (event, sessionId: string): Promise<AccountInfo | null> => {
             try {
-                const account = await this.getActiveAccount();
-                return account;
+                return await this.sessions.activeAccount(sessionId) as AccountInfo | null;
             } catch (error) {
                 log.error('AUTH-HANDLER', 'Direct getActiveAccount error', describeError(error));
                 return null;
@@ -194,38 +209,24 @@ class AuthHandler {
                 return { success: true };
             }));
 
-        handleTrusted(IpcChannels.ENV_SET_ACTIVE, async (event, requested: unknown): Promise<ConnectResult> => {
+        handleTrusted(IpcChannels.ENV_SET_ACTIVE, async (event, sessionId: string, environmentModel: unknown): Promise<ConnectResult> => {
             try {
-                const environmentModel = toEnvironmentModel(requested);
-                if (!environmentModel) {
-                    return invalidUrlFailure();
-                }
-
-                return await this.setActiveEnvironment(environmentModel);
+                return await this.sessions.connect(sessionId, environmentModel);
             } catch (error) {
                 log.error('AUTH-HANDLER', 'Error setting active environment', describeError(error));
                 return connectFailure('unknown', 'Could not connect to the environment.', (error as Error)?.message);
             }
         });
 
-        handleTrusted(IpcChannels.ENV_GET_ACTIVE, (): Promise<EnvironmentResponse> =>
+        handleTrusted(IpcChannels.ENV_GET_ACTIVE, (event, sessionId: string): Promise<EnvironmentResponse> =>
             withErrorResponse('Unknown error getting active environment', async () =>
-                ({ success: true, environment: this.getActiveEnvironment() })));
+                ({ success: true, environment: await this.sessions.activeEnvironment(sessionId) })));
     }
 
-    // A repeated request for the same resource (an environment, or discovery) joins the running sign-in;
-    // a request for another one aborts it first
-    login(resource: string): Promise<AuthenticationResult> {
+    interactiveSignIn(resource: string, options: SignInOptions, signal: AbortSignal): Promise<SignedInAccount> {
         const refusal = e2eTokenRefusal(resource);
         if (refusal) {
             return Promise.reject(new Error(refusal));
-        }
-
-        if (this.activeLogin) {
-            if (this.activeLogin.resource === resource) {
-                return this.activeLogin.result;
-            }
-            this.activeLogin.abort(new Error('Sign-in was replaced by a sign-in to another environment'));
         }
 
         let abort: (reason: Error) => void = () => { };
@@ -244,19 +245,15 @@ class AuthHandler {
             if (abortReason) throw abortReason;
             signInUrl = url;
         };
+        const onAbort = () => abort(signal.reason);
+        signal.addEventListener('abort', onAbort);
 
         const timeoutId = setTimeout(() => abort(new Error('Authentication timed out')), this.loginTimeoutMs);
-        const result: Promise<AuthenticationResult> = Promise.race([this.runInteractiveLogin(resource, onBrowserUrl, () => abortReason), aborted])
+        return Promise.race([this.runInteractiveLogin(resource, options, onBrowserUrl), aborted])
             .finally(() => {
                 clearTimeout(timeoutId);
-                if (this.activeLogin === attempt) {
-                    this.activeLogin = null;
-                }
+                signal.removeEventListener('abort', onAbort);
             });
-        const attempt = { resource, abort, result };
-        this.activeLogin = attempt;
-
-        return result;
     }
 
     // MSAL's loopback listener has no timeout and cannot be cancelled from outside.
@@ -284,9 +281,9 @@ class AuthHandler {
 
     private async runInteractiveLogin(
         resource: string,
-        onBrowserUrl: (url: string) => void,
-        getAbortReason: () => Error | null
-    ): Promise<AuthenticationResult> {
+        { loginHint, selectAccount }: SignInOptions,
+        onBrowserUrl: (url: string) => void
+    ): Promise<SignedInAccount> {
         const scopes = [`${resource}/user_impersonation`];
 
         try {
@@ -307,47 +304,25 @@ class AuthHandler {
                 openBrowser: openBrowser,
                 authority: this.authority,
                 successTemplate: AUTH_SUCCESS_PAGE,
-                errorTemplate: AUTH_ERROR_PAGE
+                errorTemplate: AUTH_ERROR_PAGE,
+                ...(loginHint && { loginHint }),
+                ...(selectAccount && { prompt: 'select_account' })
             };
 
             const response = await this.requirePca().acquireTokenInteractive(interactiveRequest);
-
-            // A response that arrives after the abort must not change the stored state
-            if (!getAbortReason()) {
-                this.storeActiveAccount(response.account);
+            if (!response.account?.homeAccountId) {
+                throw new Error('Microsoft did not say which account signed in');
             }
-
-            return response;
+            return toRendererAccount(response.account);
         } catch (error) {
             log.error('AUTH-HANDLER', 'Error during interactive login', describeError(error));
             throw error;
         }
     }
 
-    // Tokens are handed out for saved environments only, and the scope comes from the saved model:
-    // what the window sends just picks one of them
-    async getToken(requested: EnvironmentModel): Promise<TokenResponse> {
-        const environmentModel = this.findStoredEnvironment(requested);
-        if (!environmentModel) {
-            return { success: false, error: 'This environment is not saved. Connect to it again.' };
-        }
-        return this.acquireTokenSilently(environmentModel.apiUrl);
-    }
-
-    // The active environment counts too: it may be missing from the capped list of recent ones.
-    // Stored models are checked and normalized again, earlier versions saved them as typed
-    private findStoredEnvironment(requested: EnvironmentModel): EnvironmentModel | null {
-        const origin = dataverseOrigin(requested?.apiUrl);
-        if (!origin) return null;
-
-        const stored = [...this.getEnvironmentModels(), this.getActiveEnvironment()]
-            .find(model => dataverseOrigin(model?.apiUrl) === origin);
-        return stored ? { ...stored, apiUrl: origin } : null;
-    }
-
     // Never opens the browser. `refused` marks an answer where Microsoft declined this account,
     // which a sign-in may fix; network failures and outages are plain errors
-    private async acquireTokenSilently(resource: string): Promise<TokenResponse> {
+    async silentToken(accountId: string, resource: string): Promise<TokenResponse> {
         const refusal = e2eTokenRefusal(resource);
         if (refusal) {
             return { success: false, error: refusal };
@@ -360,14 +335,14 @@ class AuthHandler {
             return { success: false, error: (error as Error).message };
         }
 
-        const activeAccount = await this.getActiveAccount();
-        if (!activeAccount) {
+        const account = await this.cachedAccount(accountId);
+        if (!account) {
             return { success: false, loginRequired: true };
         }
 
         try {
             const response = await pca.acquireTokenSilent({
-                account: activeAccount,
+                account,
                 scopes: [`${resource}/user_impersonation`],
                 authority: this.authority
             });
@@ -390,33 +365,72 @@ class AuthHandler {
         }
     }
 
-    async logout(): Promise<void> {
-        this.connectAttempt++;
-        const activeAccount = await this.getActiveAccount();
-        if (activeAccount) {
-            await this.requirePca().getTokenCache().removeAccount(activeAccount);
-            this.removeActiveAccount();
-            this.removeActiveEnvironment();
+    private async cachedAccount(accountId: string): Promise<AccountInfo | null> {
+        const accounts = await this.requirePca().getTokenCache().getAllAccounts();
+        return accounts.find(account => account.homeAccountId === accountId) ?? null;
+    }
+
+    async signedInAccounts(): Promise<SignedInAccount[]> {
+        return (await this.requirePca().getTokenCache().getAllAccounts()).map(toRendererAccount);
+    }
+
+    async forgetAccount(accountId: string): Promise<void> {
+        const account = await this.cachedAccount(accountId);
+        if (account) {
+            await this.requirePca().getTokenCache().removeAccount(account);
+        }
+        // The keys of the earlier versions, see migrateSettings
+        if (this.store.get('activeAccountId') === accountId) {
+            this.store.delete('activeAccountId');
+            this.store.delete('activeEnvironment');
         }
     }
 
-    // Environment model methods
-    updateStoredEnvironments(environmentModel: EnvironmentModel): void {
-        if (!environmentModel || !environmentModel.url) return;
+    async sessionRecords(): Promise<SessionRecord[]> {
+        return toSessionRecords(this.store.get('sessions', []));
+    }
 
+    async saveSession(record: SessionRecord): Promise<void> {
+        const records = toSessionRecords(this.store.get('sessions', []));
+        const index = records.findIndex(saved => saved.id === record.id);
+        records.splice(index < 0 ? records.length : index, 1, record);
+        this.store.set('sessions', records);
+    }
+
+    async removeSession(sessionId: string): Promise<void> {
+        const records = toSessionRecords(this.store.get('sessions', []));
+        this.store.set('sessions', records.filter(record => record.id !== sessionId));
+    }
+
+    async recentEnvironments(): Promise<EnvironmentModel[]> {
+        return this.getEnvironmentModels();
+    }
+
+    async saveRecentEnvironments(environments: EnvironmentModel[]): Promise<void> {
         try {
-            // An earlier version may have saved the same address in another spelling
-            const models = withRecentEnvironment(
-                this.getEnvironmentModels(), environmentModel, MAX_RECENT_ENVIRONMENTS,
-                (saved, added) => dataverseOrigin(saved.url) === added.url);
-
-            this.store.set('environmentModels', models);
+            this.store.set('environmentModels', environments);
         } catch (error) {
             log.error('AUTH-HANDLER', 'Error saving environment model', describeError(error));
         }
     }
 
-    getEnvironmentModels(): EnvironmentModel[] {
+    onAccountChanged(sessionId: string, account: SignedInAccount | null): void {
+        this.sendToRenderer('account-changed', sessionId, account);
+    }
+
+    onEnvironmentChanged(sessionId: string, environment: EnvironmentModel | null): void {
+        this.sendToRenderer('environment-changed', sessionId, environment);
+    }
+
+    onSignInStarted(sessionId: string): void {
+        this.sendToRenderer('sign-in-started', sessionId);
+    }
+
+    onSignInCompleted(sessionId: string): void {
+        this.sendToRenderer('sign-in-completed', sessionId);
+    }
+
+    private getEnvironmentModels(): EnvironmentModel[] {
         try {
             return this.store.get('environmentModels', []) as EnvironmentModel[];
         } catch (error) {
@@ -425,135 +439,17 @@ class AuthHandler {
         }
     }
 
-    deleteEnvironmentModel(environmentModel: EnvironmentModel): void {
+    // Recent is a shared list: a session that is connected to the environment stays connected
+    private deleteEnvironmentModel(environmentModel: EnvironmentModel): void {
         if (!environmentModel) return;
 
         try {
-            // Get existing models with explicit type cast
-            const models = this.getEnvironmentModels();
-
-            // Remove model with matching URL
-            const updatedModels = models.filter(env => env.url !== environmentModel.url);
-
-            // Save updated models
-            this.store.set('environmentModels', updatedModels);
-
-            // If active environment was deleted, set active to null
-            const activeEnv = this.getActiveEnvironment();
-            if (activeEnv && activeEnv.url === environmentModel.url) {
-                this.store.delete('activeEnvironment');
-            }
+            this.store.set('environmentModels',
+                this.getEnvironmentModels().filter(env => env.url !== environmentModel.url));
         } catch (error) {
             log.error('AUTH-HANDLER', 'Error deleting environment model', describeError(error));
         }
     }
-
-    async getActiveAccount(): Promise<AccountInfo | null> {
-        try {
-            // First try to get the active account ID from store
-            const activeAccountId = this.store.get('activeAccountId', null) as string;
-            
-            if (!activeAccountId || !this.pca) {
-                return null;
-            }
-            
-            // Use the MSAL token cache to get all accounts
-            const accounts = await this.pca.getTokenCache().getAllAccounts();
-            
-            // Find the account that matches the stored ID
-            const msalAccount = accounts.find(account => account.homeAccountId === activeAccountId) || null;
-            
-            return msalAccount ? toRendererAccount(msalAccount) : null;
-        } catch (error) {
-            log.error('AUTH-HANDLER', 'Error getting active account from cache', describeError(error));
-            return null;
-        }
-    }
-
-    storeActiveAccount(account: AccountInfo | null): void {
-        try {
-            if (!account || !account.homeAccountId) {
-                log.error('AUTH-HANDLER: SET-ACTIVE-ACCOUNT', 'Invalid account');
-                return;
-            }
-            
-            // Store just the account ID instead of the full object
-            this.store.set('activeAccountId', account.homeAccountId);
-            
-            // Emit account changed event to renderer process
-            this.sendToRenderer('account-changed', toRendererAccount(account));
-        } catch (error) {
-            log.error('AUTH-HANDLER', 'Error setting active account', describeError(error));
-        }
-    }
-
-    removeActiveAccount(): void {
-        try {
-            this.store.delete('activeAccountId');
-            // Emit account changed event with null to renderer process
-            this.sendToRenderer('account-changed', null);
-        } catch (error) {
-            log.error('AUTH-HANDLER', 'Error removing active account', describeError(error));
-        }
-    }
-
-    // The environment becomes active, and saved, only after it has let the account in
-    async setActiveEnvironment(environmentModel: EnvironmentModel): Promise<ConnectResult> {
-        const attempt = ++this.connectAttempt;
-        const previousAccountId = this.store.get('activeAccountId', null) as string;
-
-        // Not necessarily saved yet; the IPC handler has validated it
-        const result = await establishConnection(environmentModel.apiUrl, {
-            getToken: () => this.acquireTokenSilently(environmentModel.apiUrl),
-            signIn: async () => {
-                await this.login(environmentModel.apiUrl);
-                return { success: true };
-            },
-            onSignIn: () => this.sendToRenderer('sign-in-started'),
-            fetch: this.fetch
-        });
-
-        if (attempt !== this.connectAttempt) {
-            return supersededFailure();
-        }
-        if (!result.success) {
-            await this.restoreActiveAccount(previousAccountId);
-            return result;
-        }
-
-        this.updateStoredEnvironments(environmentModel);
-        this.store.set('activeEnvironment', environmentModel);
-        this.sendToRenderer('environment-changed', environmentModel);
-        return result;
-    }
-
-    // A failed connect may have signed in another account: the environment that stays active needs its own
-    private async restoreActiveAccount(accountId: string | null): Promise<void> {
-        if (!accountId || !this.pca || this.store.get('activeAccountId', null) === accountId) return;
-
-        const account = (await this.pca.getTokenCache().getAllAccounts()).find(cached => cached.homeAccountId === accountId);
-        if (account) {
-            this.storeActiveAccount(account);
-        }
-    }
-
-    removeActiveEnvironment(): void {
-        try {
-            this.store.delete('activeEnvironment');
-            // Emit environment changed event with null to renderer process
-            this.sendToRenderer('environment-changed', null);
-        } catch (error) {
-            log.error('AUTH-HANDLER', 'Error removing active environment', describeError(error));
-        }
-    }
-
-    getActiveEnvironment(): EnvironmentModel | null {
-        try {
-            return this.store.get('activeEnvironment', null) as EnvironmentModel;
-        } catch (error) {
-            return null;
-        }
-    }
 }
 
-export default AuthHandler; 
+export default AuthHandler;
