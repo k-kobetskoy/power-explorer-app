@@ -894,6 +894,28 @@ describe('QueryTabs', () => {
       expect(startButton(session.account.username!)).toBeDefined();
     });
 
+    it('signs in any account after "Change account" when none is signed in', async () => {
+      const expectedAccount = vi.fn(async () => ({ success: false }));
+      const anyAccount = vi.fn(async () => ({ success: true, account: session.account }));
+      await addTab();
+      const row = startButton(session.account.username!);
+      // As after a restart: the tab has its account, and nobody is signed in
+      accounts = [];
+      row.click();
+      await rest();
+      Object.assign(auth, { signIn: expectedAccount, signInWithAnotherAccount: anyAccount });
+
+      startButton('Change account').click();
+      await rest();
+      expect(startScreen().textContent).not.toContain('Sign in with another account');
+      startButton('Sign in').click();
+      await rest();
+
+      expect(anyAccount).toHaveBeenCalled();
+      expect(expectedAccount).not.toHaveBeenCalled();
+      expect(startScreen().querySelector('h1')!.textContent).toBe('Pick an environment');
+    });
+
     it('reads the accounts again when the start screen comes back on screen', async () => {
       await addTab();
       strip()[0].click();
@@ -1197,5 +1219,78 @@ describe('QueryTabs', () => {
       expect(dots()).not.toContain('waits');
       expect(inTab(1, SignInState).isNeeded).toBe(false);
     });
+
+    /** Presses the button of the bar with the keys in mind, and holds the sign-in until the test answers it */
+    async function pressSignIn(): Promise<{ button: HTMLButtonElement, answer: (success: boolean) => Promise<void> }> {
+      let resolve: (result: object) => void;
+      const auth = (session.providers[0] as { useValue: object }).useValue;
+      Object.assign(auth, { login: () => new Promise(done => resolve = done) });
+      await start();
+      name(0, 'account');
+      await rest();
+      expired = true;
+      await restart();
+
+      const button = bar()!.querySelector('button')!;
+      button.focus();
+      button.click();
+      await rest();
+
+      return {
+        button,
+        answer: async success => {
+          expired = !success;
+          resolve(success ? { success, account: session.account } : { success, error: 'Refused' });
+          await rest();
+          if (success) {
+            await closeMetadataError();
+          }
+        }
+      };
+    }
+
+    const tree = () => openTabs()[0].element.querySelector<HTMLElement>('[data-tree]');
+
+    /** The metadata of this page gets no answer: the dialog that says so holds the focus until it is closed */
+    async function closeMetadataError(): Promise<void> {
+      const close = await vi.waitFor(() => {
+        const button = document.querySelector<HTMLButtonElement>('app-error-dialog button');
+        expect(button).not.toBeNull();
+        return button!;
+      }, { timeout: 4000 });
+      close.click();
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+      await rest();
+    }
+
+    it('gives the focus back to the button of the bar after a sign-in that failed', async () => {
+      const { button, answer } = await pressSignIn();
+
+      await answer(false);
+
+      expect(bar()!.textContent).toContain('Refused');
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('moves the focus to the query tree after a sign-in from the bar', async () => {
+      const { answer } = await pressSignIn();
+
+      await answer(true);
+
+      expect(bar()).toBeNull();
+      expect(document.activeElement).toBe(tree());
+    });
+
+    for (const success of [true, false]) {
+      it(`leaves the focus where the user moved it while a sign-in that ${success ? 'succeeds' : 'fails'} was running`, async () => {
+        const { answer } = await pressSignIn();
+        const elsewhere = element.querySelector<HTMLElement>('.strip-button')!;
+        elsewhere.focus();
+
+        await answer(success);
+
+        expect(document.activeElement).toBe(elsewhere);
+      });
+    }
   });
 });

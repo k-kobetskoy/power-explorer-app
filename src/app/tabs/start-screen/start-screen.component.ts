@@ -85,7 +85,8 @@ export class StartScreenComponent implements OnInit {
   }
 
   signIn(button: HTMLElement): void {
-    this.run(SIGN_IN, button, this.session.signIn());
+    // "Change account" must not expect the account that the session remembers
+    this.run(SIGN_IN, button, this.choosingAccount ? this.session.signInWithAnotherAccount() : this.session.signIn());
   }
 
   signInWithAnotherAccount(button: HTMLElement): void {
