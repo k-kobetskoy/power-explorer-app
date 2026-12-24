@@ -59,7 +59,7 @@ export class EntityEntityService {
         title: 'Could Not Load Entities',
         message: 'No response from the environment',
         details: 'Check the network connection. If it works, the environment may be refusing requests from this app (CORS): see the developer console.'
-      });
+      }, { kind: 'failed', reason: 'Metadata could not be loaded' });
     }
   }
 }

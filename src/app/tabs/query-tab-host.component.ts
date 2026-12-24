@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EnvironmentInjector, OnInit, ViewChild, ViewContainerRef,
@@ -47,7 +48,9 @@ export class QueryTabHostComponent implements OnInit {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly authProvider = inject(AuthProvider);
   private readonly tabAccounts = inject(TabAccounts);
+  private readonly announcer = inject(LiveAnnouncer);
   private readonly labels = new TabLabels();
+  private readonly announced = new Map<string, string | undefined>();
   private tabs: QueryTabs;
 
   view$: Observable<StripView>;
@@ -155,10 +158,19 @@ export class QueryTabHostComponent implements OnInit {
         ...tab,
         ...labels.get(tab.id)!,
         // The only tab, still empty, has nothing to close
-        canClose: list.length > 1 || tabs[index].injector.get(TabScreen).builderShown,
-        mark: null
+        canClose: list.length > 1 || tabs[index].injector.get(TabScreen).builderShown
       }))
     };
+  }
+
+  /** A screen reader hears a new dot; nothing takes the focus */
+  private announceMarks(tabs: StripTab[]): void {
+    for (const { id, name, suffix, mark } of tabs) {
+      if (mark && this.announced.get(id) !== mark.reason) {
+        void this.announcer.announce(`${name}${suffix}: ${mark.reason.toLowerCase()}`, 'polite');
+      }
+      this.announced.set(id, mark?.reason);
+    }
   }
 
   private showTitle({ tabs, activeId }: StripView): void {
@@ -166,6 +178,7 @@ export class QueryTabHostComponent implements OnInit {
     const active = tabs.find(tab => tab.id === activeId)!;
     document.title = active.environment ? `${active.name}${active.suffix} - Power Explorer` : 'Power Explorer';
     this.tabAccounts.list$.next(tabs.map(tab => ({ sessionId: tab.id, accountId: tab.account?.homeAccountId ?? tab.account?.username })));
+    this.announceMarks(tabs);
     this.changeDetector.markForCheck();
   }
 }

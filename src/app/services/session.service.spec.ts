@@ -22,6 +22,8 @@ describe('SessionService sign-in prompt', () => {
   let login: Mock;
   let finishLogin: (result: { success: boolean }) => void;
   let service: SessionService;
+  let signInCompleted$: Subject<string>;
+  let dismiss: Mock;
 
   beforeEach(() => {
     session = sessionOf(environment);
@@ -30,14 +32,16 @@ describe('SessionService sign-in prompt', () => {
     } as unknown as MockedObject<ErrorDialogService>;
     dialog.showError.mockImplementation(() => {
       closed$ = new Subject<boolean>();
-      return { afterClosed: () => closed$ } as any;
+      return { afterClosed: () => closed$, dismiss } as any;
     });
+    dismiss = vi.fn().mockName('dismiss');
+    signInCompleted$ = new Subject<string>();
     login = vi.fn().mockName('login').mockImplementation(() => new Promise(resolve => finishLogin = resolve));
 
     TestBed.configureTestingModule({
       providers: [
         { provide: SessionStore, useValue: session },
-        { provide: AuthProvider, useValue: { login, activeAccountChanged$: NEVER, signInCompleted$: NEVER } },
+        { provide: AuthProvider, useValue: { login, activeAccountChanged$: NEVER, signInCompleted$ } },
         { provide: ConnectionStore, useValue: { activeChanged$: NEVER } },
         { provide: ErrorDialogService, useValue: dialog },
         { provide: NotificationService, useValue: {
@@ -86,6 +90,18 @@ describe('SessionService sign-in prompt', () => {
     expect(dialog.showError).toHaveBeenCalledTimes(2);
     // a failed sign-in keeps the environment
     expect(session.environment).toBe(environment);
+  });
+
+  it('closes the prompt when another tab signs the account in', () => {
+    service.offerSignIn(environment);
+    signInCompleted$.next('another session');
+
+    expect(dismiss).not.toHaveBeenCalled();
+
+    signInCompleted$.next(FIRST_SESSION_ID);
+
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(login).not.toHaveBeenCalled();
   });
 });
 

@@ -7,6 +7,7 @@ import { SessionStore } from '../services/session-store';
 import { SessionService } from '../services/session.service';
 import { QueryTab } from './query-tabs';
 import { TabActivity } from './tab-activity';
+import { TabAttention, TabMark } from './tab-attention';
 import { ScreenName, TabScreen } from './tab-screen';
 
 /** What the strip shows of one tab */
@@ -16,6 +17,7 @@ export interface TabState {
   account: AccountInfo | null;
   busy: boolean;
   reloading: boolean;
+  mark: TabMark | null;
 }
 
 export function tabState$(tab: QueryTab): Observable<TabState> {
@@ -31,13 +33,15 @@ export function tabState$(tab: QueryTab): Observable<TabState> {
     connecting: tab.injector.get(SessionService).connecting$,
     running: running$,
     active: tab.injector.get(TabActivity).active$,
-    pending: tab.injector.get(CacheStorageService).pending$
-  }).pipe(map(({ screen, environment, account, connecting, running, active, pending }) => ({
+    pending: tab.injector.get(CacheStorageService).pending$,
+    mark: tab.injector.get(TabAttention).mark$
+  }).pipe(map(({ screen, environment, account, connecting, running, active, pending, mark }) => ({
     screen,
     environment,
     account,
     // The tab on screen shows its query on the page
     busy: connecting || (running && !active),
-    reloading: pending > 0
+    reloading: pending > 0,
+    mark
   })));
 }

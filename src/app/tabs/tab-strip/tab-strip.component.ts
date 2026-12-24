@@ -15,12 +15,7 @@ import { avatarColor, accountName, initials } from '../../components/shared/avat
 import { AppMenuComponent } from '../../components/toolbar/app-menu/app-menu.component';
 import { AccountInfo } from '../../models/account-info';
 import { EnvironmentModel } from '../../models/environment-model';
-
-/** Why a hidden tab has a dot */
-export interface TabMark {
-  kind: 'failed' | 'waits';
-  reason: string;
-}
+import { TabMark } from '../tab-attention';
 
 export interface StripTab {
   id: string;

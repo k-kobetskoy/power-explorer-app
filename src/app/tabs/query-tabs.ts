@@ -6,6 +6,7 @@ import { focusKeepingListClosed } from '../components/query-builder/control-pane
 import { SessionService } from '../services/session.service';
 import { provideQueryTab } from './query-tab-providers';
 import { TabActivity } from './tab-activity';
+import { TabAttention } from './tab-attention';
 import { TabDialog } from './tab-dialog';
 import { TabOverlayService } from './tab-overlays';
 
@@ -101,6 +102,8 @@ export class QueryTabs {
     tab.focused = null;
     tab.scrolled = [];
     this.publish();
+    // Last, so a dialog that waited gives the focus back to where it was
+    tab.injector.get(TabAttention).open();
   }
 
   /** Takes the tab off the screen. It stays alive: requests go on and results arrive. */

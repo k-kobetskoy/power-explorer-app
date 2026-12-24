@@ -37,7 +37,10 @@ import { CacheStorageService } from '../services/data-sorage/cache-storage.servi
 import { ErrorDialogService } from '../services/error-dialog.service';
 import { SessionStore } from '../services/session-store';
 import { SessionService } from '../services/session.service';
+import { NotificationService } from '../services/notification.service';
 import { TabActivity } from './tab-activity';
+import { TabAttention } from './tab-attention';
+import { TabNotificationService } from './tab-notification.service';
 import { TabDialog } from './tab-dialog';
 import { TabOverlayService } from './tab-overlays';
 import { TabScreen } from './tab-screen';
@@ -49,6 +52,9 @@ import { TabScreen } from './tab-screen';
 export const QUERY_TAB_SERVICES: Provider[] = [
   TabActivity,
   TabScreen,
+  // What a hidden tab holds back
+  TabAttention,
+  { provide: NotificationService, useClass: TabNotificationService },
 
   // The session of the tab
   SessionStore,

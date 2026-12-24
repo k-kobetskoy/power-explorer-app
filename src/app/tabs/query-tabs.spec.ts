@@ -29,6 +29,7 @@ import { ConnectionStore, SessionEnvironment } from '../platform/connection-stor
 import { DefaultTopService } from '../services/default-top.service';
 import { DuplicateAttributesService } from '../services/duplicate-attributes.service';
 import { ErrorDialogService } from '../services/error-dialog.service';
+import { TabAttention } from './tab-attention';
 import { MetadataCacheSettingsService } from '../services/metadata-cache-settings.service';
 import { ResultHeaderTypeService } from '../services/result-header-type.service';
 import { ResultValueFormatService } from '../services/result-value-format.service';
@@ -397,13 +398,45 @@ describe('QueryTabs', () => {
     await close(a);
 
     expect(document.querySelector('app-connections-desktop')).toBeNull();
-    expect(document.querySelector('app-error-dialog')).not.toBeNull();
+    // Tab b is hidden, so its dialog waits
+    expect(document.querySelector('app-error-dialog')).toBeNull();
     expect(answer).toBe('open');
+
+    await show(b);
+
+    expect(document.querySelector('app-error-dialog')).not.toBeNull();
 
     await close(b);
 
     expect(document.querySelector('app-error-dialog')).toBeNull();
     expect(answer).toBeUndefined();
+  });
+
+  it('marks a hidden tab and shows its dialogs one at a time when the tab is opened', async () => {
+    const a = await openTab('a');
+    await openTab('b');
+    const marks: (string | null)[] = [];
+    service(a, TabAttention).mark$.subscribe(mark => marks.push(mark?.reason ?? null));
+    service(a, ErrorDialogService).showError({ title: 'First', message: 'One' }, { kind: 'waits', reason: 'Sign in required' });
+    service(a, ErrorDialogService).showError({ title: 'Second', message: 'Two' });
+    await settle();
+    const titles = () => Array.from(document.querySelectorAll('app-error-dialog'), dialog => dialog.textContent);
+
+    expect(titles()).toEqual([]);
+    expect(marks.at(-1)).toBe('Query failed');
+
+    await show(a);
+
+    expect(titles().length).toBe(1);
+    expect(titles()[0]).toContain('First');
+    expect(marks.at(-1)).toBeNull();
+
+    document.querySelector<HTMLElement>('app-error-dialog button')!.click();
+
+    await vi.waitFor(() => {
+      expect(titles().length).toBe(1);
+      expect(titles()[0]).toContain('Second');
+    });
   });
 
   it('brings a tab back with the text, history and scroll of the editor, the panel sizes, the form and the focus', async () => {
