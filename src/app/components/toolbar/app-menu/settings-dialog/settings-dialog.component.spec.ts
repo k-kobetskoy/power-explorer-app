@@ -1,9 +1,7 @@
-import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { THEME_STORAGE_KEY, ThemeService } from 'src/app/services/theme.service';
 import { METADATA_CACHE_STORAGE_KEY, MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
-import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 import { DEFAULT_TOP_STORAGE_KEY, DefaultTopService } from 'src/app/services/default-top.service';
 import { DUPLICATE_ATTRIBUTES_STORAGE_KEY, DuplicateAttributesService } from 'src/app/services/duplicate-attributes.service';
 import { SKIP_VALIDATION_EXECUTE_SOURCE_STORAGE_KEY, SkipValidationExecuteSourceService } from 'src/app/services/skip-validation-execute-source.service';
@@ -12,7 +10,6 @@ import { SettingsDialogComponent } from './settings-dialog.component';
 
 describe('SettingsDialogComponent', () => {
   let fixture: ComponentFixture<SettingsDialogComponent>;
-  let cacheStorage: MockedObject<CacheStorageService>;
 
   const reset = () => {
     localStorage.removeItem(THEME_STORAGE_KEY);
@@ -30,15 +27,11 @@ describe('SettingsDialogComponent', () => {
 
   beforeEach(() => {
     reset();
-    cacheStorage = {
-      reload: vi.fn().mockName('CacheStorageService.reload')
-    } as unknown as MockedObject<CacheStorageService>;
     TestBed.configureTestingModule({
       imports: [SettingsDialogComponent],
-      providers: [{ provide: CacheStorageService, useValue: cacheStorage },
-        { provide: BrnDialogRef, useValue: {
-            close: vi.fn().mockName('BrnDialogRef.close')
-          } }]
+      providers: [{ provide: BrnDialogRef, useValue: {
+          close: vi.fn().mockName('BrnDialogRef.close')
+        } }]
     });
     fixture = TestBed.createComponent(SettingsDialogComponent);
     fixture.detectChanges();
@@ -64,17 +57,15 @@ describe('SettingsDialogComponent', () => {
     expect(button('Dark').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('turns metadata caching off and on and reloads the metadata each time', () => {
+  it('turns metadata caching off and on', () => {
     const settings = TestBed.inject(MetadataCacheSettingsService);
     expect(settings.enabled).toBe(true);
 
     fixture.componentInstance.onCacheMetadataChange(false);
     expect(settings.enabled).toBe(false);
-    expect(cacheStorage.reload).toHaveBeenCalledTimes(1);
 
     fixture.componentInstance.onCacheMetadataChange(true);
     expect(settings.enabled).toBe(true);
-    expect(cacheStorage.reload).toHaveBeenCalledTimes(2);
   });
 
   it('turns caching off from the Metadata switch', () => {
@@ -84,7 +75,6 @@ describe('SettingsDialogComponent', () => {
     (fixture.nativeElement.querySelector('#set-cache') as HTMLElement).click();
 
     expect(TestBed.inject(MetadataCacheSettingsService).enabled).toBe(false);
-    expect(cacheStorage.reload).toHaveBeenCalledTimes(1);
   });
 
   it('lists the new sections between Appearance and Metadata', () => {

@@ -73,6 +73,7 @@ function fakeSession(name: string) {
       {
         provide: AuthProvider,
         useValue: {
+          startSession: async () => name,
           getActiveAccount: async () => account,
           getToken: async () => ({ success: true, accessToken: `token-${name}` }),
           activeAccountChanged$: accountChanged$,
@@ -547,6 +548,20 @@ describe('QueryTabs', () => {
     await settle();
 
     expect(document.activeElement).toBe(treeOf(b));
+  });
+
+  it('loads the metadata of every tab again when the cache setting changes', async () => {
+    const a = await openTab('a');
+    const b = await openTab('b');
+    await buildQuery(a, 1);
+    await buildQuery(b, 1);
+    const sent = () => [a, b].map(tab => tab.requests.length);
+    const before = sent();
+
+    app.injector.get(MetadataCacheSettingsService).setEnabled(false);
+    await settle();
+
+    sent().forEach((count, index) => expect(count).toBeGreaterThan(before[index]));
   });
 
   it('leaves no listeners, subscriptions, requests or timers after a tab is closed', async () => {

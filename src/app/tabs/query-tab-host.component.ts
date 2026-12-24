@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, EnvironmentInjector, OnInit, ViewChild, ViewContainerRef, inject } from '@angular/core';
 import { FIRST_SESSION_ID } from '../../../shared/sessions';
+import { AuthProvider } from '../platform/auth-provider';
 import { QueryTabs } from './query-tabs';
 
 /** The route of the query builder. It opens one tab: there is no way to open a second one yet. */
@@ -13,10 +14,22 @@ export class QueryTabHostComponent implements OnInit {
 
   private readonly injector = inject(EnvironmentInjector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly authProvider = inject(AuthProvider);
 
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
     const tabs = new QueryTabs(this.outlet, this.injector);
-    this.destroyRef.onDestroy(() => tabs.closeAll());
-    tabs.open(FIRST_SESSION_ID);
+    let destroyed = false;
+    this.destroyRef.onDestroy(() => {
+      destroyed = true;
+      tabs.closeAll();
+    });
+
+    const sessionId = await this.authProvider.startSession().catch(error => {
+      console.error('Could not read the stored sessions:', error?.message);
+      return FIRST_SESSION_ID;
+    });
+    if (!destroyed) {
+      tabs.open(sessionId);
+    }
   }
 }

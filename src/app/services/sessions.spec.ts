@@ -1,6 +1,6 @@
 import { DISCOVERY_ORIGIN } from '../../../shared/discovery';
 import {
-  SessionManager, SessionPlatform, SessionRecord, SignInOptions, SignedInAccount,
+  FIRST_SESSION_ID, SessionManager, SessionPlatform, SessionRecord, SignInOptions, SignedInAccount,
   isSessionId, migratedSessions, toSessionRecords
 } from '../../../shared/sessions';
 import type { EnvironmentModel } from '../../../shared/types';
@@ -342,6 +342,85 @@ describe('session rules', () => {
       expect((await sessions.login('first', { ...environment('two'), url: 'https://example.com', apiUrl: 'https://example.com' })).success)
         .toBe(false);
       expect(platform.signIns.length).toBe(1);
+    });
+  });
+
+  describe('a connect where the environment refuses the second account too', () => {
+    async function connectAs(second: string): Promise<boolean> {
+      platform.silentToken = async () => ({ success: false, refused: true, accessToken: '' });
+      const connecting = sessions.connect('first', environment('two'));
+      (await signInNumber(0)).finish(account(second));
+      return (await connecting).success;
+    }
+
+    it('forgets that account when this attempt signed it in', async () => {
+      session('first', 'ann', 'one');
+
+      expect(await connectAs('bob')).toBe(false);
+
+      expect(accountNames()).toEqual(['ann']);
+      expect(recordOf('first')).toEqual({ id: 'first', accountId: 'ann', environment: environment('one') });
+    });
+
+    it('keeps an account that was signed in before the attempt', async () => {
+      session('first', 'ann', 'one');
+      platform.accounts.push(account('bob'));
+
+      expect(await connectAs('bob')).toBe(false);
+
+      expect(accountNames().sort()).toEqual(['ann', 'bob']);
+    });
+
+    it('keeps the account of a session that had none', async () => {
+      expect(await connectAs('bob')).toBe(false);
+
+      expect(accountNames()).toEqual(['bob']);
+      expect(recordOf('first')!.accountId).toBe('bob');
+    });
+  });
+
+  describe('the start of the app', () => {
+    it('opens the first session when there is none', async () => {
+      expect(await sessions.start()).toBe(FIRST_SESSION_ID);
+    });
+
+    it('keeps the first session and drops the others, without signing their accounts out', async () => {
+      session('b', 'bob', 'two');
+      session(FIRST_SESSION_ID, 'ann', 'one');
+
+      expect(await sessions.start()).toBe(FIRST_SESSION_ID);
+
+      expect(platform.records.map(record => record.id)).toEqual([FIRST_SESSION_ID]);
+      expect(accountNames().sort()).toEqual(['ann', 'bob']);
+    });
+
+    it('keeps another session when the first one was closed, one with an environment before others', async () => {
+      platform.records.push({ id: 'b', accountId: 'bob' });
+      session('c', 'ann', 'one');
+
+      expect(await sessions.start()).toBe('c');
+
+      expect(platform.records.map(record => record.id)).toEqual(['c']);
+    });
+
+    it('leaves the sessions of another page alone and takes none of them', async () => {
+      session(FIRST_SESSION_ID, 'ann', 'one');
+      session('b', 'ann', 'two');
+
+      const opened = await sessions.start(new Set([FIRST_SESSION_ID]));
+
+      expect(opened).toBe('b');
+      expect(platform.records.map(record => record.id).sort()).toEqual(['b', FIRST_SESSION_ID]);
+    });
+
+    it('gives a new session id when another page holds every session', async () => {
+      session(FIRST_SESSION_ID, 'ann', 'one');
+
+      const opened = await sessions.start(new Set([FIRST_SESSION_ID]));
+
+      expect(opened).not.toBe(FIRST_SESSION_ID);
+      expect(isSessionId(opened)).toBe(true);
+      expect(platform.records.map(record => record.id)).toEqual([FIRST_SESSION_ID]);
     });
   });
 

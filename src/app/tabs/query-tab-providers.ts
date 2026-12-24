@@ -20,7 +20,6 @@ import { StatusEntityService } from '../components/query-builder/services/entity
 import { MetadataSnapshotService } from '../components/query-builder/services/metadata-snapshot.service';
 import { QueryChecksService } from '../components/query-builder/services/query-checks.service';
 import { QueryActionsService } from '../components/query-builder/services/shortcuts/query-actions.service';
-import { SettingsLauncherService } from '../components/query-builder/services/shortcuts/settings-launcher.service';
 import { ShortcutDispatcherService } from '../components/query-builder/services/shortcuts/shortcut-dispatcher.service';
 import { ShortcutHintService } from '../components/query-builder/services/shortcuts/shortcut-hint.service';
 import { ShortcutRegistryService } from '../components/query-builder/services/shortcuts/shortcut-registry.service';
@@ -95,7 +94,6 @@ export const QUERY_TAB_SERVICES: Provider[] = [
   // Keys
   ActivePaneService,
   QueryActionsService,
-  SettingsLauncherService,
   ShortcutDispatcherService,
   ShortcutHintService,
   ShortcutRegistryService,

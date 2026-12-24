@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, NEVER } from 'rxjs';
 import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { SessionStore } from 'src/app/services/session-store';
@@ -484,7 +484,7 @@ describe('Moved node rules: hierarchy operators on an id that is not the key', (
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SessionStore, useValue: sessionOf({ url, apiUrl: url, friendlyName: 'main', urlName: 'main' }) },
-        { provide: MetadataCacheSettingsService, useValue: { enabled: true } },
+        { provide: MetadataCacheSettingsService, useValue: { enabled: true, enabled$: NEVER } },
         { provide: NotificationService, useValue: {} }
       ]
     });

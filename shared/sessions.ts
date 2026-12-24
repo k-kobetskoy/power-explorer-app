@@ -103,6 +103,24 @@ export class SessionManager {
 
     constructor(private readonly platform: SessionPlatform) { }
 
+    /**
+     * The session the app opens at start. The others of the earlier run are dropped as closed tabs.
+     * `inUse` names the sessions of other running pages of the app: they are neither taken nor dropped.
+     */
+    async start(inUse: ReadonlySet<string> = new Set()): Promise<string> {
+        const free = (await this.platform.sessionRecords()).filter(record => !inUse.has(record.id));
+        const kept = free.find(record => record.id === FIRST_SESSION_ID)
+            ?? free.find(record => record.environment)
+            ?? free[0];
+
+        for (const record of free) {
+            if (record !== kept) {
+                await this.close(record.id);
+            }
+        }
+        return kept?.id ?? (inUse.has(FIRST_SESSION_ID) ? crypto.randomUUID() : FIRST_SESSION_ID);
+    }
+
     async activeAccount(sessionId: string): Promise<SignedInAccount | null> {
         const accountId = (await this.record(sessionId))?.accountId;
         return accountId ? await this.signedIn(accountId) : null;
@@ -190,6 +208,8 @@ export class SessionManager {
             const previousId = (await this.record(sessionId))?.accountId;
             claim.accountId = previousId;
             let account: SignedInAccount | null = null;
+            /** The account that this attempt signed in for the first time */
+            let addedId: string | undefined;
             let refused = false;
 
             const result = await establishConnection(environment.apiUrl, {
@@ -201,7 +221,11 @@ export class SessionManager {
                 signIn: async () => {
                     // After a refusal another account may be the one that is needed
                     const expected = refused || !claim.accountId ? undefined : await this.signedIn(claim.accountId);
+                    const known = await this.platform.signedInAccounts();
                     account = await this.signInExpecting(claim, environment.apiUrl, expected, refused);
+                    if (!known.some(other => other.homeAccountId === claim.accountId)) {
+                        addedId = claim.accountId;
+                    }
                     return { success: true };
                 },
                 onSignIn: () => this.platform.onSignInStarted(sessionId),
@@ -217,6 +241,8 @@ export class SessionManager {
                 // A session that had no account stays signed in; one that had keeps it
                 if (!previousId && account) {
                     await this.assignAccount(sessionId, account);
+                } else if (addedId) {
+                    await this.forgetIfUnused(addedId, sessionId);
                 }
                 return result;
             }
