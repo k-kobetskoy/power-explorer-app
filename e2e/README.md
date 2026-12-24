@@ -232,6 +232,7 @@ The scenarios for PER-151:
 |---|---|---|
 | `form-errors.spec.ts`: a new attribute is not red and shows its error after the empty field is left; a query from XML with a wrong column shows the error at the field at once; a disabled Execute lists the errors on hover, Tab and click and sends no request; a valid name typed in Entity runs with the new name on the first click of Execute, an invalid one runs nothing and opens the reason | PER-144 | metadata of `account` and `systemuser`, rows of `team` |
 | `selection-rules.spec.ts`: after a delete the selection goes to the previous sibling or the parent, Parse keeps the selected condition (and the form that opens does not change the query), collapsing a link-entity selects it only when the selected node was inside; selecting every node with a click and with the keys changes neither the XML nor the Undo history | PER-151, PER-247 | nothing from the sandbox data |
+| `selection-rules.spec.ts`: by their keys, Undo selects the node selected before the action (after a delete of a value by its row button, also after a move to another node; after Parse), Redo the one selected after it, and Undo opens the closed branch of that node | PER-265 | nothing from the sandbox data |
 
 The scenarios for PER-178:
 

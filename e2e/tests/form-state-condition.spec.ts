@@ -214,8 +214,6 @@ test.describe('PER-250 a pick of another column is one change', () => {
     await pressHistory(window, 'undo');
 
     await expectXml(window, before);
-    // Undo selects a value it brought back, so the condition is selected again to see its form
-    await conditionRow(window).click();
     await expect(column(window)).toHaveValue('name');
     await expect(field(window, 'string-operator')).toHaveText('In');
     await expect(chip('alpha')).toBeVisible();
