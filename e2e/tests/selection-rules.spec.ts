@@ -118,3 +118,81 @@ test.describe('PER-247 selecting a node does not change the query', () => {
     await expect.poll(editor).toBe(empty);
   });
 });
+
+const historyQuery =
+  '<fetch top="3"><entity name="systemuser"><attribute name="fullname"/>' +
+  '<filter><condition attribute="fullname" operator="in"><value>alpha</value><value>beta</value></condition>' +
+  '<condition attribute="domainname" operator="not-null"/></filter></entity></fetch>';
+
+const conditionRows = (window: Page) =>
+  window.locator('.tree-row', { has: window.locator('button[aria-label="Add another condition"]') });
+
+/** Undo and Redo by their keys, sent from the tree. */
+async function press(window: Page, keys: 'ControlOrMeta+Z' | 'ControlOrMeta+Y'): Promise<void> {
+  await window.getByRole('tree').focus();
+  await window.keyboard.press(keys);
+}
+
+async function deleteByRowButton(window: Page, text: string): Promise<void> {
+  const row = treeRow(window, text);
+  await row.hover();
+  await row.getByRole('button', { name: 'Delete node' }).click();
+  await expect(row).toHaveCount(0);
+}
+
+test.describe('PER-265 Undo and Redo select the node the user was on', () => {
+  test.beforeEach(async ({ app, window }) => {
+    await loadQuery(app, window, historyQuery);
+    await expect(conditionRows(window)).toHaveCount(2);
+  });
+
+  test('Undo after a value is deleted leaves the selection where it was, not on the value', async ({ window }) => {
+    const condition = conditionRows(window).nth(0);
+    await condition.click();
+    await deleteByRowButton(window, 'beta');
+
+    await press(window, 'ControlOrMeta+Z');
+    await expect(treeRow(window, 'beta')).toHaveCount(1);
+    await expect(selectedRow(window)).toHaveCount(1);
+    await expect(condition).toHaveClass(/selected/);
+    await expect(window.locator('#condition-attribute')).toHaveValue(/fullname/);
+
+    // The move to the other condition counts, the one back before Undo does not
+    await treeRow(window, 'domainname').click();
+    await deleteByRowButton(window, 'alpha');
+    await condition.click();
+    await press(window, 'ControlOrMeta+Z');
+    await expect(treeRow(window, 'alpha')).toHaveCount(1);
+    await expect(conditionRows(window).nth(1)).toHaveClass(/selected/);
+  });
+
+  test('Undo after Parse selects the node selected before it, and Redo the one selected after it', async ({ app, window }) => {
+    const second = conditionRows(window).nth(1);
+    await second.click();
+    await loadQuery(app, window, '<fetch top="3"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>');
+    await expect(selectedRow(window)).toContainText('systemuser');
+    await window.locator('.tree-row').first().click();
+
+    await press(window, 'ControlOrMeta+Z');
+    await expect(second).toHaveClass(/selected/);
+    await expect(window.locator('#condition-attribute')).toHaveValue(/domainname/);
+
+    await press(window, 'ControlOrMeta+Y');
+    await expect(conditionRows(window)).toHaveCount(0);
+    await expect(selectedRow(window)).toContainText('systemuser');
+  });
+
+  test('Undo opens the closed branch of the node it selects', async ({ window }) => {
+    await conditionRows(window).nth(1).click();
+    await window.keyboard.press('Delete');
+    await expect(conditionRows(window)).toHaveCount(1);
+    await nodeRow(window, 'filter').locator('.expand-icon').click();
+    await expect(conditionRows(window)).toHaveCount(0);
+
+    await press(window, 'ControlOrMeta+Z');
+
+    await expect(conditionRows(window)).toHaveCount(2);
+    await expect(conditionRows(window).nth(1)).toHaveClass(/selected/);
+    await expect(window.locator('#condition-attribute')).toHaveValue(/domainname/);
+  });
+});
