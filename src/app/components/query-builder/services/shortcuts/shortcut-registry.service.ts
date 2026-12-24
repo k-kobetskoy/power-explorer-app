@@ -76,16 +76,25 @@ export class ShortcutRegistryService {
     };
   }
 
-  private undo(text: string): ShortcutOutcome {
-    if (!this.commands.canUndo) return { text: 'Nothing to undo', muted: true };
-    this.keepFormFocus(() => this.commands.undo());
-    return { text };
+  /**
+   * The outcome of a command that was just called. With unparsed edits the command waits for an answer, and this waits
+   * behind it: the outcome comes after "Discard edits" and never after "Cancel" or "Parse edits".
+   */
+  private whenDone(outcome: () => ShortcutOutcome): QueryActionResult {
+    if (!this.unparsedEdits.hasEdits) return outcome();
+    return new Promise(resolve => this.unparsedEdits.run(() => resolve(outcome())));
   }
 
-  private redo(text: string): ShortcutOutcome {
+  private undo(text: string): QueryActionResult {
+    if (!this.commands.canUndo) return { text: 'Nothing to undo', muted: true };
+    this.keepFormFocus(() => this.commands.undo());
+    return this.whenDone(() => ({ text }));
+  }
+
+  private redo(text: string): QueryActionResult {
     if (!this.commands.canRedo) return { text: 'Nothing to redo', muted: true };
     this.keepFormFocus(() => this.commands.redo());
-    return { text };
+    return this.whenDone(() => ({ text }));
   }
 
   // The form is built again for the restored node, so a field that had the focus loses it: put it back on the field with the
@@ -100,11 +109,11 @@ export class ShortcutRegistryService {
   }
 
   // Text that was typed and not parsed is not in the query, so the builder has nothing to undo for it
-  private undoFromEditor(): ShortcutOutcome {
+  private undoFromEditor(): QueryActionResult {
     return this.unparsedEdits.hasEdits ? { text: 'Nothing to undo', muted: true } : this.undo('Undo in builder');
   }
 
-  private redoFromEditor(): ShortcutOutcome {
+  private redoFromEditor(): QueryActionResult {
     return this.unparsedEdits.hasEdits ? { text: 'Nothing to redo', muted: true } : this.redo('Redo in builder');
   }
 
@@ -113,37 +122,37 @@ export class ShortcutRegistryService {
     return nodeOf(state, state.selectedId)!;
   }
 
-  private duplicate(): ShortcutOutcome {
+  private duplicate(): QueryActionResult {
     const node = this.selectedNode;
     if (!this.commands.duplicate(node.id)) {
       return { text: `Can't duplicate ${node.tag}`, muted: true };
     }
-    return { text: 'Duplicate' };
+    return this.whenDone(() => ({ text: 'Duplicate' }));
   }
 
-  private move(offset: -1 | 1): ShortcutOutcome {
+  private move(offset: -1 | 1): QueryActionResult {
     if (!this.commands.move(this.selectedNode.id, offset)) {
       return { text: offset < 0 ? 'Already first' : 'Already last', muted: true };
     }
-    return { text: offset < 0 ? 'Move up' : 'Move down' };
+    return this.whenDone(() => ({ text: offset < 0 ? 'Move up' : 'Move down' }));
   }
 
-  private deleteSelected(): ShortcutOutcome {
+  private deleteSelected(): QueryActionResult {
     const node = this.selectedNode;
     if (node.id === this.store.state.tree.id) {
       return { text: `Can't delete ${node.tag}`, muted: true };
     }
     this.commands.remove(node.id, 'next');
-    return { text: 'Delete' };
+    return this.whenDone(() => ({ text: 'Delete' }));
   }
 
-  private toggleOff(): ShortcutOutcome {
+  private toggleOff(): QueryActionResult {
     const { id, tag } = this.selectedNode;
     if (!canBeTurnedOff(tag)) {
       return { text: `Can't turn off ${tag}`, muted: true };
     }
     this.commands.toggleOff(id);
     // Read after the command: before it, the text would be the other way round
-    return { text: nodeOf(this.store.state, id)!.disabled ? 'Turn off' : 'Turn on' };
+    return this.whenDone(() => ({ text: nodeOf(this.store.state, id)!.disabled ? 'Turn off' : 'Turn on' }));
   }
 }

@@ -1,7 +1,7 @@
 import { ModelNode, attributeValue } from '../../../core/model-node';
 import { indexOf } from '../../../core/tree-index';
 import { AttributeNames } from '../../../models/constants/attribute-names';
-import { isFetchXmlTrue } from '../../../models/fetch-xml-boolean';
+import { isFetchXmlTrue, valueUnlessFalse } from '../../../models/fetch-xml-boolean';
 
 /** The control value of Use as for Group by. A function is its own XML name. */
 export const GROUP_BY = 'groupby';
@@ -41,8 +41,8 @@ const valueOf = (node: ModelNode, attributeName: string): string => (attributeVa
 
 /** The control value of Use as: '' for none, Group by, a function, or both together when the XML says so. */
 export function roleOf(aggregate: string, groupBy: string): string {
-  const function_ = (aggregate ?? '').trim();
-  const grouped = isFetchXmlTrue(groupBy) || (!!function_ && !!(groupBy ?? '').trim());
+  const function_ = valueUnlessFalse(aggregate);
+  const grouped = isFetchXmlTrue(groupBy) || (!!function_ && !!valueUnlessFalse(groupBy));
   if (grouped && function_) {
     return `${GROUP_BY}${BOTH_SEPARATOR}${function_}`;
   }

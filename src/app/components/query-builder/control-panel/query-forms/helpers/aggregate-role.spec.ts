@@ -51,6 +51,13 @@ describe('Aggregate role of an attribute (PER-66)', () => {
       expect(roleOf('count', 'true')).toBe('groupby+count');
     });
 
+    it('takes a false value for no function and no Group by', () => {
+      expect(roleOf('false', '')).toBe('');
+      expect(roleOf('0', 'true')).toBe('groupby');
+      expect(roleOf('sum', 'false')).toBe('sum');
+      expect(roleOf('sum', '0')).toBe('sum');
+    });
+
     it('is written as the spec says, and an unknown function as it is', () => {
       expect(roleText('groupby')).toBe('Group by');
       expect(roleText('count')).toBe('Count rows (count)');
@@ -278,6 +285,15 @@ describe('Aggregate role of an attribute (PER-66)', () => {
 
       const mismatches = findAggregateMismatches(root());
       expect(mismatchText(mismatches)).toBe('1\u00A0attribute still uses Group by or a function. 2\u00A0orders still use an alias.');
+      flush();
+    }));
+
+    it('does not count a false function as a role', fakeAsync(() => {
+      parse('<fetch><entity name="account"><attribute name="a" aggregate="false" /><attribute name="b" aggregate="0" /></entity></fetch>');
+      expect(mismatchText(findAggregateMismatches(root()))).toBe('');
+
+      parse('<fetch aggregate="true"><entity name="account"><attribute name="a" alias="a" aggregate="false" /></entity></fetch>');
+      expect(mismatchText(findAggregateMismatches(root()))).toBe('1\u00A0attribute needs Group by or a function.');
       flush();
     }));
 
