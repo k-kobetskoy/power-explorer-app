@@ -1,8 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { runSystemUserQuery } from '../support/builder';
-import { CONNECT_WAIT, connectTo, openEnvironmentDialog, toolbarName } from '../support/environments';
+import { CONNECT_WAIT, connectTo } from '../support/environments';
 import { expect, launchApp, refusedExternalLinks, test } from '../support/fixtures';
+import { environmentName, expectEnvironment, expectSignedOut, signOut } from '../support/tabs';
 
 test.describe('PER-170 switching between two environments', () => {
   test.use({ disposableProfile: true });
@@ -16,22 +17,22 @@ test.describe('PER-170 switching between two environments', () => {
       expect(network.requestedOrigins().filter(origin => !origins.includes(origin)), 'a request went to the other environment').toEqual([]);
     };
 
-    await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
-    const firstName = await toolbarName(window).innerText();
+    await expectEnvironment(window);
+    const firstName = await environmentName(window).innerText();
 
     network.forgetRequests();
     await runSystemUserQuery(app, window);
     await wentOnlyTo(first);
 
     await connectTo(window, sandbox.secondEnvironmentUrl, 'second environment');
-    await expect(toolbarName(window)).not.toHaveText(firstName);
+    await expect(environmentName(window)).not.toHaveText(firstName);
 
     network.forgetRequests();
     await runSystemUserQuery(app, window);
     await wentOnlyTo(second);
 
     await connectTo(window, sandbox.environmentUrl, 'first environment');
-    await expect(toolbarName(window)).toHaveText(firstName);
+    await expect(environmentName(window)).toHaveText(firstName);
 
     network.forgetRequests();
     await runSystemUserQuery(app, window);
@@ -45,12 +46,10 @@ test.describe('PER-170 logout', () => {
   test.use({ disposableProfile: true });
 
   test('logout signs the account out, and the sign-in does not come back after a restart', async ({ window, network, profileDir }) => {
-    await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
-    await window.getByRole('button', { name: 'Account menu' }).click();
-    await window.getByRole('menuitem', { name: 'Logout' }).click();
+    await expectEnvironment(window);
+    await signOut(window);
 
-    await expect(toolbarName(window)).toHaveText('Select Environment');
-    await expect(window.getByRole('button', { name: 'Account menu' })).toHaveCount(0);
+    await expectSignedOut(window);
     await network.closeApp();
 
     const restarted = await launchApp(profileDir);
@@ -58,10 +57,10 @@ test.describe('PER-170 logout', () => {
       const restartedWindow = await restarted.firstWindow();
       await restartedWindow.waitForLoadState('domcontentloaded');
 
-      await expect(toolbarName(restartedWindow)).toHaveText('Select Environment', { timeout: 30_000 });
-      const dialog = await openEnvironmentDialog(restartedWindow);
-      await expect(dialog.getByText('Sign in to see the environments you have access to.')).toBeVisible({ timeout: CONNECT_WAIT });
-      await expect(restartedWindow.getByRole('button', { name: 'Account menu' })).toHaveCount(0);
+      // Without a session the app starts on the start screen, which has no account to offer
+      await expect(restartedWindow.getByText('Sign in to choose an environment.')).toBeVisible({ timeout: CONNECT_WAIT });
+      await expect(restartedWindow.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+      await expect(environmentName(restartedWindow)).toHaveText('New tab');
       expect(await refusedExternalLinks(restarted), 'The app asked for an interactive sign-in').toBe(0);
     } finally {
       await restarted.close();

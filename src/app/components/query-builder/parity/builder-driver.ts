@@ -10,6 +10,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { provideIcons } from '@ng-icons/core';
 import { lucidePlay } from '@ng-icons/lucide';
+import { NEVER } from 'rxjs';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
 import { NotificationService } from 'src/app/services/notification.service';
@@ -73,7 +74,7 @@ export class BuilderDriver {
         FakeDataverse,
         { provide: HttpBackend, useExisting: FakeDataverse },
         { provide: SessionStore, useValue: sessionOf(environmentNamed(environment)) },
-        { provide: MetadataCacheSettingsService, useValue: { enabled: true } },
+        { provide: MetadataCacheSettingsService, useValue: { enabled: true, enabled$: NEVER } },
         { provide: NotificationService, useValue: { showError: ignore, showSuccess: ignore, showInfo: ignore, showWarning: ignore } },
         provideIcons({ lucidePlay }),
         ...providers,

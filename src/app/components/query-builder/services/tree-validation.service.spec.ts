@@ -1,7 +1,7 @@
 import { HttpInterceptorFn, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, Subscription, take, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Subscription, take, throwError } from 'rxjs';
 import { AccountInfo } from 'src/app/models/account-info';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
@@ -73,7 +73,7 @@ describe('TreeValidationService', () => {
         provideHttpClient(withInterceptors([interceptor])),
         provideHttpClientTesting(),
         { provide: SessionStore, useValue: sessionOf(url ? environment(url) : null) },
-        { provide: MetadataCacheSettingsService, useValue: { enabled: cache } },
+        { provide: MetadataCacheSettingsService, useValue: { enabled: cache, enabled$: NEVER } },
         { provide: NotificationService, useValue: {} }
       ]
     });

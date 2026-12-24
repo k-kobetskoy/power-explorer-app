@@ -1087,7 +1087,7 @@ describe('Link entity form', () => {
       getLinkEntities().mockReturnValue(throwError(() => new Error('offline')));
       show('zzz', { name: 'contact' });
 
-      const text = 'Could not load the relationships of account. Use Reload metadata at the top of the panel to try again.';
+      const text = 'Could not load the relationships of account. Use Reload metadata in the menu of the tab to try again.';
       expect(empty()).toBe(text);
       expect(cardText()).toContain(text);
       finish();
@@ -1097,7 +1097,7 @@ describe('Link entity form', () => {
       (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(throwError(() => new Error('offline')));
       show('zzz');
 
-      expect(empty()).toBe('The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata at the top of the panel to try again, or switch to All entities.');
+      expect(empty()).toBe('The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata in the menu of the tab to try again, or switch to All entities.');
       expect(cardText()).toContain('The parent entity could not be checked, so there are no relationships to offer.');
       finish();
     }));
@@ -1140,7 +1140,7 @@ describe('Link entity form', () => {
         (TestBed.inject(EntityEntityService).getEntities as Mock).mockReturnValue(throwError(() => new Error('offline')));
         showAll('zzz');
 
-        expect(empty()).toBe('Could not load the entities. Use Reload metadata at the top of the panel to try again.');
+        expect(empty()).toBe('Could not load the entities. Use Reload metadata in the menu of the tab to try again.');
         finish();
       }));
     });

@@ -3,6 +3,7 @@ import { AbstractControl } from '@angular/forms';
 import { BehaviorSubject, Observable, Subject, combineLatest } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { TabAttention } from '../../../tabs/tab-attention';
 import { EditorTextService } from './editor-text.service';
 import { XmlParseResult } from './xml-parsing-services/xml-parse.service';
 import { RETURN_FOCUS, focusKeepingListClosed } from '../control-panel/query-forms/helpers/clear-field';
@@ -53,6 +54,7 @@ export function inEditorForm(text: string): string {
 export class UnparsedEditsService {
   private readonly editorText = inject(EditorTextService);
   private readonly dialog = inject(HlmDialogService);
+  private readonly attention = inject(TabAttention);
 
   private readonly editor$ = new BehaviorSubject<EditorHandle | null>(null);
 
@@ -197,18 +199,21 @@ export class UnparsedEditsService {
   }
 
   private ask(reason: UnparsedEditsReason): Promise<UnparsedEditsChoice> {
-    this.returnFocusTo = document.querySelector<HTMLElement>(`[${RETURN_FOCUS}]`);
-    this.questionOpened$.next();
+    return new Promise(resolve => this.attention.hold({ kind: 'waits', reason: 'Waiting for your answer' }, () => {
+      this.returnFocusTo = document.querySelector<HTMLElement>(`[${RETURN_FOCUS}]`);
+      this.questionOpened$.next();
 
-    const dialogRef = this.dialog.open<UnparsedEditsChoice | undefined, UnparsedEditsDialogData>(UnparsedEditsDialogComponent, {
-      context: { reason },
-      role: 'alertdialog',
-      showCloseButton: false,
-      contentClass: 'sm:max-w-[460px]',
-      autoFocus: '[data-autofocus]'
-    });
+      const dialogRef = this.dialog.open<UnparsedEditsChoice | undefined, UnparsedEditsDialogData>(UnparsedEditsDialogComponent, {
+        context: { reason },
+        role: 'alertdialog',
+        showCloseButton: false,
+        contentClass: 'sm:max-w-[460px]',
+        autoFocus: '[data-autofocus]'
+      });
 
-    return new Promise(resolve => dialogRef.closed$.subscribe(choice => resolve(choice ?? 'cancel')));
+      dialogRef.closed$.subscribe(choice => resolve(choice ?? 'cancel'));
+      return dialogRef.closed$;
+    }));
   }
 
   /**

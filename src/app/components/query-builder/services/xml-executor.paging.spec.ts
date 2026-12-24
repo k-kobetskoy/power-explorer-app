@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { RequestNotSentError } from 'src/app/models/request-not-sent-error';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { createNode } from '../core/model-node';
@@ -61,7 +61,7 @@ describe('XmlExecutorService paging and request limits', () => {
     localStorage.clear();
     sessionStorage.clear();
     dialog = {
-      open: vi.fn().mockName('HlmDialogService.open')
+      open: vi.fn().mockName('HlmDialogService.open').mockReturnValue({ closed$: NEVER })
     } as unknown as MockedObject<HlmDialogService>;
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]

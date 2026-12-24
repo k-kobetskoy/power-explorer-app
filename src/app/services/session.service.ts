@@ -1,8 +1,8 @@
 import { DestroyRef, Inject, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { Observable, from, of } from 'rxjs';
-import { map, catchError, tap, filter, finalize, switchMap } from 'rxjs/operators';
+import { BehaviorSubject, Observable, from, of } from 'rxjs';
+import { map, catchError, tap, filter, finalize, switchMap, distinctUntilChanged, take } from 'rxjs/operators';
 import { AccountInfo } from '../models/account-info';
 import { EnvironmentModel } from '../models/environment-model';
 import { NotificationService } from './notification.service';
@@ -12,13 +12,20 @@ import { ErrorDialogService } from './error-dialog.service';
 import { SessionStore } from './session-store';
 import { SESSION_ID } from './session-id';
 import { ConnectResult, connectFailure } from '../../../shared/connect-environment';
+import { TabAttention, TabMark } from '../tabs/tab-attention';
+
+const CONNECTION_FAILED: TabMark = { kind: 'failed', reason: 'Connection failed' };
 
 @Injectable()
 
 export class SessionService {
   private signInPromptOpen = false;
-  private signInsInProgress = 0;
+  private readonly signInsInProgress = new BehaviorSubject(0);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly attention = inject(TabAttention);
+
+  /** Whether a connect or a sign-in of this session is running */
+  readonly connecting$: Observable<boolean> = this.signInsInProgress.pipe(map(count => count > 0), distinctUntilChanged());
 
   constructor(
     private store: SessionStore,
@@ -71,14 +78,16 @@ export class SessionService {
   /** A failure is returned, not announced: the caller shows it next to what the user picked */
   setActiveEnvironment(environmentModel: EnvironmentModel): Observable<ConnectResult> {
     // Connecting may sign in by itself: no prompt on top of it
-    this.signInsInProgress++;
+    this.countSignIns(1);
 
     return from(this.connectionStore.connect(this.sessionId, environmentModel)).pipe(
-      finalize(() => this.signInsInProgress--),
+      finalize(() => this.countSignIns(-1)),
       tap(result => {
         if (result.success) {
           this.publishEnvironment(environmentModel);
           this.notificationService.showSuccess(`Connected to ${environmentModel.friendlyName}`);
+        } else if (result.reason !== 'superseded') {
+          this.attention.hold(CONNECTION_FAILED);
         }
         this.updateActiveAccount();
       }),
@@ -121,16 +130,22 @@ export class SessionService {
     return from(this.authProvider.closeSession(this.sessionId));
   }
 
+  private countSignIns(change: 1 | -1): void {
+    this.signInsInProgress.next(this.signInsInProgress.value + change);
+  }
+
   private signInWith(signIn: () => Promise<LoginResult>): Observable<LoginResult> {
-    this.signInsInProgress++;
+    this.countSignIns(1);
 
     return from(signIn()).pipe(
-      finalize(() => this.signInsInProgress--),
+      finalize(() => this.countSignIns(-1)),
       tap(result => {
         if (result.success) {
           this.store.setAccount(result.account ?? null);
           // The requests that were waiting for a sign-in send themselves again
           this.store.announceSignInCompleted();
+        } else {
+          this.attention.hold(CONNECTION_FAILED);
         }
       }),
       catchError(error => of<LoginResult>({ success: false, error: error?.message || error?.error || 'Unknown error' }))
@@ -158,23 +173,29 @@ export class SessionService {
       });
   }
 
-  updateActiveEnvironment(): void {
-    from(this.connectionStore.getActive(this.sessionId)).subscribe(environment => {
-      if (environment) {
-        this.publishEnvironment(environment);
-      }
-    });
+  /** Publishes the stored environment of the session and returns it */
+  updateActiveEnvironment(): Observable<EnvironmentModel | null> {
+    return from(this.connectionStore.getActive(this.sessionId)).pipe(
+      catchError(error => {
+        console.error('Error getting the active environment:', error?.message);
+        return of(null);
+      }),
+      tap(environment => {
+        if (environment) {
+          this.publishEnvironment(environment);
+        }
+      }));
   }
 
   /**
    * Initiate the login process
    */
   login(environmentModel: EnvironmentModel): Observable<boolean> {
-    this.signInsInProgress++;
+    this.countSignIns(1);
 
     // A failed or abandoned sign-in leaves the active environment and account as they are
     return from(this.authProvider.login(this.sessionId, environmentModel)).pipe(
-      finalize(() => this.signInsInProgress--),
+      finalize(() => this.countSignIns(-1)),
       tap(result => {
         if (result.success) {
           this.store.setAccount(result.account ?? null);
@@ -199,17 +220,28 @@ export class SessionService {
    * so any number of failed requests produce one prompt.
    */
   offerSignIn(environmentModel: EnvironmentModel): void {
-    if (this.signInPromptOpen || this.signInsInProgress > 0) {
+    if (this.signInPromptOpen || this.signInsInProgress.value > 0) {
       return;
     }
     this.signInPromptOpen = true;
 
-    this.errorDialogService.showError({
+    const prompt = this.errorDialogService.showError({
       title: 'Sign in required',
       message: `Sign in to continue working with ${environmentModel.friendlyName}.`,
       actionLabel: 'Sign in'
-    }).afterClosed().pipe(
-      tap(() => this.signInPromptOpen = false),
+    }, { kind: 'waits', reason: 'Sign in required' });
+
+    // Another tab may sign this account in while the prompt is open or waits for this one
+    const signedInElsewhere = this.authProvider.signInCompleted$.pipe(
+      filter(sessionId => sessionId === this.sessionId),
+      take(1)
+    ).subscribe(() => prompt.dismiss());
+
+    prompt.afterClosed().pipe(
+      tap(() => {
+        this.signInPromptOpen = false;
+        signedInElsewhere.unsubscribe();
+      }),
       switchMap(accepted => accepted ? this.login(environmentModel) : of(false))
     ).subscribe();
   }

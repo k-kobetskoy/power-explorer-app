@@ -6,6 +6,7 @@ import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { provideQueryBuilderTesting } from './query-builder-test-providers';
 import { ExecutionState, RowsState, XmlExecutorService } from './xml-executor.service';
+import { NEVER } from 'rxjs';
 
 describe('XmlExecutorService executing text', () => {
   const entities = {
@@ -38,7 +39,7 @@ describe('XmlExecutorService executing text', () => {
     localStorage.clear();
     sessionStorage.clear();
     dialog = {
-      open: vi.fn().mockName('HlmDialogService.open')
+      open: vi.fn().mockName('HlmDialogService.open').mockReturnValue({ closed$: NEVER })
     } as unknown as MockedObject<HlmDialogService>;
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]

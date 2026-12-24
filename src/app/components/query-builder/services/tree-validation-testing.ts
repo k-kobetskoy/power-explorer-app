@@ -4,7 +4,7 @@
  */
 import { HttpBackend, provideHttpClient, withXhr } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 import { CacheStorageService } from 'src/app/services/data-sorage/cache-storage.service';
 import { MetadataCacheSettingsService } from 'src/app/services/metadata-cache-settings.service';
 import { NotificationService } from 'src/app/services/notification.service';
@@ -103,7 +103,7 @@ export class NewDriver {
         FakeDataverse,
         { provide: HttpBackend, useExisting: FakeDataverse },
         { provide: SessionStore, useValue: sessionOf(environmentNamed(environment)) },
-        { provide: MetadataCacheSettingsService, useValue: { enabled: true } },
+        { provide: MetadataCacheSettingsService, useValue: { enabled: true, enabled$: NEVER } },
         { provide: NotificationService, useValue: {} }
       ]
     });

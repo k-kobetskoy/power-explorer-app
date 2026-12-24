@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, ChangeDetectionStrategy, Component, Type, ViewChild, ViewContainerRef } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, Type, ViewChild, ViewContainerRef } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
 import { undoDepth } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
@@ -14,6 +14,8 @@ import { render } from '../components/query-builder/core/render';
 import { addNode } from '../components/query-builder/core/structure-commands';
 import { select } from '../components/query-builder/core/view-commands';
 import { PageSizePreference } from '../components/query-builder/result-table/page-size';
+import { isMacPlatform } from '../components/query-builder/services/shortcuts/shortcut-table';
+import { ConnectionsDesktopComponent } from '../components/toolbar/connections/connections-desktop/connections-desktop.component';
 import { BuilderCommandsService } from '../components/query-builder/services/builder-commands.service';
 import { MetadataSnapshotService } from '../components/query-builder/services/metadata-snapshot.service';
 import { QueryActionsService } from '../components/query-builder/services/shortcuts/query-actions.service';
@@ -28,6 +30,7 @@ import { ConnectionStore, SessionEnvironment } from '../platform/connection-stor
 import { DefaultTopService } from '../services/default-top.service';
 import { DuplicateAttributesService } from '../services/duplicate-attributes.service';
 import { ErrorDialogService } from '../services/error-dialog.service';
+import { TabAttention } from './tab-attention';
 import { MetadataCacheSettingsService } from '../services/metadata-cache-settings.service';
 import { ResultHeaderTypeService } from '../services/result-header-type.service';
 import { ResultValueFormatService } from '../services/result-value-format.service';
@@ -47,6 +50,8 @@ class SpecHostComponent {
 
 // The specs load no global styles: the panes that have to scroll get a height here
 const SPEC_STYLES = `
+  app-tabs-spec app-query-builder { display: flex; height: 800px; }
+  app-tabs-spec .query-builder { flex: 1; min-height: 0; }
   app-tabs-spec .cm-editor { height: 200px !important; }
   app-tabs-spec .tree { height: 120px !important; overflow: auto !important; }
   app-tabs-spec .table-scroll-container { height: 400px !important; overflow: auto !important; }
@@ -73,6 +78,7 @@ function fakeSession(name: string) {
       {
         provide: AuthProvider,
         useValue: {
+          startSession: async () => name,
           getActiveAccount: async () => account,
           getToken: async () => ({ success: true, accessToken: `token-${name}` }),
           activeAccountChanged$: accountChanged$,
@@ -184,6 +190,8 @@ describe('QueryTabs', () => {
   const editorOf = (tab: OpenTab) => EditorView.findFromDOM(tab.element.querySelector<HTMLElement>('.cm-editor')!)!;
   const treeOf = (tab: OpenTab) => tab.element.querySelector<HTMLElement>('.tree')!;
   const resultRows = (tab: OpenTab) => tab.element.querySelectorAll('tr.result-row').length;
+
+  const openConnections = (tab: OpenTab) => service(tab, HlmDialogService).open(ConnectionsDesktopComponent);
 
   function execute(tab: OpenTab): void {
     service(tab, QueryActionsService).get('execute')!.run();
@@ -378,7 +386,7 @@ describe('QueryTabs', () => {
     const b = await openTab('b');
     await show(a);
 
-    (a.element.querySelector('app-connections a') as HTMLElement).click();
+    openConnections(a);
     await settle();
 
     const dialog = document.querySelector('app-connections-desktop')!;
@@ -391,13 +399,45 @@ describe('QueryTabs', () => {
     await close(a);
 
     expect(document.querySelector('app-connections-desktop')).toBeNull();
-    expect(document.querySelector('app-error-dialog')).not.toBeNull();
+    // Tab b is hidden, so its dialog waits
+    expect(document.querySelector('app-error-dialog')).toBeNull();
     expect(answer).toBe('open');
+
+    await show(b);
+
+    expect(document.querySelector('app-error-dialog')).not.toBeNull();
 
     await close(b);
 
     expect(document.querySelector('app-error-dialog')).toBeNull();
     expect(answer).toBeUndefined();
+  });
+
+  it('marks a hidden tab and shows its dialogs one at a time when the tab is opened', async () => {
+    const a = await openTab('a');
+    await openTab('b');
+    const marks: (string | null)[] = [];
+    service(a, TabAttention).mark$.subscribe(mark => marks.push(mark?.reason ?? null));
+    service(a, ErrorDialogService).showError({ title: 'First', message: 'One' }, { kind: 'waits', reason: 'Sign in required' });
+    service(a, ErrorDialogService).showError({ title: 'Second', message: 'Two' });
+    await settle();
+    const titles = () => Array.from(document.querySelectorAll('app-error-dialog'), dialog => dialog.textContent);
+
+    expect(titles()).toEqual([]);
+    expect(marks.at(-1)).toBe('Query failed');
+
+    await show(a);
+
+    expect(titles().length).toBe(1);
+    expect(titles()[0]).toContain('First');
+    expect(marks.at(-1)).toBeNull();
+
+    document.querySelector<HTMLElement>('app-error-dialog button')!.click();
+
+    await vi.waitFor(() => {
+      expect(titles().length).toBe(1);
+      expect(titles()[0]).toContain('Second');
+    });
   });
 
   it('brings a tab back with the text, history and scroll of the editor, the panel sizes, the form and the focus', async () => {
@@ -484,6 +524,19 @@ describe('QueryTabs', () => {
     expect(document.querySelector('.cdk-overlay-container [role="listbox"]')).toBeNull();
   });
 
+  it('closes the menu of a tree node when its tab is hidden', async () => {
+    const a = await openTab('a');
+    await buildQuery(a, 1);
+    const row = a.element.querySelector<HTMLElement>('.tree [role="treeitem"]')!;
+    row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await settle();
+    expect(document.querySelector('.cdk-overlay-container [role="menu"]')).not.toBeNull();
+
+    await openTab('b');
+
+    expect(document.querySelector('.cdk-overlay-container [role="menu"]')).toBeNull();
+  });
+
   it('closes an open select when its tab is hidden and comes back to it', async () => {
     const a = await openTab('a');
     await buildQuery(a, 0);
@@ -549,6 +602,20 @@ describe('QueryTabs', () => {
     expect(document.activeElement).toBe(treeOf(b));
   });
 
+  it('loads the metadata of every tab again when the cache setting changes', async () => {
+    const a = await openTab('a');
+    const b = await openTab('b');
+    await buildQuery(a, 1);
+    await buildQuery(b, 1);
+    const sent = () => [a, b].map(tab => tab.requests.length);
+    const before = sent();
+
+    app.injector.get(MetadataCacheSettingsService).setEnabled(false);
+    await settle();
+
+    sent().forEach((count, index) => expect(count).toBeGreaterThan(before[index]));
+  });
+
   it('leaves no listeners, subscriptions, requests or timers after a tab is closed', async () => {
     const listeners = new Map<string, Set<unknown>>();
     for (const target of [document, window]) {
@@ -577,7 +644,7 @@ describe('QueryTabs', () => {
 
     // The first tab makes the shared services and what they listen to, the CDK ones on the first overlay
     const a = await openTab('a');
-    (a.element.querySelector('app-connections a') as HTMLElement).click();
+    openConnections(a);
     await settle();
     const before = { listening: listening(), observers: observers() };
 
@@ -585,7 +652,7 @@ describe('QueryTabs', () => {
     await buildQuery(b, 2);
     execute(b);
     await settle();
-    (b.element.querySelector('app-connections a') as HTMLElement).click();
+    openConnections(b);
     await settle();
     // A request that is not answered, a metadata request among them, and a hint on screen
     service(b, XmlExecutorService).executeText('<fetch><entity name="account" /></fetch>');
@@ -609,22 +676,298 @@ describe('QueryTabs', () => {
     expect(listening()).toEqual(before.listening);
   });
 
-  it('opens one tab on the route of the query builder and closes it with the page', async () => {
-    const session = fakeSession('route');
-    const element = document.body.appendChild(document.createElement('app-query-tab-host'));
-    const page = await createApplication({ providers: [appConfig.providers, session.providers] });
-    const component = page.bootstrap(QueryTabHostComponent, element);
-    await wait();
-    await page.whenStable();
+  describe('on the route of the query builder', () => {
+    let page: ApplicationRef;
+    let element: HTMLElement;
+    let session: FakeSession;
+    let component: ComponentRef<QueryTabHostComponent>;
+    let closed: string[];
+    let accounts: AccountInfo[];
+    let auth: object;
 
-    expect(element.querySelectorAll('app-query-builder').length).toBe(1);
-    expect(element.textContent).toContain('Environment route');
+    beforeEach(async () => {
+      session = fakeSession('route');
+      closed = [];
+      const [fakeAuth, connections] = session.providers.slice(0, 2).map(provider => (provider as { useValue: object }).useValue);
+      auth = fakeAuth;
+      // Only the stored session has an account and an environment, a new one has nothing
+      const signedIn = new Set(['route']);
+      accounts = [session.account];
+      Object.assign(auth, {
+        closeSession: async (id: string) => { closed.push(id); },
+        getActiveAccount: async (id: string) => signedIn.has(id) ? session.account : null,
+        getAccounts: async () => accounts,
+        signIn: async (id: string) => {
+          signedIn.add(id);
+          accounts = [session.account];
+          return { success: true, account: session.account };
+        },
+        useAccount: async (id: string) => {
+          signedIn.add(id);
+          return { success: true, account: session.account };
+        },
+        logout: async (id: string) => { signedIn.delete(id); }
+      });
+      Object.assign(connections, { getActive: async (id: string) => id === 'route' ? session.environment : null });
+      element = document.body.appendChild(document.createElement('app-query-tab-host'));
+      page = await createApplication({ providers: [appConfig.providers, session.providers] });
+      component = page.bootstrap(QueryTabHostComponent, element);
+      await rest();
+    });
 
-    component.destroy();
+    afterEach(() => {
+      page.destroy();
+      element.remove();
+    });
 
-    expect(element.querySelector('app-query-builder')).toBeNull();
-    expect(session.environmentChanged$.observed).toBe(false);
-    page.destroy();
-    element.remove();
+    async function rest(): Promise<void> {
+      await wait();
+      await page.whenStable();
+    }
+
+    const strip = () => element.querySelectorAll<HTMLButtonElement>('app-tab-strip [role="tab"]');
+    const labels = () => Array.from(strip(), tab => tab.querySelector('.tab-label')!.textContent!.trim());
+    const selected = () => Array.from(strip(), tab => tab.getAttribute('aria-selected') === 'true');
+
+    async function addTab(): Promise<void> {
+      element.querySelector<HTMLButtonElement>('.strip-button')!.click();
+      await rest();
+    }
+
+    it('opens one tab and closes it with the page', () => {
+      expect(element.querySelectorAll('app-query-builder').length).toBe(1);
+      expect(labels()).toEqual(['Environment route']);
+      expect(document.title).toBe('Environment route - Power Explorer');
+
+      component.destroy();
+
+      expect(element.querySelector('app-query-builder')).toBeNull();
+      expect(session.environmentChanged$.observed).toBe(false);
+    });
+
+    it('adds a tab at the end and switches between the tabs by click', async () => {
+      await addTab();
+
+      expect(labels()).toEqual(['Environment route', 'New tab']);
+      expect(selected()).toEqual([false, true]);
+      expect(element.querySelector('app-query-builder')).toBeNull();
+      expect(document.title).toBe('Power Explorer');
+
+      strip()[0].click();
+      await rest();
+
+      expect(selected()).toEqual([true, false]);
+      expect(element.querySelectorAll('app-query-builder').length).toBe(1);
+      expect(element.querySelector('app-start-screen')).toBeNull();
+      expect(element.querySelector('.tab-page')!.getAttribute('aria-labelledby')).toBe(strip()[0].id);
+    });
+
+    it('closes a tab with its session, shows the neighbour and keeps the focus in the strip', async () => {
+      await addTab();
+      await addTab();
+      strip()[1].click();
+      await rest();
+      const ids = Array.from(strip(), tab => tab.id.slice('tab-'.length));
+      strip()[1].focus();
+
+      strip()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
+      await rest();
+
+      expect(closed).toEqual([ids[1]]);
+      expect(Array.from(strip(), tab => tab.id.slice('tab-'.length))).toEqual([ids[0], ids[2]]);
+      expect(selected()).toEqual([false, true]);
+      expect(document.activeElement).toBe(strip()[1]);
+    });
+
+    it('leaves a new tab when the last one is closed', async () => {
+      const [first] = Array.from(strip(), tab => tab.id);
+
+      element.querySelector<HTMLButtonElement>('.tab-close')!.click();
+      await rest();
+
+      expect(closed).toEqual([first.slice('tab-'.length)]);
+      expect(strip().length).toBe(1);
+      expect(strip()[0].id).not.toBe(first);
+      expect(element.querySelector('.tab-close')).toBeNull();
+    });
+
+    async function pressKeys(key: string, shiftKey = false): Promise<void> {
+      const mac = isMacPlatform();
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent('keydown', { key, shiftKey, ctrlKey: !mac, metaKey: mac, bubbles: true, cancelable: true }));
+      await rest();
+    }
+
+    /**
+     * The metadata requests of this page get no answer, so it says so in a dialog, and the tab keys wait for it.
+     * The request goes to the network after the page starts, so the dialog can be late.
+     */
+    const errorDialogButton = () => vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>('app-error-dialog button');
+      expect(button).not.toBeNull();
+      return button!;
+    }, { timeout: 4000 });
+
+    async function closeErrorDialog(): Promise<void> {
+      (await errorDialogButton()).click();
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+    }
+
+    it('leaves the tab keys alone while a dialog is open', async () => {
+      await errorDialogButton();
+
+      await pressKeys('t');
+
+      expect(strip().length).toBe(1);
+    });
+
+    it('opens, switches and closes tabs with the keys, also from the start screen', async () => {
+      await closeErrorDialog();
+
+      await pressKeys('t');
+
+      expect(selected()).toEqual([false, true]);
+      expect(element.querySelector('app-start-screen')).not.toBeNull();
+
+      await pressKeys('1');
+
+      expect(selected()).toEqual([true, false]);
+
+      await pressKeys('9');
+
+      expect(selected()).toEqual([false, true]);
+
+      await pressKeys('w');
+
+      expect(labels()).toEqual(['Environment route']);
+      expect(closed.length).toBe(1);
+    });
+
+    it('leaves the tab keys alone while a menu is open', async () => {
+      await closeErrorDialog();
+      strip()[0].click();
+      await rest();
+
+      expect(document.querySelector('[role="menu"]')).not.toBeNull();
+
+      await pressKeys('t');
+
+      expect(strip().length).toBe(1);
+    });
+
+    const startScreen = () => element.querySelector('app-start-screen')!;
+    const startButton = (text: string) => Array.from(startScreen().querySelectorAll('button'))
+      .find(candidate => candidate.textContent!.includes(text))!;
+
+    it('starts a new tab with the signed-in accounts and focuses the first one', async () => {
+      await addTab();
+
+      const row = startButton(session.account.username!);
+      expect(row.textContent).toContain('1 tab');
+      expect(document.activeElement).toBe(row);
+    });
+
+    it('asks for the environment after the account', async () => {
+      await addTab();
+
+      startButton(session.account.username!).click();
+      await rest();
+
+      expect(startScreen().querySelector('h1')!.textContent).toBe('Pick an environment');
+      expect(startScreen().querySelector('app-connections-desktop')).not.toBeNull();
+      expect(labels()).toEqual(['Environment route', 'No environment']);
+    });
+
+    it('lists the account after the first sign-in of the start screen', async () => {
+      accounts = [];
+      await addTab();
+
+      startButton('Sign in').click();
+      await rest();
+      startButton('Change account').click();
+      await rest();
+
+      expect(startButton(session.account.username!)).toBeDefined();
+    });
+
+    it('reads the accounts again when the start screen comes back on screen', async () => {
+      await addTab();
+      strip()[0].click();
+      await rest();
+
+      accounts = [];
+      strip()[1].click();
+      await rest();
+
+      expect(startButton(session.account.username!)).toBeUndefined();
+      expect(startButton('Sign in')).toBeDefined();
+    });
+
+    it('keeps the focus on the account whose sign-in failed, and only that row stays clear while it waits', async () => {
+      const other = { name: 'Other User', username: 'other@example.com', homeAccountId: 'other' };
+      accounts = [session.account, other];
+      let answer: (result: { success: boolean, error?: string }) => void;
+      Object.assign(auth, { useAccount: () => new Promise(resolve => answer = resolve) });
+      await addTab();
+      const first = startButton(session.account.username!);
+      const pressed = startButton(other.username);
+
+      pressed.focus();
+      pressed.click();
+      await rest();
+
+      expect(getComputedStyle(pressed).opacity).toBe('1');
+      expect(getComputedStyle(first).opacity).toBe('0.5');
+
+      answer!({ success: false, error: 'Refused' });
+      await rest();
+
+      expect(startScreen().textContent).toContain('Sign-in was not completed. Refused');
+      expect(document.activeElement).toBe(pressed);
+    });
+
+    it('opens the query builder without an environment', async () => {
+      await addTab();
+
+      startButton('Continue without an environment').click();
+      await rest();
+
+      expect(element.querySelector('app-start-screen')).toBeNull();
+      expect(element.querySelector('app-query-builder')).not.toBeNull();
+      expect(labels()).toEqual(['Environment route', 'No environment']);
+    });
+
+    it('keeps the query of a tab that signs out and comes back', async () => {
+      const builder = element.querySelector('app-query-builder')!;
+      strip()[0].click();
+      await rest();
+
+      Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+        .find(item => item.textContent!.includes('Sign out of this tab'))!.click();
+      await rest();
+
+      expect(startScreen()).not.toBeNull();
+      expect(builder.isConnected).toBe(true);
+      expect((builder as HTMLElement).hidden).toBe(true);
+      expect(labels()).toEqual(['New tab']);
+      expect(element.querySelector('.tab-close')).not.toBeNull();
+
+      startButton('Continue without an environment').click();
+      await rest();
+
+      expect(element.querySelector('app-query-builder')).toBe(builder);
+      expect((builder as HTMLElement).hidden).toBe(false);
+    });
+
+    it('opens the menu of the session on the active tab', async () => {
+      strip()[0].click();
+      await rest();
+
+      const menu = document.querySelector('.cdk-overlay-container [role="menu"]')!;
+      expect(menu.textContent).toContain(session.environment.url);
+      expect(menu.textContent).toContain(session.account.username);
+      expect(Array.from(menu.querySelectorAll('[role="menuitem"]'), item => item.textContent!.trim()))
+        .toEqual(['Change environment…', 'Reload metadata', 'Sign out of this tab']);
+    });
   });
 });

@@ -1,8 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { field, loadQuery, nodeRow, treeRow } from '../support/builder';
-import { connectTo, environmentLabel, toolbarName } from '../support/environments';
+import { connectTo, environmentLabel } from '../support/environments';
 import { expect, refusedExternalLinks, test } from '../support/fixtures';
+import { expectEnvironment, expectSignedOut, openSessionMenu, signOut } from '../support/tabs';
 import { QUERY_REQUEST, environmentOriginsOf, logRequests } from '../support/requests';
 
 const METADATA_WAIT = 60_000;
@@ -12,7 +13,7 @@ test.describe('PER-16, PER-114, PER-38, PER-85, PER-110 the app after a logout',
 
   test('the lists are empty, Execute sends nothing and names the missing environment, and no sign-in starts', async ({ app, window }) => {
     const log = logRequests(window);
-    await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
+    await expectEnvironment(window);
     await loadQuery(app, window,
       '<fetch top="5"><entity name="account"><filter><condition attribute="statecode" operator="eq" value="0"/></filter></entity></fetch>');
 
@@ -26,12 +27,10 @@ test.describe('PER-16, PER-114, PER-38, PER-85, PER-110 the app after a logout',
     await expect(window.getByRole('option').first()).toBeVisible({ timeout: METADATA_WAIT });
     await window.keyboard.press('Escape');
 
-    await window.getByRole('button', { name: 'Account menu' }).click();
-    await window.getByRole('menuitem', { name: 'Logout' }).click();
+    await signOut(window);
     const afterLogout = log.mark();
 
-    await expect(toolbarName(window)).toHaveText('Select Environment');
-    await expect(window.getByRole('button', { name: 'Account menu' })).toHaveCount(0);
+    await expectSignedOut(window);
 
     // The form of the condition is still open: its Value list says why it is empty (PER-110)
     await field(window, 'status-value').click();
@@ -64,16 +63,14 @@ test.describe('PER-115 the main-process log after a switch and a logout', () => 
     const logFile = path.join(await app.evaluate(({ app: electronApp }) => electronApp.getPath('logs')), 'main.log');
     const sizeBefore = fs.existsSync(logFile) ? fs.statSync(logFile).size : 0;
 
-    await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
-    await window.getByRole('button', { name: 'Account menu' }).click();
-    const accountName = (await window.getByRole('menu').innerText()).split('\n')[0].trim();
-    expect(accountName, 'the account menu shows no name').not.toBe('');
+    await expectEnvironment(window);
+    // The last title of the menu is the account: the first one is the environment
+    const accountName = (await (await openSessionMenu(window)).locator('.menu-title').last().innerText()).trim();
+    expect(accountName, 'the session menu shows no name').not.toBe('');
 
     await window.keyboard.press('Escape');
     await connectTo(window, sandbox.secondEnvironmentUrl, 'second environment');
-    await window.getByRole('button', { name: 'Account menu' }).click();
-    await window.getByRole('menuitem', { name: 'Logout' }).click();
-    await expect(toolbarName(window)).toHaveText('Select Environment');
+    await signOut(window);
 
     expect(fs.existsSync(logFile)).toBe(true);
     const log = fs.readFileSync(logFile, 'utf-8');

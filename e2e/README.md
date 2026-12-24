@@ -20,7 +20,7 @@ Playwright starts the built Electron app (`_electron.launch`) against one Datave
 
    It follows the same rules as `environmentUrl` and must not be the same environment (its web and its API address count as one). Without it the tests that need it are skipped, and everything else runs as before. The tests only read from the second environment and create nothing there.
 
-2. Run `npm run e2e:login`. It builds the app when the build is missing or older than the sources and opens it with the test profile (`%USERPROFILE%\.power-explorer-e2e\profile`). Sign in in the browser, pick the sandbox in the environment dialog, check that the toolbar shows it, then close the window.
+2. Run `npm run e2e:login`. It builds the app when the build is missing or older than the sources and opens it with the test profile (`%USERPROFILE%\.power-explorer-e2e\profile`). Sign in in the browser, pick the sandbox in the environment dialog, check that the tab shows it, then close the window.
 
 3. Run `npm run e2e -- tests/connection.spec.ts` (name the spec files; `npm run e2e:full` runs everything). It builds what is out of date, waits for its turn, then runs the tests. The report is `playwright-report/` (open `index.html`), the artifacts are in `test-results/`; both are ignored by git and may show data of the sandbox.
 
@@ -117,14 +117,14 @@ The hook reads the sandbox from `%USERPROFILE%\.power-explorer-e2e\config.json` 
 
 | Spec | Needs |
 |---|---|
-| `connection.spec.ts`: the toolbar shows an environment and the picker lists the sandbox as active | the profile connected to the sandbox |
+| `connection.spec.ts`: the tab shows an environment and the dialog from the session menu lists the sandbox as active | the profile connected to the sandbox |
 | `network-guard.spec.ts`: another environment and discovery outside the list are blocked in the app; a test that provokes a block without declaring it fails | nothing from the sandbox |
 | `fetchxml-round-trip.spec.ts`: FetchXML pasted into the editor is parsed into the tree and rendered back | nothing from the sandbox data |
 | `execute-query.spec.ts`: a query on `systemuser` runs and the result table shows rows; another query loaded while the answer is held does not change the columns (PER-246) | any environment has system users |
 | `attribute-validation.spec.ts`: an unknown attribute gets an error icon from the metadata validator, a known one does not | metadata of `systemuser` |
 | `disposable-profile.spec.ts` (PER-170): the copy of the profile is signed in and runs a query, only the copy of the test is on the disk, the app refuses a profile outside `profile-copies` | the profile connected to the sandbox |
 | `environment-switching.spec.ts` (PER-170): switching to the second environment and back with a `systemuser` query in each and a check of where the requests went; logout, then a restart on the same copy shows no sign-in, and the main profile is unchanged | `secondEnvironmentUrl` that the account can open; the switching test is skipped with a reason without it |
-| `session-migration.spec.ts` (PER-286): a copy of the profile rewritten to the settings of an earlier version (one active account and environment) starts connected to them, shows the user name in the account menu and runs a query without a sign-in | the profile connected to the sandbox |
+| `session-migration.spec.ts` (PER-286): a copy of the profile rewritten to the settings of an earlier version (one active account and environment) starts connected to them, shows the user name in the session menu and runs a query without a sign-in | the profile connected to the sandbox |
 
 The scenarios for the tasks of the integration branch (PER-160) are grouped by area. The name of a `describe` block carries the number of the task:
 
@@ -412,3 +412,9 @@ The scenarios for PER-173:
 | Spec | Task | Needs |
 |---|---|---|
 | `condition-column-compare.spec.ts`: the Value and Column switch (offered for Equal, not for Like, Null and In), Column leaves only `valueof` in the XML and Value only `value`, a condition from the XML with `valueof` opens in the Column mode, the list offers the other columns of the same type and `alias.column` of a link-entity (`pc.` narrows it to the link), the errors under Column (empty, no such column, no such alias, another type), typed text is written to the node only on a pick, Enter or leaving the field, the answer to a text without a match comes before the note about a link-entity without an alias, Like with a `valueof` from the XML is an error and the clear button leaves the Column mode and gives the focus to Value, choosing Like drops the column, a query that compares two columns runs | PER-173 | metadata of `account` and `contact` |
+
+The scenarios for PER-287 (tabs). All of them run on a copy of the profile. The other specs reach the environment, Reload metadata and sign-out through the session menu of the tab (`support/tabs.ts`):
+
+| Spec | Task | Needs |
+|---|---|---|
+| `tabs.spec.ts`: two tabs keep their own queries, a result arrives in a hidden tab while its spinner is on the strip, Execute and Undo act on the tab on screen only; the keys open, switch and close tabs and closing the last one leaves a new tab; signing one tab out leaves the other tab of the account signed in; a start screen left in a hidden tab drops an account signed out meanwhile; two tabs on two environments send their requests each to its own | PER-287 | the profile connected to the sandbox, rows of `systemuser` and `businessunit`; the last test needs `secondEnvironmentUrl` |

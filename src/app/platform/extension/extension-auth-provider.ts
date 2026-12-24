@@ -10,6 +10,7 @@ import { EnvironmentModel } from '../../models/environment-model';
 import { AuthProvider, LoginResult, SessionAccount, TokenResult } from '../auth-provider';
 import { SessionEnvironment } from '../connection-store';
 import { CHROME_API, ChromeApi } from './chrome-api';
+import { PAGE_LOCKS, PageLocks } from './page-locks';
 import { CLIENT_ID, INVALID_ENVIRONMENT_ERROR, REFUSAL_ERROR_CODES } from '../../../../shared/auth-policy';
 import { signInThroughWindow } from './sign-in-window';
 
@@ -24,6 +25,9 @@ const ENVIRONMENT_PREFIX = 'environment:';
 const ENVIRONMENTS_KEY = 'environments';
 // The one active environment of earlier versions
 const LEGACY_ENVIRONMENT_KEY = 'activeEnvironment';
+// A page holds one lock per session it uses, so another page leaves that session alone
+const SESSION_LOCK_PREFIX = 'pe-session:';
+const START_LOCK = 'pe-session-start';
 // A token this close to its end is not handed out
 const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
 // The same split as the desktop app makes (electron/auth-handler.ts)
@@ -70,8 +74,12 @@ export class ExtensionAuthProvider extends AuthProvider implements SessionPlatfo
   // Counts sign-ins and removals of an account, so an answer to an earlier request for it is dropped
   private readonly generations = new Map<string, number>();
   private migration: Promise<void> | null = null;
+  private readonly lockedSessions = new Set<string>();
 
-  constructor(@Inject(CHROME_API) private chrome: ChromeApi, private ngZone: NgZone) {
+  constructor(
+    @Inject(CHROME_API) private chrome: ChromeApi,
+    @Inject(PAGE_LOCKS) private locks: PageLocks,
+    private ngZone: NgZone) {
     super();
   }
 
@@ -112,6 +120,20 @@ export class ExtensionAuthProvider extends AuthProvider implements SessionPlatfo
 
   closeSession(sessionId: string): Promise<void> {
     return this.sessions.close(sessionId);
+  }
+
+  /** A second page (a duplicated browser tab) must not close the sessions of the first one */
+  startSession(): Promise<string> {
+    // Only one page at a time looks for a session to take
+    return this.locks.request(START_LOCK, async () => {
+      const { held = [] } = await this.locks.query();
+      const inUse = held.map(lock => lock.name!)
+        .filter(name => name.startsWith(SESSION_LOCK_PREFIX))
+        .map(name => name.slice(SESSION_LOCK_PREFIX.length));
+      const sessionId = await this.sessions.start(new Set(inUse));
+      await this.lockSession(sessionId);
+      return sessionId;
+    });
   }
 
   getActiveAccount(sessionId: string): Promise<AccountInfo | null> {
@@ -223,6 +245,9 @@ export class ExtensionAuthProvider extends AuthProvider implements SessionPlatfo
 
   async saveSession({ id, accountId, environment }: SessionRecord): Promise<void> {
     await this.migrate();
+    if (accountId || environment) {
+      await this.lockSession(id);
+    }
     await (accountId
       ? this.chrome.storage.session.set({ [SESSION_PREFIX + id]: accountId })
       : this.chrome.storage.session.remove(SESSION_PREFIX + id));
@@ -258,6 +283,20 @@ export class ExtensionAuthProvider extends AuthProvider implements SessionPlatfo
 
   onSignInCompleted(sessionId: string): void {
     this.ngZone.run(() => this.signInCompleted.next(sessionId));
+  }
+
+  /** Resolves once the lock is held. It stays held until the page is closed */
+  private lockSession(sessionId: string): Promise<void> {
+    if (this.lockedSessions.has(sessionId)) {
+      return Promise.resolve();
+    }
+    this.lockedSessions.add(sessionId);
+    return new Promise(granted => {
+      this.locks.request(SESSION_LOCK_PREFIX + sessionId, { mode: 'shared' }, () => {
+        granted();
+        return new Promise<never>(() => {});
+      });
+    });
   }
 
   // An update of the extension empties the session storage, so only the environment is there to move

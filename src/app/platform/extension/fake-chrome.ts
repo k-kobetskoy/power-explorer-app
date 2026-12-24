@@ -1,4 +1,5 @@
 import { ChromeApi, ChromeStorageArea, ChromeTab } from './chrome-api';
+import { PageLocks } from './page-locks';
 
 /** In-memory `chrome.*` for specs */
 export class FakeChrome implements ChromeApi {
@@ -51,6 +52,17 @@ export class FakeChrome implements ChromeApi {
   closeTab(tabId: number): void {
     this.removedListeners.forEach(listener => listener(tabId));
   }
+}
+
+/** In-memory Web Locks for specs. `held` stands for the locks of all pages of the extension */
+export function fakeLocks(held = new Set<string>()): PageLocks {
+  return {
+    request: async (name: string, ...rest: unknown[]) => {
+      held.add(name);
+      return (rest[rest.length - 1] as (lock: null) => unknown)(null);
+    },
+    query: async () => ({ held: [...held].map(name => ({ name })) })
+  } as PageLocks;
 }
 
 // Values are copied, as the real storage serializes them

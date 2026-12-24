@@ -10,13 +10,6 @@
   box-sizing: border-box;
 }
 
-.main-toolbar-container {
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  padding: 10px 10px 0px 10px;
-}
-
 /* Angular Split styles */
 .main-split {
   height: 100% !important;

@@ -98,12 +98,13 @@ describe('KeyboardSettingsComponent (PER-126)', () => {
       expect(hints.enabled).toBe(false);
     });
 
-    it('lists one row for each command, in four groups, and none for the twins in the editor', () => {
+    it('lists one row for each command, in five groups, and none for the twins in the editor', () => {
       const groups = Array.from(root().querySelectorAll('h4')).map(heading => heading.textContent!.trim());
       const rows = Array.from(root().querySelectorAll('[data-testid="shortcut-row"]')).map(element => element.getAttribute('data-row'));
 
-      expect(groups).toEqual(['Query', 'History', 'Tree', 'General', 'Tree navigation (fixed)']);
-      expect(rows).toEqual(['execute', 'parse', 'undo', 'redo', 'toggle-off', 'duplicate', 'move-up', 'move-down', 'delete-node', 'open-settings']);
+      expect(groups).toEqual(['Query', 'History', 'Tree', 'Tabs', 'General', 'Tree navigation (fixed)']);
+      expect(rows).toEqual(['execute', 'parse', 'undo', 'redo', 'toggle-off', 'duplicate', 'move-up', 'move-down', 'delete-node',
+        'new-tab', 'close-tab', 'next-tab', 'previous-tab', 'open-settings']);
     });
 
     it('shows the keys of each command, two for Redo', () => {

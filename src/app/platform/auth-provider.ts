@@ -45,6 +45,11 @@ export abstract class AuthProvider {
   abstract logout(sessionId: string): Promise<void>;
   /** Drops the session of a closed tab. Its account stays signed in */
   abstract closeSession(sessionId: string): Promise<void>;
+  /**
+   * Picks the session of the first tab of this window and closes the other stored sessions.
+   * Returns a new id when there is none to take.
+   */
+  abstract startSession(): Promise<string>;
   abstract getActiveAccount(sessionId: string): Promise<AccountInfo | null>;
   /** Emits when the host reports that the account of a session changed */
   abstract readonly activeAccountChanged$: Observable<SessionAccount>;

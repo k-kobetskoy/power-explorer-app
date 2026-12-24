@@ -9,6 +9,9 @@ import { SettingsLauncherService } from './settings-launcher.service';
 import { BuilderUiEventsService } from '../builder-ui-events.service';
 import { ActivePaneService } from '../active-pane.service';
 import { QueryActionResult, QueryActionsService } from './query-actions.service';
+import { TabActions, TabCommands } from '../../../../tabs/tab-commands';
+
+const OPEN_OVERLAY = '.cdk-overlay-container :is([role="dialog"], [role="alertdialog"], [role="menu"])';
 
 /** What a shortcut did, for the hint and for the screen reader. A refusal is muted. */
 export interface ShortcutOutcome {
@@ -32,8 +35,15 @@ export class ShortcutRegistryService {
   private readonly uiEvents = inject(BuilderUiEventsService);
   private readonly activePane = inject(ActivePaneService);
   private readonly queryActions = inject(QueryActionsService);
+  private readonly tabCommands = inject(TabCommands);
 
   private readonly handlers: Record<string, ShortcutHandler> = {
+    'new-tab': this.tabAction(actions => actions.newTab()),
+    'close-tab': this.tabAction(actions => actions.closeActive(), actions => actions.canClose()),
+    'next-tab': this.tabAction(actions => actions.step(1)),
+    'previous-tab': this.tabAction(actions => actions.step(-1)),
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(place => [`tab-${place}`, this.tabAction(actions => actions.activate(place))])),
+    'tab-last': this.tabAction(actions => actions.activate('last')),
     // The buttons register the code a click runs: a key does the same
     'execute': this.queryAction('execute'),
     'execute-in-editor': this.queryAction('execute'),
@@ -64,6 +74,17 @@ export class ShortcutRegistryService {
 
   handlerFor(id: string): ShortcutHandler | undefined {
     return this.handlers[id];
+  }
+
+  /** The tab keys wait while a dialog or a menu is open */
+  private tabAction(run: (actions: TabActions) => void, possible: (actions: TabActions) => boolean = () => true): ShortcutHandler {
+    return {
+      canRun: () => {
+        const { actions } = this.tabCommands;
+        return !!actions && !document.querySelector(OPEN_OVERLAY) && possible(actions);
+      },
+      run: () => run(this.tabCommands.actions!)
+    };
   }
 
   private queryAction(name: 'execute' | 'parse'): ShortcutHandler {

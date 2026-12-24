@@ -5,7 +5,8 @@ import { EnvironmentModel } from '../../models/environment-model';
 import { SessionAccount } from '../auth-provider';
 import { CHROME_API } from './chrome-api';
 import { ExtensionAuthProvider } from './extension-auth-provider';
-import { FakeChrome } from './fake-chrome';
+import { FakeChrome, fakeLocks } from './fake-chrome';
+import { PAGE_LOCKS } from './page-locks';
 
 describe('ExtensionAuthProvider', () => {
   const environment: EnvironmentModel = {
@@ -24,6 +25,7 @@ describe('ExtensionAuthProvider', () => {
   const ACCOUNT = { name: 'Zoë Tester', username: 'zoe@example.com', homeAccountId: 'oid-1.tid' };
 
   let chrome: FakeChrome;
+  let heldLocks: Set<string>;
   let provider: ExtensionAuthProvider;
   let fetchSpy: Mock;
   let tokenRequests: URLSearchParams[];
@@ -31,6 +33,7 @@ describe('ExtensionAuthProvider', () => {
 
   beforeEach(() => {
     chrome = new FakeChrome();
+    heldLocks = new Set();
     tokenRequests = [];
     tokenAnswers = [];
     fetchSpy = vi.spyOn(window, 'fetch').mockImplementation(async (_url, init) => {
@@ -38,7 +41,11 @@ describe('ExtensionAuthProvider', () => {
       return new Response(JSON.stringify(tokenAnswers.shift() ?? {}));
     });
     TestBed.configureTestingModule({
-      providers: [ExtensionAuthProvider, { provide: CHROME_API, useValue: chrome }]
+      providers: [
+        ExtensionAuthProvider,
+        { provide: CHROME_API, useValue: chrome },
+        { provide: PAGE_LOCKS, useValue: fakeLocks(heldLocks) }
+      ]
     });
     provider = TestBed.inject(ExtensionAuthProvider);
   });
@@ -428,6 +435,42 @@ describe('ExtensionAuthProvider', () => {
     expect(await provider.sessions.activeEnvironment('first')).toEqual(environment);
 
     expect(chrome.localData).toEqual({ 'environment:first': environment });
+  });
+
+  describe('the start of a page', () => {
+    it('takes the first session and closes the others', async () => {
+      signedIn('first');
+      signedIn('second', 'oid-1');
+
+      expect(await provider.startSession()).toBe('first');
+
+      expect(chrome.sessionData['session:second']).toBeUndefined();
+      expect(chrome.localData['environment:second']).toBeUndefined();
+      expect(chrome.sessionData['account:oid-1.tid']).toBeDefined();
+      expect([...heldLocks]).toContain('pe-session:first');
+    });
+
+    it('leaves alone the sessions that another page uses', async () => {
+      signedIn('first');
+      signedIn('second', 'oid-1');
+      heldLocks.add('pe-session:first').add('pe-session:second');
+
+      const sessionId = await provider.startSession();
+
+      expect(['first', 'second']).not.toContain(sessionId);
+      expect(chrome.localData['environment:first']).toBeDefined();
+      expect(chrome.localData['environment:second']).toBeDefined();
+      expect([...heldLocks]).toContain(`pe-session:${sessionId}`);
+    });
+
+    it('holds a lock for a session that gets an account later', async () => {
+      approveSignIn();
+      tokenAnswers.push(tokens('1'));
+
+      await provider.signIn('third');
+
+      expect([...heldLocks]).toContain('pe-session:third');
+    });
   });
 
   describe('getToken', () => {

@@ -1,7 +1,7 @@
 import { Route } from '@playwright/test';
 import { dismissErrorDialog, errorIcon, errorText, field, loadQuery, nodeRow } from '../support/builder';
-import { toolbarName } from '../support/environments';
 import { expect, test } from '../support/fixtures';
+import { expectEnvironment } from '../support/tabs';
 import { columnList } from '../support/requests';
 
 const METADATA_WAIT = 60_000;
@@ -17,7 +17,7 @@ test.describe('PER-245 what the checks show while a list is on its way or has fa
         void route.continue();
       }
     });
-    await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
+    await expectEnvironment(window);
 
     await loadQuery(app, window, '<fetch top="0"><entity name="account"><attribute name="name"/></entity></fetch>');
     await expect.poll(() => held.length, { message: 'the columns were not asked for', timeout: METADATA_WAIT }).toBeGreaterThan(0);
@@ -40,7 +40,7 @@ test.describe('PER-245 what the checks show while a list is on its way or has fa
   test('after a list that failed, an edit of one field takes "Could not check" off every node', async ({ app, window }) => {
     let fail = true;
     await window.route(columnList('account'), route => fail ? route.abort('failed') : route.continue());
-    await expect(toolbarName(window)).not.toHaveText('Select Environment', { timeout: 30_000 });
+    await expectEnvironment(window);
 
     await loadQuery(app, window, '<fetch top="3"><entity name="account"><attribute name="name"/>'
       + '<filter><condition attribute="name" operator="not-null"/></filter><order attribute="name"/></entity></fetch>');

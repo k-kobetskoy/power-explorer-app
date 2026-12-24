@@ -20,7 +20,6 @@ import { StatusEntityService } from '../components/query-builder/services/entity
 import { MetadataSnapshotService } from '../components/query-builder/services/metadata-snapshot.service';
 import { QueryChecksService } from '../components/query-builder/services/query-checks.service';
 import { QueryActionsService } from '../components/query-builder/services/shortcuts/query-actions.service';
-import { SettingsLauncherService } from '../components/query-builder/services/shortcuts/settings-launcher.service';
 import { ShortcutDispatcherService } from '../components/query-builder/services/shortcuts/shortcut-dispatcher.service';
 import { ShortcutHintService } from '../components/query-builder/services/shortcuts/shortcut-hint.service';
 import { ShortcutRegistryService } from '../components/query-builder/services/shortcuts/shortcut-registry.service';
@@ -38,9 +37,13 @@ import { CacheStorageService } from '../services/data-sorage/cache-storage.servi
 import { ErrorDialogService } from '../services/error-dialog.service';
 import { SessionStore } from '../services/session-store';
 import { SessionService } from '../services/session.service';
+import { NotificationService } from '../services/notification.service';
 import { TabActivity } from './tab-activity';
+import { TabAttention } from './tab-attention';
+import { TabNotificationService } from './tab-notification.service';
 import { TabDialog } from './tab-dialog';
 import { TabOverlayService } from './tab-overlays';
+import { TabScreen } from './tab-screen';
 
 /**
  * Everything a tab has of its own: the query, the session, the metadata and what works with them. The classes of the
@@ -48,6 +51,10 @@ import { TabOverlayService } from './tab-overlays';
  */
 export const QUERY_TAB_SERVICES: Provider[] = [
   TabActivity,
+  TabScreen,
+  // What a hidden tab holds back
+  TabAttention,
+  { provide: NotificationService, useClass: TabNotificationService },
 
   // The session of the tab
   SessionStore,
@@ -95,7 +102,6 @@ export const QUERY_TAB_SERVICES: Provider[] = [
   // Keys
   ActivePaneService,
   QueryActionsService,
-  SettingsLauncherService,
   ShortcutDispatcherService,
   ShortcutHintService,
   ShortcutRegistryService,

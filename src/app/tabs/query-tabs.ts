@@ -1,9 +1,12 @@
 import { ComponentRef, EnvironmentInjector, EnvironmentProviders, Provider, ViewContainerRef, createEnvironmentInjector } from '@angular/core';
-import { QueryBuilderComponent } from '../components/query-builder/query-builder.component';
+import { BehaviorSubject, Observable } from 'rxjs';
+import { QueryTabPageComponent } from './query-tab-page.component';
+import { ScreenName, TabScreen } from './tab-screen';
 import { focusKeepingListClosed } from '../components/query-builder/control-panel/query-forms/helpers/clear-field';
 import { SessionService } from '../services/session.service';
 import { provideQueryTab } from './query-tab-providers';
 import { TabActivity } from './tab-activity';
+import { TabAttention } from './tab-attention';
 import { TabDialog } from './tab-dialog';
 import { TabOverlayService } from './tab-overlays';
 
@@ -13,39 +16,67 @@ interface ScrollPosition {
   left: number;
 }
 
-/** One query builder page with its own injector. Only `QueryTabs` creates and changes it. */
+/** One tab page with its own injector. Only `QueryTabs` creates and changes it. */
 export class QueryTab {
   /** What the document forgets when the view leaves it, kept while the tab is hidden. */
   focused: HTMLElement | null = null;
   scrolled: ScrollPosition[] = [];
+  /** A click on the tab strip takes the focus away before the tab is hidden */
+  lastFocused: HTMLElement | null = null;
 
-  constructor(readonly injector: EnvironmentInjector, readonly page: ComponentRef<QueryBuilderComponent>) {}
+  constructor(readonly id: string, readonly injector: EnvironmentInjector, readonly page: ComponentRef<QueryTabPageComponent>) {
+    this.element.addEventListener('focusin', event => this.lastFocused = event.target as HTMLElement);
+  }
 
   get element(): HTMLElement {
     return this.page.location.nativeElement;
   }
 }
 
+/** The open tabs in their order, and the one on screen */
+export interface TabList {
+  tabs: QueryTab[];
+  shown: QueryTab | null;
+}
+
 /** Opens, shows, hides and closes tabs in one place of the page. At most one tab is on screen. */
 export class QueryTabs {
   private readonly tabs = new Set<QueryTab>();
   private shown: QueryTab | null = null;
+  private readonly changes = new BehaviorSubject<TabList>({ tabs: [], shown: null });
+  readonly changes$: Observable<TabList> = this.changes.asObservable();
 
   constructor(private readonly outlet: ViewContainerRef, private readonly parent: EnvironmentInjector) {}
 
-  /** Creates a tab of a session and shows it. `overrides` replace providers of the tab. */
-  open(sessionId: string, overrides: (Provider | EnvironmentProviders)[] = []): QueryTab {
+  get list(): TabList {
+    return this.changes.value;
+  }
+
+  private publish(): void {
+    this.changes.next({ tabs: [...this.tabs], shown: this.shown });
+  }
+
+  /**
+   * Creates a tab of a session and shows it. `overrides` replace providers of the tab. With `stored` the screen is
+   * chosen once the session is read: the builder when it has an environment, the start screen when it has none.
+   */
+  open(sessionId: string, overrides: (Provider | EnvironmentProviders)[] = [], screen: ScreenName | 'stored' = 'builder'): QueryTab {
     if (this.shown) this.hide(this.shown);
 
     const injector = createEnvironmentInjector([provideQueryTab(sessionId), overrides], this.parent);
+    const tabScreen = injector.get(TabScreen);
+    tabScreen.show(screen === 'stored' ? 'loading' : screen);
     const session = injector.get(SessionService);
     session.updateActiveAccount();
-    session.updateActiveEnvironment();
+    session.updateActiveEnvironment().subscribe(environment => {
+      if (tabScreen.name === 'loading') tabScreen.show(environment ? 'builder' : 'start');
+    });
 
-    const page = this.outlet.createComponent(QueryBuilderComponent, { environmentInjector: injector });
-    const tab = new QueryTab(injector, page);
+    const page = this.outlet.createComponent(QueryTabPageComponent, { environmentInjector: injector });
+    const tab = new QueryTab(sessionId, injector, page);
     this.tabs.add(tab);
     this.shown = tab;
+    this.publish();
     return tab;
   }
 
@@ -60,13 +91,19 @@ export class QueryTabs {
     // The view was not checked while it was away: bring it up to date before anything is measured or focused
     tab.page.changeDetectorRef.detectChanges();
 
-    if (tab.focused?.isConnected) focusKeepingListClosed(tab.focused);
+    const focus = tab.focused?.isConnected
+      ? tab.focused
+      : tab.element.querySelector<HTMLElement>('[data-autofocus]') ?? tab.element.querySelector<HTMLElement>('[data-tree]');
+    if (focus) focusKeepingListClosed(focus);
     for (const { element, top, left } of tab.scrolled) {
       element.scrollTop = top;
       element.scrollLeft = left;
     }
     tab.focused = null;
     tab.scrolled = [];
+    this.publish();
+    // Last, so a dialog that waited gives the focus back to where it was
+    tab.injector.get(TabAttention).open();
   }
 
   /** Takes the tab off the screen. It stays alive: requests go on and results arrive. */
@@ -75,11 +112,13 @@ export class QueryTabs {
 
     // First: a closing popup gives the focus back to the field it was opened from
     tab.injector.get(TabOverlayService).closeOwnOverlays();
+    closeMenusAndTooltips();
     const active = document.activeElement;
-    tab.focused = active instanceof HTMLElement && tab.element.contains(active) ? active : null;
+    const inTab = active instanceof HTMLElement && tab.element.contains(active) ? active : null;
+    tab.focused = inTab ?? tab.lastFocused;
     tab.scrolled = scrollPositions(tab.element);
     // While the tab is still on screen: fields apply their text as the focus leaves
-    tab.focused?.blur();
+    inTab?.blur();
 
     tab.injector.get(TabActivity).setActive(false);
     this.outlet.detach(this.outlet.indexOf(tab.page.hostView));
@@ -96,11 +135,20 @@ export class QueryTabs {
     tab.injector.get(TabDialog).closeOwnDialogs();
     tab.page.destroy();
     tab.injector.destroy();
+    this.publish();
   }
 
   closeAll(): void {
     [...this.tabs].forEach(tab => this.close(tab));
   }
+}
+
+/** They live on the body, so they would stay over the next tab. Both close on Escape */
+function closeMenusAndTooltips(): void {
+  // The menu of the CDK reads `keyCode`, the tooltip reads `key`
+  const escape = () => new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27 });
+  document.querySelectorAll('.cdk-overlay-container [role="menu"]').forEach(menu => menu.dispatchEvent(escape()));
+  window.dispatchEvent(escape());
 }
 
 function scrollPositions(root: Element): ScrollPosition[] {

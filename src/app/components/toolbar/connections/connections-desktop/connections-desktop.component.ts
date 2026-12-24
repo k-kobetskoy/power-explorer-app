@@ -35,7 +35,10 @@ export const MANUAL_ENTRY = 'manual';
     selector: 'app-connections-desktop',
     templateUrl: './connections-desktop.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { class: 'flex max-h-[min(800px,calc(100vh-2rem))] min-w-0 flex-col' },
+    host: {
+        class: 'flex min-w-0 flex-col',
+        '[style.max-height]': "inDialog ? 'min(800px, calc(100vh - 2rem))' : null"
+    },
     providers: [provideIcons({ lucideChevronDown, lucideChevronRight, lucideRefreshCw, lucideTrash2 })],
     imports: [
         FloatFieldComponent,
@@ -55,9 +58,11 @@ export class ConnectionsDesktopComponent implements OnInit {
   private readonly sessionId = inject(SESSION_ID);
   private destroyed = false;
   private discoveryRequest = 0;
+  /** The list is a dialog of its own, or a part of the start screen */
+  private readonly dialogRef = inject(BrnDialogRef, { optional: true });
+  readonly inDialog = !!this.dialogRef;
 
-  constructor(private dialogRef: BrnDialogRef,
-    private notificationService: NotificationService,
+  constructor(private notificationService: NotificationService,
     private authService: SessionService,
     private environmentDiscovery: EnvironmentDiscovery,
     session: SessionStore) {
@@ -172,7 +177,7 @@ export class ConnectionsDesktopComponent implements OnInit {
       return;
     }
     if (this.isActive(environment)) {
-      this.dialogRef.close();
+      this.dialogRef?.close();
       return;
     }
 
@@ -192,7 +197,7 @@ export class ConnectionsDesktopComponent implements OnInit {
           this.notificationService.showError(`Failed to connect to ${friendlyName}. ${result.error}`);
         }
       } else if (result.success) {
-        this.dialogRef.close();
+        this.dialogRef?.close();
       } else {
         this.failure.set({ entry, message: result.error ?? '' });
         // Connecting may have signed an account in, which makes the list available

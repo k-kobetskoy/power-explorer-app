@@ -1,9 +1,8 @@
 import { EDITOR_KEYMAP } from './editor-keymap';
-import { KeyEventLike, SHORTCUT_TABLE, ShortcutDefinition, isReservedKey, keysLabel, parseKeys, sameKeys } from './shortcut-table';
+import { KeyEventLike, KeyHost, SHORTCUT_TABLE, ShortcutDefinition, defaultKeys, isReservedKey, keysLabel, parseKeys, sameKeys } from './shortcut-table';
 
-/** What a new shortcut is judged for: the row it is for, and the platform, which decides what Mod is. */
-export interface KeyContext {
-  isMac: boolean;
+/** What a new shortcut is judged for: the row it is for, and the host, which decides what Mod is and what is taken. */
+export interface KeyContext extends KeyHost {
   row: ShortcutDefinition;
 }
 
@@ -44,7 +43,7 @@ export function judgeKeyPress(event: KeyEventLike, context: KeyContext): KeyJudg
  */
 export function refusalOf(keys: string, context: KeyContext): string | null {
   // What the row has by default always stands: Execute may go back to Ctrl+Enter, which the editor also knows
-  if (context.row.keys.some(own => sameKeys(own, keys))) {
+  if (defaultKeys(context.row, context).some(own => sameKeys(own, keys))) {
     return null;
   }
 
@@ -55,7 +54,7 @@ export function refusalOf(keys: string, context: KeyContext): string | null {
     return `${label} is kept by the window: reload, zoom and developer tools.`;
   }
 
-  const fixed = SHORTCUT_TABLE.find(row => !row.editable && !row.mirrors && row.keys.some(own => sameKeys(own, keys)));
+  const fixed = SHORTCUT_TABLE.find(row => !row.editable && !row.mirrors && defaultKeys(row, context).some(own => sameKeys(own, keys)));
   if (fixed) {
     return `${label} is used for "${fixed.label}" and cannot be changed.`;
   }
@@ -63,7 +62,7 @@ export function refusalOf(keys: string, context: KeyContext): string | null {
   if (wanted.mod && !wanted.alt && !wanted.shift && CLIPBOARD[wanted.key]) {
     return `${label} ${CLIPBOARD[wanted.key]}.`;
   }
-  if (isBrowserKey(wanted)) {
+  if (isBrowserKey(wanted, context.inBrowser)) {
     return `${label} is kept by the browser.`;
   }
 
@@ -120,6 +119,9 @@ function nameOfKey(event: KeyEventLike): string {
     return event.key.toUpperCase();
   }
   // Another layout: the place of the key on the keyboard names it, as the table matches it
+  if (event.altKey && /^Digit\d$/.test(event.code)) {
+    return event.code.slice(5);
+  }
   return event.key.length === 1 && /^Key[A-Z]$/.test(event.code) ? event.code.slice(3) : event.key;
 }
 
@@ -135,12 +137,12 @@ function eventOfKeys(keys: string, isMac: boolean): KeyEventLike {
   };
 }
 
-/** The keys the browser keeps in every build: tabs and windows, the address bar. */
-function isBrowserKey(wanted: ReturnType<typeof parseKeys>): boolean {
+/** Alt+F4 closes the window everywhere. A browser also keeps its keys for tabs, windows and the address bar. */
+function isBrowserKey(wanted: ReturnType<typeof parseKeys>, inBrowser: boolean | undefined): boolean {
   if (wanted.alt && !wanted.mod) {
     return !wanted.shift && wanted.key === 'F4';
   }
-  if (!wanted.mod || wanted.alt) {
+  if (!inBrowser || !wanted.mod || wanted.alt) {
     return false;
   }
   if (['n', 't', 'w', 'Tab', 'PageUp', 'PageDown'].includes(wanted.key)) {

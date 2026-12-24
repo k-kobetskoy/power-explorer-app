@@ -1,4 +1,4 @@
-import { SHORTCUT_TABLE, ShortcutDefinition, codeMirrorKey, isReservedKey, keysLabel, matchesKeys, matchesShortcut, parseKeys, shortcutById, tooltipWithKeys } from './shortcut-table';
+import { SHORTCUT_TABLE, ShortcutDefinition, codeMirrorKey, defaultKeys, isReservedKey, keysLabel, matchesKeys, matchesShortcut, parseKeys, shortcutById, tooltipWithKeys } from './shortcut-table';
 
 function key(init: Partial<KeyboardEvent> & { key: string }) {
   return { code: '', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...init };
@@ -19,14 +19,31 @@ describe('shortcut table', () => {
   });
 
   it('gives no key to two rows of the same pane', () => {
-    const seen = new Map<string, string>();
-    for (const row of SHORTCUT_TABLE) {
-      for (const keys of row.keys) {
-        const slot = `${row.pane}:${keys}`;
-        expect(seen.get(slot), `${slot} is used by ${seen.get(slot)} and ${row.id}`).toBeUndefined();
-        seen.set(slot, row.id);
+    for (const host of [{ isMac: false }, { isMac: true }, { isMac: false, inBrowser: true }]) {
+      const seen = new Map<string, string>();
+      for (const row of SHORTCUT_TABLE) {
+        for (const keys of defaultKeys(row, host)) {
+          const slot = `${row.pane}:${keys}`;
+          expect(seen.get(slot), `${slot} is used by ${seen.get(slot)} and ${row.id}`).toBeUndefined();
+          seen.set(slot, row.id);
+        }
       }
     }
+  });
+
+  it('has its own tab keys in the extension and on macOS (PER-287)', () => {
+    const tabKeys = (host: { isMac: boolean; inBrowser?: boolean }) =>
+      ['new-tab', 'close-tab', 'next-tab', 'previous-tab', 'tab-1', 'tab-last'].flatMap(id => defaultKeys(shortcutById(id), host));
+
+    expect(tabKeys({ isMac: false })).toEqual(['Mod+T', 'Mod+W', 'Mod+Tab', 'Mod+Shift+Tab', 'Mod+1', 'Mod+9']);
+    expect(tabKeys({ isMac: true })).toEqual(['Mod+T', 'Mod+W', 'Mod+Alt+ArrowRight', 'Mod+Alt+ArrowLeft', 'Mod+1', 'Mod+9']);
+    expect(tabKeys({ isMac: true, inBrowser: true })).toEqual(['Alt+T', 'Alt+W', 'Alt+PageDown', 'Alt+PageUp', 'Alt+1', 'Alt+9']);
+  });
+
+  it('matches a tab number by its place on the keyboard too, but not Alt with the numpad (PER-287)', () => {
+    expect(matchesKeys('Alt+1', key({ key: '¡', code: 'Digit1', altKey: true }), true)).toBe(true);
+    expect(matchesKeys('Mod+1', key({ key: '&', code: 'Digit1', ctrlKey: true }), false)).toBe(true);
+    expect(matchesKeys('Alt+1', key({ key: '1', code: 'Numpad1', altKey: true }), false)).toBe(false);
   });
 
   it('adds Ctrl+Shift+Z as a second redo key, for Windows', () => {
@@ -70,7 +87,8 @@ describe('shortcut table', () => {
   it('lets Settings change the commands and keeps the navigation keys fixed (PER-126)', () => {
     const editable = SHORTCUT_TABLE.filter(row => row.editable).map(row => row.id);
 
-    expect(editable).toEqual(['execute', 'parse', 'undo', 'redo', 'toggle-off', 'duplicate', 'move-up', 'move-down', 'delete-node', 'open-settings']);
+    expect(editable).toEqual(['execute', 'parse', 'undo', 'redo', 'toggle-off', 'duplicate', 'move-up', 'move-down', 'delete-node',
+      'new-tab', 'close-tab', 'next-tab', 'previous-tab', 'open-settings']);
     expect(SHORTCUT_TABLE.filter(row => row.silent && !row.editable).map(row => row.id)).toContain('tree-next');
   });
 

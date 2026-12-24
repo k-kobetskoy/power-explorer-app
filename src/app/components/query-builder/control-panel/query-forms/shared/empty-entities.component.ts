@@ -12,7 +12,7 @@ import { EmptyListReason } from '../helpers/empty-list-reason';
       @case ('loading') {
         <span class="flex items-center justify-center gap-2"><hlm-spinner /> Loading the entities…</span>
       }
-      @case ('load-failed') { Could not load the entities. Use Reload metadata at the top of the panel to try again. }
+      @case ('load-failed') { Could not load the entities. Use Reload metadata in the menu of the tab to try again. }
       @default { No entity matches "{{ search() }}". }
     }`,
   changeDetection: ChangeDetectionStrategy.OnPush

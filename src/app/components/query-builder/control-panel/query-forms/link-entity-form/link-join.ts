@@ -224,11 +224,11 @@ export function relationshipsUnavailable(state: RelationshipsState): Relationshi
 export const NO_ENVIRONMENT_TEXT = 'Connect to an environment to load the relationships.';
 
 export const relationshipsFailedText = (parent: string) =>
-  `Could not load the relationships of ${parent}. Use Reload metadata at the top of the panel to try again.`;
+  `Could not load the relationships of ${parent}. Use Reload metadata in the menu of the tab to try again.`;
 
 export const parentNotCheckedText = (mode: EntityListMode) => mode === 'relationships'
-  ? 'The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata at the top of the panel to try again, or switch to All entities.'
-  : 'The parent entity could not be checked, so To has no columns to offer. Use Reload metadata at the top of the panel to try again.';
+  ? 'The parent entity could not be checked, so there are no relationships to offer. Use Reload metadata in the menu of the tab to try again, or switch to All entities.'
+  : 'The parent entity could not be checked, so To has no columns to offer. Use Reload metadata in the menu of the tab to try again.';
 
 export const parentInvalidText = (mode: EntityListMode) => mode === 'relationships'
   ? 'The parent has no valid entity yet, so there are no relationships. Set the parent first, or switch to All entities.'

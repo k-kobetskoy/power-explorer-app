@@ -3,7 +3,7 @@ import { SessionStore } from 'src/app/services/session-store';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { EnvironmentModel } from 'src/app/models/environment-model';
 import { createNode } from '../core/model-node';
 import { AttributeData } from '../models/constants/attribute-data';
@@ -48,7 +48,7 @@ describe('XmlExecutorService execution pipeline', () => {
 
   beforeEach(() => {
     dialog = {
-      open: vi.fn().mockName('HlmDialogService.open')
+      open: vi.fn().mockName('HlmDialogService.open').mockReturnValue({ closed$: NEVER })
     } as unknown as MockedObject<HlmDialogService>;
     TestBed.configureTestingModule({
       providers: [...provideQueryBuilderTesting(), { provide: HlmDialogService, useValue: dialog }]

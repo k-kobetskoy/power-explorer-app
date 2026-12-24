@@ -1,0 +1,99 @@
+<div #list class="tab-list" role="tablist" aria-label="Sessions" (wheel)="onWheel($event)" (scroll)="updateFades()">
+  @for (tab of tabs; track tab.id) {
+    <div #item class="tab" role="presentation" [attr.data-id]="tab.id" [class.active]="tab.id === activeId"
+      [class.closable]="tab.canClose" [class.busy]="tab.busy"
+      (auxclick)="onMiddleClick($event, tab)" (mousedown)="$event.button === 1 && $event.preventDefault()">
+      <button #tabButton type="button" class="tab-button" [attr.role]="'tab'" [id]="'tab-' + tab.id"
+        [attr.aria-selected]="tab.id === activeId"
+        [attr.aria-controls]="tab.id === activeId ? 'tab-page' : null"
+        [attr.aria-label]="ariaLabel(tab)"
+        [attr.aria-keyshortcuts]="tab.canClose ? 'Delete' : null"
+        [tabindex]="tab.id === tabStop ? 0 : -1"
+        [hlmDropdownMenuTrigger]="hasMenu(tab) ? sessionMenu : null" align="start"
+        [hlmTooltip]="tooltip(tab)" [showDelay]="500" position="bottom"
+        (click)="onTabClick(tab)" (keydown)="onKeydown($event, tab)"
+        (focus)="focusedId = tab.id" (blur)="focusedId = null">
+        <span class="tab-avatar" aria-hidden="true">
+          @if (tab.account; as account) {
+            <span class="avatar" [style.background-color]="colorOf(account)">{{ initialsOf(account) }}</span>
+          } @else {
+            <span class="avatar empty">@if (tab.isNew) {<ng-icon name="lucideUserRound" />}</span>
+          }
+          @if (tab.mark; as mark) {
+            <span class="tab-dot" [attr.data-kind]="mark.kind"></span>
+          }
+        </span>
+        <span class="tab-label">
+          <span class="tab-name">{{ tab.name }}</span>
+          @if (tab.user) {
+            <span class="tab-user">{{ tab.user }}</span>
+          }
+          @if (tab.number) {
+            <span class="tab-number">{{ tab.number }}</span>
+          }
+        </span>
+        @if (hasMenu(tab)) {
+          <ng-icon class="tab-chevron" name="lucideChevronDown" aria-hidden="true" />
+        }
+        @if (tab.canClose || tab.busy) {
+          <span class="tab-room"></span>
+        }
+      </button>
+      @if (tab.busy) {
+        <hlm-spinner class="tab-end tab-spinner" aria-label="Busy" />
+      }
+      @if (tab.canClose) {
+        <button type="button" class="tab-end tab-close" tabindex="-1" aria-hidden="true" (click)="closeTab.emit(tab.id)">
+          <ng-icon name="lucideX" />
+        </button>
+      }
+    </div>
+  }
+</div>
+
+<button hlmBtn variant="ghost" size="icon-sm" type="button" class="strip-button" aria-label="New tab"
+  [hlmTooltip]="newTabKeys ? 'New tab ' + newTabKeys : 'New tab'" position="bottom" (click)="newTab.emit()">
+  <ng-icon name="lucidePlus" />
+</button>
+
+<app-menu />
+
+<ng-template #sessionMenu>
+  <div hlmDropdownMenu class="w-72">
+    @if (active; as tab) {
+      <div class="menu-header">
+        <ng-icon name="lucideDatabase" />
+        <span class="menu-lines">
+          <span class="menu-title">{{ tab.environment?.friendlyName ?? 'No environment' }}</span>
+          @if (tab.environment; as environment) {
+            <span class="menu-detail">{{ environment.url }}</span>
+          }
+        </span>
+      </div>
+      <button hlmDropdownMenuItem (triggered)="changeEnvironment.emit()">
+        <ng-icon name="lucideArrowRightLeft" />
+        {{ tab.environment ? 'Change environment…' : 'Choose environment…' }}
+      </button>
+      <button hlmDropdownMenuItem [disabled]="!tab.environment || tab.reloading" (triggered)="reloadMetadata.emit()">
+        <ng-icon name="lucideRefreshCw" />
+        Reload metadata
+      </button>
+      @if (tab.account; as account) {
+        <hlm-dropdown-menu-separator />
+        <div class="menu-header">
+          <span class="avatar small" [style.background-color]="colorOf(account)" aria-hidden="true">{{ initialsOf(account) }}</span>
+          <span class="menu-lines">
+            <span class="menu-title">{{ account.name || account.username }}</span>
+            @if (account.name && account.username) {
+              <span class="menu-detail">{{ account.username }}</span>
+            }
+          </span>
+        </div>
+        <button hlmDropdownMenuItem (triggered)="signOut.emit()">
+          <ng-icon name="lucideLogOut" />
+          Sign out of this tab
+        </button>
+      }
+    }
+  </div>
+</ng-template>

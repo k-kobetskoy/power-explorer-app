@@ -59,7 +59,8 @@ describe('judging a new shortcut (PER-126)', () => {
       }
     });
 
-    it('the keys of the browser, in both builds', () => {
+    it('the keys of the browser, in the extension', () => {
+      const inBrowser = { ...duplicate, inBrowser: true };
       const keys: [KeyEventLike, string][] = [
         [ctrl('n'), 'Ctrl+N'], [ctrl('T', { shiftKey: true }), 'Ctrl+Shift+T'], [ctrl('w'), 'Ctrl+W'],
         [ctrl('Tab'), 'Ctrl+Tab'], [ctrl('Tab', { shiftKey: true }), 'Ctrl+Shift+Tab'],
@@ -68,9 +69,16 @@ describe('judging a new shortcut (PER-126)', () => {
         [press({ key: 'F4', altKey: true }), 'Alt+F4']
       ];
       for (const [event, label] of keys) {
-        expect(refused(judgeKeyPress(event, duplicate)), label).toBe(`${label} is kept by the browser.`);
+        expect(refused(judgeKeyPress(event, inBrowser)), label).toBe(`${label} is kept by the browser.`);
       }
-      expect(refused(judgeKeyPress(press({ key: 't', metaKey: true }), mac))).toBe('Cmd+T is kept by the browser.');
+      expect(refused(judgeKeyPress(press({ key: 't', metaKey: true }), { ...mac, inBrowser: true }))).toBe('Cmd+T is kept by the browser.');
+    });
+
+    it('in the desktop app, only Alt+F4 and the keys of the tab numbers', () => {
+      expect(judgeKeyPress(ctrl('n'), duplicate)).toEqual({ status: 'accepted', keys: 'Mod+N' });
+      expect(judgeKeyPress(ctrl('t'), duplicate)).toEqual({ status: 'accepted', keys: 'Mod+T' });
+      expect(refused(judgeKeyPress(press({ key: 'F4', altKey: true }), duplicate))).toBe('Alt+F4 is kept by the browser.');
+      expect(refused(judgeKeyPress(ctrl('1'), duplicate))).toBe('Ctrl+1 is used for "Tab 1" and cannot be changed.');
     });
 
     it('copy, paste, cut and select all, and says what they do', () => {

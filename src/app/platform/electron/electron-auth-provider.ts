@@ -53,6 +53,10 @@ export class ElectronAuthProvider extends AuthProvider {
     await requireElectronApi().auth.closeSession(sessionId);
   }
 
+  async startSession(): Promise<string> {
+    return requireElectronApi().auth.startSession();
+  }
+
   async getActiveAccount(sessionId: string): Promise<AccountInfo | null> {
     return requireElectronApi().auth.getActiveAccount(sessionId);
   }
