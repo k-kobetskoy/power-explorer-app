@@ -1,10 +1,10 @@
 import type { MockedObject } from 'vitest';
 import { SessionStore } from 'src/app/services/session-store';
 import { sessionOf } from 'src/app/services/session-store.testing';
-import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, provideHttpClient, withFetch, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 import { EnvironmentModel } from '../models/environment-model';
 import { RequestNotSentError } from '../models/request-not-sent-error';
 import { SessionService } from './session.service';
@@ -60,13 +60,21 @@ describe('AuthHttpInterceptor', () => {
 
       expect(http.expectOne(url).request.headers.get('Authorization')).toBe('Bearer test-token');
     });
+
+    it(`keeps the answer of ${url} out of the HTTP cache`, () => {
+      client.get(url).subscribe();
+
+      expect(http.expectOne(url).request.cache).toBe('no-store');
+    });
   });
 
   ['assets/configuration.json', 'https://example.com/styles.css', 'https://example.com/?next=/api/data/'].forEach(url => {
     it(`leaves ${url} alone`, () => {
       client.get(url).subscribe();
 
-      expect(http.expectOne(url).request.headers.has('Authorization')).toBe(false);
+      const { request } = http.expectOne(url);
+      expect(request.headers.has('Authorization')).toBe(false);
+      expect(request.cache).toBeUndefined();
       expect(auth.getToken).not.toHaveBeenCalled();
     });
   });
@@ -98,5 +106,58 @@ describe('AuthHttpInterceptor', () => {
     expect(error.message).toBe('No network');
     expect(error.signInRequired).toBe(false);
     expect(auth.offerSignIn).not.toHaveBeenCalled();
+  });
+
+  describe('over FetchBackend', () => {
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(withFetch(), withInterceptors([authHttpInterceptor])),
+          { provide: SessionStore, useValue: session },
+          { provide: SessionService, useValue: auth }
+        ]
+      });
+      client = TestBed.inject(HttpClient);
+    });
+
+    const failure = (): Promise<HttpErrorResponse> => firstValueFrom(client.get(API_URL)).then(
+      () => { throw new Error('The request was expected to fail'); },
+      (error: HttpErrorResponse) => error
+    );
+
+    const brokenBody = () => new ReadableStream({ start: controller => controller.error(new TypeError('network error')) });
+
+    it('tells fetch not to store the answer', async () => {
+      const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+
+      await firstValueFrom(client.get(API_URL));
+
+      expect(fetch.mock.calls[0][1]?.cache).toBe('no-store');
+    });
+
+    [
+      { name: 'no answer comes', answer: () => Promise.reject(new TypeError('Failed to fetch')) },
+      { name: 'the connection breaks in the middle of the answer', answer: () => Promise.resolve(new Response(brokenBody())) }
+    ].forEach(({ name, answer }) => {
+      it(`names the address and "0 Unknown Error" when ${name}`, async () => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
+
+        const error = await failure();
+
+        expect(error.status).toBe(0);
+        expect(error.message).toBe(`Http failure response for ${API_URL}: 0 Unknown Error`);
+      });
+    });
+
+    it('leaves an error answer of Dataverse as it is', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response('{"error":{"code":"0x1","message":"Throttled"}}', { status: 429, statusText: 'Too Many Requests' }));
+
+      const error = await failure();
+
+      expect(error.status).toBe(429);
+      expect(error.error.error.message).toBe('Throttled');
+    });
   });
 });

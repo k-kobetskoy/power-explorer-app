@@ -13,6 +13,11 @@ if (!fs.existsSync(path.join(targetDir, 'index.html'))) {
 
 fs.cpSync(sourceDir, targetDir, { recursive: true });
 
+// Whoever gets a build has to get the license texts with it
+for (const file of ['LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md']) {
+  fs.copyFileSync(path.join(root, file), path.join(targetDir, file));
+}
+
 // The version of the extension is the version of the app
 const manifestPath = path.join(targetDir, 'manifest.json');
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
