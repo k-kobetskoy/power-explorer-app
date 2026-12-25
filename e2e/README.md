@@ -54,6 +54,11 @@ A heavy check is a development build, `build:extension`, `test:ci` and `lint`. T
 - An e2e run also takes the older lock (`LOCK_NAME` in `scripts/e2e/e2e-lock.mjs`), so a task branch that still has the old script waits for it. The old script knows nothing of the queue: a heavy check started at the very moment such a run starts can still overlap with it. Heavy checks wait while that lock is held, except for `npm run e2e:login`, which they do not wait for.
 - `E2E_QUEUE_NAME` and `E2E_LOCK_NAME` replace the names. Only the tests use them.
 
+**Hung unit tests.** `npm run test:ci` can stop making progress and never end. In both cases below it now ends with an error of its own. That is not a failed test: run it again.
+
+- A test page loses its connection to Vitest. Vitest waits for ever for the lost calls, so a plugin in `vitest-base.config.mts` ends the run when the page reconnects. The message starts with `[lost-test-page]` and lists the spec files that were running; the exit code is 1.
+- Any other hang (for example [vitest#11243](https://github.com/vitest-dev/vitest/issues/11243)): `ng test` is stopped after 20 minutes, the wait in the queue not counted (`E2E_TEST_TIMEOUT_MINUTES` changes it). Everything it started is killed, the place in the queue is free and the exit code is **124**.
+
 If only the top process is killed, its child (Playwright, `ng`) may keep running while the place is already free. Stop the whole process tree.
 
 ## The e2e mode
