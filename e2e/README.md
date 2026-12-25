@@ -354,6 +354,12 @@ The scenario for PER-264:
 |---|---|---|
 | `about-dialog.spec.ts`: About opens from the application menu with the heading "Power Explorer" and "Made by", and without the old text | PER-264 | nothing from the sandbox data |
 
+The scenario for PER-302:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `spell-check.spec.ts`: the app has no spell checker language, so Electron has no dictionary to download, also on a copy of the profile that remembers `en-US` from an earlier version | PER-302 | the profile connected to the sandbox |
+
 ### Spec files per step of the epic
 
 Run the files of the step on the branch of its task. A form that moves to another step takes its `form-state-*` file with it. Names are without `.spec.ts`.
