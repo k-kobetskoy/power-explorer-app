@@ -56,11 +56,16 @@ describe('e2e lock', () => {
     const name = uniqueName();
     const first = await acquireLock({ name, holder: holder('first'), log: quiet });
     const messages = [];
+    const startedAt = Date.now();
     const second = acquireLock({ name, holder: holder('second'), pollMs: 20, reportMs: 150, log: message => messages.push(message) });
-    await new Promise(done => setTimeout(done, 400));
-    assert.ok(messages.length >= 2 && messages.length <= 4, `got ${messages.length} messages`);
+    // A busy machine can delay a poll, so wait for the messages and not for a fixed time
+    while (messages.length < 3 && Date.now() - startedAt < 10_000) await new Promise(done => setTimeout(done, 20));
+    const count = messages.length;
+    const waited = Date.now() - startedAt;
+    // Release first: a failed assertion must not leave the second one waiting for an hour
     await first.release();
     await (await second).release();
+    assert.ok(count >= 3 && count <= 1 + waited / 150, `got ${count} messages in ${waited} ms`);
   });
 
   it('is free again after a normal release', async () => {
