@@ -199,6 +199,10 @@ if (!gotTheLock) {
   app.on('ready', () => {
     installE2eRequestGuard(session.defaultSession);
 
+    // Earlier versions left Dataverse answers in the HTTP cache on disk. The window does not wait for this
+    session.defaultSession.clearCache()
+      .catch(error => log.error('MAIN', 'Error clearing the HTTP cache', describeError(error)));
+
     // The app has its own menu in the toolbar. Only macOS keeps a minimal one: without an Edit menu Cmd+C and Cmd+V do nothing
     const menuRoles = applicationMenuRolesFor(process.platform);
     Menu.setApplicationMenu(menuRoles ? Menu.buildFromTemplate(menuRoles.map(role => ({ role }))) : null);
