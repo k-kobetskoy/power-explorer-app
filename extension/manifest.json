@@ -25,6 +25,6 @@
   "host_permissions": [
     "https://login.microsoftonline.com/*",
     "https://*.dynamics.com/*",
-    "http://localhost/*"
+    "http://localhost:47615/*"
   ]
 }

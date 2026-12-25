@@ -37,6 +37,13 @@ try {
   step('the preload reports macOS');
   assert.equal(await page.evaluate(() => window.electron?.platform), 'darwin');
 
+  // electron-builder does not fail the build when one of these files is missing
+  step('the license texts are in the resources folder');
+  const resourcesDir = await app.evaluate(() => process.resourcesPath);
+  for (const file of ['LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md']) {
+    assert.ok(fs.existsSync(path.join(resourcesDir, file)), `${file} is missing in ${resourcesDir}`);
+  }
+
   step('the application menu has the app and edit menus with the clipboard roles');
   const menu = await app.evaluate(({ Menu }) => {
     const roles = items => items.flatMap(item => [item.role, ...(item.submenu ? roles(item.submenu.items) : [])]);

@@ -223,55 +223,124 @@ describe('History of the query store', () => {
   });
 
   describe('selection', () => {
-    it('goes to the node that came back', fakeAsync(() => {
+    const selected = () => query.selectedNode.id;
+    const select = (node: TestNode) => query.selectedNode = node;
+
+    it('goes on Undo to the node selected before the action, not to the one that comes back', fakeAsync(() => {
       const first = add(QueryNodeData.Attribute.NodeName);
       const second = add(QueryNodeData.Attribute.NodeName);
-      query.selectedNode = first;
+      select(first);
       query.removeNode(second);
 
       store.undo();
 
-      expect(query.selectedNode.id).toBe(second.id);
+      expect(selected()).toBe(first.id);
       flush();
     }));
 
-    it('goes to the node that changed', fakeAsync(() => {
+    it('takes in a move to another node between two actions', fakeAsync(() => {
       const first = add(QueryNodeData.Attribute.NodeName);
       add(QueryNodeData.Attribute.NodeName);
+      select(entity());
       first.setAttribute('name', 'name');
-      query.selectedNode = entity();
 
       store.undo();
 
-      expect(query.selectedNode.id).toBe(first.id);
+      expect(selected()).toBe(entity().id);
       flush();
     }));
 
-    it('goes to what was beside a node that is gone', fakeAsync(() => {
-      const first = add(QueryNodeData.Attribute.NodeName);
-      add(QueryNodeData.Attribute.NodeName);
-
-      store.undo();
-
-      expect(query.selectedNode.id).toBe(first.id);
-      flush();
-    }));
-
-    it('goes to what was selected at the last change, not right before the command', fakeAsync(() => {
+    it('goes on Redo to the node selected after the action, wherever the user went before Undo', fakeAsync(() => {
       const attribute = add(QueryNodeData.Attribute.NodeName);
-      query.selectedNode = entity();
+      select(entity());
+
+      store.undo();
+      store.redo();
+
+      expect(selected()).toBe(attribute.id);
+      flush();
+    }));
+
+    it('keeps the selection of each step over several Undo and Redo in a row', fakeAsync(() => {
+      const first = add(QueryNodeData.Attribute.NodeName);
+      select(entity());
+      const second = add(QueryNodeData.Attribute.NodeName);
+      select(first);
+      first.setAttribute('name', 'name');
+      const states: string[] = [];
+      const press = (move: () => void) => {
+        move();
+        states.push(selected());
+      };
+
+      select(entity());
+      press(() => store.undo());
+      press(() => store.undo());
+      press(() => store.undo());
+      press(() => store.redo());
+      press(() => store.redo());
+      press(() => store.redo());
+
+      // Undo: before the rename, before the second add, before the first add. Redo: after each of them
+      const start = entity().id;
+      expect(states).toEqual([first.id, start, start, first.id, second.id, first.id]);
+      flush();
+    }));
+
+    it('goes back to the node selected before a Parse', fakeAsync(() => {
+      add(QueryNodeData.Attribute.NodeName);
+      select(entity());
+      const before = entity().id;
       store.replaceTree(createNode('other', 'fetch', { children: [createNode('other-entity', 'entity')] }));
 
       store.undo();
 
-      expect(query.selectedNode.id).toBe(attribute.id);
+      expect(selected()).toBe(before);
       flush();
     }));
 
-    it('brings a node back open or closed as it was at the last change', fakeAsync(() => {
+    it('takes the selection of one typed word from its start and from its end', fakeAsync(() => {
+      const input = document.body.appendChild(document.createElement('input'));
+      const attribute = add(QueryNodeData.Attribute.NodeName);
+      const type = (text: string) => {
+        input.addEventListener('input', () => store.dispatch(setAttribute(attribute.id, 'name', text)), { once: true });
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      input.focus();
+      type('n');
+      select(entity());
+      type('na');
+
+      store.undo();
+      expect(selected()).toBe(attribute.id);
+      store.redo();
+      expect(selected()).toBe(entity().id);
+
+      input.remove();
+      flush();
+    }));
+
+    it('opens the closed branches above the node it selects, and no other', fakeAsync(() => {
+      const kept = add(QueryNodeData.Filter.NodeName);
+      const other = add(QueryNodeData.Filter.NodeName);
+      const condition = kept.next!;
+      select(condition);
+      condition.setAttribute('attribute', 'name');
+      query.toggleNode(kept);
+      query.toggleNode(other);
+
+      store.undo();
+
+      expect(selected()).toBe(condition.id);
+      expect(store.state.collapsedIds.has(kept.id)).toBe(false);
+      expect(store.state.collapsedIds.has(other.id)).toBe(true);
+      flush();
+    }));
+
+    it('brings a node back on Undo open or closed as it was right before the action', fakeAsync(() => {
       const filter = add(QueryNodeData.Filter.NodeName);
       query.toggleNode(filter);
-      add(QueryNodeData.Attribute.NodeName);
+      select(entity());
       query.removeNode(filter);
 
       store.undo();
@@ -280,8 +349,24 @@ describe('History of the query store', () => {
       flush();
     }));
 
+    it('brings a node back on Redo open or closed as the user left it', fakeAsync(() => {
+      const filter = add(QueryNodeData.Filter.NodeName);
+      select(filter);
+      query.duplicateNode(filter);
+      const copy = query.selectedNode;
+      query.toggleNode(copy);
+
+      store.undo();
+      store.redo();
+
+      expect(selected()).toBe(copy.id);
+      expect(store.state.collapsedIds.has(copy.id)).toBe(true);
+      flush();
+    }));
+
     it('keeps the nodes open or closed as the user left them', fakeAsync(() => {
       const filter = add(QueryNodeData.Filter.NodeName);
+      select(entity());
       add(QueryNodeData.Attribute.NodeName);
       query.toggleNode(filter);
       expect(filter.isExpanded).toBe(false);
