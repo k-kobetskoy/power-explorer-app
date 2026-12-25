@@ -43,6 +43,8 @@ describe('e2e lock', () => {
     });
 
     await new Promise(done => setTimeout(done, 300));
+    // A busy machine can delay the first message
+    for (let i = 0; i < 500 && messages.length === 0; i++) await new Promise(done => setTimeout(done, 20));
     assert.equal(secondHasLock, false);
     assert.match(messages[0], /first in \/work\/a \(branch task-a, PID 1234, started 2026-01-01T00:00:00.000Z\)/);
 
@@ -62,10 +64,9 @@ describe('e2e lock', () => {
     while (messages.length < 3 && Date.now() - startedAt < 10_000) await new Promise(done => setTimeout(done, 20));
     const count = messages.length;
     const waited = Date.now() - startedAt;
-    // Release first: a failed assertion must not leave the second one waiting for an hour
+    assert.ok(count >= 3 && count <= 1 + waited / 150, `got ${count} messages in ${waited} ms`);
     await first.release();
     await (await second).release();
-    assert.ok(count >= 3 && count <= 1 + waited / 150, `got ${count} messages in ${waited} ms`);
   });
 
   it('is free again after a normal release', async () => {

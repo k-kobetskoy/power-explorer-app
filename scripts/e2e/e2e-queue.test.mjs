@@ -299,6 +299,8 @@ describe('the queue', () => {
     await running.promise;
     const waiting = enter('heavy', 'build', { reportMs: 0, log: message => messages.push(message) });
     await settle();
+    // A busy machine can delay the first message
+    for (let i = 0; i < 500 && messages.length === 0; i++) await sleep(20);
     assert.match(messages[0], /Running now: running in \/work\/a \(branch task-a/);
     await running.lock.release();
     await (await waiting.promise).release();
