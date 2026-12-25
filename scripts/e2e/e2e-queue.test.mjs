@@ -399,6 +399,7 @@ describe('the old lock', () => {
     const { enter, lockName } = makeQueue();
     const old = await acquireLock({ name: lockName, holder: holder('old branch run'), log: quiet });
     const run = enter('short', 'run');
+    await sleep(20);
     const heavy = enter('heavy', 'build');
     await settle();
     assert.equal(run.done || heavy.done, false);
@@ -559,6 +560,8 @@ describe('helpers', () => {
     assert.equal(testTimeoutMs({ E2E_TEST_TIMEOUT_MINUTES: '45' }), 45 * 60_000);
     assert.equal(testTimeoutMs({ E2E_TEST_TIMEOUT_MINUTES: '0' }), 20 * 60_000);
     assert.equal(testTimeoutMs({ E2E_TEST_TIMEOUT_MINUTES: 'long' }), 20 * 60_000);
+    assert.equal(testTimeoutMs({ E2E_TEST_TIMEOUT_MINUTES: 'Infinity' }), 2_147_483_647);
+    assert.equal(testTimeoutMs({ E2E_TEST_TIMEOUT_MINUTES: '35792' }), 2_147_483_647);
   });
 
   it('takes the number of heavy slots from E2E_HEAVY_SLOTS', () => {
