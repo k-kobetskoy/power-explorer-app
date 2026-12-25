@@ -3,6 +3,7 @@
   "version": "0.0.4",
   "main": "dist-electron/electron/main.js",
   "private": true,
+  "license": "Apache-2.0",
   "scripts": {
     "start": "ng serve",
     "build": "ng build",
@@ -94,6 +95,11 @@
       "dist/**/*",
       "dist-electron/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      "LICENSE",
+      "NOTICE",
+      "THIRD-PARTY-NOTICES.md"
     ],
     "publish": {
       "provider": "github",
