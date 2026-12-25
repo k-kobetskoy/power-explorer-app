@@ -79,4 +79,4 @@ If you distribute this code, or a product based on it, keep the text from [NOTIC
 
 Please also give a visible link to [this project](https://github.com/k-kobetskoy/power-explorer-app). This is a request, not a condition of the license.
 
-The components in `src/app/ui/` come from [spartan/ui](https://github.com/spartan-ng/spartan), and part of the pagination code comes from [ngx-pagination](https://github.com/michaelbromley/ngx-pagination). Both are under the MIT license.
+The components in `src/app/ui/` come from [spartan/ui](https://github.com/spartan-ng/spartan), and part of the pagination code comes from [ngx-pagination](https://github.com/michaelbromley/ngx-pagination). Both are under the MIT license, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the copyright lines and license texts.
