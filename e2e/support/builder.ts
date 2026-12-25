@@ -17,6 +17,15 @@ export function nodeRow(window: Page, kind: 'order' | 'filter' | 'attribute' | '
   return window.locator('.tree-row', { has: window.locator(`button[aria-label="Add another ${kind}"]`) }).first();
 }
 
+/**
+ * Undo or Redo by its key. The tree takes the focus first: a field applies its text when it is left,
+ * and while it holds text that the query does not have, the key belongs to the field.
+ */
+export async function pressHistory(window: Page, action: 'undo' | 'redo'): Promise<void> {
+  await window.locator('[data-tree]').focus();
+  await window.keyboard.press(action === 'undo' ? 'ControlOrMeta+Z' : 'ControlOrMeta+Y');
+}
+
 export async function selectRow(window: Page, text: string | RegExp): Promise<void> {
   await treeRow(window, text).first().click();
 }
