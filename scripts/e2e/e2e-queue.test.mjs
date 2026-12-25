@@ -1,7 +1,7 @@
 // Run with `npm run test:e2e-lock`. Every test uses its own queue and lock names, never the real ones.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -513,18 +513,21 @@ describe('heavy.mjs', () => {
     );
     writeFileSync(join(folder, 'ng.cmd'), `@"${process.execPath}" "%~dp0ng.js" %*\r\n`);
     writeFileSync(join(folder, 'ng'), `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/ng.js" "$@"\n`, { mode: 0o755 });
-    return { folder, pids: () => JSON.parse(readFileSync(pidFile, 'utf8')) };
+    return { folder, isRunning: () => existsSync(pidFile), pids: () => JSON.parse(readFileSync(pidFile, 'utf8')) };
   };
 
   it('stops a hung `ng test` with everything it started, and gives the place to the next one', async () => {
-    const { folder, pids } = makeHungNg();
+    const { folder, isRunning, pids } = makeHungNg();
     const queue = uniqueName('q');
     const lockName = uniqueName('lock');
     const env = { ...baseEnv(), E2E_QUEUE_NAME: queue, E2E_LOCK_NAME: lockName, E2E_TEST_TIMEOUT_MINUTES: '0.1' };
     const pathName = Object.keys(env).find(name => name.toUpperCase() === 'PATH');
     env[pathName] = folder + delimiter + env[pathName];
     const pending = runHeavy(['ng', 'test', '--no-watch'], env);
-    await sleep(1000);
+    let finished = false;
+    pending.then(() => (finished = true));
+    // `next` must arrive after heavy.mjs holds the place, or both wait for each other
+    while (!isRunning() && !finished) await sleep(50);
     const next = enterQueue({ kind: 'short', holder: holder('next run'), queue, lockName, pollMs: 100, log: quiet });
     const result = await pending;
     assert.equal(result.code, TIMEOUT_EXIT_CODE);
