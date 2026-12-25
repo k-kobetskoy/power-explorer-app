@@ -217,6 +217,9 @@ if (!gotTheLock) {
       serveAppScheme(distPath);
     }
 
+    // Stops the dictionary download from Google. `spellcheck: false` and `setSpellCheckerEnabled(false)` do not
+    session.defaultSession.setSpellCheckerLanguages([]);
+
     createWindow();
     
     // Check if we launched with a deep link from Windows/Linux
