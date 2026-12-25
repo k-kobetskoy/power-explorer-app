@@ -96,6 +96,11 @@
       "dist-electron/**/*",
       "package.json"
     ],
+    "extraResources": [
+      "LICENSE",
+      "NOTICE",
+      "THIRD-PARTY-NOTICES.md"
+    ],
     "publish": {
       "provider": "github",
       "owner": "k-kobetskoy",
