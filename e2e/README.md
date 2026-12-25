@@ -444,3 +444,9 @@ The scenarios for PER-297:
 | Spec | Task | Needs |
 |---|---|---|
 | `formatted-option-and-indicator.spec.ts`: the Formatted values checkbox is there on the Result tab only and changes the values of the table, by the box and by its label; the tree has no action buttons, the dot and the hint of Undo are over its corner, the dot does not move with the hint, the last row scrolls above it and a click there reaches the tree | PER-297 | rows of `systemuser` |
+
+The scenarios for PER-303, all on a copy of the profile:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `http-cache.spec.ts`: after a query runs and the app closes, no file of the HTTP cache holds a value of the query or a Web API address; a copy put into the cache (from a local server) is gone after the next start; a query that gets no answer shows the same error text as before the move to `fetch` | PER-303 | rows of `systemuser` |
