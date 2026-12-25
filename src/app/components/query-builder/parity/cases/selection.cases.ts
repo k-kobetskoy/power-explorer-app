@@ -1,6 +1,5 @@
 /** Which node is selected after a delete, a Parse and a collapse (PER-151), and after Undo and Redo. */
 import { Action, ActionCase } from '../action-types';
-import { HISTORY_SELECTION } from './quirks';
 import { accountQuery, attr, condition, entity, fetch, filter, link } from './rendered-xml';
 
 const name = attr('name');
@@ -11,7 +10,6 @@ const revenueIsSet = condition('attribute="revenue" operator="not-null"');
 const contactLink = 'name="contact" from="contactid" to="primarycontactid"';
 const linked = accountQuery(name, link(contactLink, attr('fullname'), filter(condition('attribute="fullname" operator="null"'))), filter(nameIsA));
 const nameInFilter = accountQuery(name, filter(nameIsA, revenueIsSet));
-const afterParseUndo = 'Undo selects the node that was selected at the last change of the query, not the one selected before the Parse.';
 
 type TreeKey = Extract<Action, { treeKey: string }>['treeKey'];
 
@@ -44,8 +42,7 @@ export const selectionCases: ActionCase[] = [
     before: [{ select: 'entity/filter[1]/condition' }],
     action: { remove: 'entity/filter[1]', via: 'row' },
     expected: { xml: accountQuery(filter(nameIsA)), selected: 'entity/filter' },
-    undo: ['entity/filter[1]'],
-    quirk: HISTORY_SELECTION,
+    undo: ['entity/filter[1]/condition'],
   },
   {
     name: 'selects the previous sibling when the Delete key removes the last one',
@@ -71,8 +68,7 @@ export const selectionCases: ActionCase[] = [
     before: [{ select: 'entity/attribute[1]' }],
     action: { parse: accountQuery(revenue, tags) },
     expected: { xml: accountQuery(revenue, tags), selected: 'entity/attribute[1]' },
-    undo: ['entity'],
-    quirk: afterParseUndo,
+    undo: ['entity/attribute[1]'],
   },
   {
     name: 'keeps the fetch selected after Parse',
@@ -80,8 +76,7 @@ export const selectionCases: ActionCase[] = [
     before: [{ select: 'fetch' }],
     action: { parse: accountQuery(revenue) },
     expected: { xml: accountQuery(revenue), selected: 'fetch' },
-    undo: ['entity'],
-    quirk: afterParseUndo,
+    undo: ['fetch'],
   },
   {
     name: 'selects the nearest ancestor when Parse takes the selected node away',
@@ -89,8 +84,7 @@ export const selectionCases: ActionCase[] = [
     before: [{ select: 'entity/filter/condition[1]' }],
     action: { parse: accountQuery(name, filter(nameIsA)) },
     expected: { xml: accountQuery(name, filter(nameIsA)), selected: 'entity/filter' },
-    undo: ['entity'],
-    quirk: afterParseUndo,
+    undo: ['entity/filter/condition[1]'],
   },
   {
     name: 'selects the entity when Parse takes a whole link away',
@@ -98,8 +92,7 @@ export const selectionCases: ActionCase[] = [
     before: [{ select: 'entity/link-entity/attribute' }],
     action: { parse: accountQuery(name) },
     expected: { xml: accountQuery(name), selected: 'entity' },
-    undo: ['entity'],
-    quirk: afterParseUndo,
+    undo: ['entity/link-entity/attribute'],
   },
   {
     name: 'selects the fetch when Parse takes the entity away',
@@ -107,8 +100,7 @@ export const selectionCases: ActionCase[] = [
     before: [{ select: 'entity/attribute' }],
     action: { parse: fetch() },
     expected: { xml: fetch(), selected: 'fetch' },
-    undo: ['entity'],
-    quirk: afterParseUndo,
+    undo: ['entity/attribute'],
   },
   {
     name: 'keeps the place after Parse changes the entity',
@@ -116,8 +108,7 @@ export const selectionCases: ActionCase[] = [
     before: [{ select: 'entity/attribute' }],
     action: { parse: fetch(entity('contact', attr('fullname'))) },
     expected: { xml: fetch(entity('contact', attr('fullname'))), selected: 'entity/attribute' },
-    undo: ['entity'],
-    quirk: afterParseUndo,
+    undo: ['entity/attribute'],
   },
 
   // ---- The view of the tree: no step of the history ----
@@ -223,18 +214,32 @@ export const selectionCases: ActionCase[] = [
 
   // ---- Undo and Redo as actions ----
   {
-    name: 'selects the restored node on Undo',
+    name: 'selects the restored node on Undo when it was selected before the delete',
     xml: accountQuery(name, revenue),
-    before: [{ remove: 'entity/attribute[1]', via: 'row' }],
+    before: [{ select: 'entity/attribute[1]' }, { remove: 'entity/attribute[1]', via: 'row' }],
     action: { undo: true },
     expected: { xml: accountQuery(name, revenue), selected: 'entity/attribute[1]' },
   },
   {
-    name: 'selects the previous sibling on Redo of a delete',
+    name: 'does not select a restored node that was not selected before the delete',
     xml: accountQuery(name, revenue),
-    before: [{ remove: 'entity/attribute[1]', via: 'row' }, { undo: true }],
+    before: [{ remove: 'entity/attribute[1]', via: 'row' }],
+    action: { undo: true },
+    expected: { xml: accountQuery(name, revenue), selected: 'entity' },
+  },
+  {
+    name: 'selects on Redo what was selected right after the delete, wherever the user went before Undo',
+    xml: accountQuery(name, revenue),
+    before: [{ select: 'entity/attribute[1]' }, { remove: 'entity/attribute[1]', via: 'row' }, { select: 'fetch' }, { undo: true }],
     action: { redo: true },
     expected: { xml: accountQuery(name), selected: 'entity/attribute' },
+  },
+  {
+    name: 'selects on Undo the node the user went to after the last change',
+    xml: accountQuery(name, revenue),
+    before: [{ add: 'order', to: 'entity' }, { select: 'entity/attribute[1]' }, { remove: 'entity/attribute', via: 'row' }],
+    action: { undo: true },
+    expected: { xml: accountQuery('<order />', name, revenue), selected: 'entity/attribute[1]' },
   },
   {
     name: 'does nothing on Redo after something new was done',
@@ -248,14 +253,13 @@ export const selectionCases: ActionCase[] = [
     xml: nameInFilter,
     before: [{ add: 'attribute', to: 'entity' }, { toggle: 'entity/filter' }],
     action: { undo: true },
-    expected: { xml: nameInFilter, selected: 'entity/attribute', collapsed: ['entity/filter'] },
+    expected: { xml: nameInFilter, selected: 'entity', collapsed: ['entity/filter'] },
   },
   {
-    name: 'selects a node inside a collapsed node on Undo',
+    name: 'opens the closed branch of the node Undo selects',
     xml: nameInFilter,
-    before: [{ remove: 'entity/filter/condition[1]', via: 'row' }, { toggle: 'entity/filter' }],
+    before: [{ select: 'entity/filter/condition[1]' }, { remove: 'entity/filter/condition[1]', via: 'row' }, { toggle: 'entity/filter' }],
     action: { undo: true },
-    expected: { xml: nameInFilter, selected: 'entity/filter/condition[1]', collapsed: ['entity/filter'] },
-    quirk: 'Undo can select a node inside a collapsed node: the tree does not show the selection.',
+    expected: { xml: nameInFilter, selected: 'entity/filter/condition[1]' },
   },
 ];

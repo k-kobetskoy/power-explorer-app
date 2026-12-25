@@ -1,5 +1,5 @@
 import { Locator, Page } from '@playwright/test';
-import { chooseOption, errorIcon, loadQuery, nodeRow, treeRow, warningIcon } from '../support/builder';
+import { chooseOption, errorIcon, loadQuery, nodeRow, pressHistory, treeRow, warningIcon } from '../support/builder';
 import { editorText, withoutWhitespace } from '../support/editor';
 import { expect, test } from '../support/fixtures';
 
@@ -174,13 +174,13 @@ test.describe('PER-249 the role of an attribute is one change', () => {
     await chooseOption(window, 'attribute-use-as', /^Sum/);
     await expect.poll(() => renderedXml(window)).toContain(summed);
 
-    await window.getByTestId('undo').click();
+    await pressHistory(window, 'undo');
     await expect.poll(() => renderedXml(window)).toContain(grouped);
     await expect(window.locator('#attribute-use-as')).toContainText('Group by');
     await expect(window.locator('#attribute-date-grouping')).toContainText('Month');
     await expect(window.locator('#attribute-time-zone')).toContainText('UTC');
 
-    await window.getByTestId('redo').click();
+    await pressHistory(window, 'redo');
     await expect.poll(() => renderedXml(window)).toContain(summed);
     await expect(window.locator('#attribute-use-as')).toContainText('Sum (sum)');
     await expect(window.locator('#attribute-date-grouping')).toHaveCount(0);

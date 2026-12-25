@@ -1,16 +1,23 @@
 /**
- * Undo, Redo and reset of the query: earlier trees, each with what was selected and closed at its last change.
+ * Undo, Redo and reset of the query. A step is one action with the query, the selection and the closed nodes right
+ * before and right after it: Undo goes back to the first, Redo to the second.
  * Typing in one field is one step, also with what the field writes on Enter, on a pick or when it is left.
  */
 import { BuilderState } from '../core/command';
 import { ModelNode } from '../core/model-node';
 import { indexOf } from '../core/tree-index';
+import { revealed } from '../core/view-commands';
 import { nodeByPath, selectionPathIn } from '../services/selection-path';
 
 /** Most steps that can be undone. */
 export const HISTORY_LIMIT = 100;
 
-type Step = Pick<BuilderState, 'tree' | 'selectedId' | 'collapsedIds'>;
+type Snapshot = Pick<BuilderState, 'tree' | 'selectedId' | 'collapsedIds'>;
+
+interface Step {
+  before: Snapshot;
+  after: Snapshot;
+}
 
 /** Where a command comes from: it decides whether its change joins the step before it. */
 export interface ChangeOrigin {
@@ -31,13 +38,8 @@ interface TypingSession {
 export class QueryHistory {
   private undoSteps: Step[] = [];
   private redoSteps: Step[] = [];
-  private atLastChange: Step;
   private session: TypingSession | null = null;
   private lastEvent: Event | undefined;
-
-  constructor(initial: BuilderState) {
-    this.atLastChange = stepOf(initial);
-  }
 
   get canUndo(): boolean {
     return this.undoSteps.length > 0;
@@ -54,14 +56,12 @@ export class QueryHistory {
     const typedIn = typedField(event);
     const changed = after.tree !== before.tree;
 
-    if (changed) {
-      if (!sameQuery(before.tree, after.tree)) {
-        const joined = onLeave ? this.canUndo : this.joins(typedIn, event, fromForm);
-        if (!joined) this.push();
-        this.redoSteps = [];
-        this.lastEvent = event;
-      }
-      this.atLastChange = stepOf(after);
+    if (changed && !sameQuery(before.tree, after.tree)) {
+      const joined = onLeave ? this.canUndo : this.joins(typedIn, event, fromForm);
+      if (joined) this.extend(after);
+      else this.push(before, after);
+      this.redoSteps = [];
+      this.lastEvent = event;
     }
 
     if (typedIn) {
@@ -86,31 +86,35 @@ export class QueryHistory {
 
   /** The state one step back, or null when there is none. */
   undo(current: BuilderState): BuilderState | null {
-    this.refresh(current);
-    const target = this.undoSteps.pop();
-    if (!target) return null;
+    this.endSession();
+    const step = this.undoSteps.pop();
+    if (!step) return null;
 
-    this.redoSteps.push(this.atLastChange);
-    return this.restore(current, target);
+    // Redo brings a node back open or closed as the user has it now
+    step.after = { ...step.after, collapsedIds: current.collapsedIds };
+    this.redoSteps.push(step);
+    return this.restore(current, step.before);
   }
 
   redo(current: BuilderState): BuilderState | null {
-    this.refresh(current);
-    const target = this.redoSteps.pop();
-    if (!target) return null;
+    this.endSession();
+    const step = this.redoSteps.pop();
+    if (!step) return null;
 
-    this.undoSteps.push(this.atLastChange);
-    return this.restore(current, target);
+    step.before = { ...step.before, collapsedIds: current.collapsedIds };
+    this.undoSteps.push(step);
+    return this.restore(current, step.after);
   }
 
   /** The query as it starts, as one step. Null when the query already is so. */
   reset(current: BuilderState, initial: BuilderState): BuilderState | null {
-    this.refresh(current);
+    this.endSession();
     if (sameQuery(initial.tree, current.tree)) return null;
 
-    this.push();
+    const next = this.restore(current, initial);
+    this.push(current, next);
     this.redoSteps = [];
-    return this.restore(current, initial, initial.selectedId);
+    return next;
   }
 
   /** A query read from text takes the place of this one. The selection stays on the same path. */
@@ -119,10 +123,9 @@ export class QueryHistory {
     const next: BuilderState = { tree, selectedId: nodeByPath(tree, path).id, collapsedIds: new Set(), epoch: current.epoch + 1 };
 
     if (!sameQuery(current.tree, tree)) {
-      this.push();
+      this.push(current, next);
       this.redoSteps = [];
     }
-    this.atLastChange = stepOf(next);
     this.endSession();
     return next;
   }
@@ -136,14 +139,15 @@ export class QueryHistory {
     return fromForm && (!closedBy || closedBy === event);
   }
 
-  private push(): void {
-    this.undoSteps.push(this.atLastChange);
+  private push(before: BuilderState, after: BuilderState): void {
+    this.undoSteps.push({ before: snapshotOf(before), after: snapshotOf(after) });
     if (this.undoSteps.length > HISTORY_LIMIT) this.undoSteps.shift();
   }
 
-  private refresh(current: BuilderState): void {
-    this.atLastChange = stepOf(current);
-    this.endSession();
+  /** The last step ends here now: it still starts where it started. */
+  private extend(after: BuilderState): void {
+    const last = this.undoSteps.at(-1);
+    if (last) last.after = snapshotOf(after);
   }
 
   private endSession(): void {
@@ -151,27 +155,22 @@ export class QueryHistory {
     this.lastEvent = undefined;
   }
 
-  /** A node that is there now stays open or closed; one that comes back is as the step has it. */
-  private restore(current: BuilderState, target: Step, selectId?: string): BuilderState {
+  /**
+   * A node that is there now stays open or closed; one that comes back is as the snapshot has it. The selected node
+   * is always shown.
+   */
+  private restore(current: BuilderState, target: Snapshot): BuilderState {
     const live = indexOf(current.tree).byId;
-    const { byId, nodes } = indexOf(target.tree);
-    const wanted = selectId ?? nodeToSelect(current.tree, target);
-    const collapsedIds = new Set(nodes
+    const collapsedIds = new Set(indexOf(target.tree).nodes
       .filter(({ id }) => (live.has(id) ? current : target).collapsedIds.has(id))
       .map(({ id }) => id));
-    const next: BuilderState = {
-      tree: target.tree,
-      selectedId: byId.has(wanted) ? wanted : target.tree.id,
-      collapsedIds,
-      epoch: current.epoch + 1
-    };
+    const next: BuilderState = { tree: target.tree, selectedId: target.selectedId, collapsedIds, epoch: current.epoch + 1 };
 
-    this.atLastChange = stepOf(next);
-    return next;
+    return revealed(next, next.selectedId);
   }
 }
 
-function stepOf({ tree, selectedId, collapsedIds }: BuilderState): Step {
+function snapshotOf({ tree, selectedId, collapsedIds }: BuilderState): Snapshot {
   return { tree, selectedId, collapsedIds };
 }
 
@@ -202,32 +201,4 @@ function sameContent(a: ModelNode, b: ModelNode): boolean {
       const second = b.comments?.[place] ?? [];
       return first.length === second.length && first.every((comment, index) => comment === second[index]);
     });
-}
-
-/**
- * The node the user should be on after the query went from `from` to the step: the first node that came back or
- * changed; for nodes that are only gone, the place they left; otherwise the node the step remembers.
- */
-export function nodeToSelect(from: ModelNode, to: Pick<Step, 'tree' | 'selectedId'>): string {
-  const known = indexOf(from);
-  const wanted = indexOf(to.tree);
-  const remembered = wanted.byId.has(to.selectedId) ? to.selectedId : to.tree.id;
-
-  // Parse builds every node anew: nothing tells the nodes of the two queries apart
-  if (from.id !== to.tree.id && !known.nodes.some(node => node.id !== from.id && wanted.byId.has(node.id))) {
-    return remembered;
-  }
-
-  const created = wanted.nodes.find(node => !known.byId.has(node.id));
-  if (created) return created.id;
-
-  const changed = wanted.nodes.find(node => !sameContent(known.byId.get(node.id)!, node));
-  if (changed) return changed.id;
-
-  const gone = known.nodes.find(node => !wanted.byId.has(node.id));
-  const parent = gone && known.parentOf.get(gone.id);
-  if (!parent) return remembered;
-
-  const before = parent.children.slice(0, parent.children.indexOf(gone)).reverse();
-  return before.find(sibling => wanted.byId.has(sibling.id))?.id ?? parent.id;
 }
