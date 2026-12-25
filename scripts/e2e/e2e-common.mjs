@@ -56,11 +56,13 @@ export const HELD_ENV = { E2E_QUEUE_HELD: '1' };
 
 export const TIMEOUT_EXIT_CODE = 124;
 const DEFAULT_TEST_TIMEOUT_MINUTES = 20;
+// setTimeout fires after 1 ms when the delay is larger than this
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 /** E2E_TEST_TIMEOUT_MINUTES, or 20 minutes. */
 export function testTimeoutMs(env = process.env) {
   const minutes = Number(env.E2E_TEST_TIMEOUT_MINUTES);
-  return (minutes > 0 ? minutes : DEFAULT_TEST_TIMEOUT_MINUTES) * 60_000;
+  return Math.min((minutes > 0 ? minutes : DEFAULT_TEST_TIMEOUT_MINUTES) * 60_000, MAX_TIMER_DELAY_MS);
 }
 
 function killTree(pid) {
