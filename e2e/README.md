@@ -205,7 +205,7 @@ The scenarios for PER-177 and PER-186:
 
 | Spec | Tasks | Needs |
 |---|---|---|
-| `builder-actions.spec.ts`: a turned-off filter changes the result, shows as an `off:` comment and can be turned on again; Dataverse accepts a filter whose conditions are all turned off; Ctrl+/ turns the selected node off and on and refuses the entity; Undo and Redo after a delete (strip and keyboard); Ctrl+Z in the editor goes to the builder history when the editor has no text history; Reset and its Undo; Move up changes the order in the XML and the order of the result columns; Move at the end of the list; the row menu from Shift+F10; Ctrl+D; the tree roles, arrows, Home, End, collapse, expand and Delete; Enter and Esc between the tree and the form; Expand all and Collapse all; the focus goes to the first empty field of the form after Add link and Add another (row and form), to the tree after Duplicate (keys and row menu), and stays on the tree after a click on a row; Ctrl+Z in a field erases text that is not applied yet and keeps the node and the focus, an applied value is a builder step and the focus returns to the field with the same id, and goes to the tree when the field is gone; the ⋯ button opens the row menu and the row buttons take no room at rest; a comment in the editor has the muted color and the hint is at least a line of code high; the hint shows the pressed keys (Ctrl+Shift+Z); Ctrl+Z in the editor keeps the redo of typed text; the dot follows the focus; a hint with a repeat count; the Shortcut hints setting; Ctrl+, from the tree and from the editor; Copy XML | PER-177, PER-186 | rows and metadata of `systemuser` |
+| `builder-actions.spec.ts`: a turned-off filter changes the result, shows as an `off:` comment and can be turned on again; Dataverse accepts a filter whose conditions are all turned off; Ctrl+/ turns the selected node off and on and refuses the entity; Undo and Redo after a delete (keys); Ctrl+Z in the editor goes to the builder history when the editor has no text history; Move up changes the order in the XML and the order of the result columns; Move at the end of the list; the row menu from Shift+F10; Ctrl+D; the tree roles, arrows, Home, End, collapse, expand and Delete; Enter and Esc between the tree and the form; the focus goes to the first empty field of the form after Add link and Add another (row and form), to the tree after Duplicate (keys and row menu), and stays on the tree after a click on a row; Ctrl+Z in a field erases text that is not applied yet and keeps the node and the focus, an applied value is a builder step and the focus returns to the field with the same id, and goes to the tree when the field is gone; the ⋯ button opens the row menu and the row buttons take no room at rest; a comment in the editor has the muted color and the hint is at least a line of code high; the hint shows the pressed keys (Ctrl+Shift+Z); Ctrl+Z in the editor keeps the redo of typed text; the dot follows the focus; a hint with a repeat count; the Shortcut hints setting; Ctrl+, from the tree and from the editor; Copy XML | PER-177, PER-186 | rows and metadata of `systemuser` |
 | `builder-actions.spec.ts`: the Fetch row keeps the label `Fetch` after Distinct and Total record count are unchecked with an empty Top; its row menu does not offer Add another | PER-275 (PER-267, PER-268) | nothing from the sandbox data |
 
 The scenarios for PER-150:
@@ -232,6 +232,7 @@ The scenarios for PER-151:
 |---|---|---|
 | `form-errors.spec.ts`: a new attribute is not red and shows its error after the empty field is left; a query from XML with a wrong column shows the error at the field at once; a disabled Execute lists the errors on hover, Tab and click and sends no request; a valid name typed in Entity runs with the new name on the first click of Execute, an invalid one runs nothing and opens the reason | PER-144 | metadata of `account` and `systemuser`, rows of `team` |
 | `selection-rules.spec.ts`: after a delete the selection goes to the previous sibling or the parent, Parse keeps the selected condition (and the form that opens does not change the query), collapsing a link-entity selects it only when the selected node was inside; selecting every node with a click and with the keys changes neither the XML nor the Undo history | PER-151, PER-247 | nothing from the sandbox data |
+| `selection-rules.spec.ts`: by their keys, Undo selects the node selected before the action (after a delete of a value by its row button, also after a move to another node; after Parse), Redo the one selected after it, and Undo opens the closed branch of that node | PER-265 | nothing from the sandbox data |
 
 The scenarios for PER-178:
 
@@ -347,6 +348,12 @@ The scenarios for PER-252:
 |---|---|---|
 | `form-state-condition.spec.ts`: another column is typed key by key over a Not Equal condition with a value and taken with Enter: one click on Undo brings back the column, the operator and the value, and Redo takes the new column again | PER-252 | metadata of `account` |
 
+The scenario for PER-264:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `about-dialog.spec.ts`: About opens from the application menu with the heading "Power Explorer" and "Made by", and without the old text | PER-264 | nothing from the sandbox data |
+
 ### Spec files per step of the epic
 
 Run the files of the step on the branch of its task. A form that moves to another step takes its `form-state-*` file with it. Names are without `.spec.ts`.
@@ -425,3 +432,9 @@ The scenarios for PER-288 (tabs after a restart), all on a copy of the profile:
 | Spec | Task | Needs |
 |---|---|---|
 | `restore-tabs.spec.ts`: two tabs come back with their queries and the active one, with nothing to undo; text that was not parsed comes back, also from a tab that was not opened in between; a closed tab does not come back; a change made right before the app is closed is kept; without the token cache the tab shows the sign-in bar and no sign-in opens by itself | PER-288 | the profile connected to the sandbox, rows of `systemuser` |
+
+The scenarios for PER-297:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `formatted-option-and-indicator.spec.ts`: the Formatted values checkbox is there on the Result tab only and changes the values of the table, by the box and by its label; the tree has no action buttons, the dot and the hint of Undo are over its corner, the dot does not move with the hint, the last row scrolls above it and a click there reaches the tree | PER-297 | rows of `systemuser` |

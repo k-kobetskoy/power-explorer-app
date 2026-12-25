@@ -235,7 +235,7 @@ describe('ShortcutDispatcherService', () => {
       ctrl('y');
       expect(focusTree).toHaveBeenCalledTimes(1);
 
-      // A button of the strip is not in the form: it keeps the focus it has
+      // Outside the form, the focus stays where it is
       builder.focus();
       ctrl('z');
       expect(requests.length).toBe(1);
