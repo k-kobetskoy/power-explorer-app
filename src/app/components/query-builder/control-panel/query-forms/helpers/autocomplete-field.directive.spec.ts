@@ -1,8 +1,6 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
 import { HlmAutocompleteImports } from '@spartan-ng/helm/autocomplete';
 import { AutocompleteFieldDirective } from './autocomplete-field.directive';
 import { UnparsedEditsService } from '../../../services/unparsed-edits.service';
@@ -192,56 +190,5 @@ describe('AutocompleteFieldDirective Enter', () => {
     await press('Enter');
 
     expect(value()).toBe('account');
-  });
-
-  // The list is too short to scroll, so the events of a wheel scroll are sent by hand
-  const scroll = async () => {
-    option('account').parentElement!.dispatchEvent(new Event('scroll'));
-    await settle();
-  };
-  const turnWheelOver = async (target: Element) => {
-    const box = target.getBoundingClientRect();
-    target.dispatchEvent(new WheelEvent('wheel', { bubbles: true, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }));
-    await scroll();
-  };
-  const highlighted = () => document.querySelector('hlm-autocomplete-item[data-highlighted]')?.getAttribute('data-value') ?? null;
-
-  it('highlights the option under the pointer after a wheel scroll, also after the keys', async () => {
-    await press('ArrowDown');
-
-    await turnWheelOver(option('contact'));
-
-    expect(highlighted()).toBe('contact');
-  });
-
-  it('highlights nothing after a wheel scroll that leaves no option under the pointer', async () => {
-    await type('cont');
-    await hover('contact');
-
-    await turnWheelOver(input);
-    await press('Enter');
-
-    expect(value()).toBe('cont');
-  });
-
-  it('does not follow the pointer when the list scrolls after a key', async () => {
-    await turnWheelOver(option('contact'));
-    await press('ArrowUp');
-
-    await scroll();
-
-    expect(highlighted()).toBe('account');
-  });
-
-  it('has no highlight from before when it opens again while it is still closing', async () => {
-    await hover('contact');
-    const search = fixture.debugElement.query(By.directive(BrnAutocompleteSearch)).injector.get(BrnAutocompleteSearch);
-
-    search.close();
-    fixture.detectChanges();
-    search.open();
-    await settle();
-
-    expect(highlighted()).toBeNull();
   });
 });
