@@ -196,6 +196,14 @@
   --ng-icon__stroke-width: 1.75;
 }
 
+/*
+ * The dark border of the helm outline variant beats its focus border, which leaves only a faint ring. The class
+ * in the selector keeps the rule off the other variants, so a destructive button keeps its red border.
+ */
+:root.dark [data-slot='button'].dark\:border-input:focus-visible {
+  border-color: var(--ring);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

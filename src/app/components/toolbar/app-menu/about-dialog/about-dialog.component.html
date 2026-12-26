@@ -12,7 +12,7 @@
         <div class="social-links">
           @for (contact of contacts; track contact.name) {
             <a hlmBtn variant="outline" size="icon"
-              class="border-input bg-transparent text-muted-foreground shadow-none hover:bg-[var(--field-hover)] dark:bg-transparent dark:hover:bg-[var(--field-hover)] dark:focus-visible:border-ring"
+              class="border-input bg-transparent text-muted-foreground shadow-none hover:bg-[var(--field-hover)] dark:bg-transparent dark:hover:bg-[var(--field-hover)]"
               [href]="contact.url" [attr.aria-label]="contact.name" [hlmTooltip]="contact.name" (click)="openContact($event, contact.url)">
               <ng-icon [name]="contact.icon" class="text-[length:--spacing(5)]" aria-hidden="true" />
             </a>
