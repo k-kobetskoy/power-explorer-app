@@ -1,7 +1,6 @@
 /** The fields of a condition and of its values: column, entity, operator, value, list of values and pair. */
 import { Action, ActionCase } from '../action-types';
-import { HISTORY_SELECTION } from './quirks';
-import { accountQuery, condition, filter, link, value } from './rendered-xml';
+import{ accountQuery, condition, filter, link, value } from './rendered-xml';
 
 const AT = 'entity/filter/condition';
 const VALUE = 'entity/filter/condition/value';
@@ -18,16 +17,6 @@ const change = (name: string, xml: string, action: Action, expected: string): Ac
   expected: { xml: expected, selected: AT },
   undo: [AT],
 });
-
-// The history selects the first node that a step brings back, so these two move from the condition to a value node
-const changeBringingBack = (name: string, xml: string, action: Action, expected: string): ActionCase =>
-  ({ ...change(name, xml, action, expected), undo: [VALUE], quirk: HISTORY_SELECTION });
-
-const changeAdding = (name: string, xml: string, action: Action, expected: string): ActionCase =>
-  ({ ...change(name, xml, action, expected), redo: [VALUE], quirk: HISTORY_SELECTION });
-
-const changeValues = (name: string, xml: string, action: Action, expected: string, undone: string, redone: string): ActionCase =>
-  ({ ...change(name, xml, action, expected), undo: [undone], redo: [redone], quirk: HISTORY_SELECTION });
 
 const unchanged = (name: string, xml: string, action: Action): ActionCase => ({
   name,
@@ -49,15 +38,8 @@ export const conditionCases: ActionCase[] = [
     query('attribute="name" operator="eq"')),
   change('starts over with operator and value when another column is picked', query('attribute="name" operator="ne" value="a"'),
     { pick: 'attribute', on: AT, option: 'description' }, query('attribute="description" operator="eq"')),
-  {
-    name: 'takes the value nodes away when another column is picked',
-    xml: query('attribute="name" operator="in"', ...list('a', 'b')),
-    action: { pick: 'attribute', on: AT, option: 'description' },
-    expected: { xml: query('attribute="description" operator="eq"'), selected: AT },
-    // Undo and Redo select the first node that comes back
-    undo: [VALUE],
-    quirk: HISTORY_SELECTION,
-  },
+  change('takes the value nodes away when another column is picked', query('attribute="name" operator="in"', ...list('a', 'b')),
+    { pick: 'attribute', on: AT, option: 'description' }, query('attribute="description" operator="eq"')),
   change('takes operator and value away with the column', query('attribute="name" operator="ne" value="a"'), { clear: 'attribute', on: AT },
     query('operator="eq"')),
   change('keeps operator and value when the previous name was not a column', query('attribute="nme" operator="ne" value="a"'),
@@ -91,7 +73,7 @@ export const conditionCases: ActionCase[] = [
     query('attribute="name" operator="in"')),
   change('keeps the list between In and Not In', query('attribute="name" operator="in"', ...list('a', 'b')),
     { pick: 'operator', on: AT, option: 'not-in' }, query('attribute="name" operator="not-in"', ...list('a', 'b'))),
-  changeBringingBack('takes the list away for an operator with one value', query('attribute="name" operator="in"', ...list('a', 'b')),
+  change('takes the list away for an operator with one value',query('attribute="name" operator="in"', ...list('a', 'b')),
     { pick: 'operator', on: AT, option: 'eq' }, query('attribute="name" operator="eq"')),
   change('keeps the compared column for an operator that compares', query('attribute="name" operator="eq" valueof="description"'),
     { pick: 'operator', on: AT, option: 'ne' }, query('attribute="name" operator="ne" valueof="description"')),
@@ -137,27 +119,27 @@ export const conditionCases: ActionCase[] = [
   },
 
   // ---- List of values ----
-  changeAdding('adds typed values in one step', query('attribute="name" operator="in"'), { addValues: 'a, b', on: AT },
+  change('adds typed values in one step', query('attribute="name" operator="in"'), { addValues: 'a, b', on: AT },
     query('attribute="name" operator="in"', ...list('a', 'b'))),
-  changeValues('leaves out repeated values, whatever the case', query('attribute="name" operator="in"', ...list('a')),
-    { addValues: 'A, b, B', on: AT }, query('attribute="name" operator="in"', ...list('a', 'b')), VALUE, `${VALUE}[1]`),
-  changeAdding('adds a pasted list in one step, keeping commas in a value', query('attribute="name" operator="in"'),
+  change('leaves out repeated values, whatever the case', query('attribute="name" operator="in"', ...list('a')),
+    { addValues: 'A, b, B', on: AT }, query('attribute="name" operator="in"', ...list('a', 'b'))),
+  change('adds a pasted list in one step, keeping commas in a value', query('attribute="name" operator="in"'),
     { pasteValues: 'a, b\nc\td', on: AT }, query('attribute="name" operator="in"', ...list('a, b', 'c', 'd'))),
-  changeValues('removes one value', query('attribute="name" operator="in"', ...list('a', 'b', 'c')), { removeValue: 1, on: AT },
-    query('attribute="name" operator="in"', ...list('a', 'c')), `${VALUE}[1]`, VALUE),
-  changeBringingBack('removes all values in one step', query('attribute="name" operator="in"', ...list('a', 'b', 'c')), { removeAllValues: true, on: AT },
+  change('removes one value', query('attribute="name" operator="in"', ...list('a', 'b', 'c')), { removeValue: 1, on: AT },
+    query('attribute="name" operator="in"', ...list('a', 'c'))),
+  change('removes all values in one step', query('attribute="name" operator="in"', ...list('a', 'b', 'c')), { removeAllValues: true, on: AT },
     query('attribute="name" operator="in"')),
-  changeAdding('checks a choice of In', query(`${industry} operator="in"`), { toggleOption: '2', on: AT },
+  change('checks a choice of In', query(`${industry} operator="in"`), { toggleOption: '2', on: AT },
     query(`${industry} operator="in"`, ...list('2'))),
-  changeBringingBack('unchecks a choice of In', query(`${industry} operator="in"`, ...list('1', '2')), { toggleOption: '1', on: AT },
+  change('unchecks a choice of In', query(`${industry} operator="in"`, ...list('1', '2')), { toggleOption: '1', on: AT },
     query(`${industry} operator="in"`, ...list('2'))),
 
   // ---- Pair ----
-  changeAdding('writes the first value of Between', query(between), { writeFirst: '1', on: AT }, query(between, ...list('1'))),
-  changeAdding('writes the second value of Between after an empty first one', query(between), { writeSecond: '9', on: AT },
+  change('writes the first value of Between', query(between), { writeFirst: '1', on: AT }, query(between, ...list('1'))),
+  change('writes the second value of Between after an empty first one', query(between), { writeSecond: '9', on: AT },
     query(between, ...list('', '9'))),
-  changeValues('changes the second value of Between in one step', query(between, ...list('1', '9')), { writeSecond: '20', on: AT },
-    query(between, ...list('1', '20')), `${VALUE}[1]`, `${VALUE}[1]`),
+  change('changes the second value of Between in one step', query(between, ...list('1', '9')), { writeSecond: '20', on: AT },
+    query(between, ...list('1', '20'))),
   {
     name: 'writes the first word of an empty Between',
     xml: query(between),
@@ -165,7 +147,6 @@ export const conditionCases: ActionCase[] = [
     expected: { xml: query(between, ...list('100')), selected: AT },
     // The first letter makes the value node, and the word is still one step
     undo: [AT],
-    redo: [VALUE],
     quirk: 'D6',
   },
   {
@@ -174,7 +155,7 @@ export const conditionCases: ActionCase[] = [
     action: { emptyPair: true, on: AT },
     expected: { xml: query(between), selected: AT },
     // Emptying the text and leaving the pair are one step
-    undo: [VALUE],
+    undo: [AT],
     quirk: 'D6',
   },
   {
@@ -183,13 +164,11 @@ export const conditionCases: ActionCase[] = [
     before: [{ writeSecond: '', on: AT }],
     action: { leavePair: true, on: AT },
     expected: { xml: query(between, ...list('1')), selected: AT },
-    undo: [`${VALUE}[1]`],
-    redo: [VALUE],
-    quirk: HISTORY_SELECTION,
+    undo: [AT],
   },
   unchanged('keeps an empty value of a pair that nobody edited', query(between, ...list('1', '')), { leavePair: true, on: AT }),
-  changeAdding('pastes both values of Between in one step', query(between), { pastePair: '1\n9', on: AT }, query(between, ...list('1', '9'))),
+  change('pastes both values of Between in one step', query(between), { pastePair: '1\n9', on: AT }, query(between, ...list('1', '9'))),
   unchanged('refuses a paste of three values into the pair', query(between, ...list('1', '9')), { pastePair: '2\n3\n4', on: AT }),
-  changeValues('removes the values beyond the pair', query(between, ...list('1', '9', '20', '30')), { removeExtraValues: true, on: AT },
-    query(between, ...list('1', '9')), `${VALUE}[2]`, `${VALUE}[1]`),
+  change('removes the values beyond the pair', query(between, ...list('1', '9', '20', '30')), { removeExtraValues: true, on: AT },
+    query(between, ...list('1', '9'))),
 ];
