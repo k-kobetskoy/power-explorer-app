@@ -10,7 +10,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { STATUS_ICONS } from '../../shared/status-icons';
 import { UnparsedEditsService } from '../services/unparsed-edits.service';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
-import { lucideArrowDown, lucideArrowUp, lucideCopyPlus, lucideEllipsis, lucideEye, lucideEyeOff, lucideListPlus, lucideX } from '@ng-icons/lucide';
+import { lucideArrowDown, lucideArrowUp, lucideCopy, lucideCopyPlus, lucideEllipsis, lucideEye, lucideEyeOff, lucideX } from '@ng-icons/lucide';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { BuilderUiEventsService } from '../services/builder-ui-events.service';
@@ -38,7 +38,7 @@ const NODE_ICONS: Record<string, string> = {
     styleUrls: ['./tree-panel.component.css'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    providers: [provideIcons(STATUS_ICONS), provideIcons({ lucideArrowDown, lucideArrowUp, lucideCopyPlus, lucideEllipsis, lucideEye, lucideEyeOff, lucideListPlus, lucideX })],
+    providers: [provideIcons(STATUS_ICONS), provideIcons({ lucideArrowDown, lucideArrowUp, lucideCopy, lucideCopyPlus, lucideEllipsis, lucideEye, lucideEyeOff, lucideX })],
     imports: [
     HlmTooltip,
         PaneIndicatorComponent,
