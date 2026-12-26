@@ -29,9 +29,20 @@
   /* padding: 0px 0px 5px 0px; */
 }
 
+/* Menus, lists and dialogs are drawn outside the panel, so they keep the shared values */
+.left-panel {
+  background-color: var(--panel);
+  --muted: var(--panel-muted);
+  --field: var(--panel-field);
+  --field-hover: var(--panel-field-hover);
+}
+
+.left-panel .pane-hint {
+  background-color: var(--panel);
+}
+
 .left-panel-split {
   height: 100% !important;
-  min-height: 817px !important;
 }
 
 as-split-area {

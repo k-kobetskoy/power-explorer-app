@@ -580,6 +580,31 @@ describe('ShortcutDispatcherService', () => {
       }
     }
 
+    for (const [answer, expected] of [['discard', [{ id: 'attribute-alias' }]], ['cancel', []]] as const) {
+      it(`asks for the focus of a form field only after the answer: ${answer} (PER-289)`, fakeAsync(() => {
+        const panel = document.createElement('app-control-panel');
+        treeElement.parentElement!.appendChild(panel);
+        const field = document.createElement('input');
+        field.id = 'attribute-alias';
+        panel.appendChild(field);
+        const requests: unknown[] = [];
+        TestBed.inject(BuilderUiEventsService).formFocus$.subscribe(target => requests.push(target));
+        prepare();
+        typeInEditor();
+        field.focus();
+
+        ctrl('z');
+
+        expect(dialog.questions.length).toBe(1);
+        expect(requests).toEqual([]);
+
+        dialog.answer(answer);
+        flush();
+
+        expect(requests).toEqual([...expected]);
+      }));
+    }
+
     it('shows a refusal at once, with no question', fakeAsync(() => {
       prepare();
       tree.selectedNode = entity()!.children[0];

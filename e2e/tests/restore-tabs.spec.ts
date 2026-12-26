@@ -96,6 +96,27 @@ test.describe('PER-288 tabs after a restart', () => {
     });
   });
 
+  test('a tab closed before the restart cannot be reopened after it (PER-293)', async ({ app, window, network, sandbox, profileDir }) => {
+    await expectEnvironment(window);
+    await newTabOn(window, sandbox.environmentUrl, 'first environment');
+    await loadQuery(app, window, UNITS);
+    await window.keyboard.press('ControlOrMeta+W');
+    await expect(tabs(window)).toHaveCount(1);
+    await network.closeApp();
+
+    await restarted(profileDir, async next => {
+      await expectEnvironment(next);
+      await next.getByRole('button', { name: 'Application menu' }).click();
+      await expect(next.getByRole('menuitem', { name: /^Reopen closed tab/ })).toHaveAttribute('aria-disabled', 'true');
+      await next.keyboard.press('Escape');
+
+      // The key does nothing either: one new tab is all that comes after it
+      await next.keyboard.press('ControlOrMeta+Shift+T');
+      await next.keyboard.press('ControlOrMeta+T');
+      await expect(tabs(next)).toHaveCount(2);
+    });
+  });
+
   test('closing the app right after a change keeps it, also a number still being typed', async ({ app, window, network, profileDir }) => {
     await expectEnvironment(window);
     await loadQuery(app, window, USERS);

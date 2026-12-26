@@ -604,7 +604,7 @@ describe('Link entity form', () => {
           input.value = 'contact';
           input.dispatchEvent(new Event('input'));
           settle();
-          document.querySelector('hlm-autocomplete-item[data-link-option="entity:pet_contact"]')!.dispatchEvent(new MouseEvent('mouseenter'));
+          document.querySelector('hlm-autocomplete-item[data-link-option="entity:pet_contact"]')!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
           settle();
 
           input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true, ...modifiers }));

@@ -58,7 +58,7 @@
     @if (extras.length) {
       <div class="text-muted-foreground flex h-6 items-center justify-between text-xs">
         <span>{{ extras.length }} extra {{ extras.length === 1 ? 'value' : 'values' }}</span>
-        <button hlmBtn variant="ghost" size="xs" type="button" class="text-muted-foreground -mr-2" (mousedown)="$event.preventDefault()" (click)="removeExtras()">Remove all</button>
+        <button hlmBtn variant="ghost" size="xs" type="button" class="text-muted-foreground -mr-2" (click)="removeExtras()">Remove all</button>
       </div>
       <app-value-chips [chips]="extras" (removed)="onRemoved($event)" />
     }

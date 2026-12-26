@@ -5,6 +5,7 @@ import { MultiValueFormComponent } from './multi-value-form.component';
 import { valueNodes, valueText } from '../../../../services/value-nodes-testing';
 import { EditorTextService } from '../../../../services/editor-text.service';
 import { UnparsedEditsService } from '../../../../services/unparsed-edits.service';
+import { QueryStore } from '../../../../store/query-store';
 import { FakeDialogService, registerFakeEditor } from '../../../../services/unparsed-edits-testing';
 import { QueryNodeData } from '../../../../models/constants/query-node-data';
 import { AttributeData, ValueAttributeData } from '../../../../models/constants/attribute-data';
@@ -809,6 +810,25 @@ describe('MultiValueFormComponent', () => {
 
         expect(el.querySelector('app-value-chips')).toBeNull();
         expect(button('Remove all')).toBeUndefined();
+        finish();
+      }));
+
+      it('Remove all after typing in a field is an Undo step of its own', fakeAsync(() => {
+        setup('between', ['1', '2', '3']);
+        typeInto(first(), '5');
+        const removeAll = button('Remove all')!;
+
+        // What a click of the mouse does: the focus moves to the button unless its mousedown is prevented
+        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+        if (removeAll.dispatchEvent(press)) removeAll.focus();
+        removeAll.click();
+        settle();
+        expect(values()).toEqual(['5', '2']);
+
+        TestBed.inject(QueryStore).undo();
+        settle();
+
+        expect(values()).toEqual(['5', '2', '3']);
         finish();
       }));
 

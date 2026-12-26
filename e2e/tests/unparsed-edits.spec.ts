@@ -62,6 +62,39 @@ test.describe('PER-275 the hint of a key waits for the answer about unparsed edi
   });
 });
 
+test.describe('PER-289 Undo from a field of the form asks first', () => {
+  /** A step to undo, then unparsed edits, and the focus back in the field. */
+  async function undoFromAlias(app: Parameters<typeof loadQuery>[0], window: Page): Promise<Locator> {
+    await loadQuery(app, window, baseQuery);
+    await treeRow(window, 'fullname').click();
+    const alias = window.locator('#attribute-alias');
+    await alias.fill('x');
+    await setEditorText(app, window, editedQuery);
+    await expect(mark(window)).toHaveText('Unparsed edits');
+
+    await alias.focus();
+    await window.keyboard.press('ControlOrMeta+Z');
+    return alias;
+  }
+
+  test('after Discard edits the field of the restored query has the focus', async ({ app, window }) => {
+    const alias = await undoFromAlias(app, window);
+    await answer(window, 'Discard edits');
+
+    await expect(alias).toHaveValue('');
+    await expect(alias).toBeFocused();
+  });
+
+  test('after Cancel the focus and the value stay', async ({ app, window }) => {
+    const alias = await undoFromAlias(app, window);
+    await answer(window, 'Cancel');
+
+    await expect(question(window)).toHaveCount(0);
+    await expect(alias).toHaveValue('x');
+    await expect(alias).toBeFocused();
+  });
+});
+
 test.describe('PER-121 unparsed edits in the XML editor are never lost without an answer', () => {
   test('the mark at Parse shows while the text differs from the tree, and goes with Undo and with Parse', async ({ app, window }) => {
     await startWithUnparsedEdits(app, window);
