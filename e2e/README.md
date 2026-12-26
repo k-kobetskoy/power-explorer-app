@@ -56,6 +56,11 @@ A heavy check is a development build, `build:extension`, `test:ci` and `lint`. T
 
 If only the top process is killed, its child (Playwright, `ng`) may keep running while the place is already free. Stop the whole process tree.
 
+**Hung unit tests.** `npm run test:ci` can stop making progress and never end. In both cases below it now ends with an error of its own. That is not a failed test: run it again.
+
+- A test page loses its connection to Vitest. Vitest waits for ever for the lost calls, so a plugin in `vitest-base.config.mts` ends the run when the page reconnects. The message starts with `[lost-test-page]` and lists the spec files that were running; the exit code is 1.
+- Any other hang (for example [vitest#11243](https://github.com/vitest-dev/vitest/issues/11243)): `ng test` is stopped after 20 minutes, the wait in the queue not counted (`E2E_TEST_TIMEOUT_MINUTES` changes it). Everything it started is killed, the place in the queue is free and the exit code is **124**.
+
 ## The e2e mode
 
 The app runs in the e2e mode when the environment variable `POWER_EXPLORER_E2E` is `1`. `npm run e2e:login` and the Playwright fixtures set it. In this mode `electron/main.ts`:
