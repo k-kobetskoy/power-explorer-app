@@ -22,8 +22,11 @@ const HIGHLIGHT_KEYS = ['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDo
  *   the next key or click does.
  * - The suggestion list is filtered from the first typed character until the list closes, and full otherwise
  *   (see `setTyping`). A pick, Escape and a click outside all close the list. The lists also learn when it opens.
- * - The mouse highlights an option only when it moves. An option that comes under a resting pointer, because the
- *   list opens or scrolls there, stays as it was, so Enter does not take it.
+ * - The mouse highlights an option only when it moves or scrolls the list with the wheel. An option that comes under
+ *   a resting pointer, because the list opens or the keys scroll it, stays as it was, so Enter does not take it.
+ * - After a wheel scroll the highlight is on the option under the pointer, or nowhere, so Enter does not take an
+ *   option that went out of sight.
+ * - A list that opens again has no highlight from before.
  * - Enter takes a typed name of an option, not the option the mouse highlighted. It takes the highlighted option
  *   when the keys moved the highlight there.
  * - `appAutocompleteDescribedBy` is the `aria-describedby` of the inner input (the helm component has no input for it).
@@ -42,11 +45,13 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
   private readonly ngControl = inject(NgControl, { self: true, optional: true });
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private highlightMovedByKeys = false;
-  /** The `mouseenter` that this directive sends for a moving mouse. */
+  /** The `mouseenter` that this directive sends for the mouse. */
   private pointerEnter: Event | null = null;
+  /** Where the pointer was when it turned the wheel; null once a key is pressed or the list closes. */
+  private wheel: { x: number, y: number } | null = null;
 
   constructor() {
-    this.highlightOnlyOnMouseMove();
+    this.highlightOnlyByMouse();
 
     // Capture phase: runs before the keydown handler of the inner input, which resets the value on Escape
     // and selects the highlighted option on Enter
@@ -68,7 +73,7 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
 
     effect(() => {
       const expanded = this.autocomplete.isExpanded();
-      untracked(() => expanded ? this.announceOpened() : this.stopTyping());
+      untracked(() => expanded ? this.announceOpened() : this.onClosed());
     });
 
     effect(() => {
@@ -89,18 +94,36 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
 
   // Brain highlights an option on `mouseenter`, which the browser also sends to an option that comes under a resting
   // pointer. It sends no `mousemove` then. The list is in an overlay, so the listeners are on the document
-  private highlightOnlyOnMouseMove(): void {
-    const isOwnOption = (element: Element) => this.autocomplete.items().some(item => item.id() === element.id);
+  private highlightOnlyByMouse(): void {
+    const isOwnOption = (element: Element | null) => !!element && this.autocomplete.items().some(item => item.id() === element.id);
     const holdBackEnter = (event: Event) => {
       if (event !== this.pointerEnter && event.target instanceof Element && isOwnOption(event.target)) {
         event.stopPropagation();
       }
     };
-    const enterOnMove = (event: Event) => {
-      const option = event.target instanceof Element ? event.target.closest('[role="option"]') : null;
-      if (option && option.id !== this.autocomplete.keyManager.activeItem?.id() && isOwnOption(option)) {
+    const highlight = (option: Element | null | undefined) => {
+      // A closing list takes none: it can open again before it is gone
+      if (this.autocomplete.isExpanded() && option && option.id !== this.autocomplete.keyManager.activeItem?.id() && isOwnOption(option)) {
         this.pointerEnter = new MouseEvent('mouseenter');
         option.dispatchEvent(this.pointerEnter);
+      }
+    };
+    const enterOnMove = (event: Event) => highlight(event.target instanceof Element ? event.target.closest('[role="option"]') : null);
+    const rememberWheel = (event: WheelEvent) => {
+      this.wheel = { x: event.clientX, y: event.clientY };
+    };
+    const followWheel = (event: Event) => {
+      const list = event.target;
+      if (!this.wheel || !this.autocomplete.isExpanded() || !(list instanceof Element) || !isOwnOption(list.querySelector('[role="option"]'))) {
+        return;
+      }
+
+      this.highlightMovedByKeys = false;
+      const option = document.elementFromPoint(this.wheel.x, this.wheel.y)?.closest('[role="option"]') ?? null;
+      if (isOwnOption(option)) {
+        highlight(option);
+      } else {
+        this.autocomplete.keyManager.setActiveItem(-1);
       }
     };
 
@@ -108,10 +131,14 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
     inject(NgZone).runOutsideAngular(() => {
       document.addEventListener('mouseenter', holdBackEnter, true);
       document.addEventListener('mousemove', enterOnMove, true);
+      document.addEventListener('wheel', rememberWheel, { capture: true, passive: true });
+      document.addEventListener('scroll', followWheel, true);
     });
     inject(DestroyRef).onDestroy(() => {
       document.removeEventListener('mouseenter', holdBackEnter, true);
       document.removeEventListener('mousemove', enterOnMove, true);
+      document.removeEventListener('wheel', rememberWheel, true);
+      document.removeEventListener('scroll', followWheel, true);
     });
   }
 
@@ -154,6 +181,7 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
   }
 
   private followHighlight(event: KeyboardEvent): void {
+    this.wheel = null;
     if (event.key === 'Enter') {
       this.highlightTypedName(event.target);
     } else if (HIGHLIGHT_KEYS.includes(event.key)) {
@@ -193,8 +221,11 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
     }
   }
 
-  private stopTyping(): void {
+  private onClosed(): void {
     this.highlightMovedByKeys = false;
+    this.wheel = null;
+    // Brain drops the highlight only when the list is gone, and a list that opens again before that keeps it
+    this.autocomplete.keyManager.setActiveItem(-1);
     if (this.ngControl?.control) {
       setTyping(this.ngControl.control, false);
     }
