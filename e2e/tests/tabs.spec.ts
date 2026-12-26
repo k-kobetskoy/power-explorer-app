@@ -268,6 +268,8 @@ test.describe('PER-293 reopening a closed tab', () => {
     await expectEnvironment(window);
     await loadQuery(app, window, USERS);
     await newTabOn(window, sandbox.environmentUrl, 'first environment');
+    // With its query the tab is not empty after the sign-out, so it stays
+    await loadQuery(app, window, UNITS);
 
     await tabs(window).first().click();
     await window.keyboard.press('Control+w');
@@ -277,6 +279,7 @@ test.describe('PER-293 reopening a closed tab', () => {
     await window.keyboard.press('Control+Shift+T');
 
     await expect(tabs(window)).toHaveCount(2);
+    await expect(tabs(window).first()).toHaveAttribute('aria-selected', 'true');
     await expect(treeRow(window, 'systemuser').first()).toBeVisible();
     const signInBar = window.locator('app-sign-in-bar');
     await expect(signInBar).toContainText('Sign in to continue with', { timeout: CONNECT_WAIT });
