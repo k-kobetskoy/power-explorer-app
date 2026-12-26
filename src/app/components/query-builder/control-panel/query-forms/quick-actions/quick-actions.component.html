@@ -4,7 +4,7 @@
       @if (toolbar.add.length > 0) {
         <div class="quick-actions" role="group" aria-label="Add child node">
           @for (nodeName of toolbar.add; track nodeName) {
-            <button hlmBtn variant="ghost" size="xs" type="button" class="font-normal text-muted-foreground" (click)="addNode(nodeName)" [attr.aria-label]="'Add ' + nodeName.toLowerCase()">
+            <button hlmBtn variant="ghost" size="xs" type="button" class="h-7 font-normal text-muted-foreground hover:bg-foreground/10 dark:hover:bg-foreground/10" (click)="addNode(nodeName)" [attr.aria-label]="'Add ' + nodeName.toLowerCase()">
               <ng-icon name="lucidePlus" class="text-[14px]" />
               {{nodeName}}
             </button>
