@@ -8,10 +8,12 @@ import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { map } from 'rxjs';
 import { ThemePreference, ThemeService } from '../../../services/theme.service';
 
+const THEME_LABELS: Record<ThemePreference, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+
 const THEME_OPTIONS: { value: ThemePreference, label: string, icon: string }[] = [
-  { value: 'system', label: 'System', icon: 'lucideMonitor' },
-  { value: 'light', label: 'Light', icon: 'lucideSun' },
-  { value: 'dark', label: 'Dark', icon: 'lucideMoon' }
+  { value: 'system', label: THEME_LABELS.system, icon: 'lucideMonitor' },
+  { value: 'light', label: THEME_LABELS.light, icon: 'lucideSun' },
+  { value: 'dark', label: THEME_LABELS.dark, icon: 'lucideMoon' }
 ];
 
 /** The theme switch of the toolbar. It shows the same choice as Settings. */
@@ -28,9 +30,7 @@ export class ThemeMenuComponent {
 
   readonly options = THEME_OPTIONS;
   readonly preference$ = this.themeService.preference$;
-  readonly label$ = this.preference$.pipe(
-    map(preference => `Theme: ${THEME_OPTIONS.find(option => option.value === preference).label}`)
-  );
+  readonly label$ = this.preference$.pipe(map(preference => `Theme: ${THEME_LABELS[preference]}`));
 
   select(preference: ThemePreference) {
     this.themeService.setPreference(preference);
