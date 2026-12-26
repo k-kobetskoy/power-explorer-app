@@ -363,11 +363,24 @@ The scenario for PER-264:
 |---|---|---|
 | `about-dialog.spec.ts`: About opens from the application menu with the heading "Power Explorer" and "Made by", and without the old text | PER-264 | nothing from the sandbox data |
 
+The scenarios for PER-320:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `theme-menu.spec.ts`: a theme picked in the toolbar sets the `dark` class and Settings shows it, a change in Settings shows on the button, its tooltip and the menu; the menu works from the keyboard and the focus returns to the button; the choice survives a restart | PER-320 | nothing from the sandbox data |
+| `about-dialog.spec.ts`: the website button of About has the address of the site and hands it to the system browser, which a profile copy refuses and counts, and the window stays on the app | PER-320 | the profile connected to the sandbox |
+
 The scenario for PER-302:
 
 | Spec | Task | Needs |
 |---|---|---|
 | `spell-check.spec.ts`: the app has no spell checker language, so Electron has no dictionary to download, also on a copy of the profile that remembers `en-US` from an earlier version | PER-302 | the profile connected to the sandbox |
+
+The scenarios for PER-315:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `surface-shades.spec.ts`: in the dark and the light theme the left side has the background of the tab strip and not that of the right side, and the track of the Value / Column switch differs from the left side and from the shared `--muted` | PER-315 | metadata of `systemuser` |
 
 ### Spec files per step of the epic
 
