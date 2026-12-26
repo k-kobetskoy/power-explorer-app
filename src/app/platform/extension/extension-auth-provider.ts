@@ -125,6 +125,10 @@ export class ExtensionAuthProvider extends AuthProvider implements SessionPlatfo
     return this.sessions.close(sessionId);
   }
 
+  reopenSession(sessionId: string): Promise<void> {
+    return this.sessions.reopen(sessionId);
+  }
+
   /** A second page (a duplicated browser tab) must not take the sessions of the first one */
   startSession(tabIds: string[]): Promise<string[]> {
     // Only one page at a time looks for sessions to take

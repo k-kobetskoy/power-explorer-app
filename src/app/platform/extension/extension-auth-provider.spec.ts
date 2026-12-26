@@ -412,6 +412,16 @@ describe('ExtensionAuthProvider', () => {
       expect(chrome.localData).toEqual({});
     });
 
+    it('puts the account and the environment of a reopened session back (PER-293)', async () => {
+      signedIn();
+      const stored = { ...chrome.localData };
+
+      await Promise.all([provider.closeSession('first'), provider.reopenSession('first')]);
+
+      expect(Object.keys(stored)).toEqual(expect.arrayContaining(['session:first', 'environment:first']));
+      expect(chrome.localData).toEqual(stored);
+    });
+
     it('runs the sign-ins of two sessions side by side', async () => {
       redirectWith(authorize => ({ code: authorize.get('state'), state: authorize.get('state') }));
       fetchSpy.mockImplementation(async (_url, init) => {

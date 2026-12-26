@@ -59,6 +59,7 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
   @Input({ required: true }) tabs: StripTab[] = [];
   @Input({ required: true }) activeId: string;
   @Input() newTabKeys = '';
+  @Input() canReopen = false;
 
   @Output() readonly activate = new EventEmitter<string>();
   @Output() readonly closeTab = new EventEmitter<string>();
@@ -66,6 +67,7 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
   @Output() readonly changeEnvironment = new EventEmitter<void>();
   @Output() readonly reloadMetadata = new EventEmitter<void>();
   @Output() readonly signOut = new EventEmitter<void>();
+  @Output() readonly reopenTab = new EventEmitter<void>();
 
   @ViewChild('list', { static: true }) private list: ElementRef<HTMLElement>;
   @ViewChildren('item') private items: QueryList<ElementRef<HTMLElement>>;
