@@ -32,6 +32,11 @@
         <p>The app talks to your Dataverse environment directly. There is no server in between, and your queries and data are not sent anywhere else.</p>
 
         <p>Power Explorer is free, and its source code is on GitHub. If you find a bug or miss a feature, write to me.</p>
+
+        <a hlmBtn class="website-link" [href]="websiteUrl" (click)="$event.preventDefault(); openExternalLink(websiteUrl)">
+          <ng-icon name="lucideGlobe" />
+          www.powerexplorer.net
+        </a>
       </div>
     </div>
   </div>
