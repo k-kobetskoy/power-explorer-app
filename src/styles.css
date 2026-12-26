@@ -72,6 +72,8 @@
   --tab-strip: oklch(0.96 0.004 230);
   --tab-active: oklch(1 0 0);
   --tab-active-border: oklch(0.216 0.01 230 / 18%);
+  --strip-hover: oklch(0.216 0.01 230 / 10%);
+  --strip-open: oklch(0.216 0.01 230 / 16%);
   /* The frame: the sign-in bar and the left side. Inside .left-panel the other --panel-* replace --muted and --field */
   --panel: oklch(0.96 0.004 230);
   --panel-muted: oklch(0.92 0.005 230);
@@ -136,6 +138,8 @@
   --tab-strip: oklch(0.24 0.011 230);
   --tab-active: oklch(0.3 0.011 230);
   --tab-active-border: oklch(1 0 0 / 16%);
+  --strip-hover: oklch(1 0 0 / 10%);
+  --strip-open: oklch(1 0 0 / 16%);
   --panel: oklch(0.24 0.011 230);
   --panel-muted: oklch(0.2 0.011 230);
   --panel-field: oklch(1 0 0 / 6%);
@@ -164,6 +168,32 @@
 
 .icon-error {
   color: var(--error-icon);
+}
+
+/*
+ * The buttons of the tab strip. `:root` adds weight: the Tailwind utilities are not in a layer (see the
+ * import above), so the helm ghost variant would win over a plain class.
+ */
+:root .strip-button {
+  flex: none;
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+}
+
+:root .strip-button:hover {
+  background-color: var(--strip-hover);
+  color: var(--foreground);
+}
+
+/* After :hover, so an open menu keeps its fill under the pointer */
+:root .strip-button[aria-expanded='true'] {
+  background-color: var(--strip-open);
+  color: var(--foreground);
+}
+
+:root .strip-button ng-icon {
+  font-size: 19px;
+  --ng-icon__stroke-width: 1.75;
 }
 
 @layer base {

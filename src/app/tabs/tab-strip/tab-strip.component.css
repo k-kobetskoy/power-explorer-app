@@ -213,24 +213,9 @@
   color: var(--foreground);
 }
 
-.strip-button,
 app-theme-menu,
 app-menu {
   flex: none;
-}
-
-.strip-button {
-  border-radius: 8px;
-  color: var(--muted-foreground);
-}
-
-.strip-button:hover {
-  background-color: color-mix(in oklab, var(--foreground) 8%, transparent);
-  color: var(--foreground);
-}
-
-.strip-button ng-icon {
-  font-size: 16px;
 }
 
 app-theme-menu {

@@ -1,6 +1,6 @@
-<button hlmBtn variant="ghost" size="icon-sm" type="button" class="text-muted-foreground hover:text-foreground rounded-lg"
+<button hlmBtn variant="ghost" size="icon-sm" type="button" class="strip-button"
   [attr.aria-label]="label$ | async" [hlmTooltip]="label$ | async" position="bottom" [hlmDropdownMenuTrigger]="themeMenu" align="end">
-  <ng-icon name="lucideSunMoon" class="text-[length:--spacing(4)]" />
+  <ng-icon name="lucideSunMoon" />
 </button>
 
 <ng-template #themeMenu>

@@ -10,15 +10,13 @@
         <p>Feel free to reach out to me!</p>
         
         <div class="social-links">
-          <div class="social-icon square-icon">
-            <a href="javascript:void(0)" (click)="$event.preventDefault(); openExternalLink('https://t.me/Artstar99')"><img src="assets/images/telegramicon.svg" alt="Telegram"></a>
-          </div>
-          <div class="social-icon square-icon">
-            <a href="javascript:void(0)" (click)="$event.preventDefault(); openExternalLink('https://www.linkedin.com/in/kostiantyn-kobetskyi-11596b251/')"><img src="assets/images/linkedinicon.svg" alt="LinkedIn"></a>
-          </div>
-          <div class="social-icon square-icon">
-            <a href="mailto:k.kobetskoy@outlook.com"><img src="assets/images/mailicon.svg" alt="Mail"></a>
-          </div>
+          @for (contact of contacts; track contact.name) {
+            <a hlmBtn variant="outline" size="icon"
+              class="border-input bg-transparent text-muted-foreground shadow-none hover:bg-[var(--field-hover)] dark:bg-transparent dark:hover:bg-[var(--field-hover)] dark:focus-visible:border-ring"
+              [href]="contact.url" [attr.aria-label]="contact.name" [hlmTooltip]="contact.name" (click)="openContact($event, contact.url)">
+              <ng-icon [name]="contact.icon" class="text-[length:--spacing(5)]" aria-hidden="true" />
+            </a>
+          }
         </div>
       </div>
     </div>

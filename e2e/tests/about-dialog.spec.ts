@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { Locator, Page } from '@playwright/test';
 import { expect, refusedExternalLinks, test } from '../support/fixtures';
 
 async function openAbout(window: Page) {
@@ -14,6 +14,68 @@ test.describe('PER-264 the About window', () => {
     await expect(dialog.getByRole('heading', { name: 'Power Explorer', exact: true })).toBeVisible();
     await expect(dialog.getByText('Made by Kostiantyn Kobetskyi', { exact: true })).toBeVisible();
     await expect(dialog).not.toContainText(/Hello World|Nice to meet you|Last updated|Made with/);
+  });
+});
+
+const contactLinks = (dialog: Locator) =>
+  ['Telegram', 'LinkedIn', 'Email'].map(name => dialog.getByRole('link', { name, exact: true }));
+
+/** The `--ring` token as the browser computes it */
+const ringColor = (window: Page): Promise<string> => window.evaluate(() => {
+  const probe = document.body.appendChild(document.createElement('div'));
+  probe.style.backgroundColor = 'var(--ring)';
+  const color = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return color;
+});
+
+test.describe('PER-333 the contact links in the About window', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`${theme}: three links of one size on one line, with the ring colour border on keyboard focus`, async ({ window }) => {
+      // Without stored settings the theme follows the system
+      await window.emulateMedia({ colorScheme: theme });
+      await expect(window.locator('html.dark')).toHaveCount(theme === 'dark' ? 1 : 0);
+
+      const links = contactLinks(await openAbout(window));
+
+      // Polled, because the dialog zooms in
+      await expect.poll(async () => {
+        const boxes = await Promise.all(links.map(link => link.boundingBox()));
+        return boxes.map(box => [box.width, box.height, box.y - boxes[0].y]);
+      }).toEqual([[36, 36, 0], [36, 36, 0], [36, 36, 0]]);
+
+      for (const link of links) {
+        const glyph = await link.locator('ng-icon').boundingBox();
+        expect([glyph.width, glyph.height]).toEqual([20, 20]);
+      }
+
+      const ring = await ringColor(window);
+      // The focus starts on the close button, and the links come next
+      for (const link of links) {
+        await window.keyboard.press('Tab');
+        await expect(link).toBeFocused();
+        await expect(link).toHaveCSS('border-top-color', ring);
+      }
+    });
+  }
+});
+
+test.describe('PER-333 the contact links leave the app', () => {
+  // Only a profile copy keeps the links out of the real browser
+  test.use({ disposableProfile: true });
+
+  test('Telegram and LinkedIn are handed to the system browser, and the window stays on the app', async ({ app, window }) => {
+    const dialog = await openAbout(window);
+    const [telegram, linkedIn] = contactLinks(dialog);
+    const appAddress = window.url();
+
+    await telegram.click();
+    await expect.poll(() => refusedExternalLinks(app)).toBe(1);
+    await linkedIn.click();
+    await expect.poll(() => refusedExternalLinks(app)).toBe(2);
+
+    expect(window.url()).toBe(appAddress);
+    await expect(dialog).toBeVisible();
   });
 });
 
