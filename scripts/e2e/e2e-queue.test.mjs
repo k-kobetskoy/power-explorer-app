@@ -7,7 +7,7 @@ import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { LOCK_TIMEOUT_EXIT_CODE, LockTimeoutError, acquireLock } from './e2e-lock.mjs';
-import { decide, enterQueue, heavySlotCount, queueIsSkipped } from './e2e-queue.mjs';
+import { decide, enterQueue, heavySlotCount, listEntries, queueIsSkipped } from './e2e-queue.mjs';
 import { TIMEOUT_EXIT_CODE, runInTurn, specFilesIn, testTimeoutMs } from './e2e-common.mjs';
 
 const QUEUE_MODULE = new URL('./e2e-queue.mjs', import.meta.url).href;
@@ -270,7 +270,7 @@ describe('the queue', () => {
     const running = enter('short', 'running');
     await running.promise;
     const dead = await enterInChildProcess({ queue, lockName, kind: 'short', command: 'doomed' });
-    await sleep(300);
+    while ((await listEntries(queue)).waiting.length === 0) await sleep(20);
     const next = enter('short', 'next');
     await settle();
     await dead.kill();
