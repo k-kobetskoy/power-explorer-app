@@ -162,3 +162,56 @@ test.describe('PER-266, PER-262 Enter takes the typed table, not a similar one i
     await expectXml(window, 'alias="c"><attribute name="firstname"');
   });
 });
+
+/** The options of a list come and go under the pointer; the browser sends their events a frame later. */
+const POINTER_SETTLE = 300;
+
+test.describe('PER-291 an option that comes under a resting pointer is not highlighted', () => {
+  const options = (window: Page): Locator => window.locator('hlm-autocomplete-item');
+  const highlighted = (window: Page): Locator => window.locator('hlm-autocomplete-item[data-highlighted]');
+
+  async function openColumn(app: ElectronApplication, window: Page): Promise<Locator> {
+    await open(app, window);
+    await treeRow(window, 'fullname').first().click();
+    return field(window, 'attribute-name');
+  }
+
+  test('the list opens under the pointer: Enter keeps the typed text', async ({ app, window }) => {
+    const column = await openColumn(app, window);
+    // Many columns of contact start so, and none is named so
+    const partial = 'address1_';
+    await column.fill(partial);
+    await expect(options(window).nth(3)).toBeVisible({ timeout: METADATA_WAIT });
+    const box = await options(window).nth(3).boundingBox();
+    const pointer = { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
+    await column.press('Escape');
+    await expect(options(window)).toHaveCount(0);
+    await window.mouse.move(pointer.x, pointer.y);
+
+    await column.fill('');
+    await column.pressSequentially(partial);
+    await expect.poll(() => window.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[role="option"]'), pointer)).toBe(true);
+    await window.waitForTimeout(POINTER_SETTLE);
+    await expect(highlighted(window)).toHaveCount(0);
+    await column.press('Enter');
+
+    await expect(column).toHaveValue(partial);
+    await expectXml(window, `alias="c"><attribute name="${partial}"`);
+  });
+
+  test('the list scrolls under the pointer: the arrows keep the highlight', async ({ app, window }) => {
+    const column = await openColumn(app, window);
+    await column.fill('');
+    await column.pressSequentially('a');
+    await expect(options(window).nth(20)).toBeAttached({ timeout: METADATA_WAIT });
+    const hovered = 2;
+    await restOn(options(window).nth(hovered));
+
+    // Enough steps for the list to scroll
+    for (let step = 1; step <= 14; step++) {
+      await column.press('ArrowDown');
+      await window.waitForTimeout(POINTER_SETTLE);
+      await expect(options(window).nth(hovered + step)).toHaveAttribute('data-highlighted', '');
+    }
+  });
+});

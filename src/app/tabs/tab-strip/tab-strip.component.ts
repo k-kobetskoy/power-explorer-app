@@ -13,6 +13,7 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { avatarColor, accountName, initials } from '../../components/shared/avatar';
 import { AppMenuComponent } from '../../components/toolbar/app-menu/app-menu.component';
+import { ThemeMenuComponent } from '../../components/toolbar/theme-menu/theme-menu.component';
 import { AccountInfo } from '../../models/account-info';
 import { EnvironmentModel } from '../../models/environment-model';
 import { TabMark } from '../tab-attention';
@@ -46,7 +47,7 @@ function userFits(tab: HTMLElement): boolean {
 /** The tabs above the page. It only shows what it is given and says what the user asked for */
 @Component({
   selector: 'app-tab-strip',
-  imports: [NgIcon, AppMenuComponent, HlmButtonImports, HlmDropdownMenuImports, HlmSpinnerImports, HlmTooltip],
+  imports: [NgIcon, AppMenuComponent, ThemeMenuComponent, HlmButtonImports, HlmDropdownMenuImports, HlmSpinnerImports, HlmTooltip],
   providers: [provideIcons({
     lucideArrowRightLeft, lucideChevronDown, lucideDatabase, lucideLogOut, lucidePlus, lucideRefreshCw, lucideUserRound, lucideX
   })],
@@ -58,6 +59,7 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
   @Input({ required: true }) tabs: StripTab[] = [];
   @Input({ required: true }) activeId: string;
   @Input() newTabKeys = '';
+  @Input() canReopen = false;
 
   @Output() readonly activate = new EventEmitter<string>();
   @Output() readonly closeTab = new EventEmitter<string>();
@@ -65,6 +67,7 @@ export class TabStripComponent implements OnChanges, AfterViewInit, AfterViewChe
   @Output() readonly changeEnvironment = new EventEmitter<void>();
   @Output() readonly reloadMetadata = new EventEmitter<void>();
   @Output() readonly signOut = new EventEmitter<void>();
+  @Output() readonly reopenTab = new EventEmitter<void>();
 
   @ViewChild('list', { static: true }) private list: ElementRef<HTMLElement>;
   @ViewChildren('item') private items: QueryList<ElementRef<HTMLElement>>;

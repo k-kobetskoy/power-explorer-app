@@ -3,6 +3,7 @@
   "version": "0.0.4",
   "main": "dist-electron/electron/main.js",
   "private": true,
+  "license": "Apache-2.0",
   "scripts": {
     "start": "ng serve",
     "build": "ng build",
@@ -20,7 +21,7 @@
     "e2e": "node scripts/e2e/run.mjs",
     "e2e:full": "node scripts/e2e/run-full.mjs",
     "test:e2e-hook": "node --test scripts/e2e/agent-env-guard.test.mjs",
-    "test:e2e-lock": "node --test scripts/e2e/e2e-lock.test.mjs scripts/e2e/e2e-queue.test.mjs"
+    "test:e2e-lock": "node --test --test-timeout=120000 --test-force-exit scripts/e2e/e2e-lock.test.mjs scripts/e2e/e2e-queue.test.mjs"
   },
   "repository": "https://github.com/k-kobetskoy/power-explorer-app",
   "author": "Kobetskyi Kostiantyn",
@@ -49,18 +50,14 @@
     "@ng-icons/core": "^36.2.0",
     "@ng-icons/lucide": "^36.2.0",
     "@spartan-ng/brain": "^1.11.2",
-    "@tailwindcss/postcss": "^4.3.5",
     "angular-split": "^20.0.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "codemirror": "^6.0.1",
     "electron-store": "^12.0.0",
     "electron-updater": "^6.8.12",
-    "postcss": "^8.5.34",
     "rxjs": "~7.8.0",
-    "tailwindcss": "^4.3.5",
     "tslib": "^2.3.0",
-    "tw-animate-css": "^1.4.0",
     "zone.js": "~0.16.3"
   },
   "devDependencies": {
@@ -70,6 +67,7 @@
     "@eslint/js": "^10.0.1",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.19.4",
     "@vitest/browser-playwright": "5.1.2",
     "angular-eslint": "^22.8.0",
@@ -79,6 +77,9 @@
     "eslint": "^10.16.0",
     "hack-font": "^3.3.0",
     "playwright": "^1.66.1",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.4.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "5.1.2",
@@ -94,6 +95,11 @@
       "dist/**/*",
       "dist-electron/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      "LICENSE",
+      "NOTICE",
+      "THIRD-PARTY-NOTICES.md"
     ],
     "publish": {
       "provider": "github",

@@ -113,7 +113,6 @@
   white-space: nowrap;
 }
 
-/* --muted-foreground on --muted is 4.4:1; a mix with the foreground passes AA for small text */
 .header-caption {
   font-size: 11px;
   line-height: 14px;

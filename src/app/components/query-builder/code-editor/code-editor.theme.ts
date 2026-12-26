@@ -189,8 +189,8 @@ export const powerExplorerDarkTheme = EditorView.theme({
 }, { dark: true });
 
 /**
- * The default highlight style with darker tag names: #008855 is 4.32:1 on the background, #006b45 is 6.31:1,
- * and 5.12:1 on the fill of a selected node. A style that is set replaces the fallback, so it repeats the default rules.
+ * The default highlight style with darker tag names: #008855 is 4.45:1 on the background, #006b45 is 6.49:1,
+ * and 5.3:1 on the fill of a selected node. A style that is set replaces the fallback, so it repeats the default rules.
  */
 const lightHighlightStyle = HighlightStyle.define([...defaultHighlightStyle.specs, { tag: tags.tagName, color: '#006b45' }]);
 

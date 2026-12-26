@@ -47,6 +47,8 @@ const notAccepted = (operator: string, value: string, problem: string, ...column
   eachRejected('value', columns.map(column => [`attribute="${column}" operator="${operator}" value="${value}"`, `'${value}' is ${problem}.`]));
 
 const onContact = (body: string) => entityOf('contact', filter(body));
+/** A link for inside contactLink(): the table of that one is contact, which has no primarycontactid. */
+const innerLink = (attributes: string) => link(`name="contact" from="contactid" to="contactid" ${attributes}`);
 
 export const CONDITION_RULES: RuleCases[] = [
   {
@@ -303,6 +305,28 @@ export const CONDITION_RULES: RuleCases[] = [
         xml: account(contactLink('alias="a"', filter(compare('fullname', 'b.fullname'))) + contactLink('alias="b" link-type="any"')),
         expected: invalid('entity/link-entity/filter/condition', 'valueof', ONLY_FILTERS('b'))
       },
+      ...['exists', 'in'].flatMap(type => [
+        {
+          name: `a link of type ${type}, named from outside the links`,
+          xml: account(contactLink(`alias="c" link-type="${type}"`) + filter(compare('name', 'c.fullname'))),
+          expected: conditionError('valueof', ONLY_FILTERS('c'))
+        },
+        {
+          name: `a link inside a link of type ${type}, named from outside the links`,
+          xml: account(contactLink(`alias="a" link-type="${type}"`, innerLink('alias="b"')) + filter(compare('name', 'b.fullname'))),
+          expected: conditionError('valueof', ONLY_FILTERS('b'))
+        },
+        {
+          name: `a link of type ${type} under another link, named from outside the links`,
+          xml: account(contactLink('alias="a"', innerLink(`alias="b" link-type="${type}"`)) + filter(compare('name', 'b.fullname'))),
+          expected: conditionError('valueof', ONLY_FILTERS('b'))
+        },
+        {
+          name: `a link of type ${type}, named from inside another link`,
+          xml: account(contactLink('alias="a"', filter(compare('fullname', 'b.fullname'))) + contactLink(`alias="b" link-type="${type}"`)),
+          expected: invalid('entity/link-entity/filter/condition', 'valueof', ONLY_FILTERS('b'))
+        }
+      ]),
       {
         name: 'a valueof next to an operator without values is not read',
         xml: where(compare('name', 'revenue', 'null') + compare('name', 'nosuch', 'not-null') + compare('name', 'zz.fullname', 'null')),

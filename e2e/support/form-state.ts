@@ -1,4 +1,5 @@
 import { ElementHandle, Locator, Page, expect } from '@playwright/test';
+import { pressHistory } from './builder';
 import { editorText, withoutWhitespace } from './editor';
 import { QUERY_REQUEST } from './requests';
 
@@ -72,12 +73,9 @@ export async function typeAndExpectKept(window: Page, field: Locator, { start, m
 }
 
 /** Presses Undo or Redo until the check passes. */
-export async function stepUntil(window: Page, button: 'undo' | 'redo', check: () => Promise<void>): Promise<void> {
-  const control = window.getByTestId(button);
-  for (let step = 0; step < MAX_HISTORY_STEPS && await control.isEnabled(); step++) {
-    await control.click();
-    // The tooltip of the button lies over its neighbour
-    await window.mouse.move(5, 5);
+export async function stepUntil(window: Page, action: 'undo' | 'redo', check: () => Promise<void>): Promise<void> {
+  for (let step = 0; step < MAX_HISTORY_STEPS; step++) {
+    await pressHistory(window, action);
     try {
       await check();
       return;

@@ -53,6 +53,13 @@ export class ElectronAuthProvider extends AuthProvider {
     await requireElectronApi().auth.closeSession(sessionId);
   }
 
+  async reopenSession(sessionId: string): Promise<void> {
+    const { success, error } = await requireElectronApi().auth.reopenSession(sessionId);
+    if (!success) {
+      throw new Error(error);
+    }
+  }
+
   async startSession(tabIds: string[]): Promise<string[]> {
     return requireElectronApi().auth.startSession(tabIds);
   }

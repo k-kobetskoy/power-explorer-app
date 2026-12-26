@@ -1,6 +1,6 @@
 import { Page, Route } from '@playwright/test';
 import { loadQuery, runSystemUserQuery, treeRow } from '../support/builder';
-import { editorText } from '../support/editor';
+import { editorText, setEditorText } from '../support/editor';
 import { CONNECT_WAIT, newTabOn } from '../support/environments';
 import { expect, refusedExternalLinks, test } from '../support/fixtures';
 import { QUERY_REQUEST, logRequests } from '../support/requests';
@@ -147,6 +147,145 @@ test.describe('PER-287 several tabs', () => {
     network.forgetRequests();
     await runSystemUserQuery(app, window);
     await wentOnlyTo(sandbox.environmentOrigins);
+    expect(await refusedExternalLinks(app), 'The app asked for an interactive sign-in').toBe(0);
+  });
+});
+
+test.describe('PER-293 reopening a closed tab', () => {
+  test.use({ disposableProfile: true });
+
+  const ROLES = '<fetch top="3"><entity name="role"><attribute name="name"/></entity></fetch>';
+  const UNPARSED = `${UNITS}\n<!-- not parsed`;
+
+  const menuButton = (window: Page) => window.getByRole('button', { name: 'Application menu' });
+  const menuItem = (window: Page, name: string) => window.getByRole('menuitem', { name: new RegExp(`^${name}`) });
+
+  async function expectQueries(window: Page, entities: string[]): Promise<void> {
+    await expect(tabs(window)).toHaveCount(entities.length);
+    for (const [index, entity] of entities.entries()) {
+      await tabs(window).nth(index).click();
+      await expect(treeRow(window, entity).first()).toBeVisible();
+      await expectEnvironment(window);
+    }
+  }
+
+  test('the key brings tabs back to their places with their queries, the last closed one first', async ({ app, window, sandbox }) => {
+    await expectEnvironment(window);
+    await loadQuery(app, window, USERS);
+    await newTabOn(window, sandbox.environmentUrl, 'first environment');
+    await loadQuery(app, window, UNITS);
+    await newTabOn(window, sandbox.environmentUrl, 'first environment');
+    await loadQuery(app, window, ROLES);
+
+    await tabs(window).nth(1).click();
+    await window.keyboard.press('Control+w');
+    await expect(tabs(window)).toHaveCount(2);
+
+    await window.keyboard.press('Control+Shift+T');
+
+    await expect(tabs(window)).toHaveCount(3);
+    await expect(tabs(window).nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(treeRow(window, 'businessunit').first()).toBeVisible();
+    await expect(window.locator('[data-tree]')).toBeFocused();
+    await expect(window.locator('.cdk-live-announcer-element')).toContainText('Reopened');
+    await expectQueries(window, ['systemuser', 'businessunit', 'role']);
+
+    await tabs(window).first().click();
+    for (const left of [2, 1]) {
+      await window.keyboard.press('Control+w');
+      await expect(tabs(window)).toHaveCount(left);
+    }
+    await window.keyboard.press('Control+w');
+    await expect(environmentName(window)).toHaveText('New tab');
+
+    await window.keyboard.press('Control+Shift+T');
+    // The empty "New tab" made room for it
+    await expect(tabs(window)).toHaveCount(1);
+    await expect(treeRow(window, 'role').first()).toBeVisible();
+    await window.keyboard.press('Control+Shift+T');
+    await expect(tabs(window)).toHaveCount(2);
+    await window.keyboard.press('Control+Shift+T');
+    await expect(tabs(window)).toHaveCount(3);
+    await expectQueries(window, ['systemuser', 'businessunit', 'role']);
+
+    // Nothing is left: the key does nothing, and one new tab is all that comes after it
+    await window.keyboard.press('Control+Shift+T');
+    await window.keyboard.press('Control+t');
+    await expect(tabs(window)).toHaveCount(4);
+    expect(await refusedExternalLinks(app), 'The app asked for an interactive sign-in').toBe(0);
+  });
+
+  test('the menu item works with the keyboard, is disabled with nothing to reopen and focuses the tab', async ({ app, window, sandbox }) => {
+    await expectEnvironment(window);
+    await loadQuery(app, window, USERS);
+
+    await menuButton(window).focus();
+    await window.keyboard.press('Enter');
+    await expect(menuItem(window, 'Reopen closed tab')).toHaveAttribute('aria-disabled', 'true');
+    await expect(menuItem(window, 'Reopen closed tab')).toBeFocused();
+    await window.keyboard.press('ArrowDown');
+    await expect(menuItem(window, 'Settings')).toBeFocused();
+    await window.keyboard.press('Escape');
+
+    await newTabOn(window, sandbox.environmentUrl, 'first environment');
+    await loadQuery(app, window, UNITS);
+    await window.keyboard.press('Control+w');
+    await expect(tabs(window)).toHaveCount(1);
+
+    await menuButton(window).focus();
+    await window.keyboard.press('Enter');
+    await expect(menuItem(window, 'Reopen closed tab')).toBeFocused();
+    await window.keyboard.press('Enter');
+
+    await expect(tabs(window)).toHaveCount(2);
+    await expect(treeRow(window, 'businessunit').first()).toBeVisible();
+    await expectEnvironment(window);
+    await expect(activeTab(window)).toBeFocused();
+  });
+
+  test('a number still being typed and text that was not parsed come back', async ({ app, window, sandbox }) => {
+    await expectEnvironment(window);
+    await newTabOn(window, sandbox.environmentUrl, 'first environment');
+    await loadQuery(app, window, USERS);
+    // The first row is the fetch node
+    await window.locator('.tree-row').first().click();
+    await window.locator('#root-top').fill('7');
+    await window.keyboard.press('Control+w');
+    await expect(tabs(window)).toHaveCount(1);
+
+    await window.keyboard.press('Control+Shift+T');
+    await expect(window.locator('.cm-content')).toContainText('top="7"');
+
+    await setEditorText(app, window, UNPARSED);
+    await window.keyboard.press('Control+w');
+    await expect(tabs(window)).toHaveCount(1);
+    await window.keyboard.press('Control+Shift+T');
+    await expect(window.locator('.cm-content')).toContainText('<!-- not parsed');
+    expect(await editorText(window)).toContain('businessunit');
+  });
+
+  test('a tab whose account has signed out comes back with its query and the sign-in bar', async ({ app, window, sandbox }) => {
+    await expectEnvironment(window);
+    await loadQuery(app, window, USERS);
+    await newTabOn(window, sandbox.environmentUrl, 'first environment');
+    // With its query the tab is not empty after the sign-out, so it stays
+    await loadQuery(app, window, UNITS);
+
+    await tabs(window).first().click();
+    await window.keyboard.press('Control+w');
+    await expect(tabs(window)).toHaveCount(1);
+    await signOut(window);
+
+    await window.keyboard.press('Control+Shift+T');
+
+    await expect(tabs(window)).toHaveCount(2);
+    await expect(tabs(window).first()).toHaveAttribute('aria-selected', 'true');
+    await expect(treeRow(window, 'systemuser').first()).toBeVisible();
+    const signInBar = window.locator('app-sign-in-bar');
+    await expect(signInBar).toContainText('Sign in to continue with', { timeout: CONNECT_WAIT });
+    await expect(signInBar).toContainText('@');
+    await expectEnvironment(window);
+    await expect(window.getByRole('dialog')).toHaveCount(0);
     expect(await refusedExternalLinks(app), 'The app asked for an interactive sign-in').toBe(0);
   });
 });

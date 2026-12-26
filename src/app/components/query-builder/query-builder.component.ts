@@ -14,7 +14,9 @@ import { UnparsedEditsService } from './services/unparsed-edits.service';
 import { ShortcutDispatcherService } from './services/shortcuts/shortcut-dispatcher.service';
 import { BrnToggle } from '@spartan-ng/brain/toggle';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBraces, lucideCheck, lucideCopy, lucideSquare, lucideSquareCheck, lucideX } from '@ng-icons/lucide';
+import { lucideBraces, lucideCheck, lucideCopy, lucideX } from '@ng-icons/lucide';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { HlmLabel } from '@spartan-ng/helm/label';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { EditorTextService } from './services/editor-text.service';
 import { NotificationService } from 'src/app/services/notification.service';
@@ -37,9 +39,11 @@ export const QUERY_BUILDER_COMPONENT_URL: string = '/querybuilder';
         ControlPanelComponent,
         BrnTabsImports,
         BrnToggle,
+        HlmCheckbox,
+        HlmLabel,
         NgIcon
     ],
-    providers: [provideIcons({ lucideBraces, lucideCheck, lucideCopy, lucideSquare, lucideSquareCheck, lucideX })]
+    providers: [provideIcons({ lucideBraces, lucideCheck, lucideCopy, lucideX })]
 })
 export class QueryBuilderComponent {
   selectedTabIndex = 0;

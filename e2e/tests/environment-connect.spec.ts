@@ -3,7 +3,7 @@ import * as path from 'path';
 import { Page } from '@playwright/test';
 import { FIRST_SESSION_ID } from '../../shared/sessions';
 import {
-  connectByUrl, connectFromRecent, connectTo, environmentLabel, openEnvironmentDialog, recentEntry
+  CONNECT_WAIT, connectByUrl, connectFromRecent, connectTo, environmentLabel, openEnvironmentDialog, recentEntry
 } from '../support/environments';
 import { expect, launchApp, refusedExternalLinks, test } from '../support/fixtures';
 import { environmentName, expectEnvironment, openSessionMenu } from '../support/tabs';
@@ -97,5 +97,48 @@ test.describe('PER-114 two connects in a row', () => {
     expect(keptAgain.success).toBe(true);
     await expect(environmentName(window)).toHaveText('Second in a row');
     expect(environmentLabel(savedEnvironmentUrl(profileDir))).toBe(environmentLabel(sandbox.secondEnvironmentUrl));
+  });
+});
+
+test.describe('PER-294 the bins of the recent environments while a connect runs', () => {
+  test.use({ disposableProfile: true });
+
+  test('no bin is shown at rest, and hover and keyboard focus show it as before', async ({ app, window, sandbox }) => {
+    test.skip(!sandbox.secondEnvironmentUrl, 'The e2e config has no "secondEnvironmentUrl".');
+    await expectEnvironment(window);
+    await connectTo(window, sandbox.secondEnvironmentUrl, 'second environment');
+
+    const dialog = await openEnvironmentDialog(window);
+    // The first environment is now a recent one that is not active, so it has a bin
+    const other = recentEntry(dialog, sandbox.environmentUrl);
+    const bin = other.getByRole('button', { name: /^Remove / });
+    const moveAway = () => window.mouse.move(5, 5);
+    await moveAway();
+    await expect(bin).toHaveCSS('opacity', '0');
+    await other.hover();
+    await expect(bin).toHaveCSS('opacity', '1');
+    await moveAway();
+    await bin.focus();
+    await expect(bin).toHaveCSS('opacity', '1');
+
+    // The requests of the main process wait until they are let go, so "Connecting…" stays
+    await app.evaluate(({ net }) => {
+      const send = net.fetch.bind(net);
+      let release: () => void;
+      const held = new Promise<void>(resolve => release = resolve);
+      (globalThis as unknown as { releaseFetch: () => void }).releaseFetch = () => release();
+      net.fetch = async (...request) => {
+        await held;
+        return send(...request);
+      };
+    });
+    await other.getByRole('button', { name: environmentLabel(sandbox.environmentUrl) }).click();
+    await expect(dialog.getByText('Connecting…')).toBeVisible();
+    await moveAway();
+    await expect(bin).toBeDisabled();
+    await expect(bin).toHaveCSS('opacity', '0');
+
+    await app.evaluate(() => (globalThis as unknown as { releaseFetch: () => void }).releaseFetch());
+    await expect(dialog).toHaveCount(0, { timeout: CONNECT_WAIT });
   });
 });
