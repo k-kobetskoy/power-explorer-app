@@ -323,6 +323,7 @@ The scenarios for PER-248:
 |---|---|---|
 | `form-parse-key.spec.ts`: Ctrl+Shift+Enter right after typing keeps a name in the Entity field of the entity and of a link-entity, and a value in the list of the In operator, which the fields apply on Enter or when they are left | PER-248 | metadata of `account` and `contact`, the test table `pet_category` (`scripts/test-schema/`) |
 | `form-parse-key.spec.ts`: Ctrl+Shift+Enter, Ctrl+Enter and Enter take the typed table `task` of a link-entity and of the entity, not a similar one, also with the pointer resting on another option; a typed column of an attribute too; Enter takes the option the arrows moved to | PER-266, PER-262 | metadata of `account` and `contact`, the list of tables |
+| `form-parse-key.spec.ts`: a list that opens under a resting pointer highlights no option and Enter keeps the typed text; a list that the arrows scroll under it keeps the highlight of the keys | PER-291 | metadata of `account` and `contact` |
 
 The scenarios for PER-245:
 
