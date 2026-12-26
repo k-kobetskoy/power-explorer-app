@@ -430,6 +430,25 @@ test.describe('PER-271 the clear button of a field of Between is an Undo step of
   });
 });
 
+test.describe('PER-292 Remove all of the extra values of Between is an Undo step of its own', () => {
+  test('one Undo brings back the extra values and keeps what was typed in From, the next one the old From', async ({ app, window }) => {
+    await openCondition(app, window,
+      '<condition attribute="numberofemployees" operator="between"><value>1</value><value>2</value><value>3</value></condition>');
+    const from = field(window, 'multi-value-first');
+    await expect(from).toBeVisible({ timeout: METADATA_WAIT });
+
+    await from.fill('555');
+    await expect.poll(() => renderedXml(window)).toContain('<value>555</value><value>2</value><value>3</value>');
+    await window.getByRole('button', { name: 'Remove all' }).click();
+    await expect.poll(() => renderedXml(window)).toContain('<value>555</value><value>2</value></condition>');
+
+    await pressHistory(window, 'undo');
+    await expect.poll(() => renderedXml(window)).toContain('<value>555</value><value>2</value><value>3</value>');
+    await pressHistory(window, 'undo');
+    await expect.poll(() => renderedXml(window)).toContain('<value>1</value><value>2</value><value>3</value>');
+  });
+});
+
 test.describe('PER-196 the values of In and Not In are picked from the options', () => {
   const chips = (window: Page) => window.locator('app-option-multi-select app-value-chips li');
   const option = (window: Page, name: string | RegExp) => window.getByRole('option', { name });
