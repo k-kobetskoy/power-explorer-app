@@ -215,3 +215,52 @@ test.describe('PER-291 an option that comes under a resting pointer is not highl
     }
   });
 });
+
+test.describe('PER-328, PER-329 the highlight of a list follows what the user sees', () => {
+  const options = (window: Page): Locator => window.locator('hlm-autocomplete-item');
+  const highlighted = (window: Page): Locator => window.locator('hlm-autocomplete-item[data-highlighted]');
+
+  async function typeColumn(app: ElectronApplication, window: Page): Promise<Locator> {
+    await open(app, window);
+    await treeRow(window, 'fullname').first().click();
+    const column = field(window, 'attribute-name');
+    await column.fill('');
+    await column.pressSequentially('a');
+    await expect(options(window).nth(20)).toBeAttached({ timeout: METADATA_WAIT });
+    return column;
+  }
+
+  test('after a wheel scroll Enter takes the option under the pointer', async ({ app, window }) => {
+    const column = await typeColumn(app, window);
+    const resting = options(window).nth(2);
+    await restOn(resting);
+    const first = await resting.getAttribute('data-value');
+    const box = await resting.boundingBox();
+    const pointer = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const underPointer = () => window.evaluate(({ x, y }) =>
+      document.elementFromPoint(x, y)?.closest('hlm-autocomplete-item')?.getAttribute('data-value'), pointer);
+
+    await window.mouse.wheel(0, 600);
+    await expect.poll(underPointer).not.toBe(first);
+    await window.waitForTimeout(POINTER_SETTLE);
+    const chosen = await underPointer();
+    await expect(highlighted(window)).toHaveAttribute('data-value', chosen);
+    await column.press('Enter');
+
+    await expect(column).toHaveValue(chosen);
+  });
+
+  test('a list opened again while it is closing has no highlight from before', async ({ app, window }) => {
+    const column = await typeColumn(app, window);
+    await restOn(options(window).nth(2));
+    // The pointer leaves the list, or it would highlight again as it moves
+    await window.mouse.move(0, 0);
+
+    await column.press('Escape');
+    await column.dispatchEvent('click');
+
+    await expect(options(window).nth(2)).toBeVisible();
+    await window.waitForTimeout(POINTER_SETTLE);
+    await expect(highlighted(window)).toHaveCount(0);
+  });
+});
