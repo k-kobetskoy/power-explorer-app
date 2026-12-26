@@ -43,7 +43,7 @@ export interface TabList {
 
 /** Opens, shows, hides and closes tabs in one place of the page. At most one tab is on screen. */
 export class QueryTabs {
-  private readonly tabs = new Set<QueryTab>();
+  private readonly tabs: QueryTab[] = [];
   private shown: QueryTab | null = null;
   private readonly changes = new BehaviorSubject<TabList>({ tabs: [], shown: null });
   readonly changes$: Observable<TabList> = this.changes.asObservable();
@@ -61,10 +61,11 @@ export class QueryTabs {
   /**
    * Creates a tab of a session and shows it, unless it is opened `hidden`. `overrides` replace providers of the tab.
    * With `stored` the screen is chosen once the session is read: the builder when it has an environment, the start
-   * screen when it has none. A `saved` tab comes back with its query, on the screen it had.
+   * screen when it has none. A `saved` tab comes back with its query, on the screen it had. `at` is the place of
+   * the tab among the others, the end without it.
    */
   open(sessionId: string, overrides: (Provider | EnvironmentProviders)[] = [], screen: ScreenName | 'stored' = 'builder',
-    { saved, hidden = false }: { saved?: SavedTab, hidden?: boolean } = {}): QueryTab {
+    { saved, hidden = false, at = this.tabs.length }: { saved?: SavedTab, hidden?: boolean, at?: number } = {}): QueryTab {
     if (!hidden && this.shown) this.hide(this.shown);
 
     const injector = createEnvironmentInjector([provideQueryTab(sessionId), overrides], this.parent);
@@ -86,7 +87,7 @@ export class QueryTabs {
 
     const page = this.outlet.createComponent(QueryTabPageComponent, { environmentInjector: injector });
     const tab = new QueryTab(sessionId, injector, page);
-    this.tabs.add(tab);
+    this.tabs.splice(at, 0, tab);
     if (hidden) {
       // Before the first change detection: nothing of the page is made, and nothing asks for data, until it is shown
       this.outlet.detach(this.outlet.indexOf(page.hostView));
@@ -99,7 +100,7 @@ export class QueryTabs {
 
   /** Puts a hidden tab back on screen with its focus and scroll positions; the one on screen is hidden first. */
   show(tab: QueryTab): void {
-    if (tab === this.shown || !this.tabs.has(tab)) return;
+    if (tab === this.shown || !this.tabs.includes(tab)) return;
     if (this.shown) this.hide(this.shown);
 
     this.outlet.insert(tab.page.hostView);
@@ -108,10 +109,11 @@ export class QueryTabs {
     // The view was not checked while it was away: bring it up to date before anything is measured or focused
     tab.page.changeDetectorRef.detectChanges();
 
-    const focus = tab.focused?.isConnected
-      ? tab.focused
-      : tab.element.querySelector<HTMLElement>('[data-autofocus]') ?? tab.element.querySelector<HTMLElement>('[data-tree]');
-    if (focus) focusKeepingListClosed(focus);
+    if (tab.focused?.isConnected) {
+      focusKeepingListClosed(tab.focused);
+    } else {
+      focusStart(tab);
+    }
     for (const { element, top, left } of tab.scrolled) {
       element.scrollTop = top;
       element.scrollLeft = left;
@@ -144,7 +146,9 @@ export class QueryTabs {
 
   /** Destroys the tab: its view, its dialogs, its requests and its listeners. */
   close(tab: QueryTab): void {
-    if (!this.tabs.delete(tab)) return;
+    const index = this.tabs.indexOf(tab);
+    if (index < 0) return;
+    this.tabs.splice(index, 1);
     if (tab === this.shown) this.shown = null;
 
     tab.injector.get(TabActivity).setActive(false);
@@ -158,6 +162,12 @@ export class QueryTabs {
   closeAll(): void {
     [...this.tabs].forEach(tab => this.close(tab));
   }
+}
+
+/** Puts the focus where a tab starts */
+export function focusStart(tab: QueryTab): void {
+  const start = tab.element.querySelector<HTMLElement>('[data-autofocus]') ?? tab.element.querySelector<HTMLElement>('[data-tree]');
+  if (start) focusKeepingListClosed(start);
 }
 
 /** They live on the body, so they would stay over the next tab. Both close on Escape */

@@ -24,8 +24,9 @@ describe('AppMenuComponent', () => {
     fixture.detectChanges();
   };
 
-  const menuItem = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('[hlmDropdownMenu] button'))
-    .find(button => button.textContent.includes(label))!;
+  const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>('[hlmDropdownMenu] [role="menuitem"]'));
+
+  const menuItem = (label: string) => menuItems().find(item => item.textContent.includes(label))!;
 
   const mod = (): KeyboardEventInit => isMacPlatform() ? { metaKey: true } : { ctrlKey: true };
 
@@ -57,15 +58,50 @@ describe('AppMenuComponent', () => {
     localStorage.removeItem(SHORTCUT_KEYS_STORAGE_KEY);
   });
 
-  it('has only the Settings and About items', () => {
+  it('has Reopen closed tab, Settings and About', () => {
     openMenu();
 
-    const items = Array.from(document.querySelectorAll('[hlmDropdownMenu] button')).map(b => b.textContent.trim());
+    const items = menuItems().map(item => item.textContent.trim());
 
-    expect(items.length).toBe(2);
-    expect(items[0]).toContain('Settings');
-    expect(items[0]).toContain(isMacPlatform() ? 'Cmd+,' : 'Ctrl+,');
-    expect(items[1]).toBe('About');
+    expect(items.length).toBe(3);
+    expect(items[0]).toContain('Reopen closed tab');
+    expect(items[0]).toContain(isMacPlatform() ? 'Cmd+Shift+T' : 'Ctrl+Shift+T');
+    expect(items[1]).toContain('Settings');
+    expect(items[1]).toContain(isMacPlatform() ? 'Cmd+,' : 'Ctrl+,');
+    expect(items[2]).toBe('About');
+  });
+
+  it('asks to reopen only when there is a closed tab (PER-293)', () => {
+    const reopened = vi.fn();
+    fixture.componentInstance.reopenTab.subscribe(reopened);
+    openMenu();
+
+    expect(menuItem('Reopen closed tab').getAttribute('aria-disabled')).toBe('true');
+    menuItem('Reopen closed tab').click();
+    expect(reopened).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('canReopen', true);
+    fixture.detectChanges();
+
+    expect(menuItem('Reopen closed tab').getAttribute('aria-disabled')).toBeNull();
+    menuItem('Reopen closed tab').click();
+    expect(reopened).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the keyboard focus into the menu when its first item is disabled (PER-293)', () => {
+    const press = (element: Element, key: string, keyCode: number) => {
+      element.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+    menuButton().focus();
+
+    press(menuButton(), 'Enter', 13);
+
+    expect(document.activeElement).toBe(menuItem('Reopen closed tab'));
+
+    press(document.activeElement!, 'ArrowDown', 40);
+
+    expect(document.activeElement).toBe(menuItem('Settings'));
   });
 
   it('shows the key of Settings that the user has chosen, and none when it has no key (PER-126)', () => {

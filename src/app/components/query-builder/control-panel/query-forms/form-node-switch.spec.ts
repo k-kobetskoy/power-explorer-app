@@ -223,8 +223,8 @@ describe('Query forms when the selected node changes', () => {
       settle();
       const option = Array.from(document.querySelectorAll<HTMLElement>('hlm-autocomplete-item'))
         .find(element => element.textContent.trim().startsWith('city'));
-      // The pointer enters the option before it clicks, which is what makes it the active one
-      option!.dispatchEvent(new MouseEvent('mouseenter'));
+      // The pointer moves onto the option before it clicks, which is what makes it the active one
+      option!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
       option!.click();
       settle();
 

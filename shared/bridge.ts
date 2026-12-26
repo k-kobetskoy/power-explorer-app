@@ -31,6 +31,7 @@ export type IpcChannel =
     | 'getAccounts'
     | 'useAccount'
     | 'closeSession'
+    | 'reopenSession'
     | 'startSession'
     | 'getEnvironmentModels'
     | 'deleteEnvironmentModel'
@@ -77,6 +78,7 @@ export interface ElectronAuthAPI {
     getToken: (sessionId: string, environmentModel: EnvironmentModel) => Promise<TokenResponse>;
     logout: (sessionId: string) => Promise<GenericResponse>;
     closeSession: (sessionId: string) => Promise<GenericResponse>;
+    reopenSession: (sessionId: string) => Promise<GenericResponse>;
     startSession: (tabIds: string[]) => Promise<string[]>;
     getActiveAccount: (sessionId: string) => Promise<AccountInfo | null>;
 }

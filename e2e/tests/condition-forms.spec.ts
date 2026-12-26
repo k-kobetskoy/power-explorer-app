@@ -1,5 +1,5 @@
 import { Locator, Page } from '@playwright/test';
-import { chooseOption, field, loadQuery, nodeRow, selectRow, toast, treeRow } from '../support/builder';
+import { chooseOption, field, loadQuery, nodeRow, pressHistory, selectRow, toast, treeRow } from '../support/builder';
 import { editorText, withoutWhitespace } from '../support/editor';
 import { expect, test } from '../support/fixtures';
 
@@ -218,7 +218,7 @@ test.describe('PER-145 the values of a condition as chips', () => {
     const tooltip = window.getByRole('tooltip').filter({ hasText: long });
     await expect(tooltip).toBeVisible();
     const box = await tooltip.boundingBox();
-    const viewportWidth = await window.evaluate(() => window.innerWidth);
+    const viewportWidth = await window.evaluate(() => globalThis.innerWidth);
     // 320 px of text and 12 px of padding on each side
     expect(box.width).toBeLessThanOrEqual(350);
     expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth);
@@ -403,9 +403,9 @@ test.describe('PER-271 the clear button of a field of Between is an Undo step of
       await expect(input(window)).toHaveValue('');
       await expect(input(window)).toBeFocused();
 
-      await window.getByTestId('undo').click();
+      await pressHistory(window, 'undo');
       await expect.poll(() => renderedXml(window)).toContain(typed);
-      await window.getByTestId('undo').click();
+      await pressHistory(window, 'undo');
       await expect.poll(() => renderedXml(window)).toContain('<value>1</value><value>9</value>');
     });
   }
@@ -427,6 +427,25 @@ test.describe('PER-271 the clear button of a field of Between is an Undo step of
     await expect(from).toHaveValue('');
     await expect(from).toBeFocused();
     await expect(window.locator('app-multi-value-form .fl-invalid')).toHaveCount(0);
+  });
+});
+
+test.describe('PER-292 Remove all of the extra values of Between is an Undo step of its own', () => {
+  test('one Undo brings back the extra values and keeps what was typed in From, the next one the old From', async ({ app, window }) => {
+    await openCondition(app, window,
+      '<condition attribute="numberofemployees" operator="between"><value>1</value><value>2</value><value>3</value></condition>');
+    const from = field(window, 'multi-value-first');
+    await expect(from).toBeVisible({ timeout: METADATA_WAIT });
+
+    await from.fill('555');
+    await expect.poll(() => renderedXml(window)).toContain('<value>555</value><value>2</value><value>3</value>');
+    await window.getByRole('button', { name: 'Remove all' }).click();
+    await expect.poll(() => renderedXml(window)).toContain('<value>555</value><value>2</value></condition>');
+
+    await pressHistory(window, 'undo');
+    await expect.poll(() => renderedXml(window)).toContain('<value>555</value><value>2</value><value>3</value>');
+    await pressHistory(window, 'undo');
+    await expect.poll(() => renderedXml(window)).toContain('<value>1</value><value>2</value><value>3</value>');
   });
 });
 

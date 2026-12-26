@@ -214,6 +214,7 @@
 }
 
 .strip-button,
+app-theme-menu,
 app-menu {
   flex: none;
 }
@@ -232,7 +233,7 @@ app-menu {
   font-size: 16px;
 }
 
-app-menu {
+app-theme-menu {
   margin-left: auto;
 }
 

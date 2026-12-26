@@ -32,10 +32,8 @@ h1 {
   font-weight: var(--font-weight-semibold);
 }
 
-h2 {
-  font-size: 18px;
+.about-content h1 {
   margin-bottom: 20px;
-  font-weight: var(--font-weight-medium);
 }
 
 p {
@@ -44,6 +42,12 @@ p {
   line-height: 1.5;
   letter-spacing: 0.01em;
   font-size: 0.95rem !important;
+}
+
+.website-link {
+  margin-top: 4px;
+  /* .about-content asks for a font that is not loaded (PER-324) */
+  font-family: var(--font-sans);
 }
 
 .questions-section {
@@ -69,6 +73,20 @@ p {
   background-color: var(--background);
   border-radius: 8px;
   cursor: pointer;
+  /* Grey until used, so the website button stays the main link */
+  filter: grayscale(1);
+  transition: filter 150ms;
+}
+
+.social-icon:hover,
+.social-icon:focus-within {
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .social-icon {
+    transition: none;
+  }
 }
 
 .square-icon:nth-child(1) {
@@ -84,8 +102,7 @@ p {
 }
 
 .dialog-footer {
-  display: flex;
-  justify-content: space-between;
+  text-align: right;
   font-size: 14px;
   color: var(--muted-foreground);
   margin-top: 30px;

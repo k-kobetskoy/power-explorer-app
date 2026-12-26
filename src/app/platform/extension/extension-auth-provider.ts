@@ -16,7 +16,7 @@ import { signInThroughWindow } from './sign-in-window';
 
 // The public client of the desktop app (electron/auth-handler.ts), with the same kind of localhost redirect
 const AUTHORITY = 'https://login.microsoftonline.com/organizations/oauth2/v2.0';
-// Entra ignores the port of a localhost redirect
+// Entra ignores the port of a localhost redirect, but the host permission in extension/manifest.json names it
 const REDIRECT_URI = 'http://localhost:47615/';
 // One key each: a shared map would lose an update when two are written at the same time
 const ACCOUNT_PREFIX = 'account:';
@@ -123,6 +123,10 @@ export class ExtensionAuthProvider extends AuthProvider implements SessionPlatfo
 
   closeSession(sessionId: string): Promise<void> {
     return this.sessions.close(sessionId);
+  }
+
+  reopenSession(sessionId: string): Promise<void> {
+    return this.sessions.reopen(sessionId);
   }
 
   /** A second page (a duplicated browser tab) must not take the sessions of the first one */

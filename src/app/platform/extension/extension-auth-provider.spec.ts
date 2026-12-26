@@ -1,5 +1,6 @@
 import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import manifest from '../../../../extension/manifest.json';
 import { DISCOVERY_ORIGIN } from '../../../../shared/discovery';
 import { EnvironmentModel } from '../../models/environment-model';
 import { SessionAccount } from '../auth-provider';
@@ -140,6 +141,15 @@ describe('ExtensionAuthProvider', () => {
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(request.get('code_verifier')!));
       expect(authorize.get('code_challenge'))
         .toBe(btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+    });
+
+    it('redirects to an address the manifest gives access to', async () => {
+      approveSignIn();
+      tokenAnswers.push(tokens('1'));
+
+      await provider.login('first', environment);
+
+      expect(manifest.host_permissions).toContain(`${windowParams().get('redirect_uri')}*`);
     });
 
     it('uses the oid alone when the ID token has no tid', async () => {
@@ -400,6 +410,16 @@ describe('ExtensionAuthProvider', () => {
 
       expect(Object.keys(chrome.sessionData)).toEqual(['account:oid-0.tid']);
       expect(chrome.localData).toEqual({});
+    });
+
+    it('puts the account and the environment of a reopened session back (PER-293)', async () => {
+      signedIn();
+      const stored = { ...chrome.localData };
+
+      await Promise.all([provider.closeSession('first'), provider.reopenSession('first')]);
+
+      expect(Object.keys(stored)).toEqual(expect.arrayContaining(['session:first', 'environment:first']));
+      expect(chrome.localData).toEqual(stored);
     });
 
     it('runs the sign-ins of two sessions side by side', async () => {

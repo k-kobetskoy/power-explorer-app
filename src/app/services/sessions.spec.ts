@@ -1,6 +1,6 @@
 import { DISCOVERY_ORIGIN } from '../../../shared/discovery';
 import {
-  FIRST_SESSION_ID, SessionManager, SessionPlatform, SessionRecord, SignInOptions, SignedInAccount,
+  FIRST_SESSION_ID, MAX_CLOSED_TABS, SessionManager, SessionPlatform, SessionRecord, SignInOptions, SignedInAccount,
   isSessionId, migratedSessions, toSessionRecords
 } from '../../../shared/sessions';
 import type { EnvironmentModel } from '../../../shared/types';
@@ -470,6 +470,78 @@ describe('session rules', () => {
     platform.records.push({ id: 'first', environment: { ...environment('one'), url: 'https://example.com' } });
 
     expect(await sessions.activeEnvironment('first')).toBeNull();
+  });
+
+  describe('reopening a closed session (PER-293)', () => {
+    it('puts its record back', async () => {
+      session('first', 'ann', 'one');
+      const record = recordOf('first');
+
+      await sessions.close('first');
+      await sessions.reopen('first');
+
+      expect(platform.records).toEqual([record!]);
+      expect(platform.signIns).toEqual([]);
+    });
+
+    it('does not have to wait for the close', async () => {
+      session('first', 'ann', 'one');
+      session('second', 'bob', 'two');
+
+      await Promise.all([
+        sessions.close('first'), sessions.close('second'), sessions.reopen('second'), sessions.reopen('first')
+      ]);
+
+      expect(platform.records.map(record => record.id)).toEqual(['second', 'first']);
+    });
+
+    it('names the account that signed out meanwhile, and a token needs a sign-in', async () => {
+      platform.accounts = [account('ann')];
+      for (const id of ['first', 'second']) {
+        platform.records.push({
+          id, accountId: 'ann', accountName: 'ann', username: 'ann@example.com', environment: environment('one')
+        });
+      }
+
+      await sessions.close('first');
+      await sessions.logout('second');
+      await sessions.reopen('first');
+
+      expect(accountNames()).toEqual([]);
+      expect(await sessions.activeAccount('first')).toEqual(account('ann'));
+      expect(await sessions.activeEnvironment('first')).toEqual(environment('one'));
+      expect(await sessions.getToken('first', environment('one'))).toEqual({ success: false, loginRequired: true });
+    });
+
+    it('keeps the last 10 closed ones', async () => {
+      const ids = Array.from({ length: MAX_CLOSED_TABS + 1 }, (_, index) => `tab-${index}`);
+      ids.forEach(id => session(id, 'ann', 'one'));
+      for (const id of ids) {
+        await sessions.close(id);
+      }
+
+      for (const id of ids) {
+        await sessions.reopen(id);
+      }
+
+      expect(MAX_CLOSED_TABS).toBe(10);
+      expect(platform.records.map(record => record.id)).toEqual(ids.slice(1));
+    });
+
+    it('changes nothing for an id that is not kept', async () => {
+      session('first', 'ann', 'one');
+      session('second', 'bob', 'two');
+      await sessions.close('first');
+      await sessions.reopen('first');
+      const records = [...platform.records];
+
+      await sessions.reopen('first');
+      await sessions.reopen('unknown');
+      await sessions.reopen('a b');
+
+      expect(platform.records).toEqual(records);
+      expect(platform.events).toEqual([]);
+    });
   });
 
   describe('using a signed-in account', () => {

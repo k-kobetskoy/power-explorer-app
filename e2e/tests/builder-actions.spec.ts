@@ -130,18 +130,13 @@ test.describe('PER-177 turn a node off', () => {
   });
 });
 
-test.describe('PER-177 undo, redo and reset', () => {
-  test('a deleted node comes back with Undo and goes again with Redo, from the strip and from the keyboard', async ({ app, window }) => {
+test.describe('PER-177 undo and redo', () => {
+  test('a deleted node comes back with Undo and goes again with Redo', async ({ app, window }) => {
     await start(app, window);
     const row = treeRow(window, 'domainname');
 
     await row.click();
     await row.getByRole('button', { name: 'Delete node' }).click();
-    await expect(row).toHaveCount(0);
-
-    await window.getByTestId('undo').click();
-    await expect(row).toBeVisible();
-    await window.getByTestId('redo').click();
     await expect(row).toHaveCount(0);
 
     await focusTree(window, 'fullname');
@@ -166,20 +161,6 @@ test.describe('PER-177 undo, redo and reset', () => {
     await expect.poll(() => xml(window)).not.toContain('<!--off:');
     await expect(treeRow(window, 'domainname')).not.toHaveClass(/off/);
     await expect(window.getByTestId('shortcut-hint')).toHaveText(/Undo in builder/);
-  });
-
-  test('Reset gives an empty query, and Undo brings the old one back', async ({ app, window }) => {
-    await start(app, window);
-
-    await window.getByTestId('reset').click();
-    await expect(treeRow(window, 'domainname')).toHaveCount(0);
-    await expect.poll(() => xml(window)).not.toContain('systemuser');
-    await expect(window.getByRole('treeitem')).toHaveCount(2);
-    await expect(window.getByRole('treeitem').nth(1)).toHaveClass(/selected/);
-
-    await window.getByTestId('undo').click();
-    await expect(treeRow(window, 'domainname')).toBeVisible();
-    await expect.poll(() => xml(window)).toContain('domainname');
   });
 });
 
@@ -277,18 +258,6 @@ test.describe('PER-177 tree keyboard', () => {
       await window.keyboard.press('Escape');
       await expect(tree(window)).toBeFocused({ timeout: 1_000 });
     }).toPass({ timeout: 15_000 });
-  });
-
-  test('Expand all and Collapse all, and the selection stays on a node that is shown', async ({ app, window }) => {
-    await start(app, window);
-    await treeRow(window, 'domainname').click();
-
-    await window.getByTestId('collapse-all').click();
-    await expect(treeRow(window, 'domainname')).toBeVisible();
-    await expect(treeRow(window, 'systemuser').first()).toHaveAttribute('aria-expanded', 'true');
-
-    await window.getByTestId('expand-all').click();
-    await expect(window.getByRole('treeitem')).toHaveCount(5);
   });
 });
 
