@@ -47,6 +47,8 @@ const notAccepted = (operator: string, value: string, problem: string, ...column
   eachRejected('value', columns.map(column => [`attribute="${column}" operator="${operator}" value="${value}"`, `'${value}' is ${problem}.`]));
 
 const onContact = (body: string) => entityOf('contact', filter(body));
+/** A link for inside contactLink(): the table of that one is contact, which has no primarycontactid. */
+const innerLink = (attributes: string) => link(`name="contact" from="contactid" to="contactid" ${attributes}`);
 
 export const CONDITION_RULES: RuleCases[] = [
   {
@@ -311,12 +313,12 @@ export const CONDITION_RULES: RuleCases[] = [
         },
         {
           name: `a link inside a link of type ${type}, named from outside the links`,
-          xml: account(contactLink(`alias="a" link-type="${type}"`, contactLink('alias="b"')) + filter(compare('name', 'b.fullname'))),
+          xml: account(contactLink(`alias="a" link-type="${type}"`, innerLink('alias="b"')) + filter(compare('name', 'b.fullname'))),
           expected: conditionError('valueof', ONLY_FILTERS('b'))
         },
         {
           name: `a link of type ${type} under another link, named from outside the links`,
-          xml: account(contactLink('alias="a"', contactLink(`alias="b" link-type="${type}"`)) + filter(compare('name', 'b.fullname'))),
+          xml: account(contactLink('alias="a"', innerLink(`alias="b" link-type="${type}"`)) + filter(compare('name', 'b.fullname'))),
           expected: conditionError('valueof', ONLY_FILTERS('b'))
         },
         {
