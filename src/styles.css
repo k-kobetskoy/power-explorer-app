@@ -297,7 +297,6 @@
 
 /* Layout components. Not named "container": Tailwind has a utility of that name that caps the width per breakpoint */
 .app-container {
-  min-width: var(--min-width);
   width: var(--width);
   min-height: var(--min-height);
   height: var(--height);
@@ -343,11 +342,17 @@ router-outlet {
   display: none !important;
 }
 
+/* The tab strip above takes the width of the window; a narrower window scrolls the page of the tab alone */
 .tab-page {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+  overflow-x: auto;
+}
+
+.tab-page > * {
+  min-width: var(--min-width);
 }
 
 /* What a tab shows: the start screen, or the query builder, hidden while the start screen is on */
@@ -379,17 +384,6 @@ app-button, app-custom-button {
 /* Tooltips respect new lines: the tree shows the validation errors of a node one per line */
 [role='tooltip'] {
   white-space: pre-line;
-}
-
-/* Media queries */
-@media (max-width: 960px) {
-  body {
-    overflow-x: auto;
-  }
-
-  .main-section {
-    width: auto;
-  }
 }
 
 /*
