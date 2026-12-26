@@ -129,7 +129,7 @@
                     @let suggestion = aliasSuggestion$ | async;
                     @if (!attributeForm.value.alias && suggestion) {
                       <hlm-input-group-addon align="inline-end" class="max-w-[75%]">
-                        <button hlmInputGroupButton size="xs" variant="secondary" type="button" class="max-w-full truncate" [title]="'Use ' + suggestion" (click)="useSuggestedAlias(suggestion)">
+                        <button hlmInputGroupButton size="xs" variant="outline" type="button" class="max-w-full truncate" [title]="'Use ' + suggestion" (click)="useSuggestedAlias(suggestion)">
                           <span class="truncate">Use {{ suggestion }}</span>
                         </button>
                       </hlm-input-group-addon>
