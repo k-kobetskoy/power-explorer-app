@@ -25,15 +25,14 @@
               <button brnTabsTrigger="result" type="button" class="view-tab">Result</button>
             </div>
             @if (selectedTabIndex === 1) {
-              <!-- Formatted values belongs to Result: it is attached to the selected tab -->
-              <button brnToggle type="button" class="view-option" aria-label="Formatted values"
-                [state]="viewOptions.showFormattedValues ? 'on' : 'off'"
-                (stateChange)="resultTable.setShowFormattedValues($event === 'on')">
-                <ng-icon [name]="viewOptions.showFormattedValues ? 'lucideSquareCheck' : 'lucideSquare'" size="16" aria-hidden="true" />
-                <span class="view-option-label" aria-hidden="true">
-                  <span class="label-long">Formatted values</span><span class="label-short">Formatted</span>
-                </span>
-              </button>
+              <div class="view-option">
+                <hlm-checkbox inputId="formatted-values"
+                  [checked]="viewOptions.showFormattedValues" (checkedChange)="resultTable.setShowFormattedValues($event)" />
+                <!-- A narrow panel hides " values" only from the eye: the accessible name stays -->
+                <label hlmLabel class="view-option-label" for="formatted-values">
+                  <span>Formatted<span class="view-option-rest"> values</span></span>
+                </label>
+              </div>
             }
           </div>
           @if (selectedTabIndex === 0) {

@@ -54,11 +54,42 @@ export function formatDuration(ms) {
 /** What a child of a queue entry gets in its environment: it must not queue again behind its own parent. */
 export const HELD_ENV = { E2E_QUEUE_HELD: '1' };
 
+export const TIMEOUT_EXIT_CODE = 124;
+const DEFAULT_TEST_TIMEOUT_MINUTES = 20;
+// setTimeout fires after 1 ms when the delay is larger than this
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
+/** E2E_TEST_TIMEOUT_MINUTES, or 20 minutes. */
+export function testTimeoutMs(env = process.env) {
+  const minutes = Number(env.E2E_TEST_TIMEOUT_MINUTES);
+  return Math.min((minutes > 0 ? minutes : DEFAULT_TEST_TIMEOUT_MINUTES) * 60_000, MAX_TIMER_DELAY_MS);
+}
+
+function killTree(pid) {
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(pid), '/T', '/F']);
+    return;
+  }
+  // Playwright gives the browser a process group of its own, so follow the parent ids
+  const rows = spawnSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' })
+    .stdout.trim()
+    .split('\n')
+    .map(line => line.trim().split(/\s+/).map(Number));
+  const tree = [pid];
+  for (let i = 0; i < tree.length; i++) tree.push(...rows.filter(([, parent]) => parent === tree[i]).map(([id]) => id));
+  for (const id of tree) {
+    try {
+      process.kill(id, 'SIGKILL');
+    } catch {}
+  }
+}
+
 /**
  * Runs a shell command and resolves with its exit code. It does not block the event loop, so the queue
- * entry of this process keeps answering the processes that wait behind it.
+ * entry of this process keeps answering the processes that wait behind it. A command that runs longer
+ * than `timeoutMs` is stopped with everything it started and resolves with TIMEOUT_EXIT_CODE.
  */
-export function runCommand(command, env = process.env) {
+export function runCommand(command, env = process.env, { timeoutMs, onTimeout } = {}) {
   return new Promise(resolve => {
     const child = spawn(command, { cwd: REPO_ROOT, stdio: 'inherit', shell: true, env });
     // Ctrl+C reaches the child from the console too. Wait for it, so the queue entry is held until then.
@@ -69,10 +100,19 @@ export function runCommand(command, env = process.env) {
     };
     process.on('SIGINT', ignore);
     process.on('SIGTERM', stop);
+    let timedOut = false;
+    const timer =
+      timeoutMs &&
+      setTimeout(() => {
+        timedOut = true;
+        onTimeout?.();
+        killTree(child.pid);
+      }, timeoutMs);
     const finish = code => {
+      clearTimeout(timer);
       process.off('SIGINT', ignore);
       process.off('SIGTERM', stop);
-      resolve(code);
+      resolve(timedOut ? TIMEOUT_EXIT_CODE : code);
     };
     child.on('error', error => {
       console.error(`[e2e] Could not start "${command}": ${error.message}`);

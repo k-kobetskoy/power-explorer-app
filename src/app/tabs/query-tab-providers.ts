@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { EnvironmentProviders, Provider } from '@angular/core';
 import { BrnDialogService } from '@spartan-ng/brain/dialog';
 import { BrnOverlayService } from '@spartan-ng/brain/overlay';
@@ -120,7 +120,7 @@ export const QUERY_TAB_SERVICES: Provider[] = [
 export function provideQueryTab(sessionId: string): (Provider | EnvironmentProviders)[] {
   return [
     { provide: SESSION_ID, useValue: sessionId },
-    provideHttpClient(withXhr(), withInterceptors([authHttpInterceptor])),
+    provideHttpClient(withFetch(), withInterceptors([authHttpInterceptor])),
     ...QUERY_TAB_SERVICES
   ];
 }

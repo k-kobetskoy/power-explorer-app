@@ -17,7 +17,7 @@ import { BuilderUiEventsService } from '../services/builder-ui-events.service';
 import { keysLabel, isMacPlatform, tooltipWithKeys } from '../services/shortcuts/shortcut-table';
 import { ShortcutKeysService } from '../services/shortcuts/shortcut-keys.service';
 import { BuilderCommandsService } from '../services/builder-commands.service';
-import { BuilderStripComponent } from '../builder-strip/builder-strip.component';
+import { PaneIndicatorComponent } from '../pane-indicator/pane-indicator.component';
 import { QueryStore } from '../store/query-store';
 import { BuilderState } from '../core/command';
 import { RowMenu, TreeRow, rowMenuOf, treeRowsOf } from './tree-rows';
@@ -41,7 +41,7 @@ const NODE_ICONS: Record<string, string> = {
     providers: [provideIcons(STATUS_ICONS), provideIcons({ lucideArrowDown, lucideArrowUp, lucideCopyPlus, lucideEllipsis, lucideEye, lucideEyeOff, lucideListPlus, lucideX })],
     imports: [
     HlmTooltip,
-        BuilderStripComponent,
+        PaneIndicatorComponent,
         CdkContextMenuTrigger,
         HlmDropdownMenuImports,
         NgIcon,

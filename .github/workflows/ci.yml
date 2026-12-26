@@ -3,12 +3,12 @@ name: CI
 on:
   push:
     branches:
+      - 'main'
       - 'release/**'
-      - 'new-data-model'
   pull_request:
     branches:
+      - 'main'
       - 'release/**'
-      - 'new-data-model'
 
 concurrency:
   group: ci-${{ github.ref }}

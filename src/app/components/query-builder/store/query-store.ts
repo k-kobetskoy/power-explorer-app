@@ -36,7 +36,7 @@ export class QueryStore implements OnDestroy {
   private readonly startTree = this.current.tree;
   /** Nodes made by "add" whose form was not closed yet: the form does not show their missing values. */
   private readonly newNodes = new Set([this.current.selectedId]);
-  private readonly history = new QueryHistory(this.current);
+  private readonly history = new QueryHistory();
   private readonly subject = new BehaviorSubject<BuilderState>(this.current);
   private readonly availability$ = new BehaviorSubject({ canUndo: false, canRedo: false });
   private publishing = false;
