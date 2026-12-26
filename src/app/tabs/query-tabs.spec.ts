@@ -1,5 +1,6 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Dialog } from '@angular/cdk/dialog';
+import { FetchBackend, HttpErrorResponse, HttpRequest } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, Type, ViewChild, ViewContainerRef } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
@@ -8,7 +9,7 @@ import { EditorView } from '@codemirror/view';
 import { BrnDialogService } from '@spartan-ng/brain/dialog';
 import { BrnOverlayService } from '@spartan-ng/brain/overlay';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { NEVER, Subject } from 'rxjs';
+import { NEVER, Subject, switchMap, throwError, timer } from 'rxjs';
 import { appConfig } from '../app.config';
 import { setAttribute } from '../components/query-builder/core/field-commands';
 import { render } from '../components/query-builder/core/render';
@@ -105,6 +106,16 @@ function fakeSession(name: string) {
 }
 
 type FakeSession = ReturnType<typeof fakeSession>;
+
+/**
+ * For the tabs that the query builder page opens itself. Such a tab has its own `HttpClient` with the real backend,
+ * and the testing backend of the page does not reach it. Their requests fail as if the host did not answer.
+ */
+function keepTabRequestsOffTheNetwork(): void {
+  const noAnswer = (request: HttpRequest<unknown>) =>
+    timer(0).pipe(switchMap(() => throwError(() => new HttpErrorResponse({ status: 0, url: request.urlWithParams }))));
+  vi.spyOn(FetchBackend.prototype, 'handle').mockImplementation(noAnswer);
+}
 
 interface OpenTab {
   tab: QueryTab;
@@ -692,6 +703,7 @@ describe('QueryTabs', () => {
     let auth: object;
 
     beforeEach(async () => {
+      keepTabRequestsOffTheNetwork();
       session = fakeSession('route');
       closed = [];
       reopened = [];
@@ -1129,6 +1141,7 @@ describe('QueryTabs', () => {
     let signInCompleted$: Subject<string>;
 
     beforeEach(() => {
+      keepTabRequestsOffTheNetwork();
       session = fakeSession('route');
       withAccount = new Set(['route']);
       withEnvironment = new Set(['route']);

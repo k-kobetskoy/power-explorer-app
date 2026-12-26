@@ -1,11 +1,13 @@
 // Runs tsc with strictNullChecks over the code (tsconfig.strict.json) and over the specs
-// (tsconfig.strict.spec.json), and fails on any error. Every *.ts file in src/app is checked.
+// (tsconfig.strict.spec.json), and type checks e2e/. Fails on any error. Every *.ts file in src/app is checked.
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
 const CONFIGS = [
   'tsconfig.strict.json',
   'tsconfig.strict.spec.json',
+  // Not strict: this is the only type check of the e2e tests, as Playwright runs them without one
+  'e2e/tsconfig.json',
 ];
 
 const root = path.resolve(__dirname, '..');
@@ -75,4 +77,4 @@ if (strictErrors.size > 0) {
   fail(`${strictErrors.size} error(s)`);
 }
 
-console.log('check:strict passed for all files in src/app, specs included.');
+console.log('check:strict passed for all files in src/app, specs included, and for e2e/.');

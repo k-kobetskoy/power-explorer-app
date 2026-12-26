@@ -178,7 +178,7 @@ describe('Entity form (the name field)', () => {
       { logicalName: 'pet_contact', displayName: 'Pet', entitySetName: 'pet_contacts', primaryIdAttribute: 'pet_contactid' };
 
     const hover = (logicalName: string) => {
-      document.querySelector(`hlm-autocomplete-item[data-entity-option="${logicalName}"]`)!.dispatchEvent(new MouseEvent('mouseenter'));
+      document.querySelector(`hlm-autocomplete-item[data-entity-option="${logicalName}"]`)!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
       settle();
     };
 

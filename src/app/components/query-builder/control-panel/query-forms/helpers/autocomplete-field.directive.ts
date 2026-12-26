@@ -1,4 +1,4 @@
-import { DestroyRef, Directive, DoCheck, ElementRef, HostListener, Input, OnChanges, effect, inject, untracked } from '@angular/core';
+import { DestroyRef, Directive, DoCheck, ElementRef, HostListener, Input, NgZone, OnChanges, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl } from '@angular/forms';
 import { BrnAutocompleteSearch } from '@spartan-ng/brain/autocomplete';
@@ -22,8 +22,10 @@ const HIGHLIGHT_KEYS = ['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDo
  *   the next key or click does.
  * - The suggestion list is filtered from the first typed character until the list closes, and full otherwise
  *   (see `setTyping`). A pick, Escape and a click outside all close the list. The lists also learn when it opens.
- * - Enter takes a typed name of an option, not the option the resting pointer highlighted. It takes the
- *   highlighted option when the keys moved the highlight there.
+ * - The mouse highlights an option only when it moves. An option that comes under a resting pointer, because the
+ *   list opens or scrolls there, stays as it was, so Enter does not take it.
+ * - Enter takes a typed name of an option, not the option the mouse highlighted. It takes the highlighted option
+ *   when the keys moved the highlight there.
  * - `appAutocompleteDescribedBy` is the `aria-describedby` of the inner input (the helm component has no input for it).
  *   The error id that FieldErrorsDirective adds (`error-...`) stays.
  */
@@ -40,8 +42,12 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
   private readonly ngControl = inject(NgControl, { self: true, optional: true });
   private readonly unparsedEdits = inject(UnparsedEditsService);
   private highlightMovedByKeys = false;
+  /** The `mouseenter` that this directive sends for a moving mouse. */
+  private pointerEnter: Event | null = null;
 
   constructor() {
+    this.highlightOnlyOnMouseMove();
+
     // Capture phase: runs before the keydown handler of the inner input, which resets the value on Escape
     // and selects the highlighted option on Enter
     const element = this.host.nativeElement;
@@ -79,6 +85,34 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
 
   ngOnChanges(): void {
     this.applyDescribedBy();
+  }
+
+  // Brain highlights an option on `mouseenter`, which the browser also sends to an option that comes under a resting
+  // pointer. It sends no `mousemove` then. The list is in an overlay, so the listeners are on the document
+  private highlightOnlyOnMouseMove(): void {
+    const isOwnOption = (element: Element) => this.autocomplete.items().some(item => item.id() === element.id);
+    const holdBackEnter = (event: Event) => {
+      if (event !== this.pointerEnter && event.target instanceof Element && isOwnOption(event.target)) {
+        event.stopPropagation();
+      }
+    };
+    const enterOnMove = (event: Event) => {
+      const option = event.target instanceof Element ? event.target.closest('[role="option"]') : null;
+      if (option && option.id !== this.autocomplete.keyManager.activeItem?.id() && isOwnOption(option)) {
+        this.pointerEnter = new MouseEvent('mouseenter');
+        option.dispatchEvent(this.pointerEnter);
+      }
+    };
+
+    // Outside Angular: a move of the mouse alone must not check the whole page
+    inject(NgZone).runOutsideAngular(() => {
+      document.addEventListener('mouseenter', holdBackEnter, true);
+      document.addEventListener('mousemove', enterOnMove, true);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('mouseenter', holdBackEnter, true);
+      document.removeEventListener('mousemove', enterOnMove, true);
+    });
   }
 
   // The input is rendered by the child component, maybe after the first change of the binding
@@ -129,7 +163,7 @@ export class AutocompleteFieldDirective implements OnChanges, DoCheck {
     }
   }
 
-  // The pointer may rest where the list opens, and the option under it gets the highlight that Enter takes
+  // The mouse may have moved onto an option before the text was typed, and Enter takes the highlighted one
   private highlightTypedName(input: EventTarget | null): void {
     const { keyManager } = this.autocomplete;
     if (this.highlightMovedByKeys || !(input instanceof HTMLInputElement) || !keyManager.activeItem) {

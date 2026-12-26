@@ -120,14 +120,20 @@ export class ShortcutRegistryService {
   }
 
   // The form is built again for the restored node, so a field that had the focus loses it: put it back on the field with the
-  // same id, or on the tree when the form has no such field
+  // same id, or on the tree when the form has no such field. With unparsed edits this waits for the answer, as the change does
   private keepFormFocus(change: () => void): void {
     const field = document.activeElement;
     const inForm = !!field?.closest('app-control-panel');
+    const asks = this.unparsedEdits.hasEdits;
     change();
     if (!field || !inForm) return;
-    if (field.id) this.uiEvents.requestFormFocus({ id: field.id });
-    else this.unparsedEdits.focusTree$.next();
+
+    const focusBack = () => {
+      if (field.id) this.uiEvents.requestFormFocus({ id: field.id });
+      else this.unparsedEdits.focusTree$.next();
+    };
+    if (asks) this.unparsedEdits.run(focusBack);
+    else focusBack();
   }
 
   // Text that was typed and not parsed is not in the query, so the builder has nothing to undo for it
