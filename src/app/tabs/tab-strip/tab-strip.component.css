@@ -4,8 +4,8 @@
   flex: none;
   gap: 4px;
   height: 48px;
-  /* 16px on the right, or the theme tooltip does not fit under its button and opens to the left */
-  padding: 0 16px 0 8px;
+  /* 24px on the right, or "Theme: System" does not fit under its button and the tooltip opens to the left */
+  padding: 0 24px 0 8px;
   border-bottom: 1px solid var(--border);
   background-color: var(--tab-strip);
   font-size: 13px;
