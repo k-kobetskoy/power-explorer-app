@@ -69,19 +69,17 @@ app-tree-panel .tree-row.selected {
   background-color: var(--row-selected);
 }
 
-/* One 1 px guide in the middle of each ancestor's chevron slot. The first 16 px (the fetch root's column)
-   are padding, left unpainted by background-clip */
+/* One 1 px guide in the middle of each ancestor's chevron slot. The fetch has no guide */
 app-tree-panel .tree-indent {
   flex: none;
   align-self: stretch;
-  box-sizing: border-box;
-  padding-left: 16px;
   background-image: repeating-linear-gradient(90deg,
       transparent 0 7px, var(--tree-guide) 7px 8px, transparent 8px 16px);
-  background-clip: content-box;
 }
 
-/* Fixed width slot, so leaves line up with expandable nodes */
+/* Fixed width slots: the first column, and the chevron slot that lines leaves up with expandable nodes.
+   The fetch has its chevron in the first column */
+app-tree-panel .turn-off-slot,
 app-tree-panel .expand-slot {
   display: flex;
   align-items: center;
@@ -89,6 +87,11 @@ app-tree-panel .expand-slot {
   flex: none;
   width: 16px;
   height: 100%;
+}
+
+app-tree-panel .turn-off-slot,
+app-tree-panel .expand-slot.root-slot {
+  width: 24px;
 }
 
 app-tree-panel .expand-icon {
@@ -179,29 +182,6 @@ app-tree-panel .tree-row.off.selected .type-icon {
   color: var(--muted-foreground);
 }
 
-app-tree-panel .node-off-mark {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin-left: 4px;
-  border-radius: 4px;
-  cursor: pointer;
-  color: var(--muted-foreground);
-}
-
-app-tree-panel .node-off-mark:hover {
-  color: var(--foreground);
-  background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
-}
-
-app-tree-panel .node-off-mark:focus-visible {
-  outline: 2px solid var(--muted-foreground);
-  outline-offset: -2px;
-}
-
 app-tree-panel .tree-row.selected p {
   color: var(--foreground-strong);
 }
@@ -211,7 +191,7 @@ app-tree-panel .tree-row.selected p {
 app-tree-panel .node-actions {
   display: none;
   flex: none;
-  gap: 4px;
+  gap: 2px;
   margin-left: auto;
 }
 
@@ -226,11 +206,24 @@ app-tree-panel .node-action {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 4px;
   cursor: pointer;
   color: var(--muted-foreground);
+}
+
+/* The eye of a node that is on keeps its place while hidden. A node that is turned off always shows it */
+app-tree-panel .turn-off-button {
+  visibility: hidden;
+}
+
+app-tree-panel .tree-row:hover .turn-off-button,
+app-tree-panel .tree-row:has(.node-action:focus-visible) .turn-off-button,
+app-tree-panel .tree-row.selected .turn-off-button,
+app-tree-panel .tree-row.menu-open .turn-off-button,
+app-tree-panel .turn-off-button.turned-off {
+  visibility: visible;
 }
 
 /* Not var(--accent): the row under the pointer already has that background */
