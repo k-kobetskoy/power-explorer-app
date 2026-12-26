@@ -42,6 +42,7 @@ test.describe('PER-319 the eye column of the tree and the buttons of the form', 
     }
 
     const row = treeRow(window, 'fullname');
+    await row.hover();
     await eye(row).click();
     await expect(row).toHaveClass(/off/);
     await window.mouse.move(0, 0);
