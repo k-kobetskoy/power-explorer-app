@@ -382,6 +382,13 @@ The scenarios for PER-315:
 |---|---|---|
 | `surface-shades.spec.ts`: in the dark and the light theme the left side has the background of the tab strip and not that of the right side, and the track of the Value / Column switch differs from the left side and from the shared `--muted` | PER-315 | metadata of `systemuser` |
 
+The scenarios for PER-333:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `tab-strip-buttons.spec.ts`: in the light and the dark theme "+", the theme and the menu button are 32 px circles with a 19 px icon, have no fill at rest, the same fill on hover and a stronger one while their menu is open | PER-333 | nothing from the sandbox data |
+| `about-dialog.spec.ts`: in both themes the Telegram, LinkedIn and Email links are 36 px squares with a 20 px mark on one line; Telegram and LinkedIn are handed to the system browser, which a profile copy refuses and counts | PER-333 | the profile connected to the sandbox |
+
 ### Spec files per step of the epic
 
 Run the files of the step on the branch of its task. A form that moves to another step takes its `form-state-*` file with it. Names are without `.spec.ts`.
