@@ -1,5 +1,5 @@
 import { ElectronApplication, Page } from '@playwright/test';
-import { chooseOption, field, loadQuery, nodeRow, treeRow } from '../support/builder';
+import { chooseOption, field, loadQuery, nodeRow, pressHistory, treeRow } from '../support/builder';
 import { expect, test } from '../support/fixtures';
 import {
   METADATA_WAIT, STEP_WAIT, executedQuery, expectSameFocusedElement, expectXml, parseByMouse, replaceByKeys, stepUntil,
@@ -211,17 +211,15 @@ test.describe('PER-250 a pick of another column is one change', () => {
     await expectXml(window, picked);
     await expect(value(window)).toHaveValue('');
 
-    await window.getByTestId('undo').click();
+    await pressHistory(window, 'undo');
 
     await expectXml(window, before);
-    // Undo selects a value it brought back, so the condition is selected again to see its form
-    await conditionRow(window).click();
     await expect(column(window)).toHaveValue('name');
     await expect(field(window, 'string-operator')).toHaveText('In');
     await expect(chip('alpha')).toBeVisible();
     await expect(chip('beta')).toBeVisible();
 
-    await window.getByTestId('redo').click();
+    await pressHistory(window, 'redo');
     await expectXml(window, picked);
   });
 });
@@ -239,14 +237,14 @@ test.describe('PER-252 a typed column is one change', () => {
     await expectXml(window, typed);
     await expect(value(window)).toHaveValue('');
 
-    await window.getByTestId('undo').click();
+    await pressHistory(window, 'undo');
 
     await expectXml(window, before);
     await expect(column(window)).toHaveValue('name');
     await expect(operator).toHaveText('Not Equal');
     await expect(value(window)).toHaveValue('x');
 
-    await window.getByTestId('redo').click();
+    await pressHistory(window, 'redo');
     await expectXml(window, typed);
   });
 });
