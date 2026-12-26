@@ -4,7 +4,8 @@
   flex: none;
   gap: 4px;
   height: 48px;
-  padding: 0 8px;
+  /* 16px on the right, or the theme tooltip does not fit under its button and opens to the left */
+  padding: 0 16px 0 8px;
   border-bottom: 1px solid var(--border);
   background-color: var(--tab-strip);
   font-size: 13px;
