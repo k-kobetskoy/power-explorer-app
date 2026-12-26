@@ -69,3 +69,30 @@ test.describe('PER-319 the eye column of the tree and the buttons of the form', 
     expect(boxes[6].x + boxes[6].width).toBeLessThanOrEqual(panel.x + panel.width);
   });
 });
+
+test.describe('PER-336 the focus after a click on the eye', () => {
+  for (const from of ['the tree', 'the editor']) {
+    test(`from ${from} the focus goes to the tree, and the arrows move the selection`, async ({ app, window }) => {
+      await loadQuery(app, window, query);
+      const row = treeRow(window, 'domainname');
+      await expect(row).toBeVisible({ timeout: WAIT });
+      await treeRow(window, 'fullname').click();
+      if (from === 'the editor') {
+        await window.locator('.cm-content').click();
+      }
+
+      await row.hover();
+      await eye(row).click();
+
+      await expect(row).not.toHaveClass(/off/);
+      await expect(window.locator('[data-tree]')).toBeFocused();
+      const selected = window.locator('.tree-row.selected');
+      await expect(selected).toContainText('fullname');
+      await window.keyboard.press('ArrowUp');
+      await expect(selected).not.toContainText('fullname');
+      // Space used to press the focused eye again
+      await window.keyboard.press('Space');
+      await expect(row).not.toHaveClass(/off/);
+    });
+  }
+});

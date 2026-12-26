@@ -206,6 +206,7 @@ The scenarios for PER-319:
 | Spec | Task | Needs |
 |---|---|---|
 | `tree-eye-column.spec.ts`: the Fetch and Entity rows have no eye; the eye of a node that is on is hidden at rest and the eye of a turned-off node is shown; the centre of the eye is under the centre of the Fetch chevron for an attribute that is on or off, a link-entity and the columns under it, and stays there after the eye turns a node off; the toolbar of a link-entity at the minimum panel width is one row of 28 px buttons that do not overlap and stay inside the panel | PER-319 | metadata of `systemuser` and `businessunit` |
+| `tree-eye-column.spec.ts`: a click on the eye, with the focus in the tree or in the editor, leaves it on the tree: the arrows move the selection and Space does not press the eye again | PER-336 | metadata of `systemuser` and `businessunit` |
 
 The scenarios for PER-223:
 
@@ -332,6 +333,7 @@ The scenarios for PER-248:
 | `form-parse-key.spec.ts`: Ctrl+Shift+Enter right after typing keeps a name in the Entity field of the entity and of a link-entity, and a value in the list of the In operator, which the fields apply on Enter or when they are left | PER-248 | metadata of `account` and `contact`, the test table `pet_category` (`scripts/test-schema/`) |
 | `form-parse-key.spec.ts`: Ctrl+Shift+Enter, Ctrl+Enter and Enter take the typed table `task` of a link-entity and of the entity, not a similar one, also with the pointer resting on another option; a typed column of an attribute too; Enter takes the option the arrows moved to | PER-266, PER-262 | metadata of `account` and `contact`, the list of tables |
 | `form-parse-key.spec.ts`: a list that opens under a resting pointer highlights no option and Enter keeps the typed text; a list that the arrows scroll under it keeps the highlight of the keys | PER-291 | metadata of `account` and `contact` |
+| `form-parse-key.spec.ts`: after a wheel scroll the highlight is on the option under the pointer and Enter takes it; a list opened again while it is closing has no highlight from before | PER-328, PER-329 | metadata of `account` and `contact` |
 
 The scenarios for PER-245:
 
@@ -394,6 +396,16 @@ The scenarios for PER-333:
 |---|---|---|
 | `tab-strip-buttons.spec.ts`: in the light and the dark theme "+", the theme and the menu button are 32 px circles with a 19 px icon, have no fill at rest, the same fill on hover and a stronger one while their menu is open | PER-333 | nothing from the sandbox data |
 | `about-dialog.spec.ts`: in both themes the Telegram, LinkedIn and Email links are 36 px squares with a 20 px mark on one line and get a `--ring` border on keyboard focus; Telegram and LinkedIn are handed to the system browser, which a profile copy refuses and counts | PER-333 | the profile connected to the sandbox |
+
+The scenarios for PER-323, PER-324, PER-326, PER-335, PER-336 and PER-337:
+
+| Scenario | Issue | Needs from the sandbox |
+|---|---|---|
+| `tab-strip-buttons.spec.ts`: in a window of 800 and 600 px, with one tab and with six, "+", the theme and the menu button are inside the window and the theme tooltip opens below its button; the page of the tab scrolls sideways and the strip stays | PER-323, PER-335 | the profile connected to the sandbox |
+| `about-dialog.spec.ts`: both columns of About use the font of the app | PER-324 | nothing from the sandbox data |
+| `unparsed-edits.spec.ts`: in both themes "Discard edits", an outline button, gets a `--ring` border on keyboard focus | PER-337 | metadata of `systemuser` |
+| `unparsed-edits.spec.ts`: a click on the eye with unparsed edits gives the focus to the question, and after Cancel or Discard edits the tree has it | PER-336 | metadata of `systemuser` |
+| `aggregate-forms.spec.ts`: in both themes the "Use …" button inside Alias has a border | PER-326 | metadata of `systemuser` |
 
 ### Spec files per step of the epic
 

@@ -186,3 +186,20 @@ test.describe('PER-249 the role of an attribute is one change', () => {
     await expect(window.locator('#attribute-date-grouping')).toHaveCount(0);
   });
 });
+
+test.describe('PER-326 the alias suggestion', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`${theme}: the button inside Alias has a visible border`, async ({ app, window }) => {
+      // Without stored settings the theme follows the system
+      await window.emulateMedia({ colorScheme: theme });
+      await loadQuery(app, window, '<fetch aggregate="true"><entity name="systemuser"><attribute name="systemuserid" aggregate="count"/></entity></fetch>');
+      await nodeRow(window, 'attribute').click();
+
+      const suggestion = window.locator('app-control-panel button', { hasText: /^\s*Use / });
+
+      await expect(suggestion).toBeVisible({ timeout: METADATA_WAIT });
+      await expect(suggestion).toHaveCSS('border-top-width', '1px');
+      await expect(suggestion).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    });
+  }
+});

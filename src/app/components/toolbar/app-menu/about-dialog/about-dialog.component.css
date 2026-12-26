@@ -23,10 +23,6 @@
   margin-top: 50px;
 }
 
-.about-content {
-  font-family: Inter, sans-serif;
-}
-
 h1 {
   font-size: 26px;
   font-weight: var(--font-weight-semibold);
@@ -46,8 +42,6 @@ p {
 
 .website-link {
   margin-top: 4px;
-  /* .about-content asks for a font that is not loaded (PER-324) */
-  font-family: var(--font-sans);
 }
 
 .questions-section {
