@@ -4,6 +4,7 @@ app-tree-panel {
 }
 
 app-tree-panel .tree-container {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -16,9 +17,21 @@ app-tree-panel .tree {
   flex: 1 1 0;
   min-height: 0;
   flex-direction: column;
-  padding: 6px 8px;
+  /* The last row, and a row scrolled into view, stay above the pane indicator */
+  padding: 6px 8px 32px;
+  scroll-padding-bottom: 32px;
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+/* The dot and the hint hang in the bottom-right corner, left of the scrollbar.
+   The height is that of the hint, so that the dot does not move when a hint shows */
+app-tree-panel .tree-indicator {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  height: 20px;
+  z-index: 1;
 }
 
 app-tree-panel .button-block {
