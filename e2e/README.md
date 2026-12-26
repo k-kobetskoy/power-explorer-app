@@ -365,6 +365,12 @@ The scenario for PER-302:
 |---|---|---|
 | `spell-check.spec.ts`: the app has no spell checker language, so Electron has no dictionary to download, also on a copy of the profile that remembers `en-US` from an earlier version | PER-302 | the profile connected to the sandbox |
 
+The scenarios for PER-315:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `surface-shades.spec.ts`: in the dark and the light theme the left side has the background of the tab strip and not that of the right side, and the track of the Value / Column switch differs from the left side and from the shared `--muted` | PER-315 | metadata of `systemuser` |
+
 ### Spec files per step of the epic
 
 Run the files of the step on the branch of its task. A form that moves to another step takes its `form-state-*` file with it. Names are without `.spec.ts`.

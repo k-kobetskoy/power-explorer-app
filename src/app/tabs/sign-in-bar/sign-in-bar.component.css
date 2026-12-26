@@ -7,7 +7,7 @@
   min-height: 44px;
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
-  background-color: var(--background);
+  background-color: var(--panel);
   font-size: 13px;
 }
 
