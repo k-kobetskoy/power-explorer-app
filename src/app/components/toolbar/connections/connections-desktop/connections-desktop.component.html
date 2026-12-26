@@ -27,7 +27,7 @@
                 } @else {
                   <!-- Shown on hover and on keyboard focus; the space stays reserved so the row does not jump -->
                   <button hlmBtn variant="ghost" size="icon-sm" type="button" [disabled]="busy()"
-                    class="hover:bg-foreground/10 dark:hover:bg-foreground/10 mr-1 opacity-0 transition-[opacity,background-color] group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
+                    class="hover:bg-foreground/10 dark:hover:bg-foreground/10 mr-1 opacity-0 transition-[opacity,background-color] group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-0 group-hover:disabled:opacity-50"
                     [attr.aria-label]="'Remove ' + environment.friendlyName" title="Remove from recent"
                     (click)="remove(environment)">
                     <ng-icon name="lucideTrash2" />
