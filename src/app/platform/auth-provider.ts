@@ -45,6 +45,8 @@ export abstract class AuthProvider {
   abstract logout(sessionId: string): Promise<void>;
   /** Drops the session of a closed tab. Its account stays signed in */
   abstract closeSession(sessionId: string): Promise<void>;
+  /** Puts back a session that `closeSession` dropped, while it is still among the last closed ones */
+  abstract reopenSession(sessionId: string): Promise<void>;
   /**
    * The sessions this window can open as tabs, in order: those of the saved tabs, then the stored ones without
    * a saved tab. A new id when there is none.

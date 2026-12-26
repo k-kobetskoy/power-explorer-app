@@ -16,6 +16,7 @@ const IpcChannels = {
     AUTH_GET_ACCOUNTS: 'getAccounts',
     AUTH_USE_ACCOUNT: 'useAccount',
     SESSION_CLOSE: 'closeSession',
+    SESSION_REOPEN: 'reopenSession',
     SESSION_START: 'startSession',
     ENV_GET_MODELS: 'getEnvironmentModels',
     ENV_DELETE_MODEL: 'deleteEnvironmentModel',

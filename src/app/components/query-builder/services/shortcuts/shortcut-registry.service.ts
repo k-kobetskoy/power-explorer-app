@@ -40,6 +40,7 @@ export class ShortcutRegistryService {
   private readonly handlers: Record<string, ShortcutHandler> = {
     'new-tab': this.tabAction(actions => actions.newTab()),
     'close-tab': this.tabAction(actions => actions.closeActive(), actions => actions.canClose()),
+    'reopen-tab': this.tabAction(actions => actions.reopen(), actions => actions.canReopen()),
     'next-tab': this.tabAction(actions => actions.step(1)),
     'previous-tab': this.tabAction(actions => actions.step(-1)),
     ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(place => [`tab-${place}`, this.tabAction(actions => actions.activate(place))])),

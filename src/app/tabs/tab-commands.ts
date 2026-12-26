@@ -5,6 +5,9 @@ export interface TabActions {
   /** False for the only tab while it is still empty */
   canClose(): boolean;
   closeActive(): void;
+  canReopen(): boolean;
+  /** Brings back the last closed tab */
+  reopen(): void;
   /** The next tab, or the previous one with -1, going round */
   step(by: 1 | -1): void;
   /** The tab at this place, counted from 1 */

@@ -444,6 +444,13 @@ The scenarios for PER-288 (tabs after a restart), all on a copy of the profile:
 |---|---|---|
 | `restore-tabs.spec.ts`: two tabs come back with their queries and the active one, with nothing to undo; text that was not parsed comes back, also from a tab that was not opened in between; a closed tab does not come back; a change made right before the app is closed is kept; without the token cache the tab shows the sign-in bar and no sign-in opens by itself | PER-288 | the profile connected to the sandbox, rows of `systemuser` |
 
+The scenarios for PER-293 (reopening a closed tab), all on a copy of the profile:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `tabs.spec.ts`: Ctrl+Shift+T brings tabs back to their places with their queries, the last closed one first, takes the place of the empty "New tab" and does nothing with nothing left; the menu item is disabled with nothing to reopen, works with the keyboard and focuses the tab; a number still being typed and text that was not parsed come back; a tab whose account has signed out comes back with its query and the sign-in bar | PER-293 | the profile connected to the sandbox, rows of `systemuser`, `businessunit` and `role` |
+| `restore-tabs.spec.ts`: a tab closed before a restart cannot be reopened after it | PER-293 | the profile connected to the sandbox |
+
 The scenarios for PER-297:
 
 | Spec | Task | Needs |

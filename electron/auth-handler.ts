@@ -187,6 +187,12 @@ class AuthHandler implements SessionPlatform {
                 return { success: true };
             }));
 
+        handleTrusted(IpcChannels.SESSION_REOPEN, (event, sessionId: string): Promise<GenericResponse> =>
+            withErrorResponse('Unknown error reopening the session', async () => {
+                await this.sessions.reopen(sessionId);
+                return { success: true };
+            }));
+
         // The window asks on every load, a reload included, before it opens its first tab
         handleTrusted(IpcChannels.SESSION_START, (event, tabIds: unknown): Promise<string[]> => this.sessions.start(tabIds));
 

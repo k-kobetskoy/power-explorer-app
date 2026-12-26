@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { Observable, combineLatest, debounceTime, filter, map, merge, of, shareReplay, switchMap, tap } from 'rxjs';
-import { FIRST_SESSION_ID } from '../../../shared/sessions';
+import { FIRST_SESSION_ID, MAX_CLOSED_TABS } from '../../../shared/sessions';
 import { ShortcutKeysService } from '../components/query-builder/services/shortcuts/shortcut-keys.service';
 import { isMacPlatform, keysLabel } from '../components/query-builder/services/shortcuts/shortcut-table';
 import { ConnectionsDesktopComponent } from '../components/toolbar/connections/connections-desktop/connections-desktop.component';
@@ -14,7 +14,7 @@ import { AuthProvider } from '../platform/auth-provider';
 import { CacheStorageService } from '../services/data-sorage/cache-storage.service';
 import { SessionStore } from '../services/session-store';
 import { SessionService } from '../services/session.service';
-import { QueryTab, QueryTabs, TabList } from './query-tabs';
+import { QueryTab, QueryTabs, TabList, focusStart } from './query-tabs';
 import { TabAccounts } from './tab-accounts';
 import { TabActions, TabCommands } from './tab-commands';
 import { TabLabels, fullLabel } from './tab-labels';
@@ -32,6 +32,12 @@ interface StripView {
   activeId: string;
 }
 
+/** What brings a closed tab back. `saved.position` is the place it had */
+interface ClosedTab {
+  id: string;
+  saved: SavedTab;
+}
+
 /** The route of the query builder: the tab strip and the page of the tab on screen */
 @Component({
   selector: 'app-query-tab-host',
@@ -39,7 +45,8 @@ interface StripView {
   template: `
     @if (view$ | async; as view) {
       <app-tab-strip [tabs]="view.tabs" [activeId]="view.activeId" [newTabKeys]="(newTabKeys$ | async) ?? ''" (activate)="activate($event)" (closeTab)="close($event)"
-        (newTab)="openNew()" (changeEnvironment)="changeEnvironment()" (reloadMetadata)="reloadMetadata()" (signOut)="signOut()" />
+        (newTab)="openNew()" (changeEnvironment)="changeEnvironment()" (reloadMetadata)="reloadMetadata()" (signOut)="signOut()"
+        [canReopen]="canReopen" (reopenTab)="reopen('tab')" />
     }
     <div class="tab-page" id="tab-page" role="tabpanel" [attr.aria-labelledby]="activeTabId">
       <ng-container #outlet />
@@ -62,6 +69,9 @@ export class QueryTabHostComponent implements OnInit {
   private readonly labels = new TabLabels();
   private readonly announced = new Map<string, string | undefined>();
   private tabs: QueryTabs;
+  /** The last closed one at the end. Kept in memory only */
+  private readonly closed: ClosedTab[] = [];
+  private destroyed = false;
 
   view$: Observable<StripView>;
   activeTabId: string | null = null;
@@ -89,9 +99,8 @@ export class QueryTabHostComponent implements OnInit {
     };
     window.addEventListener('pagehide', saveNow);
 
-    let destroyed = false;
     this.destroyRef.onDestroy(() => {
-      destroyed = true;
+      this.destroyed = true;
       this.commands.actions = null;
       // No save here: the editors are gone by now, and their text with them. `pagehide` wrote it
       window.removeEventListener('pagehide', saveNow);
@@ -104,9 +113,13 @@ export class QueryTabHostComponent implements OnInit {
       console.error('Could not read the stored sessions:', error?.message);
       return [FIRST_SESSION_ID];
     });
-    if (!destroyed) {
+    if (!this.destroyed) {
       this.restore(sessionIds, saved);
     }
+  }
+
+  get canReopen(): boolean {
+    return this.closed.length > 0;
   }
 
   openNew(): void {
@@ -129,26 +142,48 @@ export class QueryTabHostComponent implements OnInit {
     }
     const focusInStrip = this.strip?.containsFocus;
     const { tabs, shown } = this.tabs.list;
+    const position = tabs.indexOf(tab);
     if (tab === shown) {
-      const neighbor = tabs[tabs.indexOf(tab) + 1] ?? tabs[tabs.indexOf(tab) - 1];
+      const neighbor = tabs[position + 1] ?? tabs[position - 1];
       if (neighbor) {
         this.tabs.show(neighbor);
       } else {
         this.openNew();
       }
     }
-    // The call goes out before the tab and its services are destroyed
-    tab.injector.get(SessionService).closeSession().subscribe({
-      error: error => console.error('Could not close the session:', error?.message)
-    });
-    this.tabs.close(tab);
-    // After the tab left the list: nothing writes its entry any more
-    this.storage.remove(id);
+    // After the tab left the screen: a field applies its text as the focus leaves
+    this.remember(tab, position);
+    this.discard(tab);
 
     if (focusInStrip) {
       this.changeDetector.detectChanges();
       this.strip!.focusTab(this.tabs.list.shown!.id);
     }
+  }
+
+  /** The last closed tab comes back to its place. The focus goes to its tab in the strip, or into its page */
+  async reopen(focus: 'tab' | 'page'): Promise<void> {
+    const closed = this.closed.pop();
+    if (!closed) {
+      return;
+    }
+    // Before the tab is opened: it reads its account and environment at once
+    await this.authProvider.reopenSession(closed.id)
+      .catch(error => console.error('Could not reopen the session:', error?.message));
+    if (this.destroyed) {
+      return;
+    }
+    const { tabs } = this.tabs.list;
+    // Such as the one that took the place of the last closed tab
+    const blank = tabs.length === 1 && tabs[0].injector.get(TabMemory).isBlank ? tabs[0] : null;
+    const tab = this.tabs.open(closed.id, [], 'stored', { saved: closed.saved, at: closed.saved.position });
+    // At once, so the tab can be closed and reopened again while its session is still being read
+    this.storage.write(tab.id, closed.saved);
+    if (blank) {
+      this.discard(blank);
+    }
+    // Not before: until the session is read the tab is called "New tab"
+    tab.injector.get(TabMemory).loaded$.subscribe(() => this.focusReopened(tab, focus));
   }
 
   changeEnvironment(): void {
@@ -195,6 +230,46 @@ export class QueryTabHostComponent implements OnInit {
     });
   }
 
+  /** Keeps what `reopen` needs. Call it while the tab is still there */
+  private remember(tab: QueryTab, position: number): void {
+    let saved = tab.injector.get(TabMemory).entry(position);
+    // Still being read: what was stored of it is all it has
+    if (saved === undefined) {
+      const stored = this.storage.read().get(tab.id);
+      saved = stored && { ...stored, position };
+    }
+    if (saved) {
+      this.closed.push({ id: tab.id, saved });
+      this.closed.splice(0, this.closed.length - MAX_CLOSED_TABS);
+    }
+  }
+
+  private discard(tab: QueryTab): void {
+    // The call goes out before the tab and its services are destroyed
+    tab.injector.get(SessionService).closeSession().subscribe({
+      error: error => console.error('Could not close the session:', error?.message)
+    });
+    this.tabs.close(tab);
+    // After the tab left the list: nothing writes its entry any more
+    this.storage.remove(tab.id);
+  }
+
+  private focusReopened(tab: QueryTab, focus: 'tab' | 'page'): void {
+    // The user may have left the tab while its session was read
+    if (this.tabs.list.shown !== tab) {
+      return;
+    }
+    this.changeDetector.detectChanges();
+    if (focus === 'tab') {
+      this.strip!.focusTab(tab.id);
+      return;
+    }
+    tab.page.changeDetectorRef.detectChanges();
+    focusStart(tab);
+    const label = this.strip!.tabs.find(other => other.id === tab.id)!;
+    void this.announcer.announce(`Reopened ${fullLabel(label)}`, 'polite');
+  }
+
   private claim(sessionId: string): void {
     this.authProvider.claimSession(sessionId)
       .catch(error => console.error('Could not claim the session:', error?.message));
@@ -218,6 +293,8 @@ export class QueryTabHostComponent implements OnInit {
         return tabs.length > 1 || !!shown?.injector.get(TabScreen).builderShown;
       },
       closeActive: () => this.close(this.tabs.list.shown!.id),
+      canReopen: () => this.canReopen,
+      reopen: () => void this.reopen('page'),
       step: by => {
         const { tabs, shown } = this.tabs.list;
         show((tabs.indexOf(shown!) + by) % tabs.length);
