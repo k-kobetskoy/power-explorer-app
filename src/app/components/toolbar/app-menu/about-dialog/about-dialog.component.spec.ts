@@ -68,7 +68,7 @@ describe('AboutDialogComponent', () => {
   });
 
   it('leaves the mail link to the system', () => {
-    let preventedByTheDialog: boolean;
+    let preventedByTheDialog: boolean | undefined;
     // Runs after the handler of the link, and keeps the test page from following the address
     fixture.nativeElement.addEventListener('click', (event: MouseEvent) => {
       preventedByTheDialog = event.defaultPrevented;
