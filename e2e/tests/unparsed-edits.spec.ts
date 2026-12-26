@@ -337,3 +337,48 @@ test.describe('PER-121 unparsed edits in the XML editor are never lost without a
     });
   });
 });
+
+test.describe('PER-337 the focus of an outline button', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`${theme}: "Discard edits" gets a --ring border on keyboard focus`, async ({ app, window }) => {
+      // Without stored settings the theme follows the system
+      await window.emulateMedia({ colorScheme: theme });
+      await expect(window.locator('html.dark')).toHaveCount(theme === 'dark' ? 1 : 0);
+      await startWithUnparsedEdits(app, window);
+      const ring = await window.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('div'));
+        probe.style.backgroundColor = 'var(--ring)';
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      });
+
+      await treeRow(window, 'fullname').click();
+      await window.keyboard.press('Delete');
+      // The focus starts on Cancel
+      await expect(question(window).getByRole('button', { name: 'Cancel' })).toBeFocused();
+      await window.keyboard.press('Tab');
+      const discard = question(window).getByRole('button', { name: 'Discard edits' });
+      await expect(discard).toBeFocused();
+
+      await expect(discard).toHaveCSS('border-top-color', ring);
+    });
+  }
+});
+
+test.describe('PER-336 a click on the eye with unparsed edits', () => {
+  for (const choice of ['Cancel', 'Discard edits']) {
+    test(`the question has the focus, and after "${choice}" the tree has it`, async ({ app, window }) => {
+      await startWithUnparsedEdits(app, window);
+      const row = treeRow(window, 'fullname');
+
+      await row.hover();
+      await row.getByRole('button', { name: 'Turn off' }).click();
+      await expect(question(window).getByRole('button', { name: 'Cancel' })).toBeFocused();
+      await answer(window, choice);
+
+      await expect(question(window)).toHaveCount(0);
+      await expect(window.locator('[data-tree]')).toBeFocused();
+    });
+  }
+});

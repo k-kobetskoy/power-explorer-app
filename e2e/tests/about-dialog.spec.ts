@@ -97,3 +97,16 @@ test.describe('PER-320 the website link in the About window', () => {
     await expect(dialog).toBeVisible();
   });
 });
+
+test.describe('PER-324 the font of the About window', () => {
+  test('both columns use the font of the app', async ({ window }) => {
+    const dialog = await openAbout(window);
+    const font = (target: Locator) => target.evaluate(element => getComputedStyle(element).fontFamily);
+    const appFont = await font(window.locator('body'));
+
+    await expect(dialog.getByText('Feel free to reach out to me!')).toBeVisible();
+    for (const text of ['Feel free to reach out to me!', 'Power Explorer is free', 'www.powerexplorer.net']) {
+      expect(await font(dialog.getByText(text))).toBe(appFont);
+    }
+  });
+});

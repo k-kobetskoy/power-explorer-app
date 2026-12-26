@@ -1,4 +1,4 @@
-import { Locator, Page } from '@playwright/test';
+import { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
 
 const NO_FILL = 'rgba(0, 0, 0, 0)';
@@ -62,6 +62,57 @@ test.describe('PER-333 the buttons of the tab strip', () => {
         await window.keyboard.press('Escape');
         await expect(window.getByRole('menu')).toHaveCount(0);
       }
+    });
+  }
+});
+
+/** The width of the window with its frame; the page inside is a little narrower. */
+async function setWindowWidth(app: ElectronApplication, window: Page, width: number): Promise<void> {
+  await app.evaluate(({ BrowserWindow }, value) => BrowserWindow.getAllWindows()[0].setSize(value, 816), width);
+  await expect.poll(() => window.evaluate(() => globalThis.innerWidth)).toBeLessThanOrEqual(width);
+}
+
+test.describe('PER-323, PER-335 the tab strip of a narrow window', () => {
+  // The tabs opened here must not come back in another test
+  test.use({ disposableProfile: true });
+
+  for (const width of [800, 600]) {
+    test(`at ${width} px the buttons stay inside the window, and the theme tooltip opens below its button`, async ({ app, window }) => {
+      await setWindowWidth(app, window, width);
+      const inner = await window.evaluate(() => globalThis.innerWidth);
+      const newTab = window.getByRole('button', { name: 'New tab', exact: true });
+      const themeButton = window.locator('app-theme-menu button');
+      const buttons = [newTab, themeButton, window.getByRole('button', { name: 'Application menu' })];
+
+      for (const tabCount of [1, 6]) {
+        await expect(window.locator('app-tab-strip').getByRole('tab')).toHaveCount(tabCount);
+        for (const button of buttons) {
+          const box = await button.boundingBox();
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(inner);
+        }
+
+        await themeButton.hover();
+        const tooltip = window.getByRole('tooltip');
+        await expect(tooltip).toHaveAttribute('data-side', 'bottom');
+        const below = await themeButton.boundingBox();
+        await expect.poll(async () => (await tooltip.boundingBox()).y).toBeGreaterThanOrEqual(below.y + below.height);
+        await leaveTheStrip(window);
+
+        if (tabCount === 1) {
+          for (let added = 0; added < 5; added++) {
+            await newTab.click();
+            await leaveTheStrip(window);
+          }
+        }
+      }
+
+      // The page of the tab keeps its width and scrolls, the strip does not move
+      const page = window.locator('#tab-page');
+      expect(await page.evaluate(element => element.scrollWidth)).toBeGreaterThan(inner);
+      await page.evaluate(element => element.scrollTo({ left: element.scrollWidth }));
+      expect((await window.locator('app-tab-strip').boundingBox()).x).toBe(0);
+      expect(await window.evaluate(() => document.body.scrollWidth)).toBe(inner);
     });
   }
 });
