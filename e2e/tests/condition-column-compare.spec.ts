@@ -166,3 +166,21 @@ test.describe('PER-173 a condition compares its column with another column (valu
     await expect(window.locator('.error-message')).toHaveCount(0);
   });
 });
+
+test.describe('PER-290 valueof cannot name a link-entity of type exists or in from outside', () => {
+  for (const type of ['exists', 'in']) {
+    test(`a link of type ${type} is an error under Column, is not offered and turns Execute off`, async ({ app, window }) => {
+      await openCondition(app, window, '<condition attribute="name" operator="eq" valueof="pc.fullname"/>',
+        contactLink.replace('link-type="inner"', `link-type="${type}"`));
+
+      await expect(columnError(window)).toHaveText(
+        `The link-entity 'pc' only filters the parent rows, so its columns cannot be compared. Pick another column.`, { timeout: METADATA_WAIT });
+      await expect(window.getByRole('button', { name: 'Execute' })).toHaveAttribute('aria-disabled', 'true');
+
+      await columnField(window).fill('');
+      await columnField(window).click();
+      await expect(option(window, /^accountnumber/)).toBeVisible({ timeout: METADATA_WAIT });
+      await expect(option(window, /^pc\./)).toHaveCount(0);
+    });
+  }
+});

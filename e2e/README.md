@@ -434,6 +434,7 @@ The scenarios for PER-173:
 | Spec | Task | Needs |
 |---|---|---|
 | `condition-column-compare.spec.ts`: the Value and Column switch (offered for Equal, not for Like, Null and In), Column leaves only `valueof` in the XML and Value only `value`, a condition from the XML with `valueof` opens in the Column mode, the list offers the other columns of the same type and `alias.column` of a link-entity (`pc.` narrows it to the link), the errors under Column (empty, no such column, no such alias, another type), typed text is written to the node only on a pick, Enter or leaving the field, the answer to a text without a match comes before the note about a link-entity without an alias, Like with a `valueof` from the XML is an error and the clear button leaves the Column mode and gives the focus to Value, choosing Like drops the column, a query that compares two columns runs | PER-173 | metadata of `account` and `contact` |
+| `condition-column-compare.spec.ts`: a `valueof` that names a link-entity of type `exists` or `in` from outside it is an error under Column, the list does not offer its columns and Execute is off | PER-290 | metadata of `account` and `contact` |
 
 The scenarios for PER-287 (tabs). All of them run on a copy of the profile. The other specs reach the environment, Reload metadata and sign-out through the session menu of the tab (`support/tabs.ts`):
 
