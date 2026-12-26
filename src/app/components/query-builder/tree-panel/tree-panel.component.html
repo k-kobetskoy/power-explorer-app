@@ -16,12 +16,24 @@
           [attr.aria-expanded]="row.expandable ? row.expanded : null" [attr.aria-setsize]="row.size" [attr.aria-posinset]="row.position"
           [cdkContextMenuTriggerFor]="rowMenu" [cdkContextMenuTriggerData]="{ id }" (cdkContextMenuOpened)="menuId = id" (cdkContextMenuClosed)="onMenuClosed()"
           (contextmenu)="onContextMenu(id)" (click)="selectNode(id)">
+          <!-- The first column: the eye, or the chevron of the fetch, which cannot be turned off -->
+          @if (row.parent) {
+            <div class="turn-off-slot">
+              @if (row.canTurnOff) {
+                <button type="button" tabindex="-1" class="node-action turn-off-button" [class.turned-off]="row.node.disabled"
+                  (click)="$event.stopPropagation(); toggleOff(id)" [attr.aria-label]="row.node.disabled ? 'Turn on' : 'Turn off'"
+                  [hlmTooltip]="row.node.disabled ? 'Turn on' : 'Turn off'" [showDelay]="300">
+                  <ng-icon [name]="row.node.disabled ? 'lucideEyeOff' : 'lucideEye'" size="17" [strokeWidth]="1.85" />
+                </button>
+              }
+            </div>
+          }
           <!-- Indent guides: one line per ancestor column, the root column excluded -->
-          @if (row.level > 0) {
-            <span class="tree-indent" [style.width.px]="row.level * 16"></span>
+          @if (row.level > 1) {
+            <span class="tree-indent" [style.width.px]="(row.level - 1) * 16"></span>
           }
           <!-- Fixed width slot, so leaves line up with expandable nodes -->
-          <div class="expand-slot">
+          <div class="expand-slot" [class.root-slot]="!row.parent">
             @if (row.expandable) {
               <ng-icon name="lucideChevronDown" size="16" class="expand-icon" [class.collapsed]="!row.expanded"
                 (click)="$event.stopPropagation(); toggleNode(id)" />
@@ -38,19 +50,12 @@
                 [class.tree-label-rest]="part.kind === 'rest'" [class.tree-label-muted]="part.kind === 'muted'">{{part.text}}</span>
             }
           </p>
-          <!-- Always visible, so a turned-off node is not mistaken for a muted one; a click turns it on -->
-          @if (row.node.disabled) {
-            <button type="button" tabindex="-1" class="node-off-mark" aria-label="Turn on" hlmTooltip="Turn on" [showDelay]="300"
-              (click)="$event.stopPropagation(); toggleOff(id)">
-              <ng-icon name="lucideEyeOff" size="14" />
-            </button>
-          }
           <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: row }" />
         </div>
       }
     }
   </div>
-  <app-builder-strip />
+  <app-pane-indicator class="tree-indicator" pane="builder" />
 </div>
 
 <!-- Right after the name: the error icon, then the actions pushed to the right edge, the delete button last.
@@ -78,26 +83,20 @@
   }
   @if (row.parent) {
     <div class="node-actions">
-      @if (row.canTurnOff && !row.node.disabled) {
-        <button type="button" tabindex="-1" class="node-action" (click)="$event.stopPropagation(); toggleOff(id)"
-          aria-label="Turn off" hlmTooltip="Turn off" [showDelay]="300">
-          <ng-icon name="lucideEye" size="14" [strokeWidth]="2.25" />
-        </button>
-      }
       @if (row.canAddAnother) {
         <button type="button" tabindex="-1" class="node-action add-sibling-button" (click)="$event.stopPropagation(); addSiblingNode(row)"
           [attr.aria-label]="'Add another ' + row.name.toLowerCase()"
           [hlmTooltip]="'Add another ' + row.name.toLowerCase()" [showDelay]="300">
-          <ng-icon name="lucideListPlus" size="14" [strokeWidth]="2.25" />
+          <ng-icon name="lucideCopyPlus" size="17" [strokeWidth]="1.85" />
         </button>
       }
       <button type="button" tabindex="-1" class="node-action more-button" (click)="$event.stopPropagation(); openRowMenu(id, $event)"
         aria-label="More actions" aria-haspopup="menu" data-testid="row-more" hlmTooltip="More actions" [showDelay]="300">
-        <ng-icon name="lucideEllipsis" size="14" [strokeWidth]="2.25" />
+        <ng-icon name="lucideEllipsis" size="17" [strokeWidth]="1.85" />
       </button>
       <button type="button" tabindex="-1" class="node-action remove-button" (click)="$event.stopPropagation(); removeNode(id)"
         aria-label="Delete node" [hlmTooltip]="deleteTooltip$ | async" [showDelay]="300">
-        <ng-icon name="lucideX" size="16" [strokeWidth]="2" />
+        <ng-icon name="lucideX" size="19" [strokeWidth]="1.7" />
       </button>
     </div>
   }
@@ -116,14 +115,14 @@
       }
     </button>
     <button hlmDropdownMenuItem type="button" [disabled]="!menu.canDuplicate" (triggered)="duplicate(id)" data-testid="menu-duplicate">
-      <ng-icon name="lucideCopyPlus" />
+      <ng-icon name="lucideCopy" />
       Duplicate
       @if (keyHint('duplicate'); as hint) {
         <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
       }
     </button>
     <button hlmDropdownMenuItem type="button" [disabled]="!row?.canAddAnother" (triggered)="addSiblingNode(row)" data-testid="menu-add-another">
-      <ng-icon name="lucideListPlus" />
+      <ng-icon name="lucideCopyPlus" />
       Add another
     </button>
     <div hlmDropdownMenuSeparator></div>

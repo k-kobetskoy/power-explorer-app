@@ -51,6 +51,8 @@ export const SHORTCUT_TABLE: readonly ShortcutDefinition[] = [
   { id: 'form-to-tree', keys: ['Escape'], pane: 'builder', label: 'Back to the tree', silent: true },
   { id: 'new-tab', keys: ['Mod+T'], extensionKeys: ['Alt+T'], pane: 'any', label: 'New tab', silent: true, editable: { group: 'Tabs' } },
   { id: 'close-tab', keys: ['Mod+W'], extensionKeys: ['Alt+W'], pane: 'any', label: 'Close tab', silent: true, editable: { group: 'Tabs' } },
+  // The browser keeps Ctrl+Shift+T, so the extension has no key of its own
+  { id: 'reopen-tab', keys: ['Mod+Shift+T'], extensionKeys: [], pane: 'any', label: 'Reopen closed tab', silent: true, editable: { group: 'Tabs' } },
   // Cmd+Tab belongs to macOS
   { id: 'next-tab', keys: ['Mod+Tab'], macKeys: ['Mod+Alt+ArrowRight'], extensionKeys: ['Alt+PageDown'], pane: 'any', label: 'Next tab', silent: true, editable: { group: 'Tabs' } },
   { id: 'previous-tab', keys: ['Mod+Shift+Tab'], macKeys: ['Mod+Alt+ArrowLeft'], extensionKeys: ['Alt+PageUp'], pane: 'any', label: 'Previous tab', silent: true, editable: { group: 'Tabs' } },

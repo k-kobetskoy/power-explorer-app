@@ -1,4 +1,6 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Dialog } from '@angular/cdk/dialog';
+import { FetchBackend, HttpErrorResponse, HttpRequest } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, ChangeDetectionStrategy, Component, ComponentRef, Type, ViewChild, ViewContainerRef } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
@@ -7,7 +9,7 @@ import { EditorView } from '@codemirror/view';
 import { BrnDialogService } from '@spartan-ng/brain/dialog';
 import { BrnOverlayService } from '@spartan-ng/brain/overlay';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { NEVER, Subject } from 'rxjs';
+import { NEVER, Subject, switchMap, throwError, timer } from 'rxjs';
 import { appConfig } from '../app.config';
 import { setAttribute } from '../components/query-builder/core/field-commands';
 import { render } from '../components/query-builder/core/render';
@@ -104,6 +106,16 @@ function fakeSession(name: string) {
 }
 
 type FakeSession = ReturnType<typeof fakeSession>;
+
+/**
+ * For the tabs that the query builder page opens itself. Such a tab has its own `HttpClient` with the real backend,
+ * and the testing backend of the page does not reach it. Their requests fail as if the host did not answer.
+ */
+function keepTabRequestsOffTheNetwork(): void {
+  const noAnswer = (request: HttpRequest<unknown>) =>
+    timer(0).pipe(switchMap(() => throwError(() => new HttpErrorResponse({ status: 0, url: request.urlWithParams }))));
+  vi.spyOn(FetchBackend.prototype, 'handle').mockImplementation(noAnswer);
+}
 
 interface OpenTab {
   tab: QueryTab;
@@ -686,12 +698,15 @@ describe('QueryTabs', () => {
     let session: FakeSession;
     let component: ComponentRef<QueryTabHostComponent>;
     let closed: string[];
+    let reopened: string[];
     let accounts: AccountInfo[];
     let auth: object;
 
     beforeEach(async () => {
+      keepTabRequestsOffTheNetwork();
       session = fakeSession('route');
       closed = [];
+      reopened = [];
       const [fakeAuth, connections] = session.providers.slice(0, 2).map(provider => (provider as { useValue: object }).useValue);
       auth = fakeAuth;
       // Only the stored session has an account and an environment, a new one has nothing
@@ -699,6 +714,7 @@ describe('QueryTabs', () => {
       accounts = [session.account];
       Object.assign(auth, {
         closeSession: async (id: string) => { closed.push(id); },
+        reopenSession: async (id: string) => { reopened.push(id); },
         getActiveAccount: async (id: string) => signedIn.has(id) ? session.account : null,
         getAccounts: async () => accounts,
         signIn: async (id: string) => {
@@ -963,6 +979,122 @@ describe('QueryTabs', () => {
       expect(labels()).toEqual(['Environment route', 'No environment']);
     });
 
+    describe('reopening a closed tab (PER-293)', () => {
+      const openTabs = () => component.instance['tabs'].list.tabs;
+      const tabIds = () => Array.from(strip(), tab => tab.id.slice('tab-'.length));
+      const queryOf = (index: number) => render(openTabs()[index].injector.get(QueryStore).state.tree).text;
+      const treeOf = (index: number) => openTabs()[index].element.querySelector('[data-tree]');
+
+      async function addQueryTab(entity: string): Promise<void> {
+        await addTab();
+        startButton('Continue without an environment').click();
+        await rest();
+        const store = openTabs().at(-1)!.injector.get(QueryStore);
+        store.dispatch(setAttribute(store.state.tree.children[0].id, 'name', entity));
+        await rest();
+      }
+
+      async function closeAt(index: number): Promise<void> {
+        element.querySelectorAll<HTMLButtonElement>('.tab-close')[index].click();
+        await rest();
+      }
+
+      async function reopenFromMenu(): Promise<void> {
+        element.querySelector<HTMLButtonElement>('[aria-label="Application menu"]')!.click();
+        await rest();
+        Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+          .find(item => item.textContent!.includes('Reopen closed tab'))!.click();
+        await rest();
+      }
+
+      beforeEach(async () => {
+        // The metadata requests of the first tab get no answer
+        await closeErrorDialog();
+      });
+
+      it('brings it back to its place with its query, the focus in the tree', async () => {
+        const announce = vi.spyOn(page.injector.get(LiveAnnouncer), 'announce');
+        await addQueryTab('account');
+        await addQueryTab('contact');
+        const ids = tabIds();
+        strip()[1].click();
+        await rest();
+        await closeAt(1);
+
+        await pressKeys('T', true);
+
+        expect(tabIds()).toEqual(ids);
+        expect(selected()).toEqual([false, true, false]);
+        expect(queryOf(1)).toContain('name="account"');
+        expect(reopened).toEqual([ids[1]]);
+        expect(document.activeElement).toBe(treeOf(1));
+        expect(announce).toHaveBeenCalledWith('Reopened No environment', 'polite');
+      });
+
+      it('brings several back in the reverse order, also when asked twice at once', async () => {
+        await addQueryTab('account');
+        await addQueryTab('contact');
+        const ids = tabIds();
+        await closeAt(1);
+        await closeAt(1);
+
+        void component.instance.reopen('page');
+        void component.instance.reopen('page');
+        await rest();
+
+        expect(tabIds()).toEqual(ids);
+        expect(queryOf(1)).toContain('name="account"');
+        expect(queryOf(2)).toContain('name="contact"');
+      });
+
+      it('puts the focus on the tab when it was asked for in the menu', async () => {
+        await addQueryTab('account');
+        await closeAt(1);
+
+        await reopenFromMenu();
+
+        expect(selected()).toEqual([false, true]);
+        expect(document.activeElement).toBe(strip()[1]);
+      });
+
+      it('does not remember an empty tab', async () => {
+        await addTab();
+        await closeAt(1);
+
+        await pressKeys('T', true);
+
+        expect(strip().length).toBe(1);
+        expect(reopened).toEqual([]);
+      });
+
+      it('takes the place of the empty tab that the last closed one left', async () => {
+        const [first] = tabIds();
+        await closeAt(0);
+        expect(labels()).toEqual(['New tab']);
+        const [blank] = tabIds();
+
+        await component.instance.reopen('page');
+        await rest();
+
+        expect(tabIds()).toEqual([first]);
+        expect(labels()).toEqual(['Environment route']);
+        expect(closed).toEqual([first, blank]);
+      });
+
+      it('brings the query back also when the session cannot be restored', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        Object.assign(auth, { reopenSession: async () => { throw new Error('No store'); } });
+        await addQueryTab('account');
+        await closeAt(1);
+
+        await component.instance.reopen('page');
+        await rest();
+
+        expect(queryOf(1)).toContain('name="account"');
+        expect(error).toHaveBeenCalledWith('Could not reopen the session:', 'No store');
+      });
+    });
+
     it('keeps the query of a tab that signs out and comes back', async () => {
       const builder = element.querySelector('app-query-builder')!;
       strip()[0].click();
@@ -1009,6 +1141,7 @@ describe('QueryTabs', () => {
     let signInCompleted$: Subject<string>;
 
     beforeEach(() => {
+      keepTabRequestsOffTheNetwork();
       session = fakeSession('route');
       withAccount = new Set(['route']);
       withEnvironment = new Set(['route']);

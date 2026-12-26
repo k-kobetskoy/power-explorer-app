@@ -56,7 +56,8 @@
   <ng-icon name="lucidePlus" />
 </button>
 
-<app-menu />
+<app-theme-menu />
+<app-menu [canReopen]="canReopen" (reopenTab)="reopenTab.emit()" />
 
 <ng-template #sessionMenu>
   <div hlmDropdownMenu class="w-72">

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, Subject, filter, merge } from 'rxjs';
+import { Observable, ReplaySubject, filter, merge } from 'rxjs';
 import { parse } from '../components/query-builder/core/parse';
 import { render } from '../components/query-builder/core/render';
 import { BuilderCommandsService } from '../components/query-builder/services/builder-commands.service';
@@ -27,7 +27,9 @@ export class TabMemory {
   private shownAt = 0;
   /** Until the session is read, the tab does not know what it has: the stored entry stays as it is */
   private ready = false;
-  private readonly ready$ = new Subject<void>();
+  private readonly ready$ = new ReplaySubject<void>(1);
+  /** Emits once the session of the tab has been read, also to a late subscriber */
+  readonly loaded$: Observable<void> = this.ready$;
 
   /** Emits when what `entry` returns may have changed */
   readonly changes$: Observable<unknown>;
@@ -65,19 +67,29 @@ export class TabMemory {
     this.ready$.next();
   }
 
+  /** Nothing to come back to. Also true for a new tab whose session is not read yet */
+  get isBlank(): boolean {
+    return this.screen.name !== 'loading' && !this.session.account && !this.session.environment
+      && this.store.isUntouched && this.unparsedText === null;
+  }
+
   /** What to keep of the tab. Null when there is nothing to come back to, undefined while that is not known yet */
   entry(position: number): SavedTab | null | undefined {
     const { name } = this.screen;
     if (!this.ready || name === 'loading') {
       return undefined;
     }
-    const xml = this.store.isUntouched ? '' : render(this.store.state.tree).text;
-    // A tab that was not shown has no editor: its text is still the one that was restored
-    const unparsed = this.unparsedEdits.hasEdits ? this.editorText.text : this.editorText.restored;
-    if (!this.session.account && !this.session.environment && !xml && unparsed === null) {
+    if (this.isBlank) {
       return null;
     }
+    const xml = this.store.isUntouched ? '' : render(this.store.state.tree).text;
+    const unparsed = this.unparsedText;
     return { position, shownAt: this.shownAt, screen: name, xml, ...(unparsed !== null && { unparsed }) };
+  }
+
+  // A tab that was not shown has no editor: its text is still the one that was restored
+  private get unparsedText(): string | null {
+    return this.unparsedEdits.hasEdits ? this.editorText.text : this.editorText.restored;
   }
 
   /** A field of a form applies its text as the focus leaves, which a closing page does not wait for */

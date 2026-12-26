@@ -104,7 +104,7 @@ describe('KeyboardSettingsComponent (PER-126)', () => {
 
       expect(groups).toEqual(['Query', 'History', 'Tree', 'Tabs', 'General', 'Tree navigation (fixed)']);
       expect(rows).toEqual(['execute', 'parse', 'undo', 'redo', 'toggle-off', 'duplicate', 'move-up', 'move-down', 'delete-node',
-        'new-tab', 'close-tab', 'next-tab', 'previous-tab', 'open-settings']);
+        'new-tab', 'close-tab', 'reopen-tab', 'next-tab', 'previous-tab', 'open-settings']);
     });
 
     it('shows the keys of each command, two for Redo', () => {

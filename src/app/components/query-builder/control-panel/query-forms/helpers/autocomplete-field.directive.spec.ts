@@ -103,8 +103,15 @@ describe('AutocompleteFieldDirective Enter', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }));
     await settle();
   };
+  const option = (name: string) => document.querySelector(`hlm-autocomplete-item[data-value="${name}"]`)!;
+  // The browser sends this alone when the list opens or scrolls under a resting pointer
+  const comeUnderPointer = async (name: string) => {
+    option(name).dispatchEvent(new MouseEvent('mouseenter'));
+    await settle();
+  };
   const hover = async (name: string) => {
-    document.querySelector(`hlm-autocomplete-item[data-value="${name}"]`)!.dispatchEvent(new MouseEvent('mouseenter'));
+    await comeUnderPointer(name);
+    option(name).dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
     await settle();
   };
   const type = async (text: string) => {
@@ -157,5 +164,31 @@ describe('AutocompleteFieldDirective Enter', () => {
     await press('Enter');
 
     expect(value()).toBe('contact');
+  });
+
+  it('highlights an option when the mouse moves onto it, not when the option comes under the pointer', async () => {
+    await comeUnderPointer('contact');
+    expect(option('contact').hasAttribute('data-highlighted')).toBe(false);
+
+    await hover('contact');
+    expect(option('contact').hasAttribute('data-highlighted')).toBe(true);
+  });
+
+  it('keeps the typed text when an option only came under the pointer', async () => {
+    await type('cont');
+    await comeUnderPointer('contact');
+
+    await press('Enter');
+
+    expect(value()).toBe('cont');
+  });
+
+  it('keeps the option the keys moved to when another one comes under the pointer', async () => {
+    await press('ArrowDown');
+    await comeUnderPointer('contact');
+
+    await press('Enter');
+
+    expect(value()).toBe('account');
   });
 });

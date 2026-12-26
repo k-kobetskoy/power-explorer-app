@@ -175,9 +175,9 @@ describe('Suggestion lists of the forms', () => {
       settle();
     };
 
-    /** The pointer comes to rest on an option: the list highlights it. */
+    /** The pointer moves onto an option and rests there: the list highlights it. */
     const hover = (key: string) => {
-      document.querySelector(`hlm-autocomplete-item[data-value="${key}"]`)!.dispatchEvent(new MouseEvent('mouseenter'));
+      document.querySelector(`hlm-autocomplete-item[data-value="${key}"]`)!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
       settle();
     };
 

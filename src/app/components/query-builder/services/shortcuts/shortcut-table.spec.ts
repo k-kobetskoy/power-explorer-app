@@ -40,6 +40,12 @@ describe('shortcut table', () => {
     expect(tabKeys({ isMac: true, inBrowser: true })).toEqual(['Alt+T', 'Alt+W', 'Alt+PageDown', 'Alt+PageUp', 'Alt+1', 'Alt+9']);
   });
 
+  it('reopens a closed tab with Ctrl+Shift+T, and with no key in the extension (PER-293)', () => {
+    expect(defaultKeys(shortcutById('reopen-tab'), { isMac: false })).toEqual(['Mod+Shift+T']);
+    expect(defaultKeys(shortcutById('reopen-tab'), { isMac: true })).toEqual(['Mod+Shift+T']);
+    expect(defaultKeys(shortcutById('reopen-tab'), { isMac: false, inBrowser: true })).toEqual([]);
+  });
+
   it('matches a tab number by its place on the keyboard too, but not Alt with the numpad (PER-287)', () => {
     expect(matchesKeys('Alt+1', key({ key: '¡', code: 'Digit1', altKey: true }), true)).toBe(true);
     expect(matchesKeys('Mod+1', key({ key: '&', code: 'Digit1', ctrlKey: true }), false)).toBe(true);
@@ -88,7 +94,7 @@ describe('shortcut table', () => {
     const editable = SHORTCUT_TABLE.filter(row => row.editable).map(row => row.id);
 
     expect(editable).toEqual(['execute', 'parse', 'undo', 'redo', 'toggle-off', 'duplicate', 'move-up', 'move-down', 'delete-node',
-      'new-tab', 'close-tab', 'next-tab', 'previous-tab', 'open-settings']);
+      'new-tab', 'close-tab', 'reopen-tab', 'next-tab', 'previous-tab', 'open-settings']);
     expect(SHORTCUT_TABLE.filter(row => row.silent && !row.editable).map(row => row.id)).toContain('tree-next');
   });
 

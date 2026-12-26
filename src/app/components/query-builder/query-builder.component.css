@@ -29,9 +29,20 @@
   /* padding: 0px 0px 5px 0px; */
 }
 
+/* Menus, lists and dialogs are drawn outside the panel, so they keep the shared values */
+.left-panel {
+  background-color: var(--panel);
+  --muted: var(--panel-muted);
+  --field: var(--panel-field);
+  --field-hover: var(--panel-field-hover);
+}
+
+.left-panel .pane-hint {
+  background-color: var(--panel);
+}
+
 .left-panel-split {
   height: 100% !important;
-  min-height: 817px !important;
 }
 
 as-split-area {
@@ -96,7 +107,7 @@ app-tree-panel, app-control-panel {
   width: 100%;
 }
 
-/* The strip above the result: Xml and Result as buttons, Formatted values attached to Result, Raw JSON on the right */
+/* The strip above the result: Xml and Result as buttons, Formatted values next to Result, Raw JSON on the right */
 .view-tabs {
   display: flex;
   flex: 1 1 auto;
@@ -130,7 +141,6 @@ app-tree-panel, app-control-panel {
 
 /* The look of an outline button, size sm */
 .view-tab,
-.view-option,
 .raw-toggle {
   position: relative;
   display: inline-flex;
@@ -159,7 +169,6 @@ app-tree-panel, app-control-panel {
 
 /* Focus, as on the Spartan buttons */
 .view-tab:focus-visible,
-.view-option:focus-visible,
 .raw-toggle:focus-visible {
   z-index: 1;
   border-color: var(--ring);
@@ -185,8 +194,7 @@ app-tree-panel, app-control-panel {
 .view-tab[data-state='active'],
 .view-tab[data-state='active']:hover,
 .dark .view-tab[data-state='active'],
-.dark .view-tab[data-state='active']:hover,
-.view-option {
+.dark .view-tab[data-state='active']:hover {
   border-color: var(--primary);
   background-color: var(--primary);
   color: var(--primary-foreground);
@@ -196,42 +204,18 @@ app-tree-panel, app-control-panel {
   cursor: default;
 }
 
-/* Formatted values is a second segment of the selected Result: one shared border, a divider between */
-.view-switch:has(.view-option) .view-tab[data-state='active'] {
-  border-right-width: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
 .view-option {
-  gap: 6px;
-  padding: 0 10px 0 9px;
-  border-left-width: 0;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 12px;
+  white-space: nowrap;
 }
 
-.view-option::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 1px;
-  background-color: color-mix(in oklab, var(--primary-foreground) 25%, var(--primary));
-}
-
-.view-option[aria-pressed='false'] {
-  color: color-mix(in oklab, var(--primary-foreground) 65%, var(--primary));
-}
-
-.view-option[aria-pressed='false']:hover {
-  background-color: color-mix(in oklab, var(--primary) 88%, var(--background));
-  color: var(--primary-foreground);
-}
-
-.view-option-label .label-short {
-  display: none;
+.view-option-label {
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .raw-toggle {
@@ -282,16 +266,16 @@ app-tree-panel, app-control-panel {
   }
 
   .view-option {
-    gap: 5px;
-    padding: 0 8px 0 7px;
+    gap: 6px;
+    margin-left: 8px;
   }
 
-  .view-option-label .label-long {
-    display: none;
-  }
-
-  .view-option-label .label-short {
-    display: inline;
+  .view-option-rest {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

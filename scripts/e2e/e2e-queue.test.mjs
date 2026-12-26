@@ -1,16 +1,27 @@
 // Run with `npm run test:e2e-lock`. Every test uses its own queue and lock names, never the real ones.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { LOCK_TIMEOUT_EXIT_CODE, LockTimeoutError, acquireLock } from './e2e-lock.mjs';
-import { decide, enterQueue, heavySlotCount, queueIsSkipped } from './e2e-queue.mjs';
-import { runInTurn, specFilesIn } from './e2e-common.mjs';
+import { decide, enterQueue, heavySlotCount, listEntries, queueIsSkipped } from './e2e-queue.mjs';
+import { TIMEOUT_EXIT_CODE, runInTurn, specFilesIn, testTimeoutMs } from './e2e-common.mjs';
 
 const QUEUE_MODULE = new URL('./e2e-queue.mjs', import.meta.url).href;
 const HEAVY_SCRIPT = fileURLToPath(new URL('./heavy.mjs', import.meta.url));
 const RUN_SCRIPT = fileURLToPath(new URL('./run.mjs', import.meta.url));
 const quiet = () => {};
+const isAlive = pid => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
 let counter = 0;
 const uniqueName = label => `power-explorer-test-${label}-${process.pid}-${Date.now()}-${counter++}`;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
@@ -259,7 +270,7 @@ describe('the queue', () => {
     const running = enter('short', 'running');
     await running.promise;
     const dead = await enterInChildProcess({ queue, lockName, kind: 'short', command: 'doomed' });
-    await sleep(300);
+    while ((await listEntries(queue)).waiting.length === 0) await sleep(20);
     const next = enter('short', 'next');
     await settle();
     await dead.kill();
@@ -288,6 +299,8 @@ describe('the queue', () => {
     await running.promise;
     const waiting = enter('heavy', 'build', { reportMs: 0, log: message => messages.push(message) });
     await settle();
+    // A busy machine can delay the first message
+    for (let i = 0; i < 500 && messages.length === 0; i++) await sleep(20);
     assert.match(messages[0], /Running now: running in \/work\/a \(branch task-a/);
     await running.lock.release();
     await (await waiting.promise).release();
@@ -388,6 +401,7 @@ describe('the old lock', () => {
     const { enter, lockName } = makeQueue();
     const old = await acquireLock({ name: lockName, holder: holder('old branch run'), log: quiet });
     const run = enter('short', 'run');
+    await sleep(20);
     const heavy = enter('heavy', 'build');
     await settle();
     assert.equal(run.done || heavy.done, false);
@@ -488,6 +502,51 @@ describe('heavy.mjs', () => {
     assert.equal(result.code, 0);
     await run.release();
   });
+
+  /** A folder with an `ng` that starts a child of its own, writes both process ids and never ends. */
+  const makeHungNg = () => {
+    const folder = mkdtempSync(join(tmpdir(), 'power-explorer-hung-ng-'));
+    const pidFile = join(folder, 'pids.json');
+    writeFileSync(
+      join(folder, 'ng.js'),
+      `const child = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+      require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, JSON.stringify([process.pid, child.pid]));
+      setInterval(() => {}, 1000);`
+    );
+    writeFileSync(join(folder, 'ng.cmd'), `@"${process.execPath}" "%~dp0ng.js" %*\r\n`);
+    writeFileSync(join(folder, 'ng'), `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/ng.js" "$@"\n`, { mode: 0o755 });
+    return { folder, isRunning: () => existsSync(pidFile), pids: () => JSON.parse(readFileSync(pidFile, 'utf8')) };
+  };
+
+  it('stops a hung `ng test` with everything it started, and gives the place to the next one', async () => {
+    const { folder, isRunning, pids } = makeHungNg();
+    const queue = uniqueName('q');
+    const lockName = uniqueName('lock');
+    const env = { ...baseEnv(), E2E_QUEUE_NAME: queue, E2E_LOCK_NAME: lockName, E2E_TEST_TIMEOUT_MINUTES: '0.1' };
+    const pathName = Object.keys(env).find(name => name.toUpperCase() === 'PATH');
+    env[pathName] = folder + delimiter + env[pathName];
+    const pending = runHeavy(['ng', 'test', '--no-watch'], env);
+    let finished = false;
+    pending.then(() => (finished = true));
+    // `next` must arrive after heavy.mjs holds the place, or both wait for each other
+    while (!isRunning() && !finished) await sleep(50);
+    const next = enterQueue({ kind: 'short', holder: holder('next run'), queue, lockName, pollMs: 100, log: quiet });
+    const result = await pending;
+    assert.equal(result.code, TIMEOUT_EXIT_CODE);
+    assert.notEqual(result.code, LOCK_TIMEOUT_EXIT_CODE);
+    assert.match(result.output, /ran for more than 6 s and was stopped/);
+    assert.match(result.output, /not a failed test/);
+    await (await next).release();
+    await sleep(500);
+    assert.deepEqual(pids().filter(isAlive), []);
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('puts no time limit on a command that is not `ng test`', async () => {
+    const env = { ...baseEnv(), E2E_QUEUE_NAME: uniqueName('q'), E2E_LOCK_NAME: uniqueName('lock'), E2E_TEST_TIMEOUT_MINUTES: '0.001' };
+    const result = await runHeavy(['node', '-e', '"setTimeout(process.exit,1000,3)"'], env);
+    assert.equal(result.code, 3);
+  });
 });
 
 describe('helpers', () => {
@@ -499,6 +558,15 @@ describe('helpers', () => {
     assert.equal(queueIsSkipped({ CI: '1' }), true);
     assert.equal(queueIsSkipped({ CI: 'true' }), true);
     assert.equal(queueIsSkipped({ E2E_QUEUE_HELD: '1' }), true);
+  });
+
+  it('takes the unit test time limit from E2E_TEST_TIMEOUT_MINUTES', () => {
+    assert.equal(testTimeoutMs({}), 20 * 60_000);
+    assert.equal(testTimeoutMs({ E2E_TEST_TIMEOUT_MINUTES: '45' }), 45 * 60_000);
+    assert.equal(testTimeoutMs({ E2E_TEST_TIMEOUT_MINUTES: '0' }), 20 * 60_000);
+    assert.equal(testTimeoutMs({ E2E_TEST_TIMEOUT_MINUTES: 'long' }), 20 * 60_000);
+    assert.equal(testTimeoutMs({ E2E_TEST_TIMEOUT_MINUTES: 'Infinity' }), 2_147_483_647);
+    assert.equal(testTimeoutMs({ E2E_TEST_TIMEOUT_MINUTES: '35792' }), 2_147_483_647);
   });
 
   it('takes the number of heavy slots from E2E_HEAVY_SLOTS', () => {

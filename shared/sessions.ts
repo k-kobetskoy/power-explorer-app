@@ -17,6 +17,9 @@ export const FIRST_SESSION_ID = 'first';
 
 export const UNKNOWN_SESSION_ERROR = 'Unknown session';
 
+/** How many closed tabs, and so closed sessions, can be reopened */
+export const MAX_CLOSED_TABS = 10;
+
 export type SignedInAccount = AccountInfo & { homeAccountId: string };
 
 /** What is kept of a session. No secrets */
@@ -110,6 +113,9 @@ export class SessionManager {
     private readonly attempts = new Map<string, number>();
     // Accounts that running operations are about to give their sessions: they are in use already
     private readonly claims = new Set<Claim>();
+    // The records of the closed sessions, the last one closed at the end. Never written to the disk
+    private readonly closed: SessionRecord[] = [];
+    private closingOrReopening: Promise<void> = Promise.resolve();
 
     constructor(private readonly platform: SessionPlatform) { }
 
@@ -292,7 +298,32 @@ export class SessionManager {
         if (!isSessionId(sessionId)) return;
 
         this.cancel(sessionId);
-        await this.platform.removeSession(sessionId);
+        await this.inOrder(async () => {
+            const record = await this.record(sessionId);
+            await this.platform.removeSession(sessionId);
+            if (record) {
+                this.closed.push(record);
+                this.closed.splice(0, this.closed.length - MAX_CLOSED_TABS);
+            }
+        });
+    }
+
+    /** Puts back the record of a closed session. Does nothing for one that is not kept */
+    async reopen(sessionId: string): Promise<void> {
+        await this.inOrder(async () => {
+            const index = this.closed.findIndex(record => record.id === sessionId);
+            if (index < 0) return;
+
+            await this.platform.saveSession(this.closed[index]);
+            this.closed.splice(index, 1);
+        });
+    }
+
+    // The window does not wait for a close, so a quick reopen must not overtake it
+    private inOrder(run: () => Promise<void>): Promise<void> {
+        const result = this.closingOrReopening.then(run);
+        this.closingOrReopening = result.catch(() => { });
+        return result;
     }
 
     private async record(sessionId: string): Promise<SessionRecord | undefined> {

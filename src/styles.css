@@ -9,7 +9,7 @@
 :root {
   --min-width: 960px;
   --width: calc(100vw - calc(100vw - 100%));
-  --min-height: 740px;
+  --min-height: 520px;
   --height: calc(100vh - calc(100vh - 100%));
   --header-height: 60px;
   --code-footer-height: 60px;
@@ -32,9 +32,9 @@
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --radius: 0.625rem;
-  --foreground-strong: oklch(0.216 0.006 56);
-  --scrollbar-thumb: oklch(0.216 0.006 56 / 20%);
-  --scrollbar-thumb-hover: oklch(0.216 0.006 56 / 35%);
+  --foreground-strong: oklch(0.216 0.01 230);
+  --scrollbar-thumb: oklch(0.216 0.01 230 / 20%);
+  --scrollbar-thumb-hover: oklch(0.216 0.01 230 / 35%);
   --brand: #7be183;
   --brand-foreground: #425442;
   --active-pane: oklch(0.58 0.15 148);
@@ -42,36 +42,43 @@
   --brand-border: #7bd081;
   --editor-foreground: oklch(0.145 0 0);
   --editor-muted-foreground: oklch(0.556 0 0);
-  --background: oklch(0.985 0.001 106.4);
-  --foreground: oklch(0.32 0.008 56);
+  --background: oklch(0.995 0.001 230);
+  --foreground: oklch(0.32 0.01 230);
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.216 0.006 56);
-  --primary-foreground: oklch(0.985 0.001 106.4);
-  --secondary: oklch(0.97 0.001 106.4);
+  --primary: oklch(0.25 0.012 230);
+  --primary-foreground: oklch(0.985 0.002 230);
+  --secondary: oklch(0.967 0.003 230);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.97 0.001 106.4);
-  --muted-foreground: oklch(0.53 0.012 58);
-  --accent: oklch(0.216 0.006 56 / 4%);
+  --muted: oklch(0.967 0.003 230);
+  --muted-foreground: oklch(0.5 0.012 230);
+  --accent: oklch(0.216 0.01 230 / 4%);
   --accent-foreground: var(--foreground);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.55 0.224 27.325);
   --error-icon: oklch(0.63 0.17 25);
   --warning: oklch(0.72 0.16 65);
   --warning-foreground: oklch(0.205 0 0);
-  --border: oklch(0.216 0.006 56 / 10%);
-  --input: oklch(0.216 0.006 56 / 14%);
-  --ring: oklch(0.53 0.012 58);
-  --field: oklch(0.216 0.006 56 / 5%);
-  --field-hover: oklch(0.216 0.006 56 / 8%);
-  --field-label: oklch(0.46 0.01 58);
-  --row-selected: oklch(0.216 0.006 56 / 10%);
-  --toggle-on: oklch(0.216 0.006 56 / 10%);
-  --tree-guide: oklch(0.216 0.006 56 / 12%);
-  --tab-strip: oklch(0.955 0.002 106.4);
+  --border: oklch(0.216 0.01 230 / 10%);
+  --input: oklch(0.216 0.01 230 / 14%);
+  --ring: oklch(0.53 0.012 230);
+  --field: oklch(0.216 0.01 230 / 5%);
+  --field-hover: oklch(0.216 0.01 230 / 8%);
+  --field-label: oklch(0.46 0.012 230);
+  --row-selected: oklch(0.216 0.01 230 / 10%);
+  --toggle-on: oklch(0.216 0.01 230 / 10%);
+  --tree-guide: oklch(0.216 0.01 230 / 12%);
+  --tab-strip: oklch(0.96 0.004 230);
   --tab-active: oklch(1 0 0);
-  --tab-active-border: oklch(0.216 0.006 56 / 18%);
+  --tab-active-border: oklch(0.216 0.01 230 / 18%);
+  --strip-hover: oklch(0.216 0.01 230 / 10%);
+  --strip-open: oklch(0.216 0.01 230 / 16%);
+  /* The frame: the sign-in bar and the left side. Inside .left-panel the other --panel-* replace --muted and --field */
+  --panel: oklch(0.96 0.004 230);
+  --panel-muted: oklch(0.92 0.005 230);
+  --panel-field: oklch(1 0 0 / 75%);
+  --panel-field-hover: oklch(1 0 0);
   --sidebar: var(--muted);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -90,7 +97,7 @@
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --foreground-strong: oklch(0.985 0.001 106.4);
+  --foreground-strong: oklch(0.96 0.003 230);
   --scrollbar-thumb: oklch(1 0 0 / 18%);
   --scrollbar-thumb-hover: oklch(1 0 0 / 32%);
   --active-pane: oklch(0.78 0.15 148);
@@ -101,18 +108,18 @@
   --font-weight-normal: 360;
   --font-weight-medium: 460;
   --font-weight-semibold: 560;
-  --background: oklch(0.231 0.007 34.3);
-  --foreground: oklch(0.92 0.004 56);
-  --card: oklch(0.262 0.007 34.3);
+  --background: oklch(0.2 0.011 230);
+  --foreground: oklch(0.9 0.005 230);
+  --card: oklch(0.235 0.011 230);
   --card-foreground: var(--foreground);
-  --popover: oklch(0.262 0.007 34.3);
+  --popover: oklch(0.28 0.011 230);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.92 0.004 56);
-  --primary-foreground: oklch(0.231 0.007 34.3);
-  --secondary: oklch(0.29 0.007 34.3);
+  --primary: oklch(0.9 0.005 230);
+  --primary-foreground: oklch(0.2 0.011 230);
+  --secondary: oklch(0.275 0.011 230);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.262 0.007 34.3);
-  --muted-foreground: oklch(0.712 0.006 34.3);
+  --muted: oklch(0.235 0.011 230);
+  --muted-foreground: oklch(0.712 0.01 230);
   --accent: oklch(1 0 0 / 5%);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.704 0.191 22.216);
@@ -121,16 +128,22 @@
   --warning-foreground: oklch(0.205 0 0);
   --border: oklch(1 0 0 / 8%);
   --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.58 0.007 34.3);
+  --ring: oklch(0.58 0.012 230);
   --field: oklch(1 0 0 / 6%);
   --field-hover: oklch(1 0 0 / 9%);
   --field-label: var(--muted-foreground);
   --row-selected: oklch(1 0 0 / 10%);
   --toggle-on: oklch(1 0 0 / 12%);
   --tree-guide: oklch(1 0 0 / 10%);
-  --tab-strip: oklch(0.2 0.007 34.3);
-  --tab-active: oklch(0.275 0.007 34.3);
+  --tab-strip: oklch(0.24 0.011 230);
+  --tab-active: oklch(0.3 0.011 230);
   --tab-active-border: oklch(1 0 0 / 16%);
+  --strip-hover: oklch(1 0 0 / 10%);
+  --strip-open: oklch(1 0 0 / 16%);
+  --panel: oklch(0.24 0.011 230);
+  --panel-muted: oklch(0.2 0.011 230);
+  --panel-field: oklch(1 0 0 / 6%);
+  --panel-field-hover: oklch(1 0 0 / 9%);
   --sidebar: var(--muted);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -155,6 +168,32 @@
 
 .icon-error {
   color: var(--error-icon);
+}
+
+/*
+ * The buttons of the tab strip. `:root` adds weight: the Tailwind utilities are not in a layer (see the
+ * import above), so the helm ghost variant would win over a plain class.
+ */
+:root .strip-button {
+  flex: none;
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+}
+
+:root .strip-button:hover {
+  background-color: var(--strip-hover);
+  color: var(--foreground);
+}
+
+/* After :hover, so an open menu keeps its fill under the pointer */
+:root .strip-button[aria-expanded='true'] {
+  background-color: var(--strip-open);
+  color: var(--foreground);
+}
+
+:root .strip-button ng-icon {
+  font-size: 19px;
+  --ng-icon__stroke-width: 1.75;
 }
 
 @layer base {

@@ -1,10 +1,19 @@
-<button #menuButton hlmBtn variant="ghost" size="icon-sm" type="button" class="text-muted-foreground hover:text-foreground rounded-lg"
+<button #menuButton hlmBtn variant="ghost" size="icon-sm" type="button" class="strip-button"
   aria-label="Application menu" [hlmDropdownMenuTrigger]="appMenu" align="end">
-  <ng-icon name="lucideEllipsis" class="text-[length:--spacing(4)]" />
+  <ng-icon name="lucideEllipsis" />
 </button>
 
 <ng-template #appMenu>
-  <div hlmDropdownMenu>
+  <div hlmDropdownMenu class="w-72">
+    <!-- A div, not a button: a disabled button cannot take the focus, and then the keys of the whole menu do nothing -->
+    <div hlmDropdownMenuItem [disabled]="!canReopen" (triggered)="reopenTab.emit()">
+      <ng-icon name="lucideUndo2" />
+      Reopen closed tab
+      @if (reopenKeys$ | async; as reopenKeys) {
+        <hlm-dropdown-menu-shortcut>{{ reopenKeys }}</hlm-dropdown-menu-shortcut>
+      }
+    </div>
+    <hlm-dropdown-menu-separator />
     <button hlmDropdownMenuItem (triggered)="onSettingsClick()">
       <ng-icon name="lucideSettings" />
       Settings

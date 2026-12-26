@@ -180,12 +180,13 @@ export class ActionDriver {
     this.choice = undefined;
   }
 
+  // The command and not the key: the key does not run when there is nothing to undo, the command still asks about unparsed edits
   undo(): void {
-    this.press(this.find(this.tree, '[data-testid="undo"]'));
+    this.fromTree(() => TestBed.inject(BuilderCommandsService).undo());
   }
 
   redo(): void {
-    this.press(this.find(this.tree, '[data-testid="redo"]'));
+    this.fromTree(() => TestBed.inject(BuilderCommandsService).redo());
   }
 
   hasFocus(path: NodePath, field: Field): boolean {
@@ -233,11 +234,12 @@ export class ActionDriver {
     } else if ('turnOff' in action) {
       this.press(this.command(action.turnOff, action.via, '[data-testid="turn-off"][aria-label="Turn off"]', 'button[aria-label="Turn off"]'));
     } else if ('turnOn' in action) {
-      this.press(this.command(action.turnOn, action.via, '[data-testid="turn-off"][aria-label="Turn on"]', '.node-off-mark'));
+      this.press(this.command(action.turnOn, action.via, '[data-testid="turn-off"][aria-label="Turn on"]', 'button[aria-label="Turn on"]'));
     } else if ('parse' in action) {
       this.parse(action.parse);
     } else if ('reset' in action) {
-      this.press(this.find(this.tree, '[data-testid="reset"]'));
+      // Reset, Expand all and Collapse all have no button or key
+      this.fromTree(() => TestBed.inject(BuilderCommandsService).reset());
     } else if ('undo' in action) {
       this.undo();
     } else if ('redo' in action) {
@@ -247,9 +249,9 @@ export class ActionDriver {
     } else if ('toggle' in action) {
       this.press(this.find(this.row(action.toggle), '.expand-icon'));
     } else if ('expandAll' in action) {
-      this.press(this.find(this.tree, '[data-testid="expand-all"]'));
+      this.fromTree(() => TestBed.inject(BuilderCommandsService).expandAll());
     } else if ('collapseAll' in action) {
-      this.press(this.find(this.tree, '[data-testid="collapse-all"]'));
+      this.fromTree(() => TestBed.inject(BuilderCommandsService).collapseAll());
     } else if ('treeKey' in action) {
       this.fromTree(() => this.key(this.find(this.tree, '[data-tree]'), action.treeKey));
     } else {

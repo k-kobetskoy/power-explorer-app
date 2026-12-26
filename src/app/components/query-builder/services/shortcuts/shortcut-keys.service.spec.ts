@@ -27,7 +27,7 @@ describe('ShortcutKeysService (PER-126)', () => {
 
   it('lists the commands that can change, in the order of the table', () => {
     expect(create().editableRows.map(row => row.id)).toEqual(['execute', 'parse', 'undo', 'redo', 'toggle-off', 'duplicate', 'move-up', 'move-down', 'delete-node',
-      'new-tab', 'close-tab', 'next-tab', 'previous-tab', 'open-settings']);
+      'new-tab', 'close-tab', 'reopen-tab', 'next-tab', 'previous-tab', 'open-settings']);
   });
 
   describe('keeps only what the user changed', () => {
@@ -64,6 +64,13 @@ describe('ShortcutKeysService (PER-126)', () => {
 
       expect(keys.keysOf('new-tab')).toEqual(['Alt+T']);
       expect(keys.defaultKeysOf('next-tab')).toEqual(['Alt+PageDown']);
+    });
+
+    it('gives Reopen closed tab no key in the extension, where the browser keeps Ctrl+Shift+T (PER-293)', () => {
+      TestBed.overrideProvider(PlatformInfo, { useValue: { kind: 'extension' } });
+      const keys = create();
+
+      expect(keys.keysOf('reopen-tab')).toEqual([]);
     });
   });
 

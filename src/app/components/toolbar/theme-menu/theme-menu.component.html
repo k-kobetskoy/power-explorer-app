@@ -1,0 +1,16 @@
+<button hlmBtn variant="ghost" size="icon-sm" type="button" class="strip-button"
+  [attr.aria-label]="label$ | async" [hlmTooltip]="label$ | async" position="bottom" [hlmDropdownMenuTrigger]="themeMenu" align="end">
+  <ng-icon name="lucideSunMoon" />
+</button>
+
+<ng-template #themeMenu>
+  <div hlmDropdownMenu class="w-36" aria-label="Theme">
+    @for (option of options; track option.value) {
+      <button hlmDropdownMenuRadio [keepOpen]="false" [checked]="(preference$ | async) === option.value" (triggered)="select(option.value)">
+        <ng-icon [name]="option.icon" />
+        {{ option.label }}
+        <hlm-dropdown-menu-radio-indicator />
+      </button>
+    }
+  </div>
+</ng-template>
