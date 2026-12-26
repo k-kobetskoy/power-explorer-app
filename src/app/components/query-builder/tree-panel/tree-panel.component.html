@@ -21,7 +21,7 @@
             <div class="turn-off-slot">
               @if (row.canTurnOff) {
                 <button type="button" tabindex="-1" class="node-action turn-off-button" [class.turned-off]="row.node.disabled"
-                  (click)="$event.stopPropagation(); toggleOff(id)" [attr.aria-label]="row.node.disabled ? 'Turn on' : 'Turn off'"
+                  (click)="$event.stopPropagation(); onEyeClick(id)" [attr.aria-label]="row.node.disabled ? 'Turn on' : 'Turn off'"
                   [hlmTooltip]="row.node.disabled ? 'Turn on' : 'Turn off'" [showDelay]="300">
                   <ng-icon [name]="row.node.disabled ? 'lucideEyeOff' : 'lucideEye'" size="17" [strokeWidth]="1.85" />
                 </button>

@@ -161,3 +161,25 @@ describe('Tree panel: the marks of a node', () => {
     discardPeriodicTasks();
   }));
 });
+
+describe('Tree panel: a click on the eye (PER-336)', () => {
+  it('turns the node off and leaves the focus on the tree', fakeAsync(() => {
+    TestBed.configureTestingModule({ imports: [TreePanelComponent], providers: [...provideQueryBuilderTesting()] });
+    const nodeTree = testQuery();
+    const attribute = nodeTree.addNode(QueryNodeData.Attribute.NodeName, nodeTree.root.next);
+    const fixture = TestBed.createComponent(TreePanelComponent);
+    const render = () => { fixture.detectChanges(); tick(100); fixture.detectChanges(); };
+    render();
+    const eye: HTMLButtonElement = fixture.nativeElement.querySelector(`#tree-node-${attribute.id} .turn-off-button`);
+
+    eye.focus();
+    eye.click();
+    render();
+
+    expect(eye.getAttribute('aria-label')).toBe('Turn on');
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('[data-tree]'));
+    fixture.destroy();
+    flush();
+    discardPeriodicTasks();
+  }));
+});

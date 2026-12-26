@@ -148,6 +148,13 @@ toggleOff(id: string) {
   this.commands.toggleOff(id)
 }
 
+// The keys of the tree do not work while the eye has the focus. The tree takes it first, so that a question about
+// unparsed edits takes it from the tree and gives it back there
+onEyeClick(id: string) {
+  this.treeElement()?.nativeElement.focus()
+  this.toggleOff(id)
+}
+
 // Types the untyped context of the row template
 asRow(row: TreeRow): TreeRow {
   return row
