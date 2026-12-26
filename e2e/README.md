@@ -383,6 +383,8 @@ Run the files of the step on the branch of its task. A form that moves to anothe
 
 ## Writing a test
 
+Playwright does not check types. `npm run check:strict` does it for this folder (`e2e/tsconfig.json`), also in CI.
+
 Import `test` and `expect` from `e2e/support/fixtures.ts`. The fixtures `app` (the Electron application), `window` (its page), `sandbox` (the validated config) and the automatic `network` check are available. `e2e/support/editor.ts` pastes FetchXML into the editor; typing would make the editor close quotes and brackets. A test that has to restart the app calls `network.closeApp()` and starts the next one with `launchApp()` (see `execute-editor-text.spec.ts`).
 
 A test that skips because the second environment is not available says why (`test.skip(condition, reason)`). A connection failure for another reason fails the test.
