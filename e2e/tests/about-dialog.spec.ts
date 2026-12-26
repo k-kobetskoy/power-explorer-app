@@ -20,9 +20,18 @@ test.describe('PER-264 the About window', () => {
 const contactLinks = (dialog: Locator) =>
   ['Telegram', 'LinkedIn', 'Email'].map(name => dialog.getByRole('link', { name, exact: true }));
 
+/** The `--ring` token as the browser computes it */
+const ringColor = (window: Page): Promise<string> => window.evaluate(() => {
+  const probe = document.body.appendChild(document.createElement('div'));
+  probe.style.backgroundColor = 'var(--ring)';
+  const color = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return color;
+});
+
 test.describe('PER-333 the contact links in the About window', () => {
   for (const theme of ['light', 'dark'] as const) {
-    test(`${theme}: three links of one size on one line`, async ({ window }) => {
+    test(`${theme}: three links of one size on one line, with the ring colour border on keyboard focus`, async ({ window }) => {
       // Without stored settings the theme follows the system
       await window.emulateMedia({ colorScheme: theme });
       await expect(window.locator('html.dark')).toHaveCount(theme === 'dark' ? 1 : 0);
@@ -38,6 +47,14 @@ test.describe('PER-333 the contact links in the About window', () => {
       for (const link of links) {
         const glyph = await link.locator('ng-icon').boundingBox();
         expect([glyph.width, glyph.height]).toEqual([20, 20]);
+      }
+
+      const ring = await ringColor(window);
+      // The focus starts on the close button, and the links come next
+      for (const link of links) {
+        await window.keyboard.press('Tab');
+        await expect(link).toBeFocused();
+        await expect(link).toHaveCSS('border-top-color', ring);
       }
     });
   }

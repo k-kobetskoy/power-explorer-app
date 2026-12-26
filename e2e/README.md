@@ -393,7 +393,7 @@ The scenarios for PER-333:
 | Spec | Task | Needs |
 |---|---|---|
 | `tab-strip-buttons.spec.ts`: in the light and the dark theme "+", the theme and the menu button are 32 px circles with a 19 px icon, have no fill at rest, the same fill on hover and a stronger one while their menu is open | PER-333 | nothing from the sandbox data |
-| `about-dialog.spec.ts`: in both themes the Telegram, LinkedIn and Email links are 36 px squares with a 20 px mark on one line; Telegram and LinkedIn are handed to the system browser, which a profile copy refuses and counts | PER-333 | the profile connected to the sandbox |
+| `about-dialog.spec.ts`: in both themes the Telegram, LinkedIn and Email links are 36 px squares with a 20 px mark on one line and get a `--ring` border on keyboard focus; Telegram and LinkedIn are handed to the system browser, which a profile copy refuses and counts | PER-333 | the profile connected to the sandbox |
 
 ### Spec files per step of the epic
 
