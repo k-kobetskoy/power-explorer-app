@@ -201,6 +201,12 @@ The scenarios for PER-198:
 |---|---|---|
 | `quick-actions.spec.ts`: the quick actions of an entity and of a link-entity are Attribute, Filter, Order and Link, with no All Attributes, and every button of the toolbar, also the copy and delete buttons on the right, lies inside the left panel at its minimum width of 392 px (the boxes are compared, because a cut-off button still counts as visible); `<all-attributes/>` from the XML is still parsed, shown in the tree and rendered back | PER-198 | nothing from the sandbox data |
 
+The scenarios for PER-319:
+
+| Spec | Task | Needs |
+|---|---|---|
+| `tree-eye-column.spec.ts`: the Fetch and Entity rows have no eye; the eye of a node that is on is hidden at rest and the eye of a turned-off node is shown; the centre of the eye is under the centre of the Fetch chevron for an attribute that is on or off, a link-entity and the columns under it, and stays there after the eye turns a node off; the toolbar of a link-entity at the minimum panel width is one row of 28 px buttons that do not overlap and stay inside the panel | PER-319 | metadata of `systemuser` and `businessunit` |
+
 The scenarios for PER-223:
 
 | Spec | Task | Needs |

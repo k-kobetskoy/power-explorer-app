@@ -234,7 +234,7 @@ export class ActionDriver {
     } else if ('turnOff' in action) {
       this.press(this.command(action.turnOff, action.via, '[data-testid="turn-off"][aria-label="Turn off"]', 'button[aria-label="Turn off"]'));
     } else if ('turnOn' in action) {
-      this.press(this.command(action.turnOn, action.via, '[data-testid="turn-off"][aria-label="Turn on"]', '.node-off-mark'));
+      this.press(this.command(action.turnOn, action.via, '[data-testid="turn-off"][aria-label="Turn on"]', 'button[aria-label="Turn on"]'));
     } else if ('parse' in action) {
       this.parse(action.parse);
     } else if ('reset' in action) {

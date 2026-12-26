@@ -4,7 +4,7 @@ import { Observable, distinctUntilChanged, filter, map } from 'rxjs';
 
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEye, lucideEyeOff, lucideListPlus } from '@ng-icons/lucide';
+import { lucideCopyPlus, lucideEye, lucideEyeOff } from '@ng-icons/lucide';
 import { BuilderCommandsService } from '../../../services/builder-commands.service';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { indexOf } from '../../../core/tree-index';
@@ -18,7 +18,7 @@ import { OwnActions, ownActionsOf } from '../helpers/node-actions';
         NgIcon,
         HlmButtonImports,
     ],
-    providers: [provideIcons({ lucideEye, lucideEyeOff, lucideListPlus })],
+    providers: [provideIcons({ lucideCopyPlus, lucideEye, lucideEyeOff })],
     templateUrl: './node-actions.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrls: ['./node-actions.component.css']
