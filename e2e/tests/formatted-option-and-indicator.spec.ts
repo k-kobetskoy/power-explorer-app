@@ -75,3 +75,19 @@ test.describe('PER-297 the pane indicator over the tree', () => {
       { x: atRest!.x + atRest!.width / 2, y: atRest!.y + atRest!.height / 2 })).toBe(true);
   });
 });
+
+test.describe('PER-307 the pane indicator over the XML editor', () => {
+  test('the dot does not move when the hint of a key comes', async ({ app, window }) => {
+    await loadQuery(app, window, '<fetch top="3"><entity name="systemuser"><attribute name="fullname"/></entity></fetch>');
+    const editor = window.locator('app-code-editor');
+    const dot = editor.getByTestId('pane-dot');
+    await editor.locator('.cm-content').click();
+    await expect(dot).toHaveClass(/active/);
+    const atRest = await dot.boundingBox();
+
+    await window.keyboard.press('ControlOrMeta+Shift+Z');
+    await expect(editor.getByTestId('shortcut-hint')).toBeVisible();
+
+    expect(await dot.boundingBox()).toEqual(atRest);
+  });
+});

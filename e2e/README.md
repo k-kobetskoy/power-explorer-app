@@ -456,6 +456,7 @@ The scenarios for PER-297:
 | Spec | Task | Needs |
 |---|---|---|
 | `formatted-option-and-indicator.spec.ts`: the Formatted values checkbox is there on the Result tab only and changes the values of the table, by the box and by its label; the tree has no action buttons, the dot and the hint of Undo are over its corner, the dot does not move with the hint, the last row scrolls above it and a click there reaches the tree | PER-297 | rows of `systemuser` |
+| `formatted-option-and-indicator.spec.ts`: the dot over the XML editor does not move when the hint of a key comes | PER-307 | nothing from the sandbox data |
 | `low-window.spec.ts`: in a window of 700 px and of 600 px Execute is inside the window and runs, the tree and the form end inside it | PER-296 | rows of `systemuser` |
 
 The scenarios for PER-303, all on a copy of the profile:

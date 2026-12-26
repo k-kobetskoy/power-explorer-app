@@ -51,11 +51,13 @@ app-code-editor .my-code-editor-contatiner {
     gap: 8px;
 }
 
-/* The dot and the hint hang in the bottom-right corner, clear of the scrollbars */
+/* The dot and the hint hang in the bottom-right corner, clear of the scrollbars. The height is that of the hint,
+   so that the dot does not move when the hint comes */
 .editor-indicator {
     position: absolute;
     right: calc(var(--editor-scrollbar-width, 0px) + 12px);
-    bottom: calc(var(--editor-scrollbar-height, 0px) + 12px);
+    bottom: calc(var(--editor-scrollbar-height, 0px) + 6px);
+    height: 20px;
     z-index: 10;
 }
 
