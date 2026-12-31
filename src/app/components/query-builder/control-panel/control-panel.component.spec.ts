@@ -1,0 +1,217 @@
+import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { xml } from '@codemirror/lang-xml';
+import { ControlPanelComponent } from './control-panel.component';
+import { RootFormComponent } from './query-forms/root-form/root-form.component';
+import { XmlParseService } from '../services/xml-parsing-services/xml-parse.service';
+import { provideQueryBuilderTesting } from '../services/query-builder-test-providers';
+import { queryText } from '../services/query-model-testing';
+import { render } from '../core/render';
+import { QueryStore } from '../store/query-store';
+import { TestNode, TestQuery, testQuery } from '../services/query-testing';
+
+describe('ControlPanelComponent after Parse', () => {
+  let fixture: ComponentFixture<ControlPanelComponent>;
+  let view: EditorView;
+
+  function parse(text: string): void {
+    view?.destroy();
+    view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
+    // Parse keeps the selected path, so the root form shows only while the root is selected
+    const nodeTree = testQuery();
+    nodeTree.selectedNode = nodeTree.root;
+    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
+    tick(50);
+    fixture.detectChanges();
+  }
+
+  function rootForm(): RootFormComponent {
+    return fixture.debugElement.query(By.directive(RootFormComponent)).componentInstance;
+  }
+
+  function formValues() {
+    const form = rootForm();
+    return {
+      top: form.topFormControl.value,
+      page: form.pageFormControl.value,
+      distinct: form.distinctFormControl.value,
+      aggregate: form.aggregateFormControl.value,
+    };
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ControlPanelComponent],
+      providers: [...provideQueryBuilderTesting()]
+    });
+    testQuery();
+    fixture = TestBed.createComponent(ControlPanelComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => view?.destroy());
+
+  it('shows the values of the new root node, not those of the previous query', fakeAsync(() => {
+    parse('<fetch top="77" distinct="true" aggregate="true" page="3">\n  <entity name="account" />\n</fetch>');
+    expect(formValues()).toEqual({ top: '77', page: '3', distinct: true, aggregate: true });
+
+    parse('<fetch>\n  <entity name="account" />\n</fetch>');
+    expect(formValues()).toEqual({ top: '', page: '', distinct: false, aggregate: false });
+
+    const inputs: HTMLInputElement[] = Array.from(fixture.nativeElement.querySelectorAll('input[type="number"]'));
+    expect(inputs.map(input => input.value)).toEqual(['', '', '']);
+
+    fixture.destroy();
+    flush();
+  }));
+
+  describe('Advanced Options of the Fetch form', () => {
+    const query = (attributes: string) => `<fetch ${attributes}>\n  <entity name="account" />\n</fetch>`;
+    const opened = () => (fixture.nativeElement as HTMLElement).querySelector('hlm-accordion-item')!
+      .querySelector('hlm-accordion-trigger button')!.getAttribute('aria-expanded');
+
+    for (const [name, attributes] of [
+      ['a paging cookie', 'paging-cookie="abc"'],
+      ['a data source', 'datasource="retained"'],
+      ['useraworderby', 'useraworderby="true"']
+    ]) {
+      it(`is open when the query has ${name}`, fakeAsync(() => {
+        parse(query(attributes));
+
+        expect(rootForm().advancedOpened).toBe(true);
+        expect(opened()).toBe('true');
+        fixture.destroy();
+        flush();
+      }));
+    }
+
+    it('is closed without a value there, and stays as it was when a value is cleared', fakeAsync(() => {
+      parse(query('top="5" latematerialize="true"'));
+      expect(rootForm().advancedOpened).toBe(false);
+      expect(opened()).toBe('false');
+
+      parse(query('datasource="bin"'));
+      expect(opened()).toBe('true');
+      rootForm().dataSourceFormControl.setValue('');
+      fixture.detectChanges();
+      expect(opened()).toBe('true');
+      fixture.destroy();
+      flush();
+    }));
+
+    it('sorts choices by number: XML, form and XML again', fakeAsync(() => {
+      const render = () => {
+        tick(50);
+        return queryText();
+      };
+
+      parse(query('useraworderby="true"'));
+      expect(rootForm().useRawOrderByFormControl.value).toBe(true);
+      expect(render()).toContain('useraworderby="true"');
+
+      rootForm().useRawOrderByFormControl.setValue(false);
+      expect(render()).not.toContain('useraworderby');
+
+      rootForm().useRawOrderByFormControl.setValue(true);
+      expect(render()).toContain('useraworderby="true"');
+      fixture.destroy();
+      flush();
+    }));
+  });
+
+  it('keeps the same form while the selected root node stays the same', fakeAsync(() => {
+    parse('<fetch top="5">\n  <entity name="account" />\n</fetch>');
+    const before = rootForm();
+
+    fixture.detectChanges();
+
+    expect(rootForm()).toBe(before);
+    fixture.destroy();
+    flush();
+  }));
+});
+
+describe('ControlPanelComponent opens the form of the node that Parse selects (PER-151)', () => {
+  let fixture: ComponentFixture<ControlPanelComponent>;
+  let nodeTree: TestQuery;
+  let view: EditorView;
+
+  const query = [
+    '<fetch top="5">',
+    '  <entity name="account">',
+    '    <attribute name="name" />',
+    '    <order attribute="name" descending="true" />',
+    '    <link-entity name="contact" from="parentcustomerid" to="accountid" link-type="outer" alias="c">',
+    '      <all-attributes />',
+    '    </link-entity>',
+    '    <filter type="or">',
+    '      <condition attribute="statecode" operator="eq" value="0" />',
+    '      <condition attribute="name" operator="in">',
+    '        <value>a</value>',
+    '        <value>b</value>',
+    '      </condition>',
+    '      <condition attribute="createdon" operator="between">',
+    '        <value>2026-01-01</value>',
+    '        <value>2026-12-31</value>',
+    '      </condition>',
+    '      <condition attribute="name" operator="not-null" />',
+    '    </filter>',
+    '  </entity>',
+    '</fetch>',
+  ].join('\n');
+
+  function parse(text: string): void {
+    view?.destroy();
+    view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
+    expect(TestBed.inject(XmlParseService).parseXmlManually(view).success).toBe(true);
+    tick(50);
+    fixture.detectChanges();
+  }
+
+  const nodesOfTree = (): TestNode[] => nodeTree.nodes();
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ControlPanelComponent],
+      providers: [...provideQueryBuilderTesting()]
+    });
+    nodeTree = testQuery();
+    fixture = TestBed.createComponent(ControlPanelComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => view?.destroy());
+
+  it('does not change the query when the form of any kind of node opens by itself', fakeAsync(() => {
+    parse(query);
+    const canonical = queryText();
+    const tags = new Set<string>();
+
+    for (let index = 0; index < nodesOfTree().length; index++) {
+      const node = nodesOfTree()[index];
+      const tag = node.tagName;
+      tags.add(tag);
+      nodeTree.selectedNode = node;
+      fixture.detectChanges();
+
+      parse(canonical);
+      tick(200);
+      fixture.detectChanges();
+      tick(200);
+
+      const reselected = nodesOfTree()[index];
+      let selected!: TestNode;
+      nodeTree.selectedNode$.subscribe(current => selected = current).unsubscribe();
+      expect(selected).toBe(reselected);
+      expect(selected.tagName).toBe(tag);
+      expect(queryText(), `the form of <${tag}> #${index}`).toBe(canonical);
+      expect(render(TestBed.inject(QueryStore).state.tree).text, `the editor text after <${tag}> #${index}`).toBe(canonical);
+    }
+
+    expect([...tags].sort()).toEqual(['all-attributes', 'attribute', 'condition', 'entity', 'fetch', 'filter', 'link-entity', 'order', 'value']);
+    fixture.destroy();
+    flush();
+  }));
+});

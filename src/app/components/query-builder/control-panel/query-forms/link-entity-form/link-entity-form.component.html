@@ -1,0 +1,328 @@
+<app-form-shell [nodeId]="nodeId()">
+        @let mode = mode$ | async;
+        @let parentName = parentName$ | async;
+        @let typeWarnings = typeWarnings$ | async;
+        @let columnsNote = columnsNote$ | async;
+        @let filtersOnlyNote = filtersOnlyNote$ | async;
+        @let linkPlace = linkPlace$ | async;
+        @let linkTypes = linkTypeGroups$ | async;
+        @let linkTypeError = errors.field('link-type').message$ | async;
+        @let entityName = entityName$ | async;
+        <!-- An empty From or To shows no error of its own: it would only repeat the one of the entity -->
+        @let fromErrors = fromAttributeFormControl.value ? errors.field('from') : null;
+        @let toErrors = toAttributeFormControl.value ? errors.field('to') : null;
+
+        <div class="flex flex-col gap-[14px]">
+          <!-- Entity -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-end gap-2">
+              <!-- Click, not valueChange: a press of the button that is already on chooses its mode too -->
+              <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="mode"
+                aria-label="Entity list" class="bg-muted rounded-lg p-[3px]">
+                <button hlmToggleGroupItem value="relationships" (click)="onModeChange('relationships')"
+                  class="h-6 rounded-md border border-transparent px-2 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">Relationships</button>
+                <button hlmToggleGroupItem value="all" (click)="onModeChange('all')"
+                  class="h-6 rounded-md border border-transparent px-2 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">All entities</button>
+              </hlm-toggle-group>
+            </div>
+
+            <app-float-field label="Entity" for="link-entity-name" [appFieldErrors]="errors.field('name')">
+              <hlm-autocomplete-search appAutocompleteField #entityList="appAutocompleteField" [formControl]="entityNameFormControl" [appAutocompleteDescribedBy]="describedBy(columnsNote && 'entity-columns-note', 'link-join-status')" [itemToString]="itemToString" (focusout)="onEntityBlur($event)">
+                <hlm-autocomplete-input inputId="link-entity-name" [showSearch]="false"
+                  [placeholder]="mode === 'relationships' ? 'Search relationships' : 'Search entities'">
+                  @if (mode === 'relationships' ? (isLoadingLinkEntities$ | async) : (isLoadingEntities$ | async)) {
+                    <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                  } @else if (entityNameFormControl.value) {
+                    <hlm-input-group-addon align="inline-end">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear entity" (click)="clearEntity()">
+                        <ng-icon name="lucideX" />
+                      </button>
+                    </hlm-input-group-addon>
+                  }
+                </hlm-autocomplete-input>
+                <hlm-autocomplete-content *hlmAutocompletePortal data-shows-empty>
+                  <div hlmAutocompleteList>
+                    @if (mode === 'relationships') {
+                      @let relations = filteredRelations$ | async;
+                      @for (group of relations?.groups; track group.kind; let first = $first) {
+                        @if (!first) {
+                          <div hlmAutocompleteSeparator></div>
+                        }
+                        <div hlmAutocompleteGroup>
+                          <div hlmAutocompleteLabel>{{ groupLabel(group, parentName) }}</div>
+                          @for (option of group.options; track optionKey(option)) {
+                            <hlm-autocomplete-item [value]="option" [attr.data-link-option]="optionKey(option)"
+                              [ngClass]="isChosen(option) ? '' : '[&>ng-icon]:hidden'" (click)="pickRelation(option)">
+                              <ng-container *ngTemplateOutlet="relationText; context: { $implicit: option }" />
+                            </hlm-autocomplete-item>
+                          }
+                        </div>
+                      }
+                      <hlm-autocomplete-empty class="px-3" data-testid="link-entity-empty">
+                        @switch ((relations?.filter | listFilterEmpty: 'relationship') ? 'filtered' : (relationshipsWaitForSignIn$ | async) ? 'sign-in' : (relationshipsUnavailable$ | async)) {
+                          @case ('filtered') { {{ relations?.filter | listFilterEmpty: 'relationship' }} }
+                          @case ('no-environment') { {{ noEnvironmentText }} }
+                          @case ('sign-in') { Sign in to load the relationships. }
+                          @case ('parent-not-checked') { {{ parentNotCheckedText }} }
+                          @case ('parent-invalid') { The parent has no valid entity yet. }
+                          @case ('loading') {
+                            <span class="flex items-center justify-center gap-2"><hlm-spinner /> Loading the relationships…</span>
+                          }
+                          @case ('load-failed') { {{ relationshipsFailedText(parentName) }} }
+                          @default { No relationship matches "{{ entityNameFormControl.value }}". Switch to All entities to pick any entity. }
+                        }
+                      </hlm-autocomplete-empty>
+                    } @else {
+                      @for (entity of filteredEntities$ | async; track entity) {
+                        <hlm-autocomplete-item [value]="entity.logicalName" [attr.data-link-option]="'entity:' + entity.logicalName"
+                          (click)="pickEntity(entity.logicalName)">
+                          <div class="option-content">
+                            <span class="logical-name">{{entity.logicalName}}</span>
+                            <span class="display-name">{{entity.displayName}}</span>
+                          </div>
+                        </hlm-autocomplete-item>
+                      }
+                      <hlm-autocomplete-empty class="px-3" data-testid="link-entity-empty">
+                        <app-empty-entities [reason]="entitiesEmptyReason$ | async" [search]="entityNameFormControl.value" [filter]="entityFilter$ | async" />
+                      </hlm-autocomplete-empty>
+                    }
+                  </div>
+                  @if (mode === 'relationships') {
+                    <app-list-filter-footer [view]="(filteredRelations$ | async)?.filter" />
+                  } @else {
+                    <app-list-filter-footer [view]="entityFilter$ | async" />
+                  }
+                </hlm-autocomplete-content>
+              </hlm-autocomplete-search>
+            </app-float-field>
+
+            <app-field-error [field]="errors.field('name')" />
+            <app-entity-columns-note [note]="columnsNote" />
+
+            <!-- What the join does, and what the form just did to From and To -->
+            @let card = card$ | async;
+            @if (card) {
+              <div id="link-join-status" aria-live="polite" tabindex="-1"
+                class="flex flex-col gap-1 rounded-md border px-2.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                [ngClass]="card.tone === 'warning' ? 'border-warning/40 bg-warning/10 text-foreground dark:bg-warning/15' : 'border-transparent bg-muted/50 text-muted-foreground'">
+                <div class="flex items-start gap-1.5">
+                  @if (card.spinner) {
+                    <hlm-spinner class="mt-px size-3.5 shrink-0" />
+                  } @else {
+                    <ng-icon [name]="card.icon ?? undefined" class="mt-px shrink-0 text-sm" [class.icon-warning]="card.tone === 'warning'" aria-hidden="true" />
+                  }
+                  <span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{{ card.text }}</span>
+                  @if (card.restore) {
+                    <button hlmBtn variant="outline" size="xs" type="button" class="-my-1 -mr-1 shrink-0"
+                      [attr.aria-label]="card.restore.ariaLabel" [hlmTooltip]="card.restore.tooltip" (click)="restoreRelation(card.restore.option)">Restore</button>
+                  }
+                  @if (card.add) {
+                    <button hlmBtn variant="outline" size="xs" type="button" class="-my-1 -mr-1 shrink-0"
+                      [attr.aria-label]="card.add.ariaLabel" [hlmTooltip]="card.add.tooltip" (click)="addTargetLink(card.add.option)">Add link</button>
+                  }
+                </div>
+                @if (card.join) {
+                  <div class="pl-5 font-mono text-foreground [overflow-wrap:anywhere]">
+                    <span>{{ card.join.left.entity }}<span class="text-muted-foreground">.</span>@if (card.join.left.column) {{{ card.join.left.column }}} @else {<span class="text-muted-foreground">…</span>}</span><span class="text-muted-foreground"> = </span><span>{{ card.join.right.entity }}<span class="text-muted-foreground">.</span>@if (card.join.right.column) {{{ card.join.right.column }}} @else {<span class="text-muted-foreground">…</span>}</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- From / To -->
+          <div class="grid grid-cols-2 items-start gap-x-4">
+            <div class="flex flex-col gap-1.5">
+              <app-float-field label="From" [sub]="entityName || 'linked entity'" for="link-from-attribute" [appFieldErrors]="fromErrors">
+                <hlm-autocomplete-search appAutocompleteField [formControl]="fromAttributeFormControl" [appAutocompleteDescribedBy]="describedBy(typeWarnings?.length && 'link-join-warning')">
+                  <hlm-autocomplete-input inputId="link-from-attribute" placeholder="Column" [showSearch]="false">
+                    @if (isLoadingFromAttributes$ | async) {
+                      <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                    } @else if (fromAttributeFormControl.value) {
+                      <hlm-input-group-addon align="inline-end">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear From" (click)="clearField(fromAttributeFormControl, 'link-from-attribute')">
+                          <ng-icon name="lucideX" />
+                        </button>
+                      </hlm-input-group-addon>
+                    }
+                  </hlm-autocomplete-input>
+                  <hlm-autocomplete-content *hlmAutocompletePortal
+                    [attr.data-shows-empty]="((fromSignInText$ | async) || (fromFilter$ | async | listFilterEmpty: 'column')) ? '' : null">
+                    <div hlmAutocompleteList>
+                      @for (attr of filteredFromAttributes$ | async; track attr) {
+                        <hlm-autocomplete-item [value]="attr.logicalName">
+                          <div class="option-content">
+                            <span class="logical-name">{{attr.logicalName}}</span>
+                            <span class="display-name">{{attr.displayName}}</span>
+                          </div>
+                        </hlm-autocomplete-item>
+                      }
+                      <hlm-autocomplete-empty class="px-3" data-testid="link-from-empty">{{ (fromSignInText$ | async) || (fromFilter$ | async | listFilterEmpty: 'column') }}</hlm-autocomplete-empty>
+                    </div>
+                    <app-list-filter-footer [view]="fromFilter$ | async" />
+                  </hlm-autocomplete-content>
+                </hlm-autocomplete-search>
+              </app-float-field>
+              <app-field-error [field]="fromErrors" />
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <app-float-field label="To" [sub]="parentName || 'parent'" for="link-to-attribute" [appFieldErrors]="toErrors">
+                <hlm-autocomplete-search appAutocompleteField [formControl]="toAttributeFormControl" [appAutocompleteDescribedBy]="describedBy(typeWarnings?.length && 'link-join-warning')">
+                  <hlm-autocomplete-input inputId="link-to-attribute" placeholder="Column" [showSearch]="false">
+                    @if (isLoadingToAttributes$ | async) {
+                      <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                    } @else if (toAttributeFormControl.value) {
+                      <hlm-input-group-addon align="inline-end">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear To" (click)="clearField(toAttributeFormControl, 'link-to-attribute')">
+                          <ng-icon name="lucideX" />
+                        </button>
+                      </hlm-input-group-addon>
+                    }
+                  </hlm-autocomplete-input>
+                  <hlm-autocomplete-content *hlmAutocompletePortal
+                    [attr.data-shows-empty]="((toSignInText$ | async) || (toFilter$ | async | listFilterEmpty: 'column')) ? '' : null">
+                    <div hlmAutocompleteList>
+                      @for (attr of filteredToAttributes$ | async; track attr) {
+                        <hlm-autocomplete-item [value]="attr.logicalName">
+                          <div class="option-content">
+                            <span class="logical-name">{{attr.logicalName}}</span>
+                            <span class="display-name">{{attr.displayName}}</span>
+                          </div>
+                        </hlm-autocomplete-item>
+                      }
+                      <hlm-autocomplete-empty class="px-3" data-testid="link-to-empty">{{ (toSignInText$ | async) || (toFilter$ | async | listFilterEmpty: 'column') }}</hlm-autocomplete-empty>
+                    </div>
+                    <app-list-filter-footer [view]="toFilter$ | async" />
+                  </hlm-autocomplete-content>
+                </hlm-autocomplete-search>
+              </app-float-field>
+              <app-field-error [field]="toErrors" />
+            </div>
+
+            <!-- Under the pair, not under To: a half-width column would wrap the text into 4-5 lines -->
+            @if (typeWarnings?.length) {
+              <div id="link-join-warning" class="col-span-2 mt-1.5 flex flex-col gap-1">
+                @for (message of typeWarnings; track message) {
+                  <p class="flex items-start gap-1 text-xs text-foreground">
+                    <ng-icon name="peIconWarning" class="icon-warning mt-px shrink-0 text-sm" aria-hidden="true" />
+                    <span class="min-w-0 [overflow-wrap:anywhere]">{{ message }}</span>
+                  </p>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Link type / Alias -->
+          <div class="grid grid-cols-2 items-start gap-x-4">
+            <div class="flex flex-col gap-1.5">
+              <app-float-field label="Link type" for="link-type" [pin]="true" [appFieldErrors]="errors.field('link-type')"
+                [appFieldHint]="filtersOnlyNote ? 'link-type-note' : null">
+                <hlm-select [formControl]="linkTypeFormControl">
+                  <hlm-select-trigger buttonId="link-type" class="w-full">
+                    <hlm-select-value [placeholder]="linkPlace === 'filter' ? 'Pick a type' : 'Default (inner)'" />
+                  </hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal class="w-72">
+                    @for (group of linkTypes; track $index) {
+                      @if (!$first) {
+                        <hlm-select-separator />
+                      }
+                      <hlm-select-group>
+                        @if (group.label) {
+                          <hlm-select-label>{{ group.label }}</hlm-select-label>
+                        }
+                        @for (type of group.options; track type.value) {
+                          <hlm-select-item [value]="type.value">
+                            <div class="flex flex-col">
+                              <span class="text-sm">{{ type.label }}</span>
+                              <span class="text-xs text-muted-foreground">{{ type.description }}</span>
+                            </div>
+                          </hlm-select-item>
+                        }
+                      </hlm-select-group>
+                    }
+                  </hlm-select-content>
+                </hlm-select>
+              </app-float-field>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <app-float-field label="Alias" for="link-alias" [appFieldErrors]="errors.field('alias')">
+                <hlm-input-group>
+                  <input hlmInputGroupInput id="link-alias" type="text" [formControl]="aliasFormControl" placeholder="Enter an alias" />
+                  @if (aliasFormControl.value) {
+                    <hlm-input-group-addon align="inline-end">
+                      <button hlmInputGroupButton size="icon-xs" aria-label="Clear alias" (click)="clearField(aliasFormControl, 'link-alias')">
+                        <ng-icon name="lucideX" />
+                      </button>
+                    </hlm-input-group-addon>
+                  }
+                </hlm-input-group>
+              </app-float-field>
+              <app-field-error [field]="errors.field('alias')" />
+            </div>
+
+            <!-- Under the pair, not under Link type: a half-width column would wrap the text into 3-4 lines -->
+            <!-- Always in the DOM: the error is an aria-live region, and a new one may not be read -->
+            <div class="col-span-2" [class.mt-1.5]="linkTypeError">
+              <app-field-error [field]="errors.field('link-type')" />
+            </div>
+            @if (!linkTypeError && filtersOnlyNote) {
+              <p id="link-type-note" class="col-span-2 mt-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">{{ filtersOnlyNote }}</p>
+            }
+          </div>
+
+          <app-columns-entry class="empty:hidden" [nodeId]="nodeId()" />
+
+          <!-- Advanced -->
+          <hlm-accordion class="mt-1 border-t border-border">
+            <hlm-accordion-item [isOpened]="advancedOpened">
+              <hlm-accordion-trigger triggerClass="h-8 items-center py-0 hover:no-underline motion-reduce:transition-none">
+                Advanced <span class="ms-2 font-normal text-muted-foreground">{{ advancedSummary() }}</span>
+              </hlm-accordion-trigger>
+              <hlm-accordion-content class="motion-reduce:transition-none">
+                <div class="flex flex-col gap-2.5 pl-[22px]">
+                  <div class="flex flex-col gap-1.5" [appFieldErrors]="errors.field('intersect')">
+                    <div class="flex items-start gap-2">
+                      <hlm-checkbox inputId="intersect-checkbox" class="mt-0.5" [formControl]="intersectFormControl" aria-describedby="intersect-desc" />
+                      <div class="flex flex-col">
+                        <label hlmLabel for="intersect-checkbox">Intersect</label>
+                        <span id="intersect-desc" class="text-xs text-muted-foreground">Marks the link as an intersect (N:N) table; does not change the query.</span>
+                      </div>
+                    </div>
+                    <app-field-error [field]="errors.field('intersect')" />
+                  </div>
+                  <div class="flex flex-col gap-1.5" [appFieldErrors]="errors.field('visible')">
+                    <div class="flex items-start gap-2">
+                      <hlm-checkbox inputId="visible-checkbox" class="mt-0.5" [formControl]="visibleFormControl" aria-describedby="visible-desc" />
+                      <div class="flex flex-col">
+                        <label hlmLabel for="visible-checkbox">Visible</label>
+                        <span id="visible-desc" class="text-xs text-muted-foreground">Legacy attribute, not described in Microsoft's FetchXML reference.</span>
+                      </div>
+                    </div>
+                    <app-field-error [field]="errors.field('visible')" />
+                  </div>
+                </div>
+              </hlm-accordion-content>
+            </hlm-accordion-item>
+          </hlm-accordion>
+
+          <app-unplaced-errors [errors]="errors" />
+        </div>
+
+        <ng-template #relationText let-option>
+          <div class="flex min-w-0 flex-col">
+            <div class="flex items-baseline gap-2">
+              <span class="font-medium">{{ option.entity }}</span>
+              <span class="truncate text-xs text-muted-foreground">{{ option.relation.SchemaName }}</span>
+            </div>
+            <span class="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              @if (option.kind === 'N:N') {
+                via {{ option.junction.entity }}.{{ option.junction.from }}
+              } @else {
+                {{ option.from }} = {{ option.to }}
+              }
+            </span>
+          </div>
+        </ng-template>
+</app-form-shell>

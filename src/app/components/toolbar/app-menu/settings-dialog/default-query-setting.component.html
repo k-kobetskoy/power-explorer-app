@@ -1,0 +1,41 @@
+@let query = query$ | async;
+<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+  <div class="text-sm font-medium">Default query</div>
+  <div class="flex gap-2">
+    @if (query) {
+      <button hlmBtn variant="ghost" size="sm" type="button" (click)="remove()">Remove</button>
+    }
+    <button #takeButton hlmBtn variant="outline" size="sm" type="button" class="aria-disabled:opacity-50"
+      [attr.aria-disabled]="refusal ? 'true' : null" [attr.aria-describedby]="refusal ? 'set-query-refusal' : null" (click)="take()">
+      {{ query ? 'Replace with current' : 'Use current query' }}
+    </button>
+  </div>
+</div>
+<p class="text-muted-foreground mt-1 text-sm">
+  @if (!query) {
+    New tabs start with an empty query. You can start them with the query of this tab instead.
+  } @else if (query.tree) {
+    New tabs start with this query, in every environment.
+  } @else {
+    This query cannot be read, so new tabs start with an empty query.
+  }
+</p>
+@if (refusal) {
+  <p id="set-query-refusal" class="text-muted-foreground mt-1 text-sm">{{ refusal }}</p>
+}
+<p role="status" class="text-sm" [class.mt-1]="change">
+  @if (change) {
+    {{ change.message }}
+    <button hlmBtn variant="link" size="sm" type="button" class="h-auto p-0" (click)="undo(change.previous)">Undo</button>
+  }
+</p>
+@if (query?.error) {
+  <p class="mt-2 flex items-start gap-1 text-xs">
+    <ng-icon name="peIconWarning" class="icon-warning mt-px shrink-0 text-sm" aria-hidden="true" />
+    <span class="min-w-0 [overflow-wrap:anywhere]">{{ query!.error }}</span>
+  </p>
+}
+@if (query) {
+  <pre tabindex="0" role="region" aria-label="Default query"
+    class="mt-2 max-h-[136px] overflow-auto rounded-lg bg-[var(--panel)] px-3 py-2 font-mono text-xs/[18px] select-text focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">{{ query.xml }}</pre>
+}

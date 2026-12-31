@@ -1,0 +1,138 @@
+<h2 hlmDialogTitle class="flex h-12 shrink-0 items-center px-4 pe-12 text-base font-medium">Filter lists</h2>
+
+@if (model$ | async; as model) {
+  @if (model.view !== 'form') {
+    <div class="flex flex-col items-center gap-2 px-4 pt-2 pb-6 text-center text-[13px] text-muted-foreground">
+      @if (model.view === 'no-environment') {
+        <p>Choose an environment to filter its lists.</p>
+        <button hlmBtn size="sm" type="button" data-autofocus (click)="chooseEnvironment()">Choose environment…</button>
+      } @else {
+        <p>Sign in to filter the lists of {{ model.environment?.friendlyName }}.</p>
+        <button hlmBtn size="sm" type="button" data-autofocus [disabled]="signingIn$ | async" (click)="signIn(model.environment!)">Sign in</button>
+        @if (signInError$ | async; as error) {
+          <p class="text-destructive" role="alert">{{ error }}</p>
+        }
+      }
+    </div>
+  } @else {
+    @let draft = model.draft;
+    @let plural = draft.kind === 'solution' ? 'solutions' : 'publishers';
+
+    <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-1 pb-4">
+      <p class="text-[13px] text-muted-foreground">
+        Limits the tables and columns the lists offer in {{ model.environment?.friendlyName }}. Your query does not change.
+      </p>
+
+      <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="draft.kind" (valueChange)="setKind($any($event))"
+        aria-label="Filter by" class="shrink-0 bg-muted rounded-lg p-[3px]">
+        @for (kind of kinds; track kind.value) {
+          <button hlmToggleGroupItem [value]="kind.value"
+            class="h-6 rounded-md border border-transparent px-2 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">{{ kind.label }}</button>
+        }
+      </hlm-toggle-group>
+
+      <div class="flex shrink-0 flex-col gap-1.5">
+        <app-float-field [label]="draft.kind === 'solution' ? 'Solution' : 'Publisher'" [for]="inputId" [pin]="true">
+          <hlm-autocomplete-search appAutocompleteField [formControl]="source" (focusout)="onSourceBlur($event)">
+            <hlm-autocomplete-input [inputId]="inputId" placeholder="Any" [showSearch]="false">
+              @if (model.list.status === 'loading') {
+                <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+              } @else if (source.value) {
+                <hlm-input-group-addon align="inline-end">
+                  <button hlmInputGroupButton size="icon-xs" [attr.aria-label]="'Clear ' + draft.kind" (click)="clearSource()">
+                    <ng-icon name="lucideX" />
+                  </button>
+                </hlm-input-group-addon>
+              }
+            </hlm-autocomplete-input>
+            <hlm-autocomplete-content *hlmAutocompletePortal data-shows-empty>
+              <div hlmAutocompleteList>
+                @if (model.list.status === 'ready') {
+                  @for (option of model.list.value.shown; track option.id) {
+                    <hlm-autocomplete-item [value]="option.id" [attr.data-source-option]="option.id" (click)="pick(option)">
+                      <div class="flex min-w-0 flex-1 flex-col">
+                        <span class="truncate" [title]="option.name">{{ option.name }}</span>
+                        <span class="truncate text-xs text-muted-foreground" [title]="option.uniqueName">{{ option.uniqueName }}</span>
+                      </div>
+                      @if (option.managed) {
+                        <span class="inline-flex h-[18px] shrink-0 items-center rounded-[4px] border border-border px-1 text-[11px] text-muted-foreground">Managed</span>
+                      }
+                    </hlm-autocomplete-item>
+                  }
+                }
+                <hlm-autocomplete-empty class="px-3">
+                  @switch (model.list.status) {
+                    @case ('loading') {
+                      <span class="flex items-center justify-center gap-2"><hlm-spinner /> Loading the {{ plural }}…</span>
+                    }
+                    @case ('failed') { Could not load the {{ plural }}. }
+                    @default { No {{ draft.kind }} matches "{{ model.search }}". }
+                  }
+                </hlm-autocomplete-empty>
+              </div>
+              @if (model.list.status === 'ready' && model.list.value.more) {
+                <p class="border-t border-border px-3 py-1.5 text-xs text-muted-foreground">Type to find more</p>
+              }
+            </hlm-autocomplete-content>
+          </hlm-autocomplete-search>
+        </app-float-field>
+
+        @if (model.list.status === 'failed') {
+          <div class="flex items-center gap-1.5 text-xs text-muted-foreground" role="alert">
+            <ng-icon name="peIconError" size="14" class="icon-error shrink-0" />
+            <span>Could not load the {{ plural }}.</span>
+            <button hlmBtn variant="ghost" size="xs" type="button" (click)="retry()">Try again</button>
+          </div>
+        } @else if (model.gone) {
+          <p class="flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
+            <ng-icon name="peIconWarning" size="14" class="icon-warning shrink-0" />
+            This {{ draft.kind }} is no longer in the environment.
+          </p>
+        } @else if (model.contentFailed && model.source) {
+          <div class="flex items-center gap-1.5 text-xs text-muted-foreground" role="alert">
+            <ng-icon name="peIconError" size="14" class="icon-error shrink-0" />
+            <span class="min-w-0 [overflow-wrap:anywhere]">Could not load what is in {{ nameOf(model.source) }}.</span>
+            <button hlmBtn variant="ghost" size="xs" type="button" (click)="retry()">Try again</button>
+          </div>
+        }
+      </div>
+
+      <div class="grid shrink-0 grid-cols-2 gap-x-8">
+        @for (side of sides; track side.key) {
+          <div>
+            <h3 class="pb-1 text-xs font-medium text-muted-foreground">{{ side.title }}</h3>
+            @for (property of properties; track property.key) {
+              <div class="flex h-9 items-center justify-between gap-2">
+                <span class="text-[13px]">{{ property.label }}</span>
+                <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="draft[side.key][property.key]"
+                  (valueChange)="setProperty(side.key, property.key, $event)"
+                  [attr.aria-label]="side.title + ', ' + property.label.toLowerCase()" class="bg-muted rounded-lg p-[3px]">
+                  @for (option of property.options; track option.value) {
+                    <button hlmToggleGroupItem [value]="option.value"
+                      class="h-6 rounded-md border border-transparent px-2 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">{{ option.label }}</button>
+                  }
+                </hlm-toggle-group>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="flex h-14 shrink-0 items-center gap-2 border-t border-border px-4">
+      <span class="me-auto flex min-w-0 items-center gap-1.5 text-[13px]" aria-live="polite" data-testid="list-filter-count">
+        @if (model.count.state === 'counting') {
+          <hlm-spinner class="size-3.5 shrink-0" />
+        } @else if (model.count.state === 'empty') {
+          <ng-icon name="peIconWarning" size="14" class="icon-warning shrink-0" />
+        }
+        {{ model.count.text }}
+      </span>
+      @if (model.canTurnOff) {
+        <button hlmBtn variant="ghost" size="sm" type="button" (click)="turnOff()">Turn off</button>
+      }
+      <button hlmBtn variant="ghost" size="sm" type="button" (click)="cancel()">Cancel</button>
+      <button hlmBtn size="sm" type="button" [disabled]="!model.canApply" (click)="apply()">Apply</button>
+    </div>
+  }
+}

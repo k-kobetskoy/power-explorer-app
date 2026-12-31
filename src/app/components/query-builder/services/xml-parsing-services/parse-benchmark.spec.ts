@@ -1,0 +1,85 @@
+import { TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { xml } from '@codemirror/lang-xml';
+import { XmlParseService } from './xml-parse.service';
+import { provideQueryBuilderTesting } from '../query-builder-test-providers';
+import { generateFetchXml } from './generate-fetch-xml';
+import { queryText } from '../query-model-testing';
+import { QueryStore } from '../../store/query-store';
+import { TestQuery, testQuery } from '../query-testing';
+
+describe('Parse / render benchmark', () => {
+  let parseService: XmlParseService;
+  let nodeTree: TestQuery;
+  let view: EditorView;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: provideQueryBuilderTesting() });
+    parseService = TestBed.inject(XmlParseService);
+    nodeTree = testQuery();
+  });
+
+  afterEach(() => view?.destroy());
+
+  function median(values: number[]): number {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  }
+
+  const RUNS = 5;
+
+  for (const size of [50, 200, 1000]) {
+    it(`parses and renders ${size} nodes; one tree and one XML emission per Parse`, fakeAsync(() => {
+      const { text, nodeCount } = generateFetchXml(size);
+      const parseTimes: number[] = [];
+      const renderTimes: number[] = [];
+      const treeEmissions: number[] = [];
+      const xmlEmissions: number[] = [];
+      let rendered = '';
+
+      for (let run = 0; run < RUNS; run++) {
+        view?.destroy();
+        view = new EditorView({ state: EditorState.create({ doc: text, extensions: [xml()] }) });
+        tick(50);
+
+        let treeCount = 0;
+        let xmlCount = 0;
+        const treeSub = nodeTree.store.tree$.subscribe(() => treeCount++);
+        const xmlSub = TestBed.inject(QueryStore).tree$.subscribe(() => xmlCount++);
+        treeCount = 0;
+        xmlCount = 0;
+
+        // Parse includes finishing the syntax tree of the editor text, building the nodes and the first render
+        const parseStart = performance.now();
+        parseService.parseXmlManually(view);
+        tick(50);
+        parseTimes.push(performance.now() - parseStart);
+
+        treeEmissions.push(treeCount);
+        xmlEmissions.push(xmlCount);
+        rendered = queryText();
+
+        const renderStart = performance.now();
+        queryText();
+        tick(50);
+        renderTimes.push(performance.now() - renderStart);
+
+        flush();
+        treeSub.unsubscribe();
+        xmlSub.unsubscribe();
+      }
+
+      const parsedNodes = nodeTree.nodes().length;
+
+      console.log(`[benchmark] nodes=${nodeCount} runs=${RUNS} parse median=${median(parseTimes).toFixed(1)}ms ` +
+        `render median=${median(renderTimes).toFixed(1)}ms ` +
+        `nodeTree$ emissions per Parse=${treeEmissions.join('/')} tree$ emissions per Parse=${xmlEmissions.join('/')}`);
+
+      expect(parsedNodes).toBe(nodeCount);
+      expect(rendered).toBe(text);
+      expect(treeEmissions.every(count => count === 1)).toBe(true);
+      expect(xmlEmissions.every(count => count === 1)).toBe(true);
+    }));
+  }
+});

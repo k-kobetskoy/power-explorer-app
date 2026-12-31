@@ -1,0 +1,175 @@
+<div class="flex h-full min-h-0 min-w-0 flex-col">
+  <header class="flex h-14 shrink-0 items-center border-b ps-5 pe-14">
+    <h2 hlmDialogTitle class="text-base">Settings</h2>
+  </header>
+
+  <div hlmTabs orientation="vertical" [tab]="section" (tabActivated)="section = $event" class="min-h-0 flex-1 gap-0">
+    <div class="w-48 shrink-0 border-e p-2 max-md:w-14">
+      <div hlmTabsList variant="line" aria-label="Settings sections" class="w-full items-stretch justify-start gap-0.5 p-0">
+        @for (s of sections; track s.id) {
+          <button [hlmTabsTrigger]="s.id" [hlmTooltip]="s.label" position="right" [showDelay]="300"
+            [tooltipDisabled]="tooltipsDisabled$ | async"
+            class="h-8 flex-none justify-start gap-2 px-2 after:hidden hover:bg-muted group-data-[variant=line]/tabs-list:data-active:bg-muted dark:group-data-[variant=line]/tabs-list:data-active:bg-muted data-active:text-foreground max-md:justify-center">
+            <ng-icon [name]="s.icon" />
+            <span class="truncate max-md:sr-only">{{ s.label }}</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    <section hlmTabsContent="appearance" class="min-h-0 overflow-y-auto px-6 pt-4 pb-6 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+      <h3 class="text-sm font-semibold">Appearance</h3>
+      <div class="divide-y">
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <div id="set-theme-title" class="text-sm font-medium">Theme</div>
+            <p id="set-theme-desc" class="text-muted-foreground mt-0.5 text-sm">Light or dark colours. System follows your operating system.</p>
+          </div>
+          <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="themePreference$ | async" (valueChange)="onThemeChange($event)"
+            aria-labelledby="set-theme-title" aria-describedby="set-theme-desc" class="bg-muted rounded-lg p-[3px]">
+            @for (option of themeOptions; track option.value) {
+              <button hlmToggleGroupItem [value]="option.value"
+                class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+                {{ option.label }}
+              </button>
+            }
+          </hlm-toggle-group>
+        </div>
+      </div>
+    </section>
+
+    <section hlmTabsContent="query-builder" class="min-h-0 overflow-y-auto px-6 pt-4 pb-6 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+      <h3 class="text-sm font-semibold">Query builder</h3>
+      <div class="divide-y">
+        @let topUnused = !!(defaultQuery$ | async)?.tree;
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <label for="set-top" class="text-sm font-medium">Default top</label>
+            <p id="set-top-desc" class="text-muted-foreground mt-0.5 text-sm">
+              {{ topUnused ? 'Not used while a default query is set: the query has its own top.' : 'Number of records a new query returns. Leave empty for no limit.' }}
+            </p>
+          </div>
+          <input hlmInput #topInput id="set-top" type="number" inputmode="numeric" step="1" [min]="minTop" [max]="maxTop"
+            [value]="topDisplay" [disabled]="topUnused" [attr.aria-invalid]="topInvalid ? 'true' : null" aria-describedby="set-top-desc"
+            (change)="onTopCommit(topInput)" (blur)="onTopCommit(topInput)" class="h-8 w-24 shrink-0" />
+        </div>
+        <app-default-query-setting class="py-3" />
+        <div class="py-3">
+          <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <div id="set-names-title" class="text-sm font-medium">Names in the tree</div>
+            <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="treeNameMode$ | async" (valueChange)="onTreeNameModeChange($event)"
+              aria-labelledby="set-names-title" aria-describedby="set-names-desc" class="bg-muted rounded-lg p-[3px]">
+              @for (option of treeNameOptions; track option.value) {
+                <button hlmToggleGroupItem [value]="option.value"
+                  class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+                  {{ option.label }}
+                </button>
+              }
+            </hlm-toggle-group>
+          </div>
+          <p id="set-names-desc" class="text-muted-foreground mt-1 text-sm">Only the tree changes. The XML always has logical names.</p>
+          <app-tree-names-preview class="mt-3" [mode]="(treeNameMode$ | async) ?? 'logical'" />
+        </div>
+        <div class="py-3">
+          <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <div id="set-alias-title" class="text-sm font-medium">Alias of a new link</div>
+            <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="linkAliasMode$ | async" (valueChange)="onLinkAliasModeChange($event)"
+              aria-labelledby="set-alias-title" aria-describedby="set-alias-desc" class="bg-muted rounded-lg p-[3px]">
+              @for (option of linkAliasOptions; track option.value) {
+                <button hlmToggleGroupItem [value]="option.value"
+                  class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+                  {{ option.label }}
+                </button>
+              }
+            </hlm-toggle-group>
+          </div>
+          <p id="set-alias-desc" class="text-muted-foreground mt-1 text-sm">Added when you pick the table of a link. An alias you type yourself is never changed.</p>
+          <app-link-alias-preview class="mt-3" [mode]="(linkAliasMode$ | async) ?? 'none'" />
+        </div>
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <div id="set-dup-title" class="text-sm font-medium">Duplicate attributes</div>
+            <p id="set-dup-desc" class="text-muted-foreground mt-0.5 text-sm">What to do when the same attribute or sort column is picked twice in one entity. Mark flags the duplicates in the tree. Hide also removes taken names from the lists, even if they are used under another alias; duplicates that still appear, for example from pasted XML, are flagged too. The same attribute under different aliases is not a duplicate.</p>
+          </div>
+          <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="duplicateMode$ | async" (valueChange)="onDuplicateModeChange($event)"
+            aria-labelledby="set-dup-title" aria-describedby="set-dup-desc" class="bg-muted rounded-lg p-[3px]">
+            @for (option of duplicateOptions; track option.value) {
+              <button hlmToggleGroupItem [value]="option.value"
+                class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+                {{ option.label }}
+              </button>
+            }
+          </hlm-toggle-group>
+        </div>
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <div id="set-exec-title" class="text-sm font-medium">Execute with Skip validation</div>
+            <p id="set-exec-desc" class="text-muted-foreground mt-0.5 text-sm">What Execute runs while Skip validation is on. Query tree runs the query rendered from the tree. Editor text sends the text of the editor as it is, without Parse or checks, and Dataverse reports any error.</p>
+          </div>
+          <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="executeSource$ | async" (valueChange)="onExecuteSourceChange($event)"
+            aria-labelledby="set-exec-title" aria-describedby="set-exec-desc" class="bg-muted rounded-lg p-[3px]">
+            @for (option of executeSourceOptions; track option.value) {
+              <button hlmToggleGroupItem [value]="option.value"
+                class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+                {{ option.label }}
+              </button>
+            }
+          </hlm-toggle-group>
+        </div>
+      </div>
+    </section>
+
+    <section hlmTabsContent="keyboard" class="min-h-0 overflow-y-auto px-6 pt-4 pb-6 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+      <app-keyboard-settings />
+    </section>
+
+    <section hlmTabsContent="result-table" class="min-h-0 overflow-y-auto px-6 pt-4 pb-6 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+      <h3 class="text-sm font-semibold">Result table</h3>
+      <div class="divide-y">
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <div id="set-values-title" class="text-sm font-medium">Default values</div>
+            <p id="set-values-desc" class="text-muted-foreground mt-0.5 text-sm">Show formatted values or raw values when the table opens. The toggle above the table changes only the current session.</p>
+          </div>
+          <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="valueFormat$ | async" (valueChange)="onValueFormatChange($event)"
+            aria-labelledby="set-values-title" aria-describedby="set-values-desc" class="bg-muted rounded-lg p-[3px]">
+            @for (option of valueFormatOptions; track option.value) {
+              <button hlmToggleGroupItem [value]="option.value"
+                class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+                {{ option.label }}
+              </button>
+            }
+          </hlm-toggle-group>
+        </div>
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <div id="set-csv-title" class="text-sm font-medium">CSV separator</div>
+            <p id="set-csv-desc" class="text-muted-foreground mt-0.5 text-sm">Excel usually splits a CSV file by the list separator of the Windows regional settings. Choose Semicolon if your files open in one column.</p>
+          </div>
+          <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="csvSeparator$ | async" (valueChange)="onCsvSeparatorChange($event)"
+            aria-labelledby="set-csv-title" aria-describedby="set-csv-desc" class="bg-muted rounded-lg p-[3px]">
+            @for (option of csvSeparatorOptions; track option.value) {
+              <button hlmToggleGroupItem [value]="option.value"
+                class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+                {{ option.label }}
+              </button>
+            }
+          </hlm-toggle-group>
+        </div>
+      </div>
+    </section>
+
+    <section hlmTabsContent="metadata" class="min-h-0 overflow-y-auto px-6 pt-4 pb-6 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+      <h3 class="text-sm font-semibold">Metadata</h3>
+      <div class="divide-y">
+        <div class="flex items-center gap-6 py-3">
+          <div class="min-w-0 flex-1">
+            <label for="set-cache" class="text-sm font-medium">Cache metadata</label>
+            <p id="set-cache-desc" class="text-muted-foreground mt-0.5 text-sm">Keep loaded tables, columns, relationships and option sets in memory. Turn off to read them from the environment every time.</p>
+          </div>
+          <hlm-switch inputId="set-cache" [checked]="cacheMetadata$ | async" (checkedChange)="onCacheMetadataChange($event)" aria-describedby="set-cache-desc" />
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

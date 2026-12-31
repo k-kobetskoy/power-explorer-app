@@ -1,0 +1,72 @@
+@let model = model$ | async;
+
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <div class="pr-8">
+    <h2 hlmDialogTitle>{{ title }}</h2>
+  </div>
+
+  <div>
+    <app-float-field label="Name" [for]="nameId">
+      <div hlmInputGroup>
+        <input hlmInputGroupInput [id]="nameId" formControlName="name" [attr.maxlength]="maxLength" autocomplete="off" spellcheck="false"
+          [attr.aria-describedby]="model?.takenText ? 'save-query-taken' : null" />
+      </div>
+    </app-float-field>
+    @if (model?.takenText; as taken) {
+      <p class="error" role="alert" id="save-query-taken">{{ taken }}</p>
+    }
+  </div>
+
+  <app-float-field label="Folder" [for]="folderId">
+    <hlm-autocomplete-search appAutocompleteField formControlName="folder">
+      <hlm-autocomplete-input [inputId]="folderId" placeholder="" [showSearch]="false" />
+      <hlm-autocomplete-content *hlmAutocompletePortal>
+        <div hlmAutocompleteList>
+          @for (folder of model?.folders; track folder) {
+            <hlm-autocomplete-item [value]="folder" [attr.data-folder-option]="folder">{{ folder }}</hlm-autocomplete-item>
+          }
+        </div>
+      </hlm-autocomplete-content>
+    </hlm-autocomplete-search>
+  </app-float-field>
+
+  @if (moving) {
+    <app-float-field label="Environment" for="save-query-environment" [pin]="true">
+      <hlm-select formControlName="environment" [itemToString]="environmentLabel">
+        <hlm-select-trigger buttonId="save-query-environment" class="w-full">
+          <hlm-select-value class="block truncate" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (option of environmentOptions; track option.key) {
+            <hlm-select-item [value]="option.key">{{ option.label }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </app-float-field>
+  } @else {
+    <p class="scope">{{ scopeText }}</p>
+  }
+
+  @if (failure$ | async; as failure) {
+    <p class="error" role="alert">
+      @switch (failure) {
+        @case ('full') {
+          Not saved: there is no free space.
+          @if (!moving) {
+            <button hlmBtn variant="link" size="sm" type="button" class="h-auto p-0 text-xs" (click)="saveToFile()">Save to XML file…</button>
+          }
+        }
+        @case ('gone') { The query was deleted. }
+        @default { Not saved: the saved queries could not be written. }
+      }
+    </p>
+  }
+
+  <div hlmDialogFooter>
+    <button hlmBtn variant="ghost" size="sm" type="button" (click)="cancel()">Cancel</button>
+    <!-- Not disabled while it writes: a disabled button loses the focus -->
+    <button hlmBtn size="sm" type="submit" data-submit data-testid="save-query-submit" [disabled]="!model?.canSubmit">
+      {{ model?.holder && !moving ? 'Replace' : 'Save' }}
+    </button>
+  </div>
+</form>

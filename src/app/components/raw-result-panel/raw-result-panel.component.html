@@ -1,0 +1,23 @@
+<div class="raw-result-panel-container">
+  <div class="raw-result-panel-header">
+    <span class="raw-result-panel-title">Raw JSON</span>
+  </div>
+  @if (range) {
+    <div #partsStrip class="raw-parts" role="group" aria-label="Raw JSON rows">
+      <span class="raw-parts-label">
+        <span class="raw-parts-word">{{label.before}}</span><span class="raw-parts-range">{{label.range}}</span><span class="raw-parts-total">{{label.after}}</span>
+      </span>
+      <!-- aria-disabled, not disabled: a disabled button would lose the focus -->
+      <button hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Previous rows"
+        class="previous-rows text-muted-foreground hover:bg-[var(--field-hover)] dark:hover:bg-[var(--field-hover)] aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground dark:aria-disabled:hover:bg-transparent aria-disabled:active:not-aria-[haspopup]:translate-y-0 aria-disabled:[&_ng-icon]:opacity-50"
+        [attr.aria-disabled]="range.first === 1 ? 'true' : null" (click)="showPrevious()"><ng-icon name="lucideChevronLeft" size="16" /></button>
+      <button hlmBtn variant="ghost" size="icon-xs" type="button" aria-label="Next rows"
+        class="next-rows text-muted-foreground hover:bg-[var(--field-hover)] dark:hover:bg-[var(--field-hover)] aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground dark:aria-disabled:hover:bg-transparent aria-disabled:active:not-aria-[haspopup]:translate-y-0 aria-disabled:[&_ng-icon]:opacity-50"
+        [attr.aria-disabled]="range.last === range.total ? 'true' : null" (click)="showNext()"><ng-icon name="lucideChevronRight" size="16" /></button>
+    </div>
+  }
+  <div #myeditor class="raw-result-panel-content"></div>
+  @if (range && searchOpen) {
+    <p class="raw-search-note">{{searchNote}}</p>
+  }
+</div>

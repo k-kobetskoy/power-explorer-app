@@ -1,0 +1,61 @@
+<div>
+  <app-operator-select [control]="operatorFormControl" [options]="operators" inputId="scalar-operator" [field]="errors().field('operator')"></app-operator-select>
+
+  @if (showValueInput$ | async) {
+    <div class="flex flex-col gap-1.5 ">
+      <app-compare-mode-toggle [control]="compareControl" [available]="(canCompare$ | async) === true" />
+      @if (columnMode$ | async) {
+        <app-valueof-field [nodeId]="nodeId()" [errors]="errors()" [attributeValue]="attributeValue()" [attributeType]="attributeType()"
+          [removable]="(operatorComparesColumns$ | async) !== true" (removed)="leaveColumnMode('scalar-value')" />
+      } @else {
+      @let records = searchable(records$ | async);
+      <app-float-field label="Value" for="scalar-value" [pin]="isDateInput" [appFieldErrors]="errors().field('value')" [appFieldLeaves]="!records" (focusout)="records && onValueFocusOut($event)">
+        <hlm-input-group #valueBox>
+          <input hlmInputGroupInput appDateTimeLocal id="scalar-value" [type]="inputType" [formControl]="valueFormControl"
+            [placeholder]="records ? 'Paste a GUID or search by name' : placeholder"
+            (keydown)="records && onValueKeydown($event)" (focus)="picker()?.close()" />
+          @if (valueFormControl.value || records) {
+              <hlm-input-group-addon align="inline-end" class="gap-0.5">
+                @if (valueFormControl.value) {
+                  <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="clearAndFocus(valueFormControl, 'scalar-value')">
+                    <ng-icon name="lucideX" />
+                  </button>
+                }
+                @if (records) {
+                  <button hlmInputGroupButton type="button" size="icon-xs" class="aria-expanded:bg-toggle-on dark:aria-expanded:hover:bg-toggle-on" aria-label="Search records" aria-haspopup="dialog"
+                    [attr.aria-expanded]="picker()?.isOpen ?? false"
+                    (mousedown)="$event.preventDefault()" (click)="toggleSearch()">
+                    <ng-icon name="lucideSearch" />
+                  </button>
+                }
+              </hlm-input-group-addon>
+            }
+        </hlm-input-group>
+      </app-float-field>
+      <app-field-error [field]="errors().field('value')" />
+      @if (records) {
+        @let record = record$ | async;
+        @let error = errors().field('value').message$ | async;
+        @if (record && !error) {
+          <p class="truncate text-xs leading-4" data-testid="record-name">
+            @if (record.name) {
+              <span class="text-foreground" [title]="record.name">{{ record.name }}</span>
+            } @else {
+              <span class="text-muted-foreground italic">No name</span>
+            }
+            @if (record.showTable) {
+              <span class="text-muted-foreground"> · {{ record.table.label }}</span>
+            }
+          </p>
+        }
+        <app-record-picker #picker [column]="records" [selected]="selectedRecords" [currentTable]="record?.table.logicalName ?? uiType"
+          (picked)="onRecordPicked(records, $event)" (dismissed)="focusValue()" (closed)="onSearchClosed()" />
+      }
+      }
+    </div>
+  }
+
+  @if (showMultiValueInput$ | async) {
+    <app-multi-value-form [nodeId]="nodeId()" [errors]="errors()" [operator]="operator" [records]="searchable(records$ | async)"></app-multi-value-form>
+  }
+</div>

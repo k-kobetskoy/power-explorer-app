@@ -1,0 +1,265 @@
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The frame of the code panel. The close button comes after the search in the DOM and is drawn next to the title */
+.metadata-panel {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-areas:
+    'title close'
+    'search search'
+    'body body';
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 40px auto minmax(0, 1fr);
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background-color: var(--background);
+}
+
+.metadata-title {
+  grid-area: title;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.metadata-title ng-icon {
+  flex: none;
+}
+
+.metadata-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: var(--font-weight-medium);
+}
+
+.metadata-kind {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.metadata-close {
+  grid-area: close;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.metadata-search {
+  grid-area: search;
+  padding: 8px;
+}
+
+.metadata-body {
+  grid-area: body;
+  min-height: 0;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.metadata-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 12px;
+  overflow-wrap: anywhere;
+}
+
+.metadata-properties {
+  padding-bottom: 8px;
+}
+
+.metadata-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: baseline;
+  min-height: 28px;
+  padding: 0 12px;
+}
+
+.metadata-label {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.metadata-row-number {
+  min-width: 0;
+}
+
+.metadata-row-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  min-width: 0;
+}
+
+.metadata-note {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.metadata-section {
+  border-top: 1px solid var(--border);
+}
+
+.metadata-section-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  background-color: var(--background);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+
+.metadata-section-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+.metadata-count {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.metadata-rows {
+  padding-bottom: 8px;
+}
+
+.metadata-target {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+}
+
+.metadata-relation {
+  padding: 4px 16px 4px 12px;
+  /* A list can hold thousands of rows: the ones off screen are not laid out. The size stands in until a row is drawn */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+
+.metadata-relation-names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+}
+
+.metadata-relation-schema {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.metadata-separator {
+  color: var(--muted-foreground);
+}
+
+.metadata-more {
+  padding: 4px 6px 0;
+}
+
+/* The room for the icon is kept, so that nothing moves when it shows */
+.metadata-value {
+  position: relative;
+  max-width: 100%;
+  margin-left: -6px;
+  padding: 2px 24px 2px 6px;
+  border-radius: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  outline: none;
+}
+
+.metadata-value.over {
+  margin-right: -16px;
+  padding-right: 16px;
+}
+
+.metadata-relation-schema .metadata-value {
+  color: var(--muted-foreground);
+}
+
+.metadata-value:hover,
+.metadata-value:focus-visible {
+  background-color: var(--row-selected);
+  color: var(--foreground);
+}
+
+.metadata-value[aria-disabled='true'] {
+  cursor: default;
+  background-color: transparent;
+}
+
+.metadata-value:focus-visible,
+.metadata-section-header:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+.metadata-copy-icon {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  visibility: hidden;
+  color: var(--muted-foreground);
+}
+
+/* A relationship keeps no room for the icon: it lies after the name, over the separator, on the colour of the hover */
+.metadata-value.over .metadata-copy-icon {
+  border-radius: 4px;
+  background-color: color-mix(in oklab, var(--foreground) 10%, var(--background));
+}
+
+/* The numbers of an environment have nine digits: the value also takes the gap before the label, and the icon goes there */
+.metadata-row-number .metadata-value {
+  max-width: calc(100% + 14px);
+  margin-right: -16px;
+  padding-right: 16px;
+}
+
+/* The padding is added to the 12px of the icon, or the drawing is cut on the right */
+.metadata-value.over .metadata-copy-icon,
+.metadata-row-number .metadata-copy-icon {
+  box-sizing: content-box;
+  right: 0;
+  padding: 0 2px;
+}
+
+.metadata-value:not([aria-disabled='true']):hover .metadata-copy-icon,
+.metadata-value:not([aria-disabled='true']):focus-visible .metadata-copy-icon,
+.metadata-copy-icon.copied {
+  visibility: visible;
+}

@@ -1,0 +1,13 @@
+<div hlmDialogHeader>
+  <h2 hlmDialogTitle>{{data.title}}</h2>
+  <p hlmDialogDescription>{{data.message}}</p>
+</div>
+@if (data.details) {
+  <p class="error-details">{{data.details}}</p>
+}
+<div hlmDialogFooter>
+  <button hlmBtn variant="ghost" type="button" (click)="close()">Close</button>
+  @if (data.actionLabel) {
+    <button hlmBtn type="button" (click)="confirm()">{{data.actionLabel}}</button>
+  }
+</div>

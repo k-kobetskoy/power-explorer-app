@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "CommonJS",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "types": ["node"],
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "outDir": "../dist-electron",
+    "rootDir": "..",
+    "sourceMap": true,
+    "declaration": false,
+    "experimentalDecorators": true
+  },
+  "include": [
+    "./*.ts",
+    "../shared/**/*.ts"
+  ]
+} 

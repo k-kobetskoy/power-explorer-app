@@ -1,0 +1,169 @@
+@let model = model$ | async;
+@let subject = model?.state?.subject;
+<div class="metadata-panel" role="region" aria-label="Metadata" data-pane="builder"
+  (keydown)="onKeydown($event)" (focusin)="onFocusIn($event)" (focusout)="onFocusOut($event)">
+  <div class="metadata-title">
+    @if (subject) {
+      <ng-icon class="text-muted-foreground" [name]="subject.kind === 'table' ? 'lucideBox' : 'lucideColumns3'" size="16"
+        aria-hidden="true" />
+      <span class="metadata-name" [title]="subject.name">{{ subject.name }}</span>
+      <span class="metadata-kind">{{ subject.kind === 'table' ? 'Table' : 'Column of ' + subject.table }}</span>
+    } @else {
+      <span class="metadata-name">Metadata</span>
+    }
+  </div>
+
+  @if (model?.state?.kind === 'content') {
+    <div class="metadata-search">
+      <hlm-input-group class="h-8">
+        <hlm-input-group-addon>
+          <ng-icon name="lucideSearch" size="14" aria-hidden="true" />
+        </hlm-input-group-addon>
+        <input #searchInput hlmInputGroupInput class="text-[13px] md:text-[13px]" type="text" autocomplete="off" spellcheck="false"
+          placeholder="Search properties and values" aria-label="Search properties and values" [value]="model.query"
+          (input)="setQuery(searchInput.value)" />
+        @if (model.query) {
+          <hlm-input-group-addon align="inline-end">
+            <button hlmInputGroupButton size="icon-xs" type="button" aria-label="Clear search" (click)="clearSearch()">
+              <ng-icon name="lucideX" size="14" />
+            </button>
+          </hlm-input-group-addon>
+        }
+      </hlm-input-group>
+    </div>
+  }
+
+  <!-- After the search, so that Tab goes there first; drawn in the header -->
+  <div class="metadata-close">
+    <button #closeButton hlmBtn variant="ghost" size="icon" type="button" class="size-7" aria-label="Close metadata" (click)="close()">
+      <ng-icon name="lucideX" size="16" aria-hidden="true" />
+    </button>
+  </div>
+
+  <div #body class="metadata-body">
+    @if (model) {
+      @switch (model.state.kind) {
+        @case ('message') {
+          <div class="metadata-message" [attr.role]="model.state.action === 'retry' ? 'alert' : null">
+            <p>{{ model.state.text }}</p>
+            @if (model.state.action === 'sign-in') {
+              <button hlmBtn variant="outline" size="sm" type="button" class="h-7" (click)="signIn()">Sign in</button>
+            } @else if (model.state.action === 'retry') {
+              <button hlmBtn variant="outline" size="sm" type="button" class="h-7" (click)="retry('main')">Try again</button>
+            }
+          </div>
+        }
+        @case ('loading') {
+          <div class="metadata-message">
+            <p class="flex items-center gap-2" role="status"><hlm-spinner class="size-3" /> {{ model.state.text }}</p>
+          </div>
+        }
+        @case ('content') {
+          @let found = model.found!;
+          @let held = model.state.held;
+          @if (model.query.trim() && !found.rows.length && !found.sections.length) {
+            <div class="metadata-message">
+              <p>Nothing matches "{{ model.query.trim() }}".</p>
+              <button hlmBtn variant="outline" size="sm" type="button" class="h-7" (click)="clearSearch()">Clear search</button>
+            </div>
+          }
+          <div #list class="metadata-list" (keydown)="onListKeydown($event, list)">
+            @if (found.rows.length) {
+              <div class="metadata-properties">
+                @for (row of found.rows; track row.id) {
+                  <div class="metadata-row" data-row>
+                    <span class="metadata-label">{{ row.label }}</span>
+                    <span class="metadata-row-value">
+                      <ng-container *ngTemplateOutlet="value; context: { $implicit: row.cells[0], key: row.id, held: held }" />
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+
+            @for (section of found.sections; track section.id) {
+              <div class="metadata-section">
+                @if (section.status === 'failed') {
+                  <div class="metadata-message" role="alert" data-row>
+                    <p>{{ section.error }}</p>
+                    <button hlmBtn variant="outline" size="sm" type="button" class="h-7" data-cell (click)="retrySection(section)">
+                      Try again
+                    </button>
+                  </div>
+                } @else {
+                  @let open = isOpen(section.id, model.query);
+                  <button type="button" class="metadata-section-header" data-row data-cell [attr.aria-expanded]="open"
+                    (click)="toggle(section.id, model.query)">
+                    <ng-icon [name]="open ? 'lucideChevronDown' : 'lucideChevronRight'" size="14" aria-hidden="true" />
+                    <span class="metadata-section-title">{{ section.title }}</span>
+                    @if (section.status === 'loading') {
+                      <hlm-spinner class="size-3" />
+                    } @else {
+                      <span class="metadata-count">{{ model.query.trim() ? section.rows.length + ' of ' + section.total : section.total }}</span>
+                    }
+                  </button>
+                  @if (open && section.rows.length) {
+                    <div #sectionRows class="metadata-rows">
+                      @for (row of section.rows.slice(0, limit(section.id)); track row.id) {
+                        @let key = section.id + '|' + row.id;
+                        @switch (row.kind) {
+                          @case ('choice') {
+                            <div class="metadata-row" data-row>
+                              <span class="metadata-row-number">
+                                <ng-container *ngTemplateOutlet="value; context: { $implicit: row.cells[0], key: key + '|0', held: held }" />
+                              </span>
+                              <span class="metadata-row-value">
+                                <ng-container *ngTemplateOutlet="value; context: { $implicit: row.cells[1], key: key + '|1', held: held }" />
+                                @if (row.note) {
+                                  <span class="metadata-note">{{ row.note }}</span>
+                                }
+                              </span>
+                            </div>
+                          }
+                          @case ('relation') {
+                            <div class="metadata-relation" data-row>
+                              <div class="metadata-relation-names">
+                                <ng-container *ngTemplateOutlet="value; context: { $implicit: row.cells[0], key: key + '|0', held: held, over: true }" />
+                                <span class="metadata-separator">{{ row.separator }}</span>
+                                <ng-container *ngTemplateOutlet="value; context: { $implicit: row.cells[1], key: key + '|1', held: held, over: true }" />
+                              </div>
+                              <div class="metadata-relation-schema">
+                                <ng-container *ngTemplateOutlet="value; context: { $implicit: row.cells[2], key: key + '|2', held: held, over: true }" />
+                              </div>
+                            </div>
+                          }
+                          @default {
+                            <div class="metadata-target" data-row>
+                              <ng-container *ngTemplateOutlet="value; context: { $implicit: row.cells[0], key: key, held: held }" />
+                            </div>
+                          }
+                        }
+                      }
+                      @if (section.rows.length > limit(section.id)) {
+                        <div class="metadata-more" data-row>
+                          <button hlmBtn variant="ghost" size="xs" type="button" data-cell (click)="showMore(section.id, sectionRows)">
+                            Show {{ section.rows.length - limit(section.id) > 200 ? 200 : section.rows.length - limit(section.id) }} more
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            }
+          </div>
+        }
+      }
+    }
+  </div>
+</div>
+
+<!-- `over`: no room is kept for the icon, it lies over what follows the value -->
+<ng-template #value let-cell let-key="key" let-held="held" let-over="over">
+  <button type="button" class="metadata-value" [class.over]="over" data-cell [attr.aria-label]="'Copy ' + cell.name + ': ' + cell.text"
+    [attr.aria-disabled]="held ? 'true' : null" (click)="copy(cell, key, held)">
+    <span class="metadata-value-text">{{ cell.text }}</span>
+    <ng-icon class="metadata-copy-icon" [class.copied]="copiedKey === key" [name]="copiedKey === key ? 'lucideCheck' : 'lucideCopy'"
+      size="12" aria-hidden="true" />
+  </button>
+</ng-template>

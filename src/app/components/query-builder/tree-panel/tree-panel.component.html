@@ -1,0 +1,178 @@
+@let rows = rows$ | async;
+@let selectedId = selectedId$ | async;
+<!-- Undefined until a node is checked: no mark yet -->
+@let checks = checks$ | async;
+@let warnings = warnings$ | async;
+<div class="tree-container">
+  <!-- Tree content only -->
+  <div #tree class="tree" tabindex="0" data-tree role="tree" aria-label="Query tree" aria-orientation="vertical"
+    [attr.aria-activedescendant]="selectedId ? 'tree-node-' + selectedId : null">
+    @for (row of rows; track $index) {
+      @if (row.visible) {
+        <!-- The whole row, indent included, selects the node -->
+        @let id = row.node.id;
+        <div class="tree-row" role="treeitem" [id]="'tree-node-' + id" data-testid="tree-row" [class.selected]="selectedId === id" [class.off]="row.off" [class.menu-open]="menuId === id"
+          [attr.aria-level]="row.level + 1" [attr.aria-selected]="selectedId === id"
+          [attr.aria-expanded]="row.expandable ? row.expanded : null" [attr.aria-setsize]="row.size" [attr.aria-posinset]="row.position"
+          [cdkContextMenuTriggerFor]="rowMenu" [cdkContextMenuTriggerData]="{ id }" (cdkContextMenuOpened)="onMenuOpened(id)" (cdkContextMenuClosed)="onMenuClosed()"
+          (contextmenu)="onContextMenu(id)" (click)="selectNode(id)">
+          <!-- The first column: the eye, or the chevron of the fetch, which cannot be turned off -->
+          @if (row.parent) {
+            <div class="turn-off-slot">
+              @if (row.canTurnOff) {
+                <button type="button" tabindex="-1" class="node-action turn-off-button" [class.turned-off]="row.node.disabled"
+                  (click)="$event.stopPropagation(); onEyeClick(id)" [attr.aria-label]="row.node.disabled ? 'Turn on' : 'Turn off'"
+                  [hlmTooltip]="row.node.disabled ? 'Turn on' : 'Turn off'" [showDelay]="300">
+                  <ng-icon [name]="row.node.disabled ? 'lucideEyeOff' : 'lucideEye'" size="17" [strokeWidth]="1.85" />
+                </button>
+              }
+            </div>
+          }
+          <!-- Indent guides: one line per ancestor column, the root column excluded -->
+          @if (row.level > 1) {
+            <span class="tree-indent" [style.width.px]="(row.level - 1) * 16"></span>
+          }
+          <!-- Fixed width slot, so leaves line up with expandable nodes -->
+          <div class="expand-slot" [class.root-slot]="!row.parent">
+            @if (row.expandable) {
+              <ng-icon name="lucideChevronDown" size="16" class="expand-icon" [class.collapsed]="!row.expanded"
+                (click)="$event.stopPropagation(); toggleNode(id)" />
+            }
+          </div>
+          @if (getNodeIcon(row); as icon) {
+            <ng-icon [name]="icon" size="16" class="type-icon" [class.attribute-icon]="row.node.tag === 'attribute'" />
+          }
+          <app-node-label [label]="row.label" />
+          <ng-container *ngTemplateOutlet="nodeIcons; context: { $implicit: row }" />
+        </div>
+      }
+    }
+  </div>
+  <app-pane-indicator class="tree-indicator" pane="builder" />
+</div>
+
+<!-- Right after the name: the error icon, then the actions pushed to the right edge, the delete button last.
+     The actions take room only while the row is hovered, selected or has its menu open, so a long name is cut only then -->
+<ng-template #nodeIcons let-item>
+  @let row = asRow(item);
+  @let id = row.node.id;
+  @let checked = checks?.byNode.get(id);
+  @let messages = warnings?.get(id);
+  <!-- A mark waits for its text: a tooltip that opens with an empty text does not open again when the text comes.
+       A turned-off branch shows neither: it is not part of the query -->
+  @if (row.off) {
+  } @else if (checked?.errors.length) {
+    <span class="error-icon" role="img" aria-label="error"
+      [hlmTooltip]="checked.errors.join('
+')" [showDelay]="400" position="bottom">
+      <ng-icon name="peIconError" size="14" class="icon-error" />
+    </span>
+  } @else if (checked && !checked.checkingFields.size && messages?.length) {
+    <span class="warning-icon" role="img" aria-label="warning"
+      [hlmTooltip]="messages.join('
+')" [showDelay]="400" position="bottom">
+      <ng-icon name="peIconWarning" size="14" class="icon-warning" />
+    </span>
+  }
+  @if (row.parent) {
+    <div class="node-actions">
+      @if (row.canAddAnother) {
+        <button type="button" tabindex="-1" class="node-action add-sibling-button" (click)="$event.stopPropagation(); addSiblingNode(row)"
+          [attr.aria-label]="'Add another ' + row.name.toLowerCase()"
+          [hlmTooltip]="'Add another ' + row.name.toLowerCase()" [showDelay]="300">
+          <ng-icon name="lucideCopyPlus" size="17" [strokeWidth]="1.85" />
+        </button>
+      }
+      <button type="button" tabindex="-1" class="node-action more-button" (click)="$event.stopPropagation(); openRowMenu(id, $event)"
+        aria-label="More actions" aria-haspopup="menu" data-testid="row-more" hlmTooltip="More actions" [showDelay]="300">
+        <ng-icon name="lucideEllipsis" size="17" [strokeWidth]="1.85" />
+      </button>
+      <button type="button" tabindex="-1" class="node-action remove-button" (click)="$event.stopPropagation(); removeNode(id)"
+        aria-label="Delete node" [hlmTooltip]="deleteTooltip$ | async" [showDelay]="300">
+        <ng-icon name="lucideX" size="19" [strokeWidth]="1.7" />
+      </button>
+    </div>
+  }
+</ng-template>
+
+<!-- The menu of a row: right click, Shift+F10 or the menu key. A command that does not apply is disabled, not hidden -->
+<ng-template #rowMenu let-id="id">
+  @let menu = menuOf(rows, id);
+  @let row = menu.row;
+  <div hlmDropdownMenu data-testid="row-menu" aria-label="Row actions" class="max-h-[calc(100dvh-12px)]">
+    <button hlmDropdownMenuItem type="button" [disabled]="!row?.canTurnOff || !row.parent" (triggered)="toggleOff(id)" data-testid="menu-turn-off">
+      <ng-icon [name]="row?.node.disabled ? 'lucideEyeOff' : 'lucideEye'" />
+      {{ row?.node.disabled ? 'Turn on' : 'Turn off' }}
+      @if (keyHint('toggle-off'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
+    </button>
+    <button hlmDropdownMenuItem type="button" [disabled]="!menu.canDuplicate" (triggered)="duplicate(id)" data-testid="menu-duplicate">
+      <ng-icon name="lucideCopy" />
+      Duplicate
+      @if (keyHint('duplicate'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
+    </button>
+    <button hlmDropdownMenuItem type="button" [disabled]="!row?.canAddAnother" (triggered)="addSiblingNode(row)" data-testid="menu-add-another">
+      <ng-icon name="lucideCopyPlus" />
+      Add another
+    </button>
+    <button hlmDropdownMenuItem type="button" [disabled]="!canChooseColumns(menu, checks)" (triggered)="chooseColumns(id)" data-testid="menu-choose-columns">
+      <ng-icon name="lucideListChecks" />
+      Choose columns…
+    </button>
+    <div hlmDropdownMenuSeparator></div>
+    <button hlmDropdownMenuItem type="button" [disabled]="!row?.parent" (triggered)="cut(id)" data-testid="menu-cut">
+      <ng-icon name="lucideScissors" />
+      Cut
+      @if (keyHint('cut-node'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
+    </button>
+    <button hlmDropdownMenuItem type="button" (triggered)="copy(id)" data-testid="menu-copy">
+      <ng-icon name="lucideClipboard" />
+      Copy
+      @if (keyHint('copy-node'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
+    </button>
+    <button hlmDropdownMenuItem type="button" (triggered)="paste(id)" data-testid="menu-paste">
+      <ng-icon name="lucideClipboardPaste" />
+      Paste
+      @if (keyHint('paste-node'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
+    </button>
+    <div hlmDropdownMenuSeparator></div>
+    <button hlmDropdownMenuItem type="button" (triggered)="showMetadata()" data-testid="menu-metadata">
+      <ng-icon name="lucideTableProperties" />
+      Show metadata
+      @if (keyHint('metadata'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
+    </button>
+    <button hlmDropdownMenuItem type="button" [disabled]="!menu.canMoveUp" (triggered)="move(id, -1)" data-testid="menu-move-up">
+      <ng-icon name="lucideArrowUp" />
+      Move up
+      @if (keyHint('move-up'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
+    </button>
+    <button hlmDropdownMenuItem type="button" [disabled]="!menu.canMoveDown" (triggered)="move(id, 1)" data-testid="menu-move-down">
+      <ng-icon name="lucideArrowDown" />
+      Move down
+      @if (keyHint('move-down'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
+    </button>
+    <div hlmDropdownMenuSeparator></div>
+    <button hlmDropdownMenuItem type="button" variant="destructive" [disabled]="!row?.parent" (triggered)="removeNode(id)" data-testid="menu-delete">
+      <ng-icon name="lucideX" />
+      Delete
+      @if (keyHint('delete-node'); as hint) {
+        <hlm-dropdown-menu-shortcut>{{ hint }}</hlm-dropdown-menu-shortcut>
+      }
+    </button>
+  </div>
+</ng-template>

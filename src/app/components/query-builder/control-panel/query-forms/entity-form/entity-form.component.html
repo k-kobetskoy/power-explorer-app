@@ -1,0 +1,50 @@
+<app-form-shell [nodeId]="nodeId()">
+        <form [formGroup]="entityForm">
+          @let columnsNote = columnsNote$ | async;
+          <div class="form-flex">
+            <!-- First row: Two inputs in separate columns -->
+            <div class="flex flex-col gap-1.5 input-full-width">
+              <app-float-field label="Name" for="entity-name" [appFieldErrors]="errors.field('name')" [appFieldHint]="columnsNote ? 'entity-columns-note' : null">
+                <hlm-autocomplete-search appAutocompleteField #nameList="appAutocompleteField" formControlName="name" (focusout)="onBlur($event)">
+                  <hlm-autocomplete-input inputId="entity-name" placeholder="" [showSearch]="false">
+                    @if ((isLoading$ | async)) {
+                      <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+                    } @else if (entityForm.value.name) {
+                      <hlm-input-group-addon align="inline-end">
+                        <button hlmInputGroupButton size="icon-xs" aria-label="Clear entity" (click)="clear()">
+                        <ng-icon name="lucideX" />
+                      </button>
+                      </hlm-input-group-addon>
+                    }
+                  </hlm-autocomplete-input>
+                  <hlm-autocomplete-content *hlmAutocompletePortal data-shows-empty>
+                    <div hlmAutocompleteList>
+                      @for (entity of filteredEntities$ | async; track entity) {
+                        <hlm-autocomplete-item [value]="entity.logicalName" [attr.data-entity-option]="entity.logicalName" (click)="pick(entity.logicalName)">
+                          <div class="option-content">
+                            <span class="logical-name">{{entity.logicalName}}</span>
+                            <span class="display-name">{{entity.displayName}}</span>
+                          </div>
+                        </hlm-autocomplete-item>
+                      }
+                      <hlm-autocomplete-empty class="px-3" data-testid="entity-empty">
+                        <app-empty-entities [reason]="emptyReason$ | async" [search]="nameControl.value" [filter]="entityFilter$ | async" />
+                      </hlm-autocomplete-empty>
+                    </div>
+                    <app-list-filter-footer [view]="entityFilter$ | async" />
+                  </hlm-autocomplete-content>
+                </hlm-autocomplete-search>
+              </app-float-field>
+              <app-field-error [field]="errors.field('name')" />
+              <app-entity-columns-note [note]="columnsNote" />
+            </div>
+
+            <app-columns-entry class="input-full-width" [nodeId]="nodeId()" />
+
+            <!-- Second column in first row -->
+
+
+            <app-unplaced-errors class="input-full-width" [errors]="errors" />
+          </div>
+        </form>
+</app-form-shell>

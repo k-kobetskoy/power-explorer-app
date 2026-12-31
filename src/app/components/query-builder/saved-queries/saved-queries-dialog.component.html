@@ -1,0 +1,170 @@
+@let model = model$ | async;
+@let list = model?.list;
+@let imported = imported$ | async;
+
+<div class="pr-8">
+  <h2 hlmDialogTitle>Saved queries</h2>
+</div>
+
+<div brnCommand class="command" [filter]="keepAll" (searchChange)="setSearch($event)">
+  <div class="filters">
+    <div hlmInputGroup class="search">
+      <hlm-input-group-addon><ng-icon name="lucideSearch" /></hlm-input-group-addon>
+      <input hlmInputGroupInput brnCommandInput placeholder="Search by name and folder" aria-label="Search saved queries"
+        aria-description="Press Shift+F10 for actions of the selected query" (keydown)="onSearchKey($event)" />
+    </div>
+    @if (environment) {
+      <!-- Enter presses the toggle: it must not reach the command, which opens the active query on it -->
+      <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="(all$ | async) ? 'all' : 'current'"
+        (valueChange)="all$.next($any($event) === 'all')" (keydown.enter)="$event.stopPropagation()"
+        aria-label="Show saved queries" class="bg-muted rounded-lg p-[3px]">
+        <button hlmToggleGroupItem value="current" [title]="environment.name"
+          class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+          This environment
+        </button>
+        <button hlmToggleGroupItem value="all"
+          class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+          All
+        </button>
+      </hlm-toggle-group>
+    }
+  </div>
+
+  @if (model?.unreadable) {
+    <div class="message" role="alert">
+      <p class="error">The saved queries could not be read.</p>
+      <button hlmBtn variant="outline" size="sm" type="button" (click)="retry()" (keydown.enter)="$event.stopPropagation()">Try again</button>
+    </div>
+  } @else if (list && !list.shown) {
+    <div class="message">
+      @if (!model.total) {
+        @let saveKeys = saveKeys$ | async;
+        <p>No saved queries yet. Save the query of this tab{{ saveKeys ? ' with ' + saveKeys : '' }}, or import a file exported on another device.</p>
+      } @else if (model.search) {
+        @if (list.elsewhere) {
+          <p>No query for {{ environment?.name }} matches “{{ model.search }}”. {{ list.elsewhere }} {{ list.elsewhere === 1 ? 'matches' : 'match' }} in other environments.</p>
+        } @else {
+          <p>No saved query matches “{{ model.search }}”.</p>
+        }
+        <div class="actions">
+          @if (list.elsewhere) {
+            <button hlmBtn variant="outline" size="sm" type="button" (click)="showAll()" (keydown.enter)="$event.stopPropagation()">Show all</button>
+          }
+          <button hlmBtn variant="outline" size="sm" type="button" (click)="clearSearch()" (keydown.enter)="$event.stopPropagation()">Clear search</button>
+        </div>
+      } @else {
+        <p>No saved queries for {{ environment?.name }}. {{ list.elsewhere }} {{ list.elsewhere === 1 ? 'is' : 'are' }} saved for other environments.</p>
+        <button hlmBtn variant="outline" size="sm" type="button" (click)="showAll()" (keydown.enter)="$event.stopPropagation()">Show all</button>
+      }
+    </div>
+  }
+
+  <div brnCommandList class="list" aria-label="Saved queries">
+    @for (group of list?.groups; track group.key) {
+      @if (group.environment; as heading) {
+        <div class="environment" aria-hidden="true">
+          @if (heading.address) {
+            <ng-icon name="lucideDatabase" />
+          }
+          <span class="environment-name">{{ heading.name }}</span>
+          <span class="address" [title]="heading.address">{{ heading.address }}</span>
+        </div>
+      }
+      @for (folder of group.folders; track folder.key) {
+        <div brnCommandGroup [attr.aria-label]="folder.label ?? folder.heading">
+          @if (folder.heading) {
+            <div class="group-name" aria-hidden="true">{{ folder.heading }}</div>
+          }
+          @for (query of folder.queries; track query.id) {
+            <div #row class="query-row" [cdkContextMenuTriggerFor]="rowMenu" [cdkContextMenuTriggerData]="{ $implicit: query }"
+              (cdkContextMenuClosed)="onMenuClosed()">
+              <button brnCommandItem class="view-row" [value]="query.id" [title]="query.name" (selected)="open(query)">
+                <span class="name">{{ query.name }}</span>
+                @if (query.id === linkedId) {
+                  <span class="badge">Open in this tab</span>
+                }
+                @if (!list.all && !query.environment) {
+                  <span class="badge">Any environment</span>
+                }
+                @if (imported.has(query.id)) {
+                  <span class="badge">Imported</span>
+                }
+                <span class="date">{{ date(query) }}</span>
+              </button>
+              <!-- For the mouse only: the keys open the same menu with Shift+F10 -->
+              <span class="more" aria-hidden="true" (click)="openMenu(row, $any($event).currentTarget.getBoundingClientRect().left)">
+                <ng-icon name="lucideEllipsis" />
+              </span>
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  @if (list?.shown && list.elsewhere && model.search) {
+    <p class="elsewhere">
+      {{ list.elsewhere }} more in other environments.
+      <button hlmBtn variant="link" size="sm" type="button" class="h-auto p-0 text-xs" (click)="showAll()"
+        (keydown.enter)="$event.stopPropagation()">Show all</button>
+    </p>
+  }
+</div>
+
+<div class="footer">
+  <div class="footer-text" role="status">
+    @if (message$ | async; as message) {
+      @switch (message.kind) {
+        @case ('deleted') {
+          <p>
+            Deleted “{{ $any(message).name }}”.
+            <button hlmBtn variant="link" size="sm" type="button" class="h-auto p-0 text-xs" (click)="undo($any(message).queries)">Undo</button>
+          </p>
+        }
+        @case ('moved') {
+          <p>
+            Moved “{{ $any(message).name }}” to {{ $any(message).to }}.
+            <button hlmBtn variant="link" size="sm" type="button" class="h-auto p-0 text-xs" (click)="showAll()">Show all</button>
+          </p>
+        }
+        @default {
+          <p>{{ $any(message).text }}</p>
+        }
+      }
+    } @else {
+      <p class="truncate" [title]="opensText">{{ opensText }}</p>
+      <p>{{ storedText }}</p>
+    }
+  </div>
+  <button hlmBtn variant="outline" size="sm" type="button" (click)="importFile()">Import…</button>
+  <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!model?.total"
+    title="The file includes filter values and environment addresses" (click)="exportAll()">Export all…</button>
+</div>
+
+<ng-template #rowMenu let-query>
+  <div hlmDropdownMenu class="w-64" aria-label="Query actions" data-testid="saved-query-menu">
+    <button hlmDropdownMenuItem type="button" (triggered)="rename(query)">
+      <ng-icon name="lucidePencil" />
+      Rename or move…
+    </button>
+    <button hlmDropdownMenuItem type="button" (triggered)="saveToFile(query)">
+      <ng-icon name="lucideFileDown" />
+      Save to XML file…
+    </button>
+    <button hlmDropdownMenuItem type="button" variant="destructive" (triggered)="remove(query)">
+      <ng-icon name="lucideTrash2" />
+      Delete
+    </button>
+    @if (query.folder) {
+      <div hlmDropdownMenuSeparator></div>
+      <button hlmDropdownMenuItem type="button" (triggered)="renameFolder(query)">
+        <ng-icon name="lucideFolderPen" />
+        <span class="truncate">Rename folder “{{ query.folder }}”…</span>
+      </button>
+      <button hlmDropdownMenuItem type="button" variant="destructive" (triggered)="deleteFolder(query)">
+        <ng-icon name="lucideTrash2" />
+        <span class="truncate">Delete folder “{{ query.folder }}”…</span>
+      </button>
+    }
+  </div>
+</ng-template>

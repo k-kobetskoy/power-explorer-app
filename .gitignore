@@ -1,0 +1,61 @@
+# See http://help.github.com/ignore-files/ for more about ignoring files.
+
+# Compiled output
+/dist
+/tmp
+/out-tsc
+/bazel-out
+
+# Node
+/node_modules
+npm-debug.log
+yarn-error.log
+
+# IDEs and editors
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/*
+
+# Miscellaneous
+/.angular/cache
+/.vitest
+.sass-cache/
+/connect.lock
+/coverage
+/libpeerconnection.log
+testem.log
+/typings
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Ignore build artifacts and large files
+/release/
+dist-electron/
+# Old tsc output of the main process (before PER-78); the build now writes to dist-electron/
+/electron/dist/
+# Output of `npm run build:extension`. Outside dist/, which the desktop installer packs whole
+/dist-extension/
+
+# Playwright output of `npm run e2e`
+/playwright-report/
+/test-results/
+
+# Machine-local agent settings
+.claude/settings.local.json
+
+# Agent research notes: kept locally, never committed
+/docs/research/

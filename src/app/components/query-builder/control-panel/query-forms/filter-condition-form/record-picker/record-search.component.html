@@ -1,0 +1,76 @@
+<div class="panel" data-record-panel tabindex="-1" cdkTrapFocus (keydown.escape)="onEscape($event)">
+  @if (tables.length === 2) {
+    <hlm-toggle-group size="sm" spacing="0.5" type="single" [nullable]="false" [value]="table?.logicalName" (valueChange)="chooseTable($any($event))"
+      [disabled]="!environment" aria-label="Table" class="bg-muted m-2 mb-0 w-auto rounded-lg p-[3px]">
+      @for (option of tables; track option.logicalName) {
+        <button hlmToggleGroupItem type="button" [value]="option.logicalName" [title]="option.label"
+          class="text-muted-foreground hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30 h-6 min-w-0 flex-1 rounded-md border border-transparent px-2 text-xs hover:bg-transparent data-[state=on]:shadow-sm">
+          <span class="truncate">{{ option.label }}</span>
+        </button>
+      }
+    </hlm-toggle-group>
+  } @else if (tables.length > 2) {
+    <hlm-select class="mx-2 mt-2" [value]="table?.logicalName" (valueChange)="chooseTable($any($event)); focusSearch()" [itemToString]="tableLabel" [disabled]="!environment">
+      <hlm-select-trigger size="sm" class="w-full">
+        <span class="text-muted-foreground">Table</span>
+        <hlm-select-value class="block! min-w-0 flex-1 truncate text-left" placeholder="" [title]="table?.label ?? ''" />
+      </hlm-select-trigger>
+      <hlm-select-content *hlmSelectPortal>
+        @for (option of tables; track option.logicalName) {
+          <hlm-select-item [value]="option.logicalName">{{ option.label }}</hlm-select-item>
+        }
+      </hlm-select-content>
+    </hlm-select>
+  }
+
+  <hlm-input-group class="m-2 h-8 w-auto">
+    <hlm-input-group-addon>
+      @if (loading && rows.length) {
+        <hlm-spinner />
+      } @else {
+        <ng-icon name="lucideSearch" aria-hidden="true" />
+      }
+    </hlm-input-group-addon>
+    <input #box hlmInputGroupInput type="text" role="combobox" aria-label="Search by name" placeholder="Search by name" autocomplete="off" spellcheck="false"
+      [attr.aria-expanded]="rows.length > 0" [attr.aria-controls]="listId" [attr.aria-activedescendant]="activeId" aria-autocomplete="list"
+      [formControl]="term" (input)="onInput()" (keydown)="onKeydown($event)" />
+  </hlm-input-group>
+
+  <div #rowList class="list" role="listbox" [id]="listId" aria-label="Records" [attr.aria-multiselectable]="multiple() ? 'true' : null">
+    @if (environment) {
+      @for (record of rows; track record.id; let index = $index) {
+        <div role="option" class="row" [id]="optionId(index)" [class.row-active]="index === active" [attr.aria-selected]="selected().has(record.id)"
+          (mousemove)="active = index" (mousedown)="$event.preventDefault()" (click)="choose(record)">
+          <div class="min-w-0 flex-1">
+            @if (record.name) {
+              <div class="truncate text-[13px] leading-[18px]" [title]="record.name">{{ record.name }}</div>
+            } @else {
+              <div class="text-muted-foreground truncate text-[13px] leading-[18px] italic">No name</div>
+            }
+            <div class="text-muted-foreground truncate text-xs leading-4">{{ record.id.slice(0, 8) }}@if (record.createdOn) { · Created {{ record.createdOn | date: 'd MMM y' }}}</div>
+          </div>
+          @if (selected().has(record.id)) {
+            <ng-icon name="lucideCheck" class="shrink-0 text-sm" aria-hidden="true" />
+          }
+        </div>
+      }
+    }
+  </div>
+
+  @if (message) {
+    <div class="text-muted-foreground flex flex-col items-center gap-2 px-4 py-5 text-center text-[13px] leading-[18px]">
+      @if (waiting) {
+        <hlm-spinner />
+      }
+      <p class="max-w-full [overflow-wrap:anywhere]">{{ message }}</p>
+      @if (canRetry) {
+        <button hlmBtn variant="outline" size="xs" type="button" (click)="retry()">Try again</button>
+      }
+    </div>
+  }
+
+  @if (rows.length && search.more) {
+    <p class="border-border text-muted-foreground border-t px-3 py-2 text-xs">First {{ pageSize }} records by name. Type more to narrow the list.</p>
+  }
+  <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+</div>

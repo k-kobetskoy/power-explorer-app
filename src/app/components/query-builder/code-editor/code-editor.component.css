@@ -1,0 +1,87 @@
+app-code-editor {
+    display: flex;
+    flex: 1;
+    height: 100%;
+}
+
+app-code-editor .my-code-editor-contatiner {
+    display: flex;
+    flex: 1;
+    height: 100%;
+    overflow: hidden;
+}
+
+.my-code-editor {
+    height: 100%;
+    width: 100%;
+    flex: 1;
+    overflow: hidden;
+    /* max-height: calc(100vh - var(--header-height) - var(--tab-bar-height) - var(--code-footer-height)); */
+}
+
+.cm-editor {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.cm-scroller {
+    overflow: auto !important;
+    font-family: Hack, monospace;
+    font-size: small;
+    flex: 1 1 auto;
+}
+
+.cm-content {
+    min-height: 100%;
+}
+
+/* Parse floats over the code: right of the gutters, above the horizontal scrollbar */
+app-code-editor .my-code-editor-contatiner {
+    position: relative;
+}
+
+.editor-parse-bar {
+    position: absolute;
+    left: calc(var(--editor-gutter-width, 0px) + 8px);
+    bottom: calc(var(--editor-scrollbar-height, 0px) + 8px);
+    z-index: 10; /* over the content; CodeMirror tooltips and autocomplete stay above it */
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Share and Copy XML in the top right corner, left of the vertical scrollbar */
+.editor-actions-bar {
+    position: absolute;
+    top: 8px;
+    right: calc(var(--editor-scrollbar-width, 0px) + 8px);
+    z-index: 10;
+    display: flex;
+    gap: 4px;
+}
+
+.editor-actions-bar [aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.5;
+}
+
+/* The end of a long line can scroll clear of the buttons. On the line, or the fill of the selected node is cut */
+app-code-editor .cm-editor .cm-line {
+    padding-right: 76px;
+}
+
+/* The dot and the hint hang in the bottom-right corner, clear of the scrollbars. The height is that of the hint,
+   so that the dot does not move when the hint comes */
+.editor-indicator {
+    position: absolute;
+    right: calc(var(--editor-scrollbar-width, 0px) + 12px);
+    bottom: calc(var(--editor-scrollbar-height, 0px) + 6px);
+    height: 20px;
+    z-index: 10;
+}
+
+/* The last line can scroll clear of the button */
+app-code-editor .cm-editor .cm-content {
+    padding-bottom: 48px;
+}

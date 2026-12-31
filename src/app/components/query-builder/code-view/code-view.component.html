@@ -1,0 +1,182 @@
+@let view = view$ | async;
+<div class="code-view" role="region" aria-label="Code">
+  <div class="code-view-header">
+    <label class="sr-only" [for]="selectId">Code format</label>
+    <hlm-select #format class="code-view-format" [formControl]="formatControl" [itemToString]="formatLabel">
+      <hlm-select-trigger [buttonId]="selectId" size="sm" class="w-full text-[13px] data-[size=sm]:h-7">
+        <hlm-select-value class="block truncate" />
+      </hlm-select-trigger>
+      <hlm-select-content *hlmSelectPortal>
+        @for (option of formats; track option.id) {
+          <hlm-select-item [value]="option.id" class="h-7 text-[13px]">{{ option.label }}</hlm-select-item>
+        }
+      </hlm-select-content>
+    </hlm-select>
+    @if (copiesAll) {
+      <button hlmBtn variant="ghost" size="sm" type="button" class="h-7 shrink-0 gap-1.5 px-2 text-[13px]" data-testid="copy-code"
+        [disabled]="!view?.copyText" (click)="copy(view.copyText)">
+        <ng-icon class="text-muted-foreground" [name]="copiedKey === '' ? 'lucideCheck' : 'lucideCopy'" size="14" aria-hidden="true" />
+        {{ copiedKey === '' ? 'Copied' : 'Copy' }}
+      </button>
+    } @else {
+      <label class="sr-only" [for]="dateZoneId">Time zone of dates</label>
+      <hlm-select class="code-view-date-zone" [formControl]="dateZoneControl" [itemToString]="dateZoneValueLabel">
+        <hlm-select-trigger [buttonId]="dateZoneId" size="sm" class="w-full text-[13px] data-[size=sm]:h-7">
+          <hlm-select-value class="block truncate" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (zone of dateZones; track zone) {
+            <hlm-select-item [value]="zone" class="h-7 text-[13px]">{{ dateZoneLabel(zone) }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    }
+  </div>
+
+  @if (hasEdits$ | async) {
+    <div class="code-view-notice" role="status">
+      <ng-icon class="icon-warning" name="peIconWarning" size="14" aria-hidden="true" />
+      <span>The XML editor has unparsed edits. {{ view?.kind === 'code' || view?.kind === 'sections' ? 'This code is older.' : 'Parse them to see the code.' }}</span>
+      @if (covered) {
+        <button hlmBtn variant="outline" size="xs" type="button" (click)="parse()">Parse</button>
+      }
+    </div>
+  }
+
+  @if (view?.kind === 'code') {
+    @if (view.errorCount) {
+      <div class="code-view-notice">
+        <ng-icon class="icon-error" name="peIconError" size="14" aria-hidden="true" />
+        <span>The query has {{ view.errorCount }} {{ view.errorCount === 1 ? 'error' : 'errors' }}. Dataverse may reject this code.</span>
+        <button hlmBtn variant="outline" size="xs" type="button" (click)="show(view.firstErrorNodeId)">Show first</button>
+      </div>
+    }
+    @for (notice of view.notices; track notice.text) {
+      <div class="code-view-notice">
+        <ng-container *ngTemplateOutlet="noticeContent; context: { $implicit: notice }" />
+      </div>
+    }
+    <!-- Another format starts at the top: its editors are new -->
+    @for (formatId of [view.formatId]; track formatId) {
+      @for (part of view.parts; track $index) {
+        @if (part.title) {
+          <h3 class="code-view-part-title">{{ part.title }}</h3>
+        }
+        <div class="code-view-part" [appReadOnlyCode]="part.text" [wrap]="part.wrap" [label]="part.title ?? formatLabel(formatId)"></div>
+      }
+    }
+  } @else if (view?.kind === 'sections') {
+    <!-- Another format starts at the top -->
+    @for (formatId of [view.formatId]; track formatId) {
+      <div class="code-view-sections">
+        @for (notice of view.notices; track notice.text) {
+          <div class="code-view-notice code-view-panel-notice">
+            <ng-container *ngTemplateOutlet="noticeContent; context: { $implicit: notice }" />
+          </div>
+        }
+        @for (block of view.blocks; track $index) {
+          @if ('note' in block) {
+            <p class="code-view-note">{{ block.note }}</p>
+          } @else {
+            <section class="code-view-section" [attr.aria-label]="block.title">
+              <div class="code-view-section-header">
+                <h3 class="code-view-section-title">{{ block.title }}</h3>
+                <span class="code-view-section-hint">{{ block.hint }}</span>
+                @if (block.state.kind === 'code') {
+                  <button hlmBtn variant="ghost" size="icon-xs" type="button" class="shrink-0 text-muted-foreground"
+                    [attr.aria-label]="'Copy ' + block.title" hlmTooltip="Copy" [showDelay]="300"
+                    [disabled]="!block.copyText" (click)="copy(block.copyText, block.title)">
+                    <ng-icon [name]="copiedKey === block.title ? 'lucideCheck' : 'lucideCopy'" size="14" aria-hidden="true" />
+                  </button>
+                }
+              </div>
+              @if (block.state.kind === 'code') {
+                @for (notice of block.state.notices; track notice.text) {
+                  <div class="code-view-notice">
+                    <ng-container *ngTemplateOutlet="noticeContent; context: { $implicit: notice }" />
+                  </div>
+                }
+                @for (part of block.state.parts; track $index) {
+                  <div [appReadOnlyCode]="part.text" [wrap]="part.wrap" [label]="block.title" [fitted]="true"></div>
+                }
+              } @else if (block.state.kind === 'message') {
+                <div class="code-view-section-body">
+                  <ng-container *ngTemplateOutlet="message; context: { $implicit: block.state, section: block.title }" />
+                </div>
+              } @else if (block.state.title) {
+                <div class="code-view-section-body">
+                  <p class="code-view-title flex items-center gap-2" role="status"><hlm-spinner class="size-3" /> {{ block.state.title }}</p>
+                </div>
+              }
+            </section>
+          }
+        }
+      </div>
+    }
+  } @else if (view?.kind === 'message') {
+    <div class="code-view-body">
+      <ng-container *ngTemplateOutlet="message; context: { $implicit: view }" />
+    </div>
+  } @else if (view?.kind === 'loading') {
+    <div class="code-view-body">
+      <p class="code-view-title flex items-center gap-2" role="status"><hlm-spinner class="size-3" /> {{ view.title }}</p>
+    </div>
+  }
+</div>
+
+<ng-template #noticeContent let-notice>
+  @if (notice.severity === 'warning') {
+    <ng-icon class="icon-warning" name="peIconWarning" size="14" aria-hidden="true" />
+  } @else {
+    <ng-icon class="text-muted-foreground" name="lucideInfo" size="14" aria-hidden="true" />
+  }
+  <span>{{ notice.text }}</span>
+</ng-template>
+
+<!-- A section shows its first reasons; a message for the whole panel shows them all -->
+<ng-template #message let-state let-section="section">
+  @if (state.title) {
+    <p class="code-view-title" role="status">{{ state.title }}</p>
+  }
+  @for (line of state.lines; track line) {
+    <p class="code-view-line">{{ line }}</p>
+  }
+  @if (state.retry.length || state.switchTo) {
+    <div class="code-view-actions">
+      @if (state.retry.length) {
+        <button hlmBtn variant="outline" size="sm" type="button" class="h-7" (click)="retry(state.retry)">Try again</button>
+      }
+      @if (state.switchTo) {
+        <button hlmBtn variant="outline" size="sm" type="button" class="h-7" (click)="switchTo(state.switchTo.id)">
+          Use {{ state.switchTo.label }}
+        </button>
+      }
+    </div>
+  }
+  @if (state.items.length) {
+    @let shortened = section && !expanded.has(section) && state.items.length > shownReasons;
+    <ul class="code-view-nodes" #list>
+      @for (item of state.items; track item.nodeId; let at = $index) {
+        @if (!shortened || at < shownReasons) {
+          <li>
+            <button type="button" class="code-view-node" (click)="show(item.nodeId)">
+              <span class="code-view-node-name">
+                <span class="code-view-node-type">{{ item.type }}</span>
+                {{ item.label }}
+              </span>
+              @for (text of item.messages; track text) {
+                <span class="code-view-node-message">{{ text }}</span>
+              }
+              <ng-icon class="code-view-node-arrow" name="lucideArrowRight" size="14" aria-hidden="true" />
+            </button>
+          </li>
+        }
+      }
+    </ul>
+    @if (shortened) {
+      <button hlmBtn variant="ghost" size="xs" type="button" class="mt-1" (click)="showAll(section, list)">
+        Show {{ state.items.length - shownReasons }} more
+      </button>
+    }
+  }
+</ng-template>

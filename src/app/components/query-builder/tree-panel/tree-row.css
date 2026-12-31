@@ -1,0 +1,56 @@
+/* The layout of a tree row, shared by the tree and the preview of the setting "Names in the tree" */
+/* One 28 px row, no gap between rows. The whole row, indent included, is the click target */
+:is(app-tree-panel, app-tree-names-preview) .tree-row {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 28px;
+  padding-right: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+/* One 1 px guide in the middle of each ancestor's chevron slot. The fetch has no guide */
+:is(app-tree-panel, app-tree-names-preview) .tree-indent {
+  flex: none;
+  align-self: stretch;
+  background-image: repeating-linear-gradient(90deg,
+      transparent 0 7px, var(--tree-guide) 7px 8px, transparent 8px 16px);
+}
+
+/* Fixed width slots: the first column, and the chevron slot that lines leaves up with expandable nodes.
+   The fetch has its chevron in the first column */
+:is(app-tree-panel, app-tree-names-preview) .turn-off-slot,
+:is(app-tree-panel, app-tree-names-preview) .expand-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 100%;
+}
+
+:is(app-tree-panel, app-tree-names-preview) .turn-off-slot,
+:is(app-tree-panel, app-tree-names-preview) .expand-slot.root-slot {
+  width: 24px;
+}
+
+:is(app-tree-panel, app-tree-names-preview) .expand-icon {
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+:is(app-tree-panel, app-tree-names-preview) .expand-icon.collapsed {
+  transform: rotate(-90deg);
+}
+
+:is(app-tree-panel, app-tree-names-preview) .type-icon {
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+/* A filled dot instead of the thin default stroke */
+:is(app-tree-panel, app-tree-names-preview) .type-icon.attribute-icon {
+  --ng-icon__stroke-width: 6;
+}

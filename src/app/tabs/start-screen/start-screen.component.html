@@ -1,0 +1,73 @@
+@let account = account$ | async;
+<div class="column" [class.environment-step]="account && !choosingAccount">
+  @if (account && !choosingAccount) {
+    <h1>Pick an environment</h1>
+    <div class="chosen">
+      <span class="avatar small" [style.background-color]="colorOf(account)" aria-hidden="true">{{ initialsOf(account) }}</span>
+      <span class="truncate">{{ account.name || account.username }}</span>
+      <button hlmBtn variant="link" size="sm" type="button" (click)="changeAccount()">Change account</button>
+    </div>
+    <app-connections-desktop />
+  } @else if (rows$ | async; as rows) {
+    <h1>New tab</h1>
+    @if (rows.length) {
+      <p>Choose the account for this tab. Then pick an environment.</p>
+      <h2 id="signed-in">Signed in</h2>
+      <ul aria-labelledby="signed-in">
+        @for (row of rows; track row.id) {
+          <li>
+            <button #first #account type="button" class="row" [class.pending]="pending === row.id"
+              [attr.data-autofocus]="$first ? '' : null" [disabled]="!!pending" (click)="useAccount(row.id, account)">
+              <span class="avatar" [style.background-color]="colorOf(row.account)" aria-hidden="true">{{ initialsOf(row.account) }}</span>
+              @if (pending === row.id) {
+                <span class="waiting" role="status"><hlm-spinner /> Waiting for sign-in in the browser…</span>
+              } @else {
+                <span class="lines">
+                  <span class="truncate">{{ row.account.name || row.account.username }}</span>
+                  @if (row.account.name && row.account.username) {
+                    <span class="detail">{{ row.account.username }}</span>
+                  }
+                </span>
+                @if (row.otherTabs) {
+                  <span class="count">{{ row.otherTabs }} {{ row.otherTabs === 1 ? 'tab' : 'tabs' }}</span>
+                }
+              }
+            </button>
+            @if (error?.key === row.id) {
+              <p class="error" role="alert">{{ error.message }}</p>
+            }
+          </li>
+        }
+      </ul>
+      <hr />
+      <button #another type="button" class="row" [class.pending]="pending === anotherKey" [disabled]="!!pending"
+        (click)="signInWithAnotherAccount(another)">
+        <span class="avatar empty" aria-hidden="true"><ng-icon name="lucideUserPlus" /></span>
+        @if (pending === anotherKey) {
+          <span class="waiting" role="status"><hlm-spinner /> Waiting for sign-in in the browser…</span>
+        } @else {
+          Sign in with another account
+        }
+      </button>
+      @if (error?.key === anotherKey) {
+        <p class="error" role="alert">{{ error.message }}</p>
+      }
+    } @else {
+      <p>Sign in to choose an environment.</p>
+      <button #first #only hlmBtn type="button" data-autofocus [class.pending]="pending === signInKey" [disabled]="!!pending"
+        (click)="signIn(only)">
+        @if (pending === signInKey) {
+          <hlm-spinner /> Waiting for sign-in in the browser…
+        } @else {
+          Sign in
+        }
+      </button>
+      @if (error?.key === signInKey) {
+        <p class="error" role="alert">{{ error.message }}</p>
+      }
+    }
+    <button hlmBtn variant="link" size="sm" type="button" class="skip" [disabled]="!!pending" (click)="continueWithoutEnvironment()">
+      Continue without an environment
+    </button>
+  }
+</div>

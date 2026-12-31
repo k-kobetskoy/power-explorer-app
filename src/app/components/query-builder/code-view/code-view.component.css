@@ -1,0 +1,248 @@
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The frame of the XML editor */
+.code-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background-color: var(--background);
+}
+
+.code-view-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.code-view-format {
+  width: 200px;
+  min-width: 0;
+}
+
+/* Its two values are short: the format list is the one that gets narrower */
+.code-view-date-zone {
+  flex: none;
+  width: 120px;
+}
+
+.code-view-notice {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--muted-foreground);
+}
+
+.code-view-notice ng-icon {
+  flex: none;
+}
+
+.code-view-notice span {
+  flex: 1 1 160px;
+}
+
+.code-view-part-title {
+  flex: none;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+}
+
+.code-view-part {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.code-view-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 12px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.code-view-title {
+  font-weight: var(--font-weight-medium);
+}
+
+.code-view-line {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.code-view-nodes {
+  max-width: 640px;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.code-view-nodes:first-child {
+  margin-top: 0;
+}
+
+.code-view-nodes li + li {
+  border-top: 1px solid var(--border);
+}
+
+.code-view-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 8px 30px 8px 10px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+
+.code-view-node:hover,
+.code-view-node:focus-visible {
+  background-color: var(--accent);
+}
+
+.code-view-node:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+.code-view-node-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.code-view-node-type {
+  color: var(--muted-foreground);
+}
+
+.code-view-node-message {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+
+.code-view-node-arrow {
+  position: absolute;
+  top: 11px;
+  right: 10px;
+  display: none;
+}
+
+.code-view-node:hover .code-view-node-arrow,
+.code-view-node:focus-visible .code-view-node-arrow {
+  display: inline-flex;
+}
+
+.code-view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* The line between two blocks comes from the rule of the scroll below */
+.code-view-panel-notice {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  padding: 6px 12px;
+  border-bottom: 0;
+}
+
+.code-view-panel-notice ng-icon {
+  margin-top: 3px;
+}
+
+/* One scroll for all sections: none of them has its own */
+.code-view-sections {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.code-view-sections > * + * {
+  border-top: 1px solid var(--border);
+}
+
+.code-view-section-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 6px 0 12px;
+  background-color: var(--background);
+  font-size: 12px;
+}
+
+.code-view-section-title {
+  flex: none;
+  /* The global h3 rule sets its own size and spacing */
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+}
+
+.code-view-section-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted-foreground);
+}
+
+.code-view-section .code-view-notice {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  min-height: 0;
+  padding: 0 12px 8px;
+  border-bottom: 0;
+}
+
+.code-view-section .code-view-notice ng-icon {
+  margin-top: 3px;
+}
+
+.code-view-section-body {
+  padding: 0 12px 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.code-view-note {
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--muted-foreground);
+}

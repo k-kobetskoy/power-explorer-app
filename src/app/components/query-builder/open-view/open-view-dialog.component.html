@@ -1,0 +1,136 @@
+<div class="form-header pr-8">
+  <h2 hlmDialogTitle class="form-header-text">Open view</h2>
+</div>
+
+@if (model$ | async; as model) {
+  @let state = model.state;
+  @let opening = opening$ | async;
+
+  @if (state.kind === 'no-environment') {
+    <div class="message">
+      <p>Choose an environment to see its views.</p>
+      <button hlmBtn size="sm" type="button" data-autofocus (click)="chooseEnvironment()">Choose environment…</button>
+    </div>
+  } @else {
+    <app-float-field label="Table" [for]="tableInputId">
+      <hlm-autocomplete-search appAutocompleteField [formControl]="table" (focusout)="onTableBlur($event)">
+        <hlm-autocomplete-input [inputId]="tableInputId" placeholder="" [showSearch]="false">
+          @if (entitiesLoading$ | async) {
+            <hlm-input-group-addon align="inline-end"><hlm-spinner /></hlm-input-group-addon>
+          } @else if (table.value) {
+            <hlm-input-group-addon align="inline-end">
+              <button hlmInputGroupButton size="icon-xs" aria-label="Clear table" (click)="clearTable()">
+                <ng-icon name="lucideX" />
+              </button>
+            </hlm-input-group-addon>
+          }
+        </hlm-autocomplete-input>
+        <hlm-autocomplete-content *hlmAutocompletePortal data-shows-empty>
+          <div hlmAutocompleteList>
+            @for (entity of filteredEntities$ | async; track entity) {
+              <hlm-autocomplete-item [value]="entity.logicalName" [attr.data-entity-option]="entity.logicalName" (click)="pickTable(entity.logicalName)">
+                <div class="option-content">
+                  <span class="logical-name">{{ entity.logicalName }}</span>
+                  <span class="display-name">{{ entity.displayName }}</span>
+                </div>
+              </hlm-autocomplete-item>
+            }
+            <hlm-autocomplete-empty class="px-3">
+              <app-empty-entities [reason]="entitiesEmptyReason$ | async" [search]="table.value" [filter]="entityFilter$ | async" />
+            </hlm-autocomplete-empty>
+          </div>
+          <app-list-filter-footer [view]="entityFilter$ | async" />
+        </hlm-autocomplete-content>
+      </hlm-autocomplete-search>
+    </app-float-field>
+
+    <div brnCommand class="command" [filter]="keepAll" (searchChange)="setSearch($event)">
+      @if (state.kind !== 'no-table' && state.kind !== 'unknown-table') {
+        <div class="filters">
+          <div hlmInputGroup class="search">
+            <hlm-input-group-addon><ng-icon name="lucideSearch" /></hlm-input-group-addon>
+            <input hlmInputGroupInput brnCommandInput [id]="searchInputId" placeholder="Search views by name"
+              aria-label="Search views by name" />
+          </div>
+          <!-- Enter presses the toggle: it must not reach the command, which opens the active view on it -->
+          <hlm-toggle-group size="sm" spacing="0.5" [nullable]="false" [value]="group$ | async" (valueChange)="group$.next($any($event))"
+            (keydown.enter)="$event.stopPropagation()" aria-label="Show views" class="bg-muted rounded-lg p-[3px]">
+            @for (option of groupOptions; track option.value) {
+              <button hlmToggleGroupItem [value]="option.value"
+                class="h-7 rounded-md border border-transparent px-3 text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:border-input dark:data-[state=on]:bg-input/30">
+                {{ option.label }}
+              </button>
+            }
+          </hlm-toggle-group>
+        </div>
+      }
+
+      @switch (state.kind) {
+        @case ('no-table') {
+          <p class="message">Choose a table to see its views.</p>
+        }
+        @case ('unknown-table') {
+          <p class="message">No table named “{{ $any(state).table }}” in this environment.</p>
+        }
+        @case ('loading') {
+          <div class="message loading" role="status"><hlm-spinner /> Loading views…</div>
+        }
+        @case ('sign-in') {
+          <div class="message">
+            <p>Sign in to see the views of {{ $any(state).environment.friendlyName }}.</p>
+            <button hlmBtn size="sm" type="button" data-autofocus [disabled]="signingIn$ | async" (click)="signIn($any(state).environment)"
+              (keydown.enter)="$event.stopPropagation()">Sign in</button>
+            @if (signInError$ | async; as error) {
+              <p class="error" role="alert">{{ error }}</p>
+            }
+          </div>
+        }
+        @case ('loaded') {
+          @if (model.errorTitle) {
+            <div class="load-error">
+              <div class="error" role="alert">
+                <p>{{ model.errorTitle }}</p>
+                @for (error of model.errors; track error) {
+                  <p class="reason">{{ error }}</p>
+                }
+              </div>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="retry()" (keydown.enter)="$event.stopPropagation()">Try again</button>
+            </div>
+          }
+          @if (model.emptyText) {
+            <p class="message">{{ model.emptyText }}</p>
+          }
+        }
+      }
+
+      <div brnCommandList class="list" aria-label="Views">
+        @for (group of model.groups; track group.id) {
+          <div brnCommandGroup [attr.aria-labelledby]="'open-view-group-' + group.id">
+            <div class="group-name" [id]="'open-view-group-' + group.id">{{ group.label }}</div>
+            @for (view of group.views; track view.id) {
+              <button brnCommandItem class="view-row" [value]="view.id" [disabled]="opening && opening !== view.id"
+                [title]="view.description ? view.name + '\n' + view.description : view.name" (selected)="open(view)">
+                <span class="name">{{ view.name }}</span>
+                @if (opening === view.id) {
+                  <span class="state" role="status"><hlm-spinner class="text-sm" /> Opening…</span>
+                } @else if (isDefault(view)) {
+                  <span class="badge">Default</span>
+                } @else if (typeLabel(view); as type) {
+                  <span class="state">{{ type }}</span>
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="footer">
+      @if (failure$ | async; as failure) {
+        <span class="error" role="alert">The view could not be opened. {{ failure }}</span>
+      } @else {
+        {{ inNewTab ? 'Opens in a new tab' : 'Opens in this tab' }}
+      }
+    </div>
+  }
+}

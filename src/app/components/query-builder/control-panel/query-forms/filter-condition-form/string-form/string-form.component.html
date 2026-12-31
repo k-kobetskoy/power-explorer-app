@@ -1,0 +1,36 @@
+
+
+<app-operator-select [control]="operatorFormControl" [options]="operators" inputId="string-operator" [field]="errors().field('operator')"></app-operator-select>
+
+<!-- Display standard input for normal operators -->
+@if (showValueInput$ | async) {
+  <div class="flex flex-col gap-1.5 ">
+    <app-compare-mode-toggle [control]="compareControl" [available]="(canCompare$ | async) === true" />
+    @if (columnMode$ | async) {
+      <app-valueof-field [nodeId]="nodeId()" [errors]="errors()" [attributeValue]="attributeValue()" [attributeType]="attributeType()"
+        [removable]="(operatorComparesColumns$ | async) !== true" (removed)="leaveColumnMode('string-value')" />
+    } @else {
+    <app-float-field label="Value" for="string-value" [appFieldErrors]="errors().field('value')">
+      <hlm-input-group>
+        <input hlmInputGroupInput id="string-value" type="text" [formControl]="valueFormControl" placeholder="Enter string value"  />
+        @if (valueFormControl.value) {
+            <hlm-input-group-addon align="inline-end">
+              <button hlmInputGroupButton size="icon-xs" aria-label="Clear" (click)="clearAndFocus(valueFormControl, 'string-value')">
+              <ng-icon name="lucideX" />
+            </button>
+            </hlm-input-group-addon>
+          }
+      </hlm-input-group>
+    </app-float-field>
+    <app-field-error [field]="errors().field('value')" />
+    @if (showWildcardInfo$ | async) {
+      <p class="text-muted-foreground text-xs">Use % as wildcard (e.g., %value% for contains)</p>
+    }
+    }
+  </div>
+}
+
+
+@if (showMultiValueInput$ | async) {
+  <app-multi-value-form [nodeId]="nodeId()" [errors]="errors()" [operator]="operator"></app-multi-value-form>
+}

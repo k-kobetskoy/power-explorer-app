@@ -1,0 +1,534 @@
+.query-builder {
+  display: flex;
+  flex: 1 1 auto;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* Angular Split styles */
+.main-split {
+  height: 100% !important;
+  min-height: 0 !important;
+  flex: 1 1 auto;
+  width: 100% !important;
+  overflow: hidden !important;
+}
+
+.right-panel {
+  background-color: var(--background);
+  flex: 1 1 auto !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100%;
+  /* padding: 0px 0px 5px 0px; */
+}
+
+/* Menus, lists and dialogs are drawn outside the panel, so they keep the shared values */
+.left-panel {
+  background-color: var(--panel);
+  --muted: var(--panel-muted);
+  --field: var(--panel-field);
+  --field-hover: var(--panel-field-hover);
+}
+
+.left-panel .pane-hint {
+  background-color: var(--panel);
+}
+
+.left-panel-split {
+  height: 100% !important;
+}
+
+as-split-area {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/*
+ * angular-split 20 lays areas out with CSS grid; the gutter is a grid track whose size is the gutterSize input.
+ * Only the look is set here: no background, a thin line on the border token, the ring token on hover.
+ */
+as-split {
+  --as-gutter-background-color: transparent;
+  /* The default grip image is replaced by an empty one (the variables are typed as <url>, so "none" is not allowed) */
+  --as-gutter-icon-horizontal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E");
+  --as-gutter-icon-vertical: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E");
+}
+
+.as-split-gutter {
+  z-index: 49;
+}
+
+.as-split-gutter > .as-split-gutter-icon {
+  background-color: var(--border);
+  transition: background-color 0.2s ease;
+}
+
+as-split[direction="vertical"] > .as-split-gutter > .as-split-gutter-icon {
+  height: 2px;
+}
+
+as-split[direction="horizontal"] > .as-split-gutter > .as-split-gutter-icon {
+  width: 2px;
+}
+
+.as-split-gutter:hover > .as-split-gutter-icon,
+.as-split-gutter.as-dragged > .as-split-gutter-icon {
+  background-color: var(--ring);
+}
+
+/* Component styles */
+app-query-tree-button-block {
+  display: flex;
+  flex: 0 0 54px;
+  width: 100%;
+}
+
+app-tree-panel, app-control-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  width: 100%;
+}
+
+/* The strip above the result: Xml and Result as buttons, Formatted values next to Result, Raw JSON on the right */
+.view-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+
+.code-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  box-sizing: border-box;
+  height: 52px;
+  padding: 0 12px;
+  z-index: 2;
+  container-type: inline-size;
+}
+
+.view-switch {
+  display: flex;
+  align-items: center;
+}
+
+.view-tab-list {
+  display: flex;
+  gap: 6px;
+}
+
+.editor-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* The look of an outline button, size sm */
+.view-tab,
+.raw-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background-color: var(--background);
+  box-shadow: 0 1px 2px 0 color-mix(in oklab, var(--foreground) 5%, transparent);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition: color 150ms, background-color 150ms, border-color 150ms, box-shadow 150ms;
+}
+
+.dark .view-tab,
+.dark .raw-toggle {
+  border-color: var(--input);
+  background-color: color-mix(in oklab, var(--input) 30%, transparent);
+}
+
+/* Focus, as on the Spartan buttons */
+.view-tab:focus-visible,
+.raw-toggle:focus-visible {
+  z-index: 1;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.view-tab {
+  min-width: 56px;
+  padding: 0 12px;
+  color: var(--muted-foreground);
+}
+
+.view-tab:hover {
+  background-color: var(--muted);
+  color: var(--foreground);
+}
+
+.dark .view-tab:hover {
+  background-color: color-mix(in oklab, var(--input) 50%, transparent);
+}
+
+/* The selected tab is filled like the default button */
+.view-tab[data-state='active'],
+.view-tab[data-state='active']:hover,
+.dark .view-tab[data-state='active'],
+.dark .view-tab[data-state='active']:hover {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.view-tab[data-state='active'] {
+  cursor: default;
+}
+
+.view-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 12px;
+  white-space: nowrap;
+}
+
+.view-option-label {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.raw-toggle {
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--foreground);
+}
+
+.raw-toggle:hover {
+  background-color: var(--muted);
+}
+
+.dark .raw-toggle:hover {
+  background-color: color-mix(in oklab, var(--input) 50%, transparent);
+}
+
+.raw-toggle[aria-pressed='true'],
+.dark .raw-toggle[aria-pressed='true'] {
+  padding-right: 7px;
+  border-color: color-mix(in oklab, var(--foreground) 12%, var(--toggle-on));
+  background-color: var(--toggle-on);
+}
+
+.raw-toggle[aria-pressed='true']:hover,
+.dark .raw-toggle[aria-pressed='true']:hover {
+  background-color: color-mix(in oklab, var(--toggle-on), var(--foreground) 6%);
+}
+
+.raw-toggle-close {
+  margin-left: 2px;
+  color: var(--muted-foreground);
+}
+
+.raw-toggle:hover .raw-toggle-close {
+  color: var(--foreground);
+}
+
+.raw-toggle:focus-visible,
+.dark .raw-toggle:focus-visible {
+  border-color: var(--ring);
+}
+
+.menu-chevron {
+  color: var(--muted-foreground);
+}
+
+.raw-toggle.menu-button[aria-expanded='true'] {
+  background-color: var(--muted);
+}
+
+/* Open and Save keep their words */
+@container (max-width: 425px) {
+  .menu-button .raw-toggle-icon {
+    display: none;
+  }
+}
+
+.raw-toggle.code-toggle[aria-pressed='true'],
+.dark .raw-toggle.code-toggle[aria-pressed='true'],
+.raw-toggle.metadata-toggle[aria-pressed='true'],
+.dark .raw-toggle.metadata-toggle[aria-pressed='true'] {
+  padding-right: 10px;
+}
+
+@container (max-width: 367px) {
+  .raw-toggle.code-toggle,
+  .raw-toggle.code-toggle[aria-pressed='true'],
+  .dark .raw-toggle.code-toggle[aria-pressed='true'] {
+    width: 32px;
+    padding: 0;
+  }
+
+  .code-toggle .raw-toggle-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* A narrow strip: the right panel can be 340 px wide in a 960 px window */
+@container (max-width: 399px) {
+  .view-tab {
+    min-width: 0;
+    padding: 0 10px;
+  }
+
+  .view-option {
+    gap: 6px;
+    margin-left: 8px;
+  }
+
+  .view-option-rest {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@container (max-width: 359px) {
+  .raw-json-toggle .raw-toggle-icon {
+    display: none;
+  }
+}
+
+@container (max-width: 299px) {
+  .raw-toggle-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.tab-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+}
+
+.fetch-xml-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  align-items: stretch;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+.fetch-result-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+app-code-editor, app-result-table {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: auto;
+}
+
+.router-container,
+div[class*="router-container"] {
+  flex: 1 1 auto !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+/* Fix for router-outlet issue */
+router-outlet {
+  display: none !important;
+}
+
+router-outlet + .query-builder-container {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
+as-split[direction="vertical"] > as-split-area {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tab-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  border-bottom: 2px solid var(--border);
+}
+
+/* display: flex on the panels would win over the hidden attribute of an inactive tab */
+.fetch-xml-content[hidden],
+.fetch-result-content[hidden] {
+  display: none;
+}
+
+/* The XML editor and the code panel. The margin is on a frame: the splitter sets its own width and height */
+.code-panes-frame {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 12px 12px;
+}
+
+/* The metadata panel beside the content of both tabs, under the strip and above the Execute row */
+.metadata-panes {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.metadata-frame {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 0 12px 12px;
+}
+
+.view-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+
+/* The splitter stands in for the left inset of the content */
+.metadata-panes.beside .code-panes-frame {
+  padding-left: 0;
+}
+
+.metadata-panes.beside .result-view {
+  padding-left: 0;
+}
+
+/* No room for both: as with the code panel below */
+as-split.metadata-panes.covered {
+  grid-template: 100% / 100% !important;
+}
+
+.metadata-panes.covered > as-split-area {
+  grid-area: 1 / 1 !important;
+}
+
+.metadata-panes.covered > .metadata-area {
+  z-index: 1;
+}
+
+.metadata-panes.covered > .metadata-area > .metadata-frame {
+  padding-right: 12px;
+}
+
+.metadata-panes.covered > .as-split-gutter {
+  display: none;
+}
+
+.metadata-panes.covered .view-content {
+  visibility: hidden;
+}
+
+/* No room for both: the panel lies over the editor, which keeps its size and state */
+as-split.code-panes.covered {
+  grid-template: 100% / 100% !important;
+}
+
+.code-panes.covered > as-split-area {
+  grid-area: 1 / 1 !important;
+}
+
+.code-panes.covered > .code-area {
+  z-index: 1;
+}
+
+.code-panes.covered > .as-split-gutter {
+  display: none;
+}
+
+.code-panes.covered .editor-frame {
+  visibility: hidden;
+}
+
+/* The XML editor in the frame of the table; the editor's own styles stay as they are */
+.editor-frame {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.switch-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.switch-label {
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  color: var(--muted-foreground);
+}
+
+.query-builder-container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}

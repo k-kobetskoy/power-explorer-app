@@ -1,0 +1,148 @@
+{
+  "name": "power-explorer",
+  "version": "0.2.0",
+  "main": "dist-electron/electron/main.js",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "scripts": {
+    "start": "ng serve",
+    "build": "ng build",
+    "test": "ng test",
+    "electron:dev": "npm run build:electron && concurrently \"npm run start\" \"wait-on http://localhost:4200 && set ELECTRON_START_URL=http://localhost:4200 && electron .\"",
+    "build:dev": "node scripts/e2e/heavy.mjs ng build --configuration development",
+    "build:extension": "node scripts/e2e/heavy.mjs ng build --configuration production,extension && node scripts/copy-extension-files.js",
+    "build:electron": "npx tsc -p electron/tsconfig.electron.json",
+    "package": "npm run build && npm run build:electron && electron-builder build --win --publish never",
+    "package:mac": "electron-builder build --mac --publish never",
+    "lint": "node scripts/e2e/heavy.mjs ng lint",
+    "check:strict": "node scripts/check-strict.js",
+    "test:ci": "node scripts/e2e/heavy.mjs ng test --no-watch",
+    "e2e:login": "node scripts/e2e/login.mjs",
+    "e2e": "node scripts/e2e/run.mjs",
+    "e2e:full": "node scripts/e2e/run-full.mjs",
+    "test:e2e-hook": "node --test scripts/e2e/agent-env-guard.test.mjs",
+    "test:e2e-lock": "node --test --test-timeout=120000 --test-force-exit scripts/e2e/e2e-lock.test.mjs scripts/e2e/e2e-queue.test.mjs scripts/e2e/e2e-build.test.mjs"
+  },
+  "repository": "https://github.com/k-kobetskoy/power-explorer-app",
+  "author": "Kobetskyi Kostiantyn",
+  "dependencies": {
+    "@angular/cdk": "^22.3.2",
+    "@angular/common": "^22.3.2",
+    "@angular/compiler": "^22.3.2",
+    "@angular/core": "^22.3.2",
+    "@angular/forms": "^22.3.2",
+    "@angular/platform-browser": "^22.3.2",
+    "@angular/router": "^22.3.2",
+    "@azure/msal-node": "^7.2.4",
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-json": "^6.0.1",
+    "@codemirror/lang-xml": "^6.1.0",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.8.5",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/theme-one-dark": "^6.1.2",
+    "@codemirror/view": "^6.44.2",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@lezer/common": "^1.5.7",
+    "@lezer/highlight": "^1.2.5",
+    "@ng-icons/core": "^36.2.0",
+    "@ng-icons/lucide": "^36.2.0",
+    "@spartan-ng/brain": "^1.11.2",
+    "angular-split": "^20.0.0",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "codemirror": "^6.0.1",
+    "electron-store": "^12.0.0",
+    "electron-updater": "^6.8.12",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "zone.js": "~0.16.3"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.2",
+    "@eslint/js": "^10.0.1",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.4",
+    "@vitest/browser-playwright": "5.1.2",
+    "angular-eslint": "^22.8.0",
+    "concurrently": "^10.1.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.1",
+    "eslint": "^10.16.0",
+    "hack-font": "^3.3.0",
+    "playwright": "^1.66.1",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.4.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "5.1.2",
+    "wait-on": "^9.5.1"
+  },
+  "build": {
+    "appId": "com.powerexplorer.app",
+    "productName": "Power Explorer",
+    "directories": {
+      "output": "release/"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      "LICENSE",
+      "THIRD-PARTY-NOTICES.md"
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "k-kobetskoy",
+      "repo": "power-explorer-app",
+      "releaseType": "release"
+    },
+    "protocols": {
+      "name": "Power Explorer URL",
+      "schemes": [
+        "powerexplorer"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "src/assets/icons/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "Power-Explorer-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "Power-Explorer-${version}-mac-${arch}.${ext}",
+      "category": "public.app-category.developer-tools",
+      "identity": "-",
+      "hardenedRuntime": false
+    }
+  }
+}

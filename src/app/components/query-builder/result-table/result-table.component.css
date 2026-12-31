@@ -1,0 +1,565 @@
+/* The result view: messages, the frames of the table and the raw panel side by side, and the footer under both */
+.result-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 0 12px;
+  box-sizing: border-box;
+  /* One height for the header of the table and of the raw panel; the caption mode makes it taller */
+  --result-header-h: 36px;
+  --pinned-edge-shade: color-mix(in oklab, var(--foreground) 8%, transparent);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.result-view:has(.has-caption) {
+  --result-header-h: 44px;
+}
+
+/* A shade from the foreground colour looks like a glow in the dark theme: it keeps the line only */
+.dark .result-view {
+  --pinned-edge-shade: transparent;
+}
+
+/* Without the footer the frames keep the side inset at the bottom too */
+.result-view:not(:has(> .table-footer)) {
+  padding-bottom: 12px;
+}
+
+/* The filter and the column controls. The space above keeps the focus ring of the field from being cut */
+.result-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 4px 0 8px;
+  box-sizing: border-box;
+  container-type: inline-size;
+  container-name: result-toolbar;
+}
+
+.result-filter {
+  flex: 1 1 auto;
+  max-width: 360px;
+}
+
+.result-filter-input {
+  min-width: 0;
+}
+
+.filter-count {
+  font-size: 12px;
+  font-weight: var(--font-weight-normal);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.result-toolbar-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* As the Raw JSON button above it */
+.columns-button {
+  position: relative;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.columns-button.has-hidden,
+.dark .columns-button.has-hidden {
+  border-color: color-mix(in oklab, var(--foreground) 12%, var(--toggle-on));
+  background-color: var(--toggle-on);
+}
+
+.columns-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+
+.columns-dot {
+  display: none;
+}
+
+@container result-toolbar (max-width: 519px) {
+  .columns-button {
+    width: 32px;
+    padding: 0;
+  }
+
+  .columns-text,
+  .columns-count {
+    display: none;
+  }
+
+  /* Hidden columns: a dot in the corner stands for the count */
+  .columns-dot {
+    display: block;
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--foreground);
+    box-shadow: 0 0 0 2px var(--background);
+  }
+}
+
+/* The split lays its areas out as a grid itself: no display here */
+.results-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.raw-result-panel {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  color: var(--foreground);
+}
+
+/* The frames of the table and of the raw panel */
+.table-frame,
+.raw-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background-color: var(--background);
+}
+
+/* The scroll container: the header sticks to its top, the row number to its left */
+.table-scroll-container {
+  container-type: scroll-state;
+  width: 100%;
+  overflow: auto;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  text-align: left;
+}
+
+.full-size-table {
+  width: auto;
+  min-width: 100%;
+}
+
+.result-header-cell {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--result-header-h);
+  padding: 0 12px;
+  background-color: var(--muted);
+  max-width: 300px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--font-weight-medium);
+  color: var(--foreground);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.header-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.header-icon {
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+.header-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.header-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-caption {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--font-weight-normal);
+  color: color-mix(in oklab, var(--muted-foreground) 85%, var(--foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-header-cell.is-numeric {
+  text-align: right;
+}
+
+.result-header-cell.is-numeric .header-label {
+  align-items: flex-end;
+}
+
+.result-cell {
+  height: 32px;
+  padding: 6px 12px;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--foreground);
+}
+
+.result-cell.is-numeric {
+  text-align: right;
+}
+
+/* Not on the whole table: with tabular figures the hyphen of a text such as ACC-10230 gets wider */
+.is-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A GUID is the one text set in monospace, whatever the type of its column */
+.result-cell.is-guid {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.result-header-cell:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+/* The zone at the right edge of a header that changes the width. Its line shows while the header row is pointed at */
+.resize-handle {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resize-handle::after {
+  content: '';
+  position: absolute;
+  inset-block: 8px;
+  right: 0;
+  width: 1px;
+  background-color: transparent;
+  transition: background-color 150ms;
+}
+
+.result-header-row:hover .resize-handle::after {
+  background-color: var(--border);
+}
+
+.result-header-row .resize-handle:hover::after,
+.result-header-row .resize-handle.is-active::after {
+  inset-block: 0;
+  width: 2px;
+  background-color: var(--ring);
+}
+
+.table-frame {
+  position: relative;
+}
+
+/* While a width is dragged the cursor does not change over links and other cells */
+.table-frame.is-resizing * {
+  cursor: col-resize;
+}
+
+/* The dragged header stays in its place, faded. Only its content: the rows must not show through */
+.result-header-cell.cdk-drag-placeholder > * {
+  opacity: 0.5;
+}
+
+.column-drag-preview {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: 240px;
+  height: 28px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent),
+    0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%);
+}
+
+.column-drag-preview span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Where the dragged column would land */
+.drop-line {
+  position: absolute;
+  inset-block: 0;
+  z-index: 40;
+  width: 2px;
+  background-color: var(--ring);
+  pointer-events: none;
+}
+
+.column-filler {
+  width: 100%;
+  padding: 0;
+}
+
+th.column-filler {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--result-header-h);
+  background-color: var(--muted);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+/* A set width leaves a long word no room to grow the column: the selected cell breaks it instead */
+.is-pinned .result-cell.selected {
+  overflow-wrap: anywhere;
+}
+
+.table-scroll-container.has-no-matches {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.table-scroll-container.has-no-matches .full-size-table {
+  flex: none;
+}
+
+/* In the middle of the visible part, however wide the table is */
+.no-matches {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 128px;
+  padding: 16px;
+  box-sizing: border-box;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+.no-matches p {
+  max-width: 100%;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  letter-spacing: normal;
+}
+
+/* A narrow panel still has to show what was searched for */
+.no-matches .no-matches-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* The row number */
+.result-header-cell:first-child,
+.result-cell.row-number-cell {
+  width: 1%;
+  padding-inline: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.result-cell.row-number-cell {
+  color: var(--muted-foreground);
+}
+
+/* The row number stays at the left edge on horizontal scroll; its header cell is the corner */
+.result-header-cell:first-child,
+.result-cell.row-number-cell {
+  position: sticky;
+  left: 0;
+}
+
+/* Above the header cells (20) and the pinned body cells (10) */
+.result-header-cell:first-child {
+  z-index: 30;
+}
+
+/* Opaque: the same colour the translucent row tint gives over the frame's --background */
+.result-cell.row-number-cell {
+  z-index: 10;
+  /* The shade of the edge is drawn outside the cell */
+  overflow: visible;
+  background-color: var(--background);
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.result-row:hover .row-number-cell {
+  background-color: color-mix(in srgb, var(--muted) 50%, var(--background));
+}
+
+/* A selected row keeps its colour under the pointer */
+.result-row[data-state='selected'],
+.result-row[data-state='selected']:hover {
+  background-color: var(--row-selected);
+}
+
+/* After the hover rule. Opaque, as the pinned cell has to be: the tint over the frame's --background */
+.result-row[data-state='selected'] .row-number-cell {
+  background: linear-gradient(var(--row-selected), var(--row-selected)), var(--background);
+}
+
+/* A selected cell shows its whole text; the row keeps its own highlight */
+.result-cell.selected {
+  white-space: normal;
+  overflow: visible;
+  box-shadow: inset 0 0 0 1px var(--muted-foreground);
+}
+
+/* The edge of the pinned column shows only while cells are scrolled under it. Must come after .result-cell.selected */
+@container scroll-state(scrollable: inline-start) {
+  .result-cell.row-number-cell {
+    box-shadow: inset -1px 0 0 var(--border);
+  }
+
+  .result-cell.row-number-cell.selected {
+    box-shadow: inset -1px 0 0 var(--border), inset 0 0 0 1px var(--muted-foreground);
+  }
+
+  .result-header-cell:first-child {
+    box-shadow: inset 0 -1px 0 var(--border), inset -1px 0 0 var(--border);
+  }
+
+  /* Chrome does not paint an outer box-shadow on cells of a table with collapsed borders */
+  .result-header-cell:first-child::after,
+  .result-cell.row-number-cell::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 100%;
+    width: 6px;
+    background: linear-gradient(to right, var(--pinned-edge-shade), transparent);
+    pointer-events: none;
+  }
+}
+
+/* The ring of the header. After the pinned column rules, which set a shadow of their own */
+.result-row .result-cell:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+/* A missing value */
+.result-cell .null-value {
+  color: var(--muted-foreground);
+}
+
+.dynamics-link {
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}
+
+.dynamics-link:hover {
+  color: var(--foreground);
+  text-decoration-color: currentColor;
+}
+
+.row-number-link {
+  color: var(--muted-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.row-number-link:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+.dynamics-link:focus-visible,
+.row-number-link:focus-visible {
+  outline: 2px solid var(--muted-foreground);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+.error-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in oklab, var(--destructive) 30%, transparent);
+  border-radius: 6px;
+  background-color: color-mix(in oklab, var(--destructive) 8%, transparent);
+  color: var(--destructive);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.error-message ng-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.error-message p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  letter-spacing: normal;
+}
+
+.no-data-message {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1;
+  min-height: 160px;
+  padding: 20px;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+.no-data-message p {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: normal;
+}
+
+/* The footer is under both frames. Its other styles are classes in the template: this file is close to its size budget */
+.page-size-select {
+  width: 72px;
+}

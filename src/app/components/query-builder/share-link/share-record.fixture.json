@@ -1,0 +1,15 @@
+{
+  "about": "One share link, for the site and the app. All values are made up: the environment is the public discovery host, which is not a real environment. data is base64url of IV (12 bytes) + AES-128-GCM(deflate-raw(JSON)).",
+  "link": "https://www.powerexplorer.net/q/Fx7kQ2pA#ABEiM0RVZneImaq7zN3u_w",
+  "id": "Fx7kQ2pA",
+  "key": "ABEiM0RVZneImaq7zN3u_w",
+  "data": "__79_Pv6-fj39vX0c9wFhrAEK2qQXh-sMaPVCMrRs4VlQomQHU4PpBkFsipNp9Gz6udrsxuA-d1m0FpF__y1VCbGadR78W34Jyyxn-FtiELW4LJnqUszPNRiqKpFWpmXDctkVjoSZ-cWoAklW71ldPQa7fln1HpdbtcHuu1CGjWFwo8mUC7KYBlK1euwZpnrlm3t2RX0PVORe4JOXzM-iZFziK-QPbWiTxIrq1RIfKUmaQY2BhpDe-epQrRdy88isjfw3ypKdiEP6hGX3Vtxz0xEsVic3OAByqErg7ummTWFkg587lzyzkuTqsmsizzDZASyMdf8KnjRfXFQpTRLSMg-BzQA2vhTZp-pUmed0CeNqIc",
+  "record": {
+    "v": 1,
+    "xml": "<fetch top=\"50\">\n  <entity name=\"account\">\n    <attribute name=\"name\" />\n    <attribute name=\"accountid\" />\n    <order attribute=\"name\" />\n    <filter type=\"or\">\n      <condition attribute=\"name\" operator=\"like\" value=\"Contoso &amp; Sons%\" />\n      <condition attribute=\"address1_city\" operator=\"eq\" value=\"Київ\" />\n    </filter>\n  </entity>\n</fetch>",
+    "environment": "https://globaldisco.crm.dynamics.com"
+  },
+  "environmentHost": "globaldisco.crm.dynamics.com",
+  "homeAccountId": "00000000-0000-0000-0000-000000000001.00000000-0000-0000-0000-000000000002",
+  "account": "9deceb670af4af8621582330d1910f2bfeecd2bfb73cdf557521173a8e2f82fa"
+}

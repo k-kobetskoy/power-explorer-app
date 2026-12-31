@@ -1,0 +1,83 @@
+:host {
+  display: block;
+  flex: none;
+  container-type: inline-size;
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.mark {
+  flex: none;
+  font-size: 14px;
+}
+
+.path {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+
+.path span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The folder gives way before the name, but not so far that the slash is left alone */
+.folder {
+  flex: 0 100 auto;
+  min-width: 1.5em;
+  color: var(--muted-foreground);
+}
+
+.slash {
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--foreground);
+}
+
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.environment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.environment ng-icon {
+  font-size: 14px;
+}
+
+.environment-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container (max-width: 447px) {
+  .environment-name {
+    display: none;
+  }
+}

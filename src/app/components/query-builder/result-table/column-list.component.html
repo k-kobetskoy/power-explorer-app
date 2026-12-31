@@ -1,0 +1,60 @@
+<div class="shrink-0 px-2 pt-2">
+  <hlm-input-group class="h-8">
+    <input #searchInput hlmInputGroupInput class="text-[13px] md:text-[13px]" type="text" autocomplete="off" spellcheck="false"
+      aria-label="Search columns" placeholder="Search columns" [value]="search()"
+      (input)="onSearch(searchInput.value)" (keydown)="onSearchKey($event)" />
+    <hlm-input-group-addon>
+      <ng-icon name="lucideSearch" size="14" aria-hidden="true" />
+    </hlm-input-group-addon>
+  </hlm-input-group>
+</div>
+
+<div class="flex h-8 shrink-0 items-center gap-2 border-b border-border px-3 text-xs text-muted-foreground">
+  <button type="button" role="checkbox" aria-label="Show all listed columns" data-testid="columns-show-all"
+    [attr.aria-checked]="allState()" [disabled]="!listed().length"
+    class="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30 aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground dark:aria-checked:bg-primary aria-[checked=false]:border-input aria-[checked=false]:bg-transparent aria-[checked=mixed]:border-primary aria-[checked=mixed]:bg-primary aria-[checked=mixed]:text-primary-foreground dark:aria-[checked=mixed]:bg-primary"
+    (click)="toggleListed()">
+    @if (allState() !== 'false') {
+      <ng-icon [name]="allState() === 'true' ? 'lucideCheck' : 'lucideMinus'" size="14" aria-hidden="true" />
+    }
+  </button>
+  <span data-testid="columns-count">{{ countText() }}</span>
+</div>
+
+@if (listed().length) {
+  <cdk-virtual-scroll-viewport #viewport [itemSize]="rowHeight" [style.height.px]="listHeight()"
+    class="group/list min-h-8 flex-initial outline-none" tabindex="0" role="listbox" aria-multiselectable="true"
+    aria-label="Shown columns" [attr.aria-activedescendant]="rowId(activeIndex())"
+    (keydown)="onListKey($event)" (scroll)="onListScroll()">
+    <div *cdkVirtualFor="let column of listed(); let index = index; trackBy: trackColumn" role="option" [id]="rowId(index)"
+      data-testid="listed-column" [attr.aria-selected]="!column.hidden" [attr.aria-disabled]="isLastShown(column) || null"
+      [attr.title]="isLastShown(column) ? 'At least one column stays visible' : null"
+      [attr.aria-setsize]="listed().length" [attr.aria-posinset]="index + 1"
+      class="flex h-8 cursor-default select-none items-center gap-2 px-3 text-[13px] hover:bg-accent"
+      [class]="index === activeIndex() ? 'group-focus/list:bg-accent group-focus/list:ring-1 group-focus/list:ring-inset group-focus/list:ring-ring' : ''"
+      (click)="toggle(column, index)">
+      <span aria-hidden="true" class="flex size-4 shrink-0 items-center justify-center rounded-[4px] border shadow-xs"
+        [class]="column.hidden ? 'border-input dark:bg-input/30' : 'border-primary bg-primary text-primary-foreground'"
+        [class.opacity-50]="isLastShown(column)">
+        @if (!column.hidden) {
+          <ng-icon name="lucideCheck" size="14" />
+        }
+      </span>
+      <span class="flex w-3.5 shrink-0 justify-center text-muted-foreground" aria-hidden="true">
+        @if (column.icon) {
+          <ng-icon [name]="column.icon" size="14" />
+        }
+      </span>
+      <span class="min-w-0 flex-1 truncate" [title]="column.name">{{ column.name }}</span>
+      <span class="max-w-[45%] truncate text-xs text-muted-foreground" [title]="column.otherName">{{ column.otherName }}</span>
+    </div>
+  </cdk-virtual-scroll-viewport>
+} @else {
+  <div class="flex h-16 shrink-0 items-center justify-center text-[13px] text-muted-foreground" role="status">No column matches</div>
+}
+
+<div class="flex h-10 shrink-0 items-center border-t border-border px-2">
+  <!-- aria-disabled, not disabled: the focus stays on it after a reset -->
+  <button hlmBtn variant="ghost" size="xs" type="button" class="reset-layout aria-disabled:opacity-50"
+    [attr.aria-disabled]="canReset() ? null : 'true'" (click)="reset()">Reset layout</button>
+</div>

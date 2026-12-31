@@ -1,0 +1,387 @@
+<div class="result-view" #resultView>
+  <!-- The filter and the columns: over the whole view, so the raw panel does not narrow it -->
+  @if (showToolbar()) {
+    <div class="result-toolbar">
+      <hlm-input-group class="result-filter h-8">
+        <hlm-input-group-addon>
+          <ng-icon name="lucideSearch" size="14" aria-hidden="true" />
+        </hlm-input-group-addon>
+        <input #filterInput hlmInputGroupInput class="result-filter-input text-[13px] md:text-[13px]" type="text" autocomplete="off"
+          spellcheck="false" [placeholder]="filterLabel()" [attr.aria-label]="filterLabel()" [value]="filterText()"
+          (input)="onFilterInput(filterInput.value)" (keydown)="onFilterKey($event)" />
+        @if (filterText()) {
+          <hlm-input-group-addon align="inline-end">
+            @if (matchCountText()) {
+              <span class="filter-count">{{matchCountText()}}</span>
+            }
+            <button hlmInputGroupButton size="icon-xs" type="button" class="clear-filter" aria-label="Clear filter"
+              (click)="clearFilter()"><ng-icon name="lucideX" size="14" /></button>
+          </hlm-input-group-addon>
+        }
+      </hlm-input-group>
+
+      <div class="result-toolbar-actions">
+        <hlm-popover align="end" sideOffset="4">
+          <button hlmBtn hlmPopoverTrigger variant="outline" size="sm" type="button" class="columns-button"
+            [class.has-hidden]="hiddenCount() > 0" [attr.aria-label]="columnsLabel()" [hlmTooltip]="columnsLabel()" [showDelay]="300">
+            <ng-icon name="lucideColumns3" size="16" aria-hidden="true" />
+            <span class="columns-text">Columns</span>
+            @if (hiddenCount() > 0) {
+              <span class="columns-count">{{shownCount()}} of {{columnCount()}}</span>
+              <span class="columns-dot" aria-hidden="true"></span>
+            }
+          </button>
+          <div hlmPopoverContent *hlmPopoverPortal="let popover" class="w-80 max-w-[calc(100vw-24px)] gap-0 p-0"
+            aria-label="Columns">
+            <app-column-list [columns]="listedColumns()" [canReset]="canResetLayout()"
+              (visibilityChange)="onColumnVisibility($event)" (layoutReset)="resetLayout()" />
+          </div>
+        </hlm-popover>
+        <button hlmBtn variant="outline" size="sm" type="button" class="export-button relative gap-1.5 text-[13px] @max-[520px]/result-toolbar:w-8 @max-[520px]/result-toolbar:p-0" aria-label="Export" hlmTooltip="Export"
+          [showDelay]="300" [disabled]="!totalRows()" [hlmDropdownMenuTrigger]="exportMenuTemplate" align="end">
+          <ng-icon name="lucideDownload" size="16" aria-hidden="true" />
+          <span class="@max-[520px]/result-toolbar:hidden">Export</span>
+          <ng-icon name="lucideChevronDown" size="14" class="text-muted-foreground @max-[520px]/result-toolbar:hidden!" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Loading indicator -->
+  @if (isLoading()) {
+    <hlm-progress aria-label="Loading"><hlm-progress-indicator /></hlm-progress>
+  }
+
+  <!-- Error message -->
+  @if (hasError()) {
+    <div class="error-message" role="alert">
+      <ng-icon name="peIconError" size="16" class="icon-error" aria-hidden="true" />
+      <p>{{errorMessage() || 'An error occurred while executing the query'}}</p>
+    </div>
+  }
+
+  <as-split #resultSplit direction="horizontal" class="results-container" [gutterSize]="8" [useTransition]="true" unit="pixel">
+    <as-split-area>
+      @if (dataSource().length > 0) {
+        <div class="table-frame" #tableFrame [class.is-pinned]="pinned()" [class.is-resizing]="resizedColumn() !== null"
+          (keydown.escape)="onTableEscape($event)">
+          <div hlmTableContainer class="table-scroll-container" [class.has-no-matches]="noMatchText()" #tableScroll>
+            <table hlmTable class="full-size-table" role="grid" aria-label="Query result" aria-multiselectable="true"
+              [attr.aria-rowcount]="filteredRows().length + 1">
+              <thead hlmTHead>
+                <tr hlmTr class="result-header-row" aria-rowindex="1" cdkDropList cdkDropListOrientation="horizontal"
+                  cdkDropListSortingDisabled cdkDropListAutoScrollDisabled>
+                  @for (header of headers(); track header.column.id) {
+                    @let description = header.column.description;
+                    @let id = header.column.id;
+                    @let isData = header.column.key !== rowNumberColumn;
+                    <th hlmTh class="result-header-cell" [class.is-numeric]="description?.numeric"
+                      [class.has-caption]="headerType() === 'caption'"
+                      [style.width.px]="header.width" [style.minWidth.px]="header.width" [style.maxWidth.px]="header.width"
+                      cdkDrag [cdkDragDisabled]="!isData" [cdkDragConstrainPosition]="previewAtPointer"
+                      (cdkDragStarted)="headerDrag.start(id)" (cdkDragMoved)="headerDrag.move($event.event)"
+                      (cdkDragReleased)="headerDrag.release()" (cdkDragDropped)="onDropped()"
+                      [cdkContextMenuTriggerFor]="columnMenu" [cdkContextMenuTriggerData]="{ id: id }"
+                      [cdkContextMenuDisabled]="!isData" (contextmenu)="isData && onHeaderFocus(id, $any($event.currentTarget))"
+                      (cdkContextMenuClosed)="onColumnMenuClosed()"
+                      [attr.tabindex]="isData ? (tabStop() === id ? 0 : -1) : null"
+                      [attr.aria-haspopup]="isData ? 'menu' : null" [attr.aria-describedby]="isData ? headerHintId : null"
+                      (focus)="onHeaderFocus(id, $any($event.currentTarget))" (keydown)="isData && onHeaderKey($event, id)">
+                      <div class="header-content" [hlmTooltip]="header.tooltip"
+                        [tooltipDisabled]="!header.tooltip || headerDrag.column() !== null || resizedColumn() !== null"
+                        [showDelay]="300">
+                        @if (headerType() === 'icon' && description?.icon) {
+                          <ng-icon class="header-icon" [name]="description.icon" size="14" aria-hidden="true" />
+                        }
+                        <span class="header-label">
+                          <span class="header-name">{{header.name}}</span>
+                          @if (headerType() === 'caption') {
+                            <span class="header-caption" aria-hidden="true">{{description?.typeLabel || '&nbsp;'}}</span>
+                          }
+                        </span>
+                        @if (description?.typeLabel) {
+                          <span class="sr-only">, {{description.typeLabel}}</span>
+                        }
+                      </div>
+                      @if (isData) {
+                        <span class="resize-handle" aria-hidden="true" [class.is-active]="resizedColumn() === id"
+                          (pointerdown)="startResize($event, id)" (mousedown)="$event.stopPropagation()"
+                          (touchstart)="$event.stopPropagation()" (dblclick)="fitColumn(id)"></span>
+                      }
+                      <div *cdkDragPreview class="column-drag-preview">
+                        @if (description?.icon) {
+                          <ng-icon [name]="description.icon" size="14" aria-hidden="true" />
+                        }
+                        <span>{{header.name}}</span>
+                      </div>
+                    </th>
+                  }
+                  <!-- Takes what the set widths leave of the frame -->
+                  @if (pinned()) {
+                    <th class="column-filler" aria-hidden="true"></th>
+                  }
+                </tr>
+              </thead>
+              <tbody hlmTBody (focusin)="onCellFocus($event)" (keydown)="onGridKey($event)" (mousedown)="onRowsMouseDown($event)">
+                @let tabStopAt = tabStopCell();
+                @for (row of paginatedData(); track row.number) {
+                  @let isSelected = selection().rows.has(row);
+                  <tr hlmTr class="result-row" (click)="onRowClick(row, $event)" [attr.data-state]="isSelected ? 'selected' : null"
+                    [attr.aria-selected]="isSelected" [attr.aria-rowindex]="pageIndex() * pageSize() + $index + 2"
+                    [cdkContextMenuTriggerFor]="cellMenu" (cdkContextMenuClosed)="onCellMenuClosed()">
+                    @for (header of headers(); track header.column.id) {
+                      @let column = header.column.key;
+                      @let description = header.column.description;
+                      @let cell = row.cells[column];
+                      @let view = cell ? (showFormattedValues() ? cell.formatted : cell.raw) : null;
+                      <td hlmTd class="result-cell" (contextmenu)="onCellMenu(row, column)"
+                        [attr.tabindex]="tabStopAt?.row === row.number && tabStopAt.column === column ? 0 : -1"
+                        [style.width.px]="header.width" [style.minWidth.px]="header.width" [style.maxWidth.px]="header.width"
+                        [class.selected]="selectedOverflowCell() === row && selectedColumn() === column"
+                        [class.has-formatted-value]="cell?.hasFormattedValue"
+                        [class.empty-cell]="cell?.empty"
+                        [class.row-number-cell]="column === rowNumberColumn"
+                        [class.is-numeric]="description?.numeric"
+                        [class.is-tabular]="description?.tabular || column === rowNumberColumn"
+                        [class.is-guid]="view?.isGuid">
+                        @if (column === rowNumberColumn) {
+                          @if (row.rowData.dataverseRowLink) {
+                            <a href="javascript:void(0)" title="Open record in Dynamics" tabindex="-1"
+                              [attr.aria-label]="'Open record ' + row.number + ' in Dynamics'"
+                              (click)="onLinkClick($event, row.rowData.dataverseRowLink)"
+                              class="row-number-link">{{row.number}}</a>
+                          } @else {
+                            {{row.number}}
+                          }
+                        } @else if (cell.link) {
+                          <!-- Lookup fields link to the record -->
+                          <a href="javascript:void(0)" tabindex="-1" (click)="onLinkClick($event, cell.link)"
+                            class="dynamics-link">{{view.text}}</a>
+                        } @else {
+                          <span>{{view.text}}</span>
+                        }
+                      </td>
+                    }
+                    @if (pinned()) {
+                      <td class="column-filler" aria-hidden="true" (contextmenu)="onCellMenu(row, null)"></td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (noMatchText()) {
+              <div class="no-matches">
+                <p class="no-matches-text" [title]="noMatchText()">{{noMatchText()}}</p>
+                @if (onlyLoadedText()) {
+                  <p>{{onlyLoadedText()}}</p>
+                }
+                <button hlmBtn variant="outline" size="xs" type="button" (click)="clearFilter()">Clear filter</button>
+              </div>
+            }
+          </div>
+          @if (headerDrag.line() !== null) {
+            <div class="drop-line" [style.left.px]="headerDrag.line()"></div>
+          }
+          <span class="sr-only" [id]="headerHintId">Press Enter for column options</span>
+        </div>
+      } @else if (placeholder() && !isLoading() && !hasError()) {
+        <div class="table-frame">
+          <div class="no-data-message">
+            <p>{{placeholder()}}</p>
+          </div>
+        </div>
+      }
+    </as-split-area>
+
+    @if (!closedPanel()) {
+      <as-split-area [minSize]="50" [size]="rawPanelSize()">
+        <div class="raw-frame">
+          <app-raw-result-panel class="raw-result-panel" [dataSource]="dataSourceSubject"></app-raw-result-panel>
+        </div>
+      </as-split-area>
+    }
+  </as-split>
+
+  <!-- The menu of a header: right click, Enter, Space, Shift+F10 or the menu key -->
+  <ng-template #columnMenu let-id="id">
+    @let state = menuState(id);
+    <div hlmDropdownMenu class="w-[220px]" aria-label="Column options" data-testid="column-menu">
+      <button hlmDropdownMenuItem type="button" class="h-8" [disabled]="state.first" (triggered)="moveColumnBy(id, -1)">
+        <ng-icon name="lucideArrowLeft" size="16" aria-hidden="true" />Move left
+        <hlm-dropdown-menu-shortcut>Alt+Left</hlm-dropdown-menu-shortcut>
+      </button>
+      <button hlmDropdownMenuItem type="button" class="h-8" [disabled]="state.last" (triggered)="moveColumnBy(id, 1)">
+        <ng-icon name="lucideArrowRight" size="16" aria-hidden="true" />Move right
+        <hlm-dropdown-menu-shortcut>Alt+Right</hlm-dropdown-menu-shortcut>
+      </button>
+      <button hlmDropdownMenuItem type="button" class="h-8" [disabled]="state.first" (triggered)="moveColumnToEdge(id, 'start')">
+        <ng-icon name="lucideArrowLeftToLine" size="16" aria-hidden="true" />Move to start
+      </button>
+      <button hlmDropdownMenuItem type="button" class="h-8" [disabled]="state.last" (triggered)="moveColumnToEdge(id, 'end')">
+        <ng-icon name="lucideArrowRightToLine" size="16" aria-hidden="true" />Move to end
+      </button>
+      <div hlmDropdownMenuSeparator></div>
+      <button hlmDropdownMenuItem type="button" class="h-8" (triggered)="fitColumn(id)">
+        <ng-icon name="lucideMoveHorizontal" size="16" aria-hidden="true" />Fit to content
+      </button>
+      <div hlmDropdownMenuSeparator></div>
+      <button hlmDropdownMenuItem type="button" class="h-8" [disabled]="state.only" (triggered)="hideColumn(id)">
+        <ng-icon name="lucideEyeOff" size="16" aria-hidden="true" />Hide column
+        <hlm-dropdown-menu-shortcut>Del</hlm-dropdown-menu-shortcut>
+      </button>
+    </div>
+  </ng-template>
+
+  <!-- The menu of a cell: right click, Shift+F10 or the menu key -->
+  <ng-template #cellMenu>
+    @if (menuCell(); as target) {
+      @let state = cellMenuState(target.row, target.column);
+      <div hlmDropdownMenu class="w-[260px]" aria-label="Cell options" data-testid="cell-menu" [attr.data-result-menu]="instance">
+        @if (state.hasValue) {
+          <button hlmDropdownMenuItem type="button" class="h-8" [disabled]="state.empty"
+            (triggered)="copyValue(target.row, target.column)">
+            <ng-icon name="lucideCopy" size="16" aria-hidden="true" />Copy value
+            @if (state.shortcut === 'value') {
+              <hlm-dropdown-menu-shortcut>{{copyShortcut}}</hlm-dropdown-menu-shortcut>
+            }
+          </button>
+        }
+        <button hlmDropdownMenuItem type="button" class="h-8" (triggered)="copyMenuRows(target.row)">
+          <ng-icon name="lucideRows3" size="16" aria-hidden="true" />{{state.rowsLabel}}
+          @if (state.shortcut === 'rows') {
+            <hlm-dropdown-menu-shortcut>{{copyShortcut}}</hlm-dropdown-menu-shortcut>
+          }
+        </button>
+        <div hlmDropdownMenuSeparator></div>
+        <button hlmDropdownMenuItem type="button" class="h-8" [disabled]="!target.row.rowData.dataverseRowLink"
+          [attr.aria-describedby]="target.row.rowData.dataverseRowLink ? null : noRecordId" (triggered)="copyRecordLink(target.row)">
+          <ng-icon name="lucideLink" size="16" aria-hidden="true" />Copy link to record {{target.row.number}}
+        </button>
+        @if (!target.row.rowData.dataverseRowLink) {
+          <p class="result-menu-note px-2 py-1.5 text-xs leading-4 tracking-normal text-muted-foreground" [id]="noRecordId">{{noRecordText}}</p>
+        }
+        @if (state.lookupLink) {
+          <button hlmDropdownMenuItem type="button" class="h-8" (triggered)="copyLookupLink(state.lookupLink, state.lookupName)">
+            <ng-icon name="lucideLink" size="16" aria-hidden="true" />
+            <span class="min-w-0 truncate">Copy link to {{state.lookupName || 'linked record'}}</span>
+          </button>
+        }
+      </div>
+    }
+  </ng-template>
+
+  <ng-template #exportMenuTemplate>
+    @let menu = exportMenu();
+    @let described = menu.note || menu.hidden ? menuNoteId : null;
+    <div hlmDropdownMenu class="w-[290px]" aria-label="Export" data-testid="export-menu" [attr.data-result-menu]="instance">
+      <button hlmDropdownMenuItem type="button" class="h-8" [disabled]="menu.unavailable" [attr.aria-describedby]="described"
+        (triggered)="copyRows(filteredRows())">
+        <ng-icon name="lucideCopy" size="16" aria-hidden="true" />{{menu.copyAll}}
+      </button>
+      <button hlmDropdownMenuItem type="button" class="h-8" [disabled]="!selectedCount()" (triggered)="copySelected()">
+        <ng-icon name="lucideRows3" size="16" aria-hidden="true" />{{copySelectedText()}}
+        @if (copyTarget() === 'rows' || !selectedCount()) {
+          <hlm-dropdown-menu-shortcut>{{copyShortcut}}</hlm-dropdown-menu-shortcut>
+        }
+      </button>
+      <div hlmDropdownMenuSeparator></div>
+      <button hlmDropdownMenuItem type="button" class="h-8" [disabled]="menu.unavailable" [attr.aria-describedby]="described"
+        (triggered)="exportCsv()">
+        <ng-icon name="lucideDownload" size="16" aria-hidden="true" />{{menu.csv}}
+      </button>
+      @if (described) {
+        <div hlmDropdownMenuSeparator></div>
+        <div class="result-menu-note px-2 py-1.5 text-muted-foreground" [id]="menuNoteId">
+          @if (menu.note) {
+            <p class="text-xs leading-4 tracking-normal">{{menu.note}}</p>
+          }
+          @if (menu.hidden) {
+            <p class="text-xs leading-4 tracking-normal">{{menu.hidden}}</p>
+          }
+        </div>
+        @if (menu.canLoadAll) {
+          <button hlmDropdownMenuItem type="button" class="h-8" (triggered)="loadAll()">
+            <ng-icon name="lucideArrowDownToLine" size="16" aria-hidden="true" />Load all rows
+          </button>
+        }
+      }
+    </div>
+  </ng-template>
+
+  @if (dataSource().length > 0) {
+    <div class="table-footer @container/result-footer box-border flex min-h-12 flex-none flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1 text-[13px] leading-5">
+      @if (notice()) {
+        <p class="footer-notice m-0 flex flex-[0_0_100%] items-start gap-1.5 text-[13px] leading-5 tracking-normal text-muted-foreground"><ng-icon name="peIconWarning" size="14" class="icon-warning mt-[3px] flex-none" aria-hidden="true" />{{notice()}}</p>
+      }
+      <!-- Beside the Load buttons a long name is cut instead of pushing them -->
+      <div class="footer-rows flex min-w-0 flex-auto flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground focus:outline-none [&:has(.load-buttons)_.footer-copied]:[contain:inline-size]" #footerRows tabindex="-1">
+        <!-- What was copied takes the place of the count for a moment; the count keeps its room, so nothing jumps -->
+        <span class="footer-summary grid items-center">
+          <!-- Not `invisible`: Clear selection would lose the focus, and Ctrl+C would copy no more -->
+          <span class="footer-count col-start-1 row-start-1 whitespace-nowrap tabular-nums text-foreground"
+            [class.opacity-0]="feedback.message()" [class.pointer-events-none]="feedback.message()">
+            <span class="row-count" [ngClass]="{ '@max-[900px]/result-footer:sr-only': selectionInFooter() }">{{rowCountText()}}@if (continuation()) {<span class="row-count-rest @max-[520px]/result-footer:sr-only"> loaded</span>}</span>
+            @if (selectionInFooter()) {
+              &ngsp;<span class="selected-count text-muted-foreground"><span class="@max-[900px]/result-footer:hidden">·&ngsp;</span>{{selectedCount()}} selected</span>
+              <button hlmBtn variant="ghost" size="icon-xs" type="button" class="clear-selection -my-0.5 ml-0.5 align-middle" aria-label="Clear selection"
+                (click)="clearSelectionFromFooter()"><ng-icon name="lucideX" size="14" /></button>
+            } @else if (queryTime()) {
+              &ngsp;<span class="query-time text-muted-foreground" hlmTooltip="Total time of the requests for these rows">· <span class="sr-only">Query time </span>{{queryTime()}}</span>
+            }
+          </span>
+          @if (selectionInFooter()) {
+            <!-- The room of the usual text, so that a selection does not move the Load buttons -->
+            <span class="footer-room invisible col-start-1 row-start-1 whitespace-nowrap tabular-nums" aria-hidden="true">{{rowCountText()}}@if (continuation()) {<span class="row-count-rest @max-[520px]/result-footer:sr-only"> loaded</span>}@if (queryTime()) {&ngsp;· {{queryTime()}}}</span>
+          }
+          @if (feedback.message(); as copied) {
+            <span class="footer-copied col-start-1 row-start-1 flex max-w-60 items-center gap-1.5 whitespace-nowrap text-foreground"
+              aria-hidden="true" [title]="copied">
+              <ng-icon name="lucideCheck" size="16" class="flex-none @max-[520px]/result-footer:hidden!" />
+              <span class="truncate">{{copied}}</span>
+            </span>
+          }
+        </span>
+        <!-- Shown while the result is incomplete -->
+        @if (continuation()) {
+          @if (canLoadMore()) {
+            <!-- aria-disabled, not disabled: a disabled button would lose the focus -->
+            <span class="load-buttons flex gap-1">
+              <button hlmBtn variant="outline" size="sm" type="button" class="load-more min-w-[94px] aria-disabled:pointer-events-none aria-disabled:opacity-50 @max-[520px]/result-footer:min-w-[90px] @max-[520px]/result-footer:px-2"
+                [attr.aria-disabled]="isBusy() ? 'true' : null" (click)="loadMore()">{{isLoadingMore() ? 'Loading…' : 'Load more'}}</button>
+              <button hlmBtn variant="outline" size="sm" type="button" class="load-all min-w-[94px] aria-disabled:pointer-events-none aria-disabled:opacity-50 @max-[520px]/result-footer:min-w-[90px] @max-[520px]/result-footer:px-2"
+                [attr.aria-disabled]="isBusy() ? 'true' : null" (click)="loadAll()">{{isLoadingAll() ? 'Loading…' : 'Load all'}}</button>
+            </span>
+          } @else {
+            <span>{{environmentChangedText}}</span>
+          }
+        }
+      </div>
+      <div class="footer-pager ml-auto flex flex-none items-center gap-4 @max-[520px]/result-footer:gap-2">
+        <label class="footer-rows-per-page whitespace-nowrap font-medium text-foreground @max-[520px]/result-footer:sr-only" for="rows-per-page">Rows per page</label>
+        <hlm-select [value]="pageSize()" (valueChange)="onPageSizeChange($event)">
+          <hlm-select-trigger buttonId="rows-per-page" size="sm" class="page-size-select">
+            <hlm-select-value />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            <hlm-select-group>
+              @for (size of pageSizeOptions(); track size) {
+                <hlm-select-item [value]="size">{{size}}</hlm-select-item>
+              }
+            </hlm-select-group>
+          </hlm-select-content>
+        </hlm-select>
+        <span class="footer-page-label whitespace-nowrap font-medium text-foreground @max-[400px]/result-footer:hidden">Page {{pageIndex() + 1}} of {{pageCount()}}</span>
+        <div class="footer-buttons flex items-center gap-1">
+          <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="First page" class="first-page"
+            [disabled]="pageIndex() === 0" (click)="goToPage(0)"><ng-icon name="lucideChevronsLeft" /></button>
+          <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Previous page" class="previous-page"
+            [disabled]="pageIndex() === 0" (click)="goToPage(pageIndex() - 1)"><ng-icon name="lucideChevronLeft" /></button>
+          <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Next page" class="next-page"
+            [disabled]="pageIndex() >= pageCount() - 1" (click)="goToPage(pageIndex() + 1)"><ng-icon name="lucideChevronRight" /></button>
+          <button hlmBtn variant="outline" size="icon-sm" type="button" aria-label="Last page" class="last-page"
+            [disabled]="pageIndex() >= pageCount() - 1" (click)="goToPage(pageCount() - 1)"><ng-icon name="lucideChevronsRight" /></button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

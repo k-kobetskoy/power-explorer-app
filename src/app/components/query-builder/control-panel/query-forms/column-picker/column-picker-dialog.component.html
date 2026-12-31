@@ -1,0 +1,180 @@
+<h2 hlmDialogTitle class="flex h-12 shrink-0 items-center px-4 pe-12 text-base font-medium">
+  <span class="truncate" [title]="title">{{ title }}</span>
+</h2>
+
+<div class="flex shrink-0 flex-col gap-1.5 px-4 pb-1.5">
+  <hlm-input-group class="h-8">
+    <input #searchInput hlmInputGroupInput data-autofocus type="text" autocomplete="off" spellcheck="false"
+      aria-label="Search by name or display name" placeholder="Search by name or display name"
+      [value]="search" (input)="onSearch(searchInput.value)" (keydown)="onSearchKey($event)" />
+    <hlm-input-group-addon>
+      <ng-icon name="lucideSearch" size="14" />
+    </hlm-input-group-addon>
+  </hlm-input-group>
+
+  <div class="flex items-center gap-1.5">
+    <button hlmToggle variant="outline" type="button" [state]="requiredOnly ? 'on' : 'off'" [disabled]="!ready"
+      class="h-7 min-w-0 px-2.5 text-xs font-normal aria-pressed:border-ring aria-pressed:bg-toggle-on aria-pressed:text-foreground"
+      (stateChange)="setRequiredOnly($event === 'on')">Required</button>
+    @for (source of sources; track source.label) {
+      <button #sourceToggle hlmToggle variant="outline" type="button" [state]="source.pressed ? 'on' : 'off'" [disabled]="!ready"
+        [attr.aria-busy]="source.pressed && !source.columns"
+        class="h-7 min-w-0 px-2.5 text-xs font-normal aria-pressed:border-ring aria-pressed:bg-toggle-on aria-pressed:text-foreground"
+        (stateChange)="setSource(source, $event === 'on')">
+        {{ source.label }}
+        @if (source.pressed && !source.columns) {
+          <hlm-spinner class="size-3" />
+        }
+      </button>
+    }
+    @if (filterShown) {
+      <button #filterToggle hlmToggle variant="outline" type="button" [state]="filterPressed ? 'on' : 'off'" [disabled]="!ready"
+        [attr.aria-busy]="filter.status === 'loading'" data-testid="column-list-filter"
+        hlmTooltip="Turning it off here affects only this window"
+        class="h-7 max-w-[200px] min-w-0 gap-1.5 px-2.5 text-xs font-normal aria-pressed:border-ring aria-pressed:bg-toggle-on aria-pressed:text-foreground"
+        (stateChange)="setFilterPressed($event === 'on')">
+        <ng-icon name="lucideListFilter" size="12" class="shrink-0" aria-hidden="true" />
+        <span class="truncate">{{ filter.name }}</span>
+        @if (filter.status === 'loading') {
+          <hlm-spinner class="size-3 shrink-0" />
+        }
+      </button>
+    }
+    <span class="ms-auto text-xs text-muted-foreground" aria-live="polite" data-testid="column-count">{{ countText }}</span>
+    <button hlmToggle variant="outline" type="button" [state]="selectedOnly ? 'on' : 'off'" [disabled]="!ready"
+      class="h-7 min-w-0 px-2.5 text-xs font-normal aria-pressed:border-ring aria-pressed:bg-toggle-on aria-pressed:text-foreground"
+      (stateChange)="setSelectedOnly($event === 'on')">Selected {{ selectedCount }}</button>
+  </div>
+
+  @for (source of sources; track source.label) {
+    @if (source.failed) {
+      <div class="flex items-center gap-1.5 text-xs text-muted-foreground" role="alert">
+        <ng-icon name="peIconError" size="14" class="icon-error shrink-0" />
+        <span>Could not load {{ source.what }} of {{ entityName }}.</span>
+        <button hlmBtn variant="ghost" size="xs" type="button" [attr.aria-label]="'Try again to load ' + source.what"
+          (click)="retrySource(source, $index)">Try again</button>
+      </div>
+    }
+  }
+
+  @if (filter.status === 'failed') {
+    <div class="flex items-center gap-1.5 text-xs text-muted-foreground" role="alert">
+      <ng-icon name="peIconError" size="14" class="icon-error shrink-0" />
+      <span>Could not load what is in {{ filter.shortName }}.</span>
+      <button hlmBtn variant="ghost" size="xs" type="button" [attr.aria-label]="'Try again to load ' + filter.shortName"
+        (click)="retryFilter()">Try again</button>
+    </div>
+  }
+
+  @if (aggregateQuery || hasAllAttributes) {
+    <p class="flex items-start gap-1.5 text-xs text-muted-foreground" data-testid="column-hint">
+      <ng-icon name="lucideInfo" size="14" class="mt-px shrink-0" />
+      @if (aggregateQuery) {
+        This is an aggregate query. Each new column will need Group by or a function.
+      } @else {
+        All Attributes already returns every column of {{ entityName }}. Single columns are not needed.
+      }
+    </p>
+  }
+</div>
+
+<div class="grid h-8 shrink-0 grid-cols-[16px_1.3fr_1fr_128px] items-center gap-3 overflow-hidden border-b border-border px-4 text-xs text-muted-foreground [scrollbar-gutter:stable]">
+  <button type="button" role="checkbox" aria-label="Tick all shown columns" data-testid="column-tick-all"
+    [attr.aria-checked]="header === 'some' ? 'mixed' : header === 'all'" [disabled]="!ready || !visible.length"
+    class="flex size-4 items-center justify-center rounded-[4px] border border-input shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30 aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground dark:aria-checked:bg-primary aria-[checked=mixed]:border-primary aria-[checked=mixed]:bg-primary aria-[checked=mixed]:text-primary-foreground dark:aria-[checked=mixed]:bg-primary"
+    (click)="toggleShown()">
+    @if (header !== 'none') {
+      <ng-icon [name]="header === 'all' ? 'lucideCheck' : 'lucideMinus'" size="14" />
+    }
+  </button>
+  <span>Name</span>
+  <span>Display name</span>
+  <span>Type</span>
+</div>
+
+@if (ready && visible.length) {
+  <cdk-virtual-scroll-viewport #viewport [itemSize]="rowHeight" class="group/list min-h-0 flex-1 outline-none [scrollbar-gutter:stable]" tabindex="0"
+    role="listbox" aria-multiselectable="true" [attr.aria-label]="title" [attr.aria-activedescendant]="activeId"
+    (keydown)="onListKey($event)" (scroll)="onListScroll()">
+    <div *cdkVirtualFor="let row of visible; let index = index; trackBy: trackRow" role="option" [id]="rowId(row)"
+      data-testid="column-row" [attr.data-column]="row.key" [attr.aria-selected]="isTicked(row)" [attr.aria-disabled]="!row.known || null"
+      [attr.aria-setsize]="visible.length" [attr.aria-posinset]="index + 1"
+      class="grid h-8 cursor-default select-none grid-cols-[16px_1.3fr_1fr_128px] items-center gap-3 px-4 text-[13px] hover:bg-accent"
+      [class]="index === activeIndex ? 'group-focus/list:bg-accent group-focus/list:ring-1 group-focus/list:ring-inset group-focus/list:ring-ring' : ''"
+      (click)="pick(row, index)">
+      @let ticked = isTicked(row);
+      <span aria-hidden="true" class="flex size-4 items-center justify-center rounded-[4px] border shadow-xs"
+        [class]="ticked ? 'border-primary bg-primary text-primary-foreground' : 'border-input dark:bg-input/30'" [class.opacity-50]="!row.known">
+        @if (ticked) {
+          <ng-icon name="lucideCheck" size="14" />
+        }
+      </span>
+      @let marks = this.marks(row);
+      <span class="flex min-w-0 items-center gap-1.5">
+        <span class="truncate" [class.line-through]="!ticked && !!row.inQuery" [title]="row.name">{{ row.name }}</span>
+        @for (mark of marks.shown; track mark.text) {
+          <span class="inline-flex h-[18px] shrink-0 items-center rounded-[4px] border border-border px-1 text-[11px] text-muted-foreground" [title]="marks.all">{{ mark.text }}</span>
+        }
+        @if (marks.more) {
+          <span class="inline-flex h-[18px] shrink-0 items-center rounded-[4px] border border-border px-1 text-[11px] text-muted-foreground" [title]="marks.all">+{{ marks.more }}</span>
+        }
+      </span>
+      @if (row.known) {
+        <span class="truncate text-muted-foreground" [title]="row.displayName">{{ row.displayName }}</span>
+        <span class="truncate text-xs text-muted-foreground" [title]="row.type">{{ row.type }}</span>
+      } @else {
+        <span class="col-span-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <ng-icon name="peIconWarning" size="14" class="icon-warning shrink-0" />
+          <span class="truncate" [title]="unlistedHint">Not listed for {{ entityName }}, so it stays in the query</span>
+        </span>
+      }
+    </div>
+  </cdk-virtual-scroll-viewport>
+} @else {
+  <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 text-center text-[13px] text-muted-foreground">
+    @switch (status) {
+      @case ('loading') {
+        <span class="flex items-center gap-2"><hlm-spinner /> Loading the columns…</span>
+      }
+      @case ('failed') {
+        <span role="alert">Could not load the columns of {{ entityName }}.</span>
+        <button hlmBtn variant="outline" size="xs" type="button" (click)="retry()">Try again</button>
+      }
+      @case ('no-environment') {
+        <span>Connect to an environment to load the columns.</span>
+      }
+      @case ('sign-in') {
+        <span>Sign in to load the columns.</span>
+      }
+      @default {
+        <span>No column matches the search and the filters.</span>
+        <button hlmBtn variant="outline" size="xs" type="button" (click)="clearSearchAndFilters()">Clear search and filters</button>
+      }
+    }
+  </div>
+}
+
+@if (lost.length) {
+  <div class="mx-4 my-2 shrink-0 rounded-lg bg-[var(--field)] px-3 py-2 text-xs" role="status" data-testid="column-warning">
+    <p class="flex items-center gap-1.5 text-xs">
+      <ng-icon name="peIconWarning" size="14" class="icon-warning shrink-0" />
+      {{ lost.length === 1 ? '1 column you unticked has' : lost.length + ' columns you unticked have' }} settings that Apply will remove
+    </p>
+    <!-- Three rows of 26px, then it scrolls -->
+    <ul class="mt-1 max-h-[78px] overflow-y-auto ps-5">
+      @for (column of lost; track column.key) {
+        <li class="flex h-[26px] items-center gap-2">
+          <span class="max-w-[40%] shrink-0 truncate" [title]="column.name">{{ column.name }}</span>
+          <span class="min-w-0 flex-1 truncate text-muted-foreground" [title]="column.text">{{ column.text }}</span>
+          <button #keepButton hlmBtn variant="ghost" size="xs" type="button" [attr.aria-label]="'Keep ' + column.name" (click)="keep(column.key)">Keep</button>
+        </li>
+      }
+    </ul>
+  </div>
+}
+
+<div class="flex h-14 shrink-0 items-center gap-2 border-t border-border px-4">
+  <span class="me-auto text-[13px]" aria-live="polite" data-testid="column-summary">{{ summary }}</span>
+  <button hlmBtn variant="ghost" size="sm" type="button" (click)="cancel()">Cancel</button>
+  <button hlmBtn size="sm" type="button" [disabled]="!canApply" (click)="apply()">Apply</button>
+</div>

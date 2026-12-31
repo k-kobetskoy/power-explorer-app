@@ -1,0 +1,110 @@
+/* The paragraph sits in the row as if it were not wrapped. The rows colour it, see tree-panel.component.css */
+app-node-label {
+  display: contents;
+}
+
+app-node-label p {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-left: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+app-node-label p.tree-label-split {
+  display: flex;
+}
+
+app-node-label .tree-label-owner,
+app-node-label .tree-label-rest {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+app-node-label .tree-label-owner {
+  flex: none;
+}
+
+/* A long alias gives way first, but not below 72 px */
+app-node-label .tree-label-owner-long {
+  flex: 0 1000 auto;
+  min-width: 72px;
+}
+
+app-node-label .tree-label-rest {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* The role of an attribute (`sum` in `revenue · sum (revenue_sum)`) is quieter than its name */
+app-node-label .tree-label-muted {
+  color: var(--muted-foreground);
+}
+
+/* With the names of the environment every part has its own ellipsis. The spaces at the edges of the parts stay */
+app-node-label p.tree-label-named {
+  display: flex;
+  align-items: baseline;
+  white-space: pre;
+}
+
+app-node-label p.tree-label-named > span {
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* What gives way, in this order: a long value or alias, a long logical name, then the name. The factors are far
+   apart on purpose: with close ones a part that fits still loses a part of a pixel and gets an ellipsis */
+app-node-label p.tree-label-named > .label-value-long {
+  flex: 0 100000 auto;
+  min-width: 48px;
+}
+
+app-node-label p.tree-label-named > .label-logical-long {
+  flex: 0 30000 auto;
+  min-width: 48px;
+}
+
+/* A row with its buttons is narrower. The full logical name stays in the title */
+.tree-row:is(:hover, .selected, .menu-open) app-node-label p.tree-label-named > .label-logical-long {
+  min-width: 0;
+}
+
+app-node-label p.tree-label-named > .label-name {
+  flex: 0 10000 auto;
+  min-width: 56px;
+}
+
+/* A short name is never cut */
+app-node-label p.tree-label-named > .label-name-short {
+  flex: none;
+  min-width: 0;
+}
+
+/* It tells two equal display names apart, so it gives way late */
+app-node-label p.tree-label-named > .label-logical-shared {
+  flex: 0 100 auto;
+  min-width: 48px;
+}
+
+app-node-label p.tree-label-named > .label-mark {
+  flex: 0 100 auto;
+  min-width: 0;
+}
+
+/* An operator, a role or a link type gives way last */
+app-node-label p.tree-label-named > .label-detail {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+app-node-label .label-logical {
+  margin-left: 6px;
+  font-size: 12px;
+}

@@ -1,0 +1,72 @@
+<div #buttons class="button-container" tabindex="-1" role="group" aria-label="Run query">
+    @let canRunNow = (canExecute$ | async) === true;
+    @let hint = hint$ | async;
+    <!-- aria-disabled, not disabled: a disabled button gets no hover, focus or click, so it could not say why it is off.
+         The tooltip does not set aria-describedby until it is open, so the reason is also a permanent description -->
+    <button #executeButton hlmBtn type="button" class="execute-button"
+      [attr.aria-disabled]="canRunNow ? null : 'true'" [attr.aria-description]="canRunNow ? null : hint?.description"
+      [hlmTooltip]="hintContent" position="top" [showDelay]="300"
+      (click)="onExecuteClick()">
+      @if (showSpinner$ | async) {
+        <hlm-spinner aria-hidden="true" />
+      } @else {
+        <ng-icon name="lucidePlay" />
+      }
+      Execute
+    </button>
+
+    <div class="flex items-center gap-2" hlmTooltip="Execute and Parse ignore validation errors; Dataverse checks the query"
+      (pointerenter)="hideHint()">
+      <hlm-checkbox inputId="skip-validation-checkbox" [formControl]="skipValidationControl" />
+      <label hlmLabel for="skip-validation-checkbox">Skip validation</label>
+    </div>
+
+    @if (showStop$ | async) {
+      <button #stopButton hlmBtn variant="outline" type="button" class="stop-button"
+        hlmTooltip="Stop loading. Rows already loaded stay" position="top" [showDelay]="300" (click)="stop()">
+        <!-- Filled: an outlined square next to the checkbox looks like a second checkbox -->
+        <ng-icon name="lucideSquare" class="text-[12px] text-muted-foreground [&_svg]:fill-current" aria-hidden="true" />
+        Stop
+      </button>
+    }
+
+    <!-- A part of the builder: Ctrl+I and Ctrl+Enter work while it has the focus -->
+    <button #metadataButton brnToggle type="button" class="raw-toggle metadata-toggle" data-pane="builder" data-testid="metadata-toggle"
+      [hlmTooltip]="metadataTooltip$ | async" position="top" [showDelay]="300"
+      [state]="metadataOpen ? 'on' : 'off'" (stateChange)="metadataOpenChange.emit($event === 'on')">
+      <ng-icon name="lucideTableProperties" size="16" aria-hidden="true" />
+      Metadata
+    </button>
+</div>
+
+<ng-template #hintContent>
+  @let current = hint$ | async;
+  @if (current) {
+    <div class="execute-hint" data-testid="execute-hint">
+      @if (current.unparsed) {
+        <div class="execute-hint-unparsed" data-testid="execute-hint-unparsed">
+          <p class="execute-hint-title">{{ current.unparsed.title }}</p>
+          <p>{{ current.unparsed.body }}</p>
+        </div>
+      }
+      @if (current.title) {
+        <p class="execute-hint-title">{{ current.title }}</p>
+        @for (group of current.groups; track $index) {
+          <div class="execute-hint-group">
+            <p class="execute-hint-node"><span class="execute-hint-type">{{ group.type }}</span>@if (group.text && group.text !== group.type) { <span class="execute-hint-text"> {{ group.text }}</span>}</p>
+            @for (error of group.errors; track $index) {
+              <p class="execute-hint-error">{{ error }}</p>
+            }
+          </div>
+        }
+        @if (current.more > 0) {
+          <p class="execute-hint-more">{{ current.more }} more, marked with ! in the tree</p>
+        }
+      } @else {
+        <p>{{ current.note }}</p>
+      }
+    </div>
+  } @else {
+    <p data-testid="execute-keys-tip">{{ executeKeysTip$ | async }}</p>
+  }
+</ng-template>

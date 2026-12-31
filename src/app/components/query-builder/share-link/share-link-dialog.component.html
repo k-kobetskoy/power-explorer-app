@@ -1,0 +1,80 @@
+@let view = view$ | async;
+
+<div class="pr-8">
+  <h2 hlmDialogTitle>
+    {{ view.step !== 'done' ? 'Share link' : view.copied ? 'Link copied' : 'Link created' }}
+  </h2>
+</div>
+
+@switch (view.step) {
+  @case ('form') {
+    <p>Anyone with the link can read this query, including its filter values.</p>
+    <p>The link works for one day. You cannot revoke it earlier.</p>
+
+    @if (environmentHost) {
+      <div class="environment">
+        <hlm-checkbox inputId="share-environment" [checked]="includeEnvironment"
+          (checkedChange)="includeEnvironment = $event" [disabled]="view.creating"
+          aria-describedby="share-environment-hint" />
+        <div>
+          <label hlmLabel for="share-environment">Include the environment address</label>
+          <p class="small muted" id="share-environment-hint">{{ environmentHost }}. It can show whose data the query is for.</p>
+        </div>
+      </div>
+    }
+
+    @if (view.problem) {
+      <p class="small error" role="alert">
+        {{ view.problem }}
+        <button hlmBtn variant="link" size="sm" type="button" class="h-auto p-0 text-xs" (click)="saveToFile()">
+          Save to XML file…
+        </button>
+      </p>
+    }
+
+    <div hlmDialogFooter>
+      <button hlmBtn variant="ghost" size="sm" type="button" (click)="cancel()">Cancel</button>
+      <!-- Not disabled while it works: a disabled button loses the focus -->
+      <button hlmBtn size="sm" type="button" data-autofocus data-testid="share-create"
+        [attr.aria-disabled]="view.creating" (click)="create()">
+        @if (view.creating) {
+          <hlm-spinner class="text-sm" />
+          Creating…
+        } @else {
+          Create and copy link
+        }
+      </button>
+    </div>
+  }
+
+  @case ('too-large') {
+    <p class="small error" role="alert">This query is too large for a link. Save it to a file and send the file.</p>
+    <div hlmDialogFooter>
+      <button hlmBtn variant="ghost" size="sm" type="button" (click)="cancel()">Cancel</button>
+      <button hlmBtn size="sm" type="button" data-autofocus (click)="saveToFile()">Save to XML file…</button>
+    </div>
+  }
+
+  @case ('done') {
+    <div class="link-row">
+      <input hlmInput class="link" readonly aria-label="Link" data-testid="share-address" [value]="view.link"
+        (focus)="$any($event.target).select()" />
+      <button hlmBtn variant="outline" type="button" class="copy" data-copy (click)="copy(view.link)">
+        @if (copiedMark$ | async) {
+          <ng-icon name="lucideCheck" size="14" aria-hidden="true" />
+          Copied
+        } @else {
+          <ng-icon name="lucideCopy" size="14" aria-hidden="true" />
+          Copy
+        }
+      </button>
+    </div>
+    @if (view.copyFailed) {
+      <p class="small error" role="alert">Could not copy. Select the link and copy it.</p>
+    }
+    <p class="small muted">Works until {{ view.until }}. Anyone with the link can read the query.</p>
+    <div hlmDialogFooter>
+      <button hlmBtn size="sm" type="button" data-done (click)="cancel()">Done</button>
+    </div>
+  }
+}

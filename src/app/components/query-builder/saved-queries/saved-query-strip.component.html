@@ -1,0 +1,22 @@
+@if (status$ | async; as status) {
+  <div class="strip" data-testid="saved-query-strip">
+    <ng-icon class="mark" name="lucideBookmark" aria-hidden="true" />
+    <span class="path" [title]="status.folder ? status.folder + ' / ' + status.name : status.name">
+      @if (status.folder) {
+        <span class="folder">{{ status.folder }}</span>
+        <span class="slash">/</span>
+      }
+      <span class="name">{{ status.name }}</span>
+    </span>
+    <span class="end">
+      @if (status.otherEnvironment; as other) {
+        <span class="environment" [title]="other.description">
+          <ng-icon name="lucideDatabase" aria-hidden="true" />
+          <span class="environment-name" aria-hidden="true">{{ other.name }}</span>
+          <span class="sr-only">{{ other.description }}</span>
+        </span>
+      }
+      <span role="status">{{ status.unsaved ? 'Unsaved changes' : '' }}</span>
+    </span>
+  </div>
+}

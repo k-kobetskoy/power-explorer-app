@@ -1,0 +1,162 @@
+<div class="query-builder query-builder-container">
+  <as-split direction="horizontal" class="main-split" [style.height.%]="100" [style.width.%]="100" [gutterSize]="4"
+    [useTransition]="true" unit="pixel">
+    <!-- Left panel -->
+    <as-split-area class="left-panel" [size]="392" [minSize]="392" [maxSize]="600">
+      <as-split direction="vertical" [gutterSize]="10" [useTransition]="true" class="left-panel-split" unit="pixel">
+        <as-split-area>
+          <app-tree-panel data-pane="builder"></app-tree-panel>
+        </as-split-area>
+        <as-split-area [size]="417" order="4" [minSize]="218" [maxSize]="600">
+          <app-control-panel data-pane="builder" tabindex="-1"></app-control-panel>
+        </as-split-area>
+      </as-split>
+    </as-split-area>
+
+    <!-- Right panel -->
+    <as-split-area class="right-panel">
+
+      <div class="view-tabs" [brnTabs]="selectedTabIndex === 0 ? 'xml' : 'result'"
+        (brnTabsChange)="pickTab($event === 'xml' ? 0 : 1)">
+        @let savedStatus = savedQueries.status$ | async;
+        <div class="code-editor-toolbar" #toolbar>
+          <div class="view-switch">
+            <div brnTabsList aria-label="View" class="view-tab-list">
+              <!-- Over the XML, the code panel closes with a press of the tab that is shown already -->
+              <button brnTabsTrigger="xml" type="button" class="view-tab" (pointerdown)="rememberTab()"
+                (keydown)="rememberTab()" (click)="showXml()">Xml</button>
+              <button brnTabsTrigger="result" type="button" class="view-tab" (click)="uncoverContent()">Result</button>
+            </div>
+            @if (selectedTabIndex === 1) {
+              <div class="view-option">
+                <hlm-checkbox inputId="formatted-values"
+                  [checked]="viewOptions.showFormattedValues" (checkedChange)="resultTable.setShowFormattedValues($event)" />
+                <!-- A narrow panel hides " values" only from the eye: the accessible name stays -->
+                <label hlmLabel class="view-option-label" for="formatted-values">
+                  <span>Formatted<span class="view-option-rest"> values</span></span>
+                </label>
+              </div>
+            }
+          </div>
+          @if (selectedTabIndex === 0) {
+            <div class="editor-actions">
+              <button #openButton type="button" class="raw-toggle menu-button" data-testid="open-menu" aria-label="Open"
+                hlmTooltip="Open" [hlmDropdownMenuTrigger]="openMenu" align="start">
+                <ng-icon class="raw-toggle-icon" name="lucideFolderOpen" size="16" aria-hidden="true" />
+                <span class="menu-label" aria-hidden="true">Open</span>
+                <ng-icon class="menu-chevron" name="lucideChevronDown" size="14" aria-hidden="true" />
+              </button>
+              <button #saveButton type="button" class="raw-toggle menu-button" data-testid="save-menu" aria-label="Save"
+                [hlmTooltip]="saveTooltip$ | async" [hlmDropdownMenuTrigger]="saveMenu" align="end">
+                <ng-icon class="raw-toggle-icon" name="lucideSave" size="16" aria-hidden="true" />
+                <span class="menu-label" aria-hidden="true">Save</span>
+                <ng-icon class="menu-chevron" name="lucideChevronDown" size="14" aria-hidden="true" />
+              </button>
+              <button brnToggle type="button" class="raw-toggle code-toggle" data-testid="code-toggle" aria-label="Code"
+                hlmTooltip="Code" [state]="codeOpen && !metadataCovered ? 'on' : 'off'" (stateChange)="toggleCode($event === 'on')">
+                <ng-icon class="raw-toggle-icon" name="lucideCode" size="16" aria-hidden="true" />
+                <span class="raw-toggle-label" aria-hidden="true">Code</span>
+              </button>
+            </div>
+          }
+          @if (selectedTabIndex === 1) {
+            <button brnToggle type="button" class="raw-toggle raw-json-toggle" aria-label="Raw JSON" title="Raw JSON"
+              [state]="viewOptions.rawPanelOpen ? 'on' : 'off'"
+              (stateChange)="resultTable.setRawPanelOpen($event === 'on')">
+              <ng-icon class="raw-toggle-icon" name="lucideBraces" size="16" aria-hidden="true" />
+              <span class="raw-toggle-label" aria-hidden="true">Raw JSON</span>
+              @if (viewOptions.rawPanelOpen) {
+                <ng-icon class="raw-toggle-close" name="lucideX" size="14" aria-hidden="true" />
+              }
+            </button>
+          }
+        </div>
+
+        <!-- Both panels stay in the DOM: the editor keeps its state and the table its page -->
+        <div class="tab-content">
+          <as-split direction="horizontal" unit="pixel" class="metadata-panes" [class.covered]="metadataCovered"
+            [class.beside]="metadataOpen && !metadataCovered" [gutterSize]="8" gutterAriaLabel="Resize the metadata panel"
+            (dragEnd)="metadataResized($event.sizes[0])">
+            @if (metadataOpen) {
+              <as-split-area class="metadata-area" [size]="metadataAreaWidth" [minSize]="metadataMinAreaWidth">
+                <div class="metadata-frame">
+                  <app-metadata-panel (closed)="closeMetadata()" />
+                </div>
+              </as-split-area>
+            }
+            <as-split-area [minSize]="contentMinAreaWidth">
+              <div #viewContent class="view-content" [attr.inert]="metadataCovered ? '' : null">
+                <div brnTabsContent="xml" tabindex="-1" class="fetch-xml-content">
+                  <div class="code-panes-frame">
+                    <as-split direction="horizontal" unit="pixel" class="code-panes" [class.covered]="codeCovered"
+                      [gutterSize]="8" gutterAriaLabel="Resize the code panel" (dragEnd)="codeResized($event.sizes[1])">
+                      <as-split-area class="xml-area" [minSize]="xmlMinWidth">
+                        <div #editorFrame class="editor-frame" data-pane="editor" [attr.inert]="codeCovered ? '' : null">
+                          <app-saved-query-strip />
+                          <app-shared-query-strip (focusLost)="codeEditor.focusShare()" />
+                          <app-code-editor #codeEditor [shareEmpty]="(savedQueries.isEmpty$ | async) ?? true"
+                            (share)="shareLinks.share()"></app-code-editor>
+                        </div>
+                      </as-split-area>
+                      @if (codeOpen) {
+                        <as-split-area class="code-area" [size]="codeWidth" [minSize]="codeMinWidth">
+                          <app-code-view [active]="selectedTabIndex === 0" [covered]="codeCovered" />
+                        </as-split-area>
+                      }
+                    </as-split>
+                  </div>
+                </div>
+                <div brnTabsContent="result" tabindex="-1" class="fetch-result-content">
+                  <app-result-table #resultTable (viewOptionsChange)="viewOptions = $event"></app-result-table>
+                </div>
+              </div>
+            </as-split-area>
+          </as-split>
+        </div>
+      </div>
+      <app-query-tree-button-block [metadataOpen]="metadataOpen" (metadataOpenChange)="setMetadataOpen($event)"
+        (executeXmlRequest)="handleExecuteXmlRequest($event)"></app-query-tree-button-block>
+
+      <ng-template #openMenu>
+        <div hlmDropdownMenu class="w-64" aria-label="Open">
+          <button hlmDropdownMenuItem type="button" data-testid="open-view" (triggered)="fromOpenMenu(showViews)">
+            <ng-icon name="lucideDatabase" />
+            Dataverse view…
+            <hlm-dropdown-menu-shortcut>{{ keyHint('open') }}</hlm-dropdown-menu-shortcut>
+          </button>
+          <button hlmDropdownMenuItem type="button" data-testid="open-saved" (triggered)="fromOpenMenu(openList)">
+            <ng-icon name="lucideBookmark" />
+            Saved query…
+            <hlm-dropdown-menu-shortcut>{{ keyHint('open-saved') }}</hlm-dropdown-menu-shortcut>
+          </button>
+          <button hlmDropdownMenuItem type="button" data-testid="open-xml-file" (triggered)="fromOpenMenu(openXmlFile)">
+            <ng-icon name="lucideFileCode" />
+            XML file…
+          </button>
+        </div>
+      </ng-template>
+
+      <!-- Items that do not apply are disabled divs: a disabled button would break the arrow keys of the menu -->
+      <ng-template #saveMenu>
+        @let empty = savedQueries.isEmpty;
+        <div hlmDropdownMenu class="w-52" aria-label="Save">
+          <div hlmDropdownMenuItem data-testid="save-query" [disabled]="empty" (triggered)="fromSaveMenu(save)">
+            <ng-icon name="lucideSave" />
+            Save
+            <hlm-dropdown-menu-shortcut>{{ keyHint('save') }}</hlm-dropdown-menu-shortcut>
+          </div>
+          <div hlmDropdownMenuItem data-testid="save-query-as" [disabled]="empty || !savedStatus" (triggered)="fromSaveMenu(saveAs)">
+            <ng-icon name="lucideSaveAll" />
+            Save as…
+          </div>
+          <div hlmDropdownMenuSeparator></div>
+          <div hlmDropdownMenuItem data-testid="save-xml-file" [disabled]="empty" (triggered)="fromSaveMenu(saveToFile)">
+            <ng-icon name="lucideFileDown" />
+            Save to XML file…
+          </div>
+        </div>
+      </ng-template>
+
+    </as-split-area>
+  </as-split>
+</div>

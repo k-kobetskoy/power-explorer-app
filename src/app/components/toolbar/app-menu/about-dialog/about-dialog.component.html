@@ -1,0 +1,45 @@
+<div class="about-dialog-container">
+  <button hlmBtn variant="ghost" size="icon-sm" type="button" class="close-button" aria-label="Close" (click)="closeDialog()">
+    <ng-icon name="lucideX" />
+  </button>
+  
+  <div class="two-column-layout">
+    <div class="left-column">
+      <div class="questions-section">
+        <h1>Any questions?</h1>
+        <p>Feel free to reach out to me!</p>
+        
+        <div class="social-links">
+          @for (contact of contacts; track contact.name) {
+            <a hlmBtn variant="outline" size="icon"
+              class="border-input bg-transparent text-muted-foreground shadow-none hover:bg-[var(--field-hover)] dark:bg-transparent dark:hover:bg-[var(--field-hover)]"
+              [href]="contact.url" [attr.aria-label]="contact.name" [hlmTooltip]="contact.name" (click)="openContact($event, contact.url)">
+              <ng-icon [name]="contact.icon" class="text-[length:--spacing(5)]" aria-hidden="true" />
+            </a>
+          }
+        </div>
+      </div>
+    </div>
+    
+    <div class="right-column">
+      <div class="about-content">
+        <h1 hlmDialogTitle class="leading-[inherit]">Power Explorer</h1>
+
+        <p>Build and run FetchXML queries against Microsoft Dataverse. Put the query together as a tree or edit the XML, and see the result in a table.</p>
+
+        <p>The app talks to your Dataverse environment directly. There is no server in between, and your queries and data are not sent anywhere else.</p>
+
+        <p>Power Explorer is free to use. Its source code is on GitHub for reading only. <a class="license-link" [href]="licenseUrl" (click)="$event.preventDefault(); openExternalLink(licenseUrl)">License</a></p>
+
+        <p>If you find a bug or miss a feature, write to me.</p>
+
+        <a hlmBtn class="website-link" [href]="websiteUrl" (click)="$event.preventDefault(); openExternalLink(websiteUrl)">
+          <ng-icon name="lucideGlobe" />
+          www.powerexplorer.net
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="dialog-footer">Made by Kostiantyn Kobetskyi</div>
+</div> 

@@ -1,0 +1,229 @@
+/* The sizes of the Open view dialog: a fixed height, so the dialog does not jump when the list changes */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  height: min(600px, calc(100vh - 2rem));
+  min-width: 0;
+  padding: 20px;
+}
+
+h2 {
+  font-size: inherit;
+}
+
+p {
+  margin: 0;
+}
+
+.command {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.filters {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.search {
+  flex: 1 1 auto;
+  height: 36px;
+  min-width: 0;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.error {
+  color: var(--destructive);
+}
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.list:empty {
+  flex: 0;
+}
+
+.environment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 8px 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.environment ng-icon {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.environment-name {
+  flex: 0 0 auto;
+  max-width: 70%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The address gives way first */
+.address {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-name {
+  padding: 8px 12px 4px;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.query-row {
+  position: relative;
+}
+
+.view-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  /* The room on the right is for the "…" button */
+  padding: 0 40px 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-row[data-selected] {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date,
+.badge {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.badge {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.more {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.view-row[data-selected] + .more {
+  display: flex;
+}
+
+.more:hover {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.elsewhere {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.footer {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* The same height with a message, so the list above does not move. Three lines fit */
+.footer-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: safe center;
+  height: 54px;
+  min-width: 0;
+  overflow-y: auto;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* A paragraph that shrinks would hide its lines */
+.footer-text p {
+  flex: none;
+  line-height: 18px;
+}
+
+/* The border of the button would push the third line out of the box */
+.footer-text button {
+  height: 18px;
+  line-height: 18px;
+  vertical-align: top;
+}
